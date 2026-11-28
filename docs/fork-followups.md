@@ -15,7 +15,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 ## S16 — S15's follow-ups (collected 2026-11-25, not scheduled in detail)
 
 Found while implementing and reviewing S15 and not fixed in the batch that found them. Items S15's later batches
-fixed are left out; what #215–#221 left behind is all here (S15 closed 2026-11-28). Same rules as S15.
+fixed are left out; what #215–#221 left behind is all here (S15 closed 2026-11-28). What S16's own batches leave is folded into S16 as batches F and G (user, 2026-11-28). Same rules as S15.
 
 **User decision (2026-11-25):** a variable named like a plain (non-interface) method of its own FB is **accepted and
 renamed in the generated C++**, as interface methods already are (refused today).
@@ -37,6 +37,19 @@ renamed in the generated C++**, as interface methods already are (refused today)
   creation-order gaps (write order through pointers/in-outs, calls in FB_init, FB_init reading a later segment,
   NULL ARRAY OF interface, `pp^ := ADR(g)`, REFERENCE TO members, the unbound ARRAY[*] output warning, TYPE-alias
   reference locals).
+
+- **F — S16's own follow-ups, values and evaluation order (user, 2026-11-28: fold them into S16):** right-to-left
+  function arguments against ST order, a copy-back overwriting an assigned target, nested by-copy calls, TIME bound to a
+  VAR_IN_OUT LTIME, the MEMCPY gaps (`MEMCPY(pf, ...)`, through POINTER TO FX, into a STRUCT holding an FB), defaults
+  still not applied (ARRAY OF a library ARRAY type, FUNCTION/METHOD results of array-alias types), subrange array inputs
+  and outputs, `(p := ADR(gi))` in a STRUCT initializer, sized-string debug leaves under STRUCPP_THREADED.
+- **G — S16's own follow-ups, types, libraries and checks:** a library INTERFACE visible to consumers, library constants
+  with values in the manifest, a library `REFERENCE TO ARRAY` alias, property fields through REFERENCE TO/interface
+  properties, cyclic TYPE aliases and mutually containing STRUCTs, a member named like its own FB type, internal type
+  names in messages, `p^.ET :=`, the test-file input checks, `IMPLEMENTS NS.I` and interface/STRUCT `EXTENDS NS.X`, `p^`
+  typed in operands/arguments/comparisons, constant `5 / 0` and `5 MOD 0`, MAX/MIN/LIMIT of an enum, an alias in-out of
+  its own base by reference, a VAR_INPUT ARRAY[*] from a temporary, the `A::GET` debug path, the extension strict
+  setting, an atomic vitest globalSetup. What E (#226) leaves is added here.
 
 **Pass the check, then fail g++**
 - a VAR_EXTERNAL named like a method fails when read (the method hides the global);
@@ -65,7 +78,6 @@ renamed in the generated C++**, as interface methods already are (refused today)
 - an ARRAY of a subrange without its own default starts at 0, a scalar of it at its lower bound; 4-D arrays get no element default;
 - defaults not applied (already before #219): elements of an ARRAY of an array TYPE with a default, nested partial initializers `[[1],[2,3]]`, ARRAY-alias types; a library alias default that is a function call is dropped; a library `TYPE ATT : TIME := KTC` (an LTIME constant) is not wrapped, so the consumer gets an unfixable warning;
 - `TYPE LB : LTIME := (LTIME#1s + LTIME#500ms) * 2` gives -1294967296 (`iec_mul<DINT_t>`);
-- `STRING(n)` variables are not in the debug table anywhere (program locals, CONFIGURATION and GVL globals: "not debuggable: declared STRING(10)"); the per-leaf width is missing in the dispatch;
 - `b := 300` into BYTE/WORD: the literal-fit warning covers integer targets only;
 - `si := SEL(x, si, 300)` gives 44 with no warning (SEL is typed now, so the constant can be checked);
 - `(d ** 2) MOD 3` into an LREAL keeps `iec_mod` on a double;
