@@ -49,7 +49,7 @@ renamed in the generated C++**, as interface methods already are (refused today)
   names in messages, `p^.ET :=`, the test-file input checks, `IMPLEMENTS NS.I` and interface/STRUCT `EXTENDS NS.X`, `p^`
   typed in operands/arguments/comparisons, constant `5 / 0` and `5 MOD 0`, MAX/MIN/LIMIT of an enum, an alias in-out of
   its own base by reference, a VAR_INPUT ARRAY[*] from a temporary, the `A::GET` debug path, the extension strict
-  setting, an atomic vitest globalSetup. What E (#226) leaves is added here.
+  setting, an atomic vitest globalSetup. From E (#226): a member-FB or method call inside FB_init still counts as storing every member; `pp^ := v` through a POINTER TO an alias of POINTER TO INT is mistyped; an FB input of a TYPE-alias REFERENCE given a variable, and `REF=` into an alias REFERENCE local, fail g++; pointer arithmetic leaving its object is assumed to stay inside it; a never-bound `gfb.r.v` faults at start-up; non-row date/time ADD/SUB give the generic ANY_NUM message.
 
 **Pass the check, then fail g++**
 - a VAR_EXTERNAL named like a method fails when read (the method hides the global);
