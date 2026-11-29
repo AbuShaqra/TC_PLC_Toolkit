@@ -40,7 +40,33 @@ object stays a documented limit. REAL into an integer still truncates (2026-11-2
 - **Low priority:** the subrange check on an `ARRAY OF` subrange input runs on every call; a read-only recursive
   METHOD is snapshotted needlessly.
 
-The probe for each item is in the triage table (session scratchpad `s17-triage.md`).
+The probe for each item was in the triage table (session scratchpad `s17-triage.md`, not durable).
+
+**Status (paused 2026-11-29 at the user's request; nothing merged, no PR opened):**
+- `fix/s17-values-gpp` @ `1fedfcb` (on development `c8b84eb`), pushed, gates green (vitest 8409, extension 376, corpus
+  identical, bundled libraries byte-identical): A (index snapshot before a call binding the index root; an alias
+  in-out given its base type bound by reference via `iec_value_ref`) and B's INT/TIME comparisons (32-bit forms an
+  error in every mode — they failed g++; L forms ran, so a warning by default, an error under iec-3/strict) and
+  `POINTER TO` an array type with a default. Next: open the PR, one review, fixes, recheck, merge.
+- `fix/s17-checks-messages` @ `6f21006` (on `c8b84eb`), pushed, gates green after the last fix (corpus identical,
+  extension 376, touched suites pass; run the full vitest once more before merging): all 13 C items except the FB_init
+  re-ordering when FB_init does store the member read (needs a codegen segment move; still refused), plus untyped
+  constant SHL/SHR into 64-bit targets shifted in 64 bits. Next: merge the first branch's development, open the PR,
+  review, recheck, merge.
+- `fix/s17-typed-deref` @ `9cbd5ca`, pushed work in progress for B's `p^` typing: only `declaredPointee` and the
+  read-side typing in `inferVariableType`; unmeasured. Left: a type matrix of the `p^` forms on development and
+  head, the C++ effect of `resolvedType`, stores into `p^`, `LEN(p^)` and other argument checks, the default-mode
+  rule (error only where development failed g++ or ran wrong), corpus, tests; fold in GT/EQ/MAX of INT with TIME
+  (they still fail g++).
+- Not started: B's METHOD named like its own FB (rename across the chain, overrides and interface methods, recorded in
+  the manifest; a consumer FB implementing a library interface method of its own name probably needs an error), and
+  all of D.
+- Open questions for the user: `ROL`/`ROR` of an untyped constant rotate as WORD (`ROL(16#1, 40)` = 256 into an LWORD);
+  rotate in the target's width instead?
+- New gaps found: `Y : LINT := SHL(1, 40) + 1` gives 1 (untyped constant arithmetic in DINT); a global initial value
+  read through an unbound global `REFERENCE TO` (`gx : INT := r`) and `R1 : INT := f.r.v` pass and fail g++;
+  `FO(TRUE)` binding a positional value to an ARRAY[*] output; GT/EQ/MAX of INT with TIME fail g++; the per-call
+  subrange check on an `ARRAY OF` subrange input (low priority, not done).
 
 ## S16 — S15's follow-ups (collected 2026-11-25, not scheduled in detail)
 
