@@ -38,7 +38,7 @@ renamed in the generated C++**, as interface methods already are (refused today)
   NULL ARRAY OF interface, `pp^ := ADR(g)`, REFERENCE TO members, the unbound ARRAY[*] output warning, TYPE-alias
   reference locals).
 
-- **F — S16's own follow-ups, values and evaluation order (user, 2026-11-28: fold them into S16):** right-to-left
+- **F — S16's own follow-ups, values and evaluation order (user, 2026-11-28: fold them into S16)** (done 2026-11-29, fork #227): right-to-left
   function arguments against ST order, a copy-back overwriting an assigned target, nested by-copy calls, TIME bound to a
   VAR_IN_OUT LTIME, the MEMCPY gaps (`MEMCPY(pf, ...)`, through POINTER TO FX, into a STRUCT holding an FB), defaults
   still not applied (ARRAY OF a library ARRAY type, FUNCTION/METHOD results of array-alias types), subrange array inputs
