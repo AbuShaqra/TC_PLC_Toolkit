@@ -12,6 +12,36 @@ program, the generated C++ does not compile (nothing wrong runs, but the error c
 
 Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 on 2026-11-23 (`e179e2c`). Re-check each item before fixing it.
 
+## S17 — S16's follow-ups (planned 2026-11-29)
+
+Triaged on development `c8b84eb` (after #222–#232): of the ~70 items under S16 batch G, 43 no longer reproduce, 26
+are open and 5 are new. All were already broken on development; none is a regression.
+
+**Decisions (user, 2026-11-29):** a library FUNCTION overloading a standard one (`ADD`, `LIMIT`) stays as today
+(unqualified calls the standard function; `la.ADD` stays refused); a library constant wins in bounds over a
+FUNCTION of the same name (`NEG`), two library constants of one name stay ambiguous; pointer arithmetic leaving its
+object stays a documented limit. REAL into an integer still truncates (2026-11-29).
+
+- **A — silent wrong values:** a store target's index with a by-reference in-out is read after the call
+  (`a[i] := FR(io := i)`; by copy it is read first); an alias in-out of its own base is still copied in and out.
+- **B — passes the check, then fails g++:** `p^` untyped in operands, arguments, comparisons and stores
+  (`p^ = s`, `LEN(p^)`, `p^ := t`; `p^ := r` gives no narrowing warning); INT compared with TIME (`x > t`);
+  `TYPE PA : POINTER TO LA` where LA is an ARRAY type with a default; a METHOD named like its own FB.
+- **C — checks and messages:** a test-file call with an unknown named argument (FB and FUNCTION); `gv : INT :=
+  ga.m` wrongly refused as reading before FB_init; `pp^ := ADR(y)` through a POINTER TO an alias refused; an
+  unbound `gfb.r.v` gets no diagnostic and aborts at start-up; date/time ADD/SUB message says ANY_NUM; untyped
+  SHL into WORD/BYTE warns where the typed form is silent; a library POINTER TO INT global seen as INT; `ud :
+  UDINT := SHL(1, 31)` refused; the library constant `NEG` (decision above); a second error after a hidden `LC.N`
+  with stripped values; the unbound ARRAY[*] output warning silent with `EN := TRUE` or a positional argument; an
+  inherited member named like a type refused in the derived FB (then the `LT : LT` mangling check).
+- **D — unsupported forms and library gaps:** STRUCT EXTENDS a library STRUCT; VAR_INPUT ARRAY[*] from a
+  temporary; a long-date TYPE default as an ARRAY element or STRUCT field; a library interface reached twice;
+  `FUNCTION F : ARRAY[..] OF T` does not parse; a consumer member named like a library's renamed C++ name.
+- **Low priority:** the subrange check on an `ARRAY OF` subrange input runs on every call; a read-only recursive
+  METHOD is snapshotted needlessly.
+
+The probe for each item is in the triage table (session scratchpad `s17-triage.md`).
+
 ## S16 — S15's follow-ups (collected 2026-11-25, not scheduled in detail)
 
 Found while implementing and reviewing S15 and not fixed in the batch that found them. Items S15's later batches
