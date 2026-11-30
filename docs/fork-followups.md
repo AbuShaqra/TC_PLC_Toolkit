@@ -67,6 +67,15 @@ The probe for each item was in the triage table (session scratchpad `s17-triage.
   read through an unbound global `REFERENCE TO` (`gx : INT := r`) and `R1 : INT := f.r.v` pass and fail g++;
   `FO(TRUE)` binding a positional value to an ARRAY[*] output; GT/EQ/MAX of INT with TIME fail g++; the per-call
   subrange check on an `ARRAY OF` subrange input (low priority, not done).
+- Found by the #233 review (also on development): an index the callee changes through VAR_EXTERNAL or a method
+  (`a[g] := FG()`) is still read after the call; an FB call statement's output into an indexed target reads the index
+  after the call while the FUNCTION form reads it before; a subrange compared with TIME/DATE/TOD/DT passes and fails
+  g++; a POINTER TO a STRING alias compared with 0 fails g++; an in-out inside a PROPERTY GET fails g++; a STRING(N)
+  alias with a local constant N fails g++.
+- Found by the #234 review (also on development): `ROL(1, 31)` into DWORD gives 32768; a qualified `LN.NEG` bound is
+  "not a constant"; a struct initialiser `(r := x)` on a REFERENCE field aborts; `c2 : Cnt` in a derived FB whose base
+  has a member `Cnt` fails g++; a positional call to a FUNCTION whose VAR_OUTPUT ARRAY[*] comes before its inputs
+  fails g++; a property setter or VAR_EXTERNAL store in an FB_init body is not seen by the creation order.
 
 ## S16 — S15's follow-ups (collected 2026-11-25, not scheduled in detail)
 
