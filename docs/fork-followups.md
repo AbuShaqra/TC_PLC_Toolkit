@@ -61,8 +61,8 @@ The probe for each item was in the triage table (session scratchpad `s17-triage.
 - Not started: B's METHOD named like its own FB (rename across the chain, overrides and interface methods, recorded in
   the manifest; a consumer FB implementing a library interface method of its own name probably needs an error), and
   all of D.
-- Open questions for the user: `ROL`/`ROR` of an untyped constant rotate as WORD (`ROL(16#1, 40)` = 256 into an LWORD);
-  rotate in the target's width instead?
+- Decided (user, 2026-11-30): `ROL`/`ROR` of an untyped constant rotate in the target's width (`ROL(16#1, 40)` into an
+  LWORD gives 2^40, not 256 as today); to implement in a later S17 batch.
 - New gaps found: `Y : LINT := SHL(1, 40) + 1` gives 1 (untyped constant arithmetic in DINT); a global initial value
   read through an unbound global `REFERENCE TO` (`gx : INT := r`) and `R1 : INT := f.r.v` pass and fail g++;
   `FO(TRUE)` binding a positional value to an ARRAY[*] output; GT/EQ/MAX of INT with TIME fail g++; the per-call
