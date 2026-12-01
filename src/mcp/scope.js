@@ -272,7 +272,19 @@ function isImplicitProjectRoot(dir) {
     return false;
 }
 
+/**
+ * Whether create_project may write in a folder nobody named (the working directory with no project
+ * yet; then only with an explicit `location`): never the home directory or a filesystem root.
+ * @param {string} dir
+ * @returns {boolean}
+ */
+function isCreationRoot(dir) {
+    const abs = path.resolve(dir);
+    return abs !== path.parse(abs).root && abs !== path.resolve(os.homedir());
+}
+
 module.exports = {
+    isCreationRoot,
     displayPath, resolveInRoot, resolveObjectFile, isInsideRoot, discoverProjects, createProjectCache, selectProjects,
     outsideNotice, isImplicitProjectRoot, solutionTcVersion, DISCOVERY_TTL_MS
 };

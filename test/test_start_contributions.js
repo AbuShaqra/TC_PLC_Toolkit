@@ -103,8 +103,8 @@ assert((c.views['twincat-references-panel'] || []).find(v => v.id === 'twincatRe
     const { SETTING_RENAMES } = require(path.join(REPO, 'src', 'settingsMigration.js'));
     const live = Object.keys(allProps).filter(k => !allProps[k].deprecationMessage);
     const deprecated = Object.keys(allProps).filter(k => allProps[k].deprecationMessage);
-    assert(live.length === 31 && live.every(k => k.startsWith('tcToolkit.')),
-        `all 31 live settings are tcToolkit.* (got ${JSON.stringify(live)})`);
+    assert(live.length === 32 && live.every(k => k.startsWith('tcToolkit.')),
+        `all 32 live settings are tcToolkit.* (got ${JSON.stringify(live)})`);
     // The ADS DLL locations (user request 2026-11-16): machine-scoped strings, empty = search as before,
     // in their own "ADS DLLs" section; each description names its file, its usual folder and what empty means.
     {
@@ -400,6 +400,31 @@ assert(/^\^1\.66\./.test(pkg.engines.vscode), `engine stays ^1.66 (${pkg.engines
     assert(ignore.includes('resources/templates/xae-3.1.4024/**'), '.vscodeignore drops the raw XAE 3.1.4024 source');
     assert(!ignore.some(l => l === 'resources/templates/**' || l === 'resources/**'), '.vscodeignore no longer drops every template');
     assert(!ignore.some(l => /^media\/(startPage|projectName|twincat-activitybar)/.test(l)), 'the start page and icon files ship');
+}
+
+// ── AI agents (R16 phase 5): the XAE gate, the Connect command, the Copilot provider ─────────────
+{
+    const sec = sections.find(s => s.id === 'tcToolkit.mcp');
+    const gate = allProps['tcToolkit.mcp.allowXaeBuild'];
+    assert(!!sec && sec.title === 'AI Agents' && JSON.stringify(Object.keys(sec.properties)) === JSON.stringify(['tcToolkit.mcp.allowXaeBuild']),
+        'the "AI Agents" section holds exactly tcToolkit.mcp.allowXaeBuild');
+    assert(!!gate && gate.type === 'boolean' && gate.default === false && gate.scope === 'application',
+        'tcToolkit.mcp.allowXaeBuild is off by default and application-scoped (a workspace settings file, which an agent can edit, cannot turn it on)');
+    const { SETTINGS } = require(path.join(REPO, 'src', 'mcp', 'settings.js'));
+    assert(Object.keys(SETTINGS).every(k => k in allProps && !allProps[k].deprecationMessage),
+        'every setting the MCP server reads is a contributed, live tcToolkit.* setting');
+    const cmd = c.commands.find(x => x.command === 'twincat.mcp.connect');
+    assert(!!cmd && cmd.category === 'TC Toolkit' && !/TwinCAT/i.test(cmd.title) && pkg.activationEvents.includes('onCommand:twincat.mcp.connect'),
+        'TC Toolkit: Connect AI Agent… is contributed under TC Toolkit and activates the extension');
+    assert(!(c.menus.commandPalette || []).some(m => m.command === 'twincat.mcp.connect'), 'Connect AI Agent… is in the Command Palette everywhere');
+    const src = fs.readFileSync(path.join(REPO, 'src', 'commands', 'mcpCommands.js'), 'utf8');
+    assert(/registerCommand\('twincat\.mcp\.connect'/.test(src), 'the Connect command is registered');
+    const { PROVIDER_ID } = (() => { const M = require('module'); const load = M._load; M._load = function (r) { return r === 'vscode' ? {} : load.apply(this, arguments); };
+        try { return require(path.join(REPO, 'src', 'commands', 'mcpCommands.js')); } finally { M._load = load; } })();
+    assert(JSON.stringify(c.mcpServerDefinitionProviders) === JSON.stringify([{ id: PROVIDER_ID, label: 'TC Toolkit' }]),
+        'mcpServerDefinitionProviders declares the provider id the code registers, labelled TC Toolkit');
+    assert(pkg.engines.vscode === '^1.66.0' && /typeof lm\.registerMcpServerDefinitionProvider === 'function'/.test(src),
+        'the provider is feature-detected; the engine floor stays ^1.66.0');
 }
 
 if (errors) {

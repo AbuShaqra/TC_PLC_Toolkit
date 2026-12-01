@@ -84,7 +84,9 @@ const GVL_SYSTEM = `${PLC}/GVLs/GVL_System.TcGVL`;
  * @param {{cwd?: string, env?: Object, onRequest?: (msg: any) => any}} [opts]
  */
 function startClient(args, opts = {}) {
-    const child = spawn(process.execPath, [SERVER, ...args], { cwd: opts.cwd || tmp, stdio: ['pipe', 'pipe', 'pipe'], env: Object.assign({}, process.env, opts.env || {}) });
+    const child = spawn(process.execPath, [SERVER, ...args], { cwd: opts.cwd || tmp, stdio: ['pipe', 'pipe', 'pipe'], env: Object.assign({}, process.env,
+        // Never the developer's own ~/.tc-toolkit/mcp (a real config.json would change the settings and diagnostics).
+        { TC_TOOLKIT_MCP_DIR: path.join(tmp, 'default mcp dir') }, opts.env || {}) });
     let stderr = '';
     child.stderr.on('data', (d) => { stderr += d; });
     const pending = new Map();
@@ -661,6 +663,7 @@ async function buildToolChecks() {
     const fake = createFakeXaeSpawn((call) => script(call));
     const toolsFor = (over) => Object.fromEntries(createBuildTools(Object.assign({
         root: async () => broot, projects: async () => cache.get(), lsp: async () => { throw new Error('not used'); }, unsavedDir: () => unsavedDir,
+        configDir: () => path.join(tmp, 'config dir'),
         platform: 'win32', settingsEnv: { TC_TOOLKIT_MCP_ALLOW_XAE_BUILD: '1' }, driverSpawn: fake.spawn, driverExecFile: fake.execFile,
         tmpDir: driverTmp, minuteMs: 1000, graceMs: 200, stallCheckMs: 50
     }, over)).map(t => [t.name, t]));
@@ -821,9 +824,9 @@ const initParams = (version, capabilities = {}) => ({ protocolVersion: version, 
     // ---- tools/list ----
     const tl = await c.send('tools/list');
     const names = (tl.result.tools || []).map(t => t.name).sort();
-    assert(JSON.stringify(names) === JSON.stringify(['compile', 'create_folder', 'create_member', 'create_object', 'delete', 'diagnostics', 'find_symbol', 'hover',
-        'list_objects', 'list_projects', 'read_object', 'references', 'write_object', ...(process.platform === 'win32' ? ['xae_build'] : [])]),
-        `tools/list is the read, write and compile surface, xae_build on Windows only (${names.join(', ')})`);
+    assert(JSON.stringify(names) === JSON.stringify(['compile', 'create_folder', 'create_member', 'create_object', 'create_project', 'delete', 'diagnostics', 'find_symbol', 'hover',
+        'install_agent_guide', 'install_build_script', 'list_objects', 'list_projects', 'read_object', 'references', 'write_object', ...(process.platform === 'win32' ? ['xae_build'] : [])]),
+        `tools/list is the read, write, compile and setup surface, xae_build on Windows only (${names.join(', ')})`);
     assert(tl.result.tools.every(t => t.description && t.inputSchema && t.inputSchema.type === 'object'), 'every tool has a description and an object input schema');
 
     // ---- resources ----

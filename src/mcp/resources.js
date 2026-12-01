@@ -40,6 +40,7 @@ const INSTRUCTIONS = [
     '- Run diagnostics after a change. Its findings are advisory: the compiler check decides.',
     '- Run compile (the bundled compiler\'s language check; no C++, nothing built) before you say a change is done, and fix the errors it reports.',
     '- Build with XAE Shell (xae_build) only when the user asks for one: it is off unless the user turned on its setting, and it runs on Windows with TwinCAT XAE only. Never turn the setting on yourself.',
+    '- create_project makes a new solution with one PLC project from the bundled templates; install_agent_guide and install_build_script copy the project guide and the headless build script into the project. None of them overwrites a file.',
     '',
     `The project guide is the resource ${URI.guide} (also one resource per section, ${URI.guide}/<section>); the build guide is ${URI.build}; the object tree is ${URI.objects}.`
 ].join('\n');

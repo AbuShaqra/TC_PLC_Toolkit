@@ -211,9 +211,12 @@ const fake = createFakeXaeSpawn((call) => (call.args.includes('-ListTargets') ? 
 const compileFake = { spawn: () => { throw new Error('the compiler is not run here'); } };
 
 registerCompileCommands(context, { provider, getProjectMap: projectMap, spawn: compileFake.spawn });
+/** The shared XAE lock folder (R16 phase 5), kept out of the home folder. */
+const LOCKS = path.join(TMP, 'xae-locks');
+const { acquireXaeLock, lockFile } = require('../src/core/xaeLock');
 const api = registerXaeBuildCommands(context, {
     provider, getProjectMap: projectMap, getSolutionMap: solutionMap, spawn: fake.spawn, execFile: fake.execFile,
-    platform: 'win32', minuteMs: 10, graceMs: 40, stallCheckMs: 5, tmpDir: TMP, detectShells: async () => detected
+    platform: 'win32', minuteMs: 10, graceMs: 40, stallCheckMs: 5, tmpDir: TMP, detectShells: async () => detected, lockDir: LOCKS
 });
 // TC Toolkit's own check, as the XAE fallback calls it: recorded, answered by the test (the real
 // command is covered by test_compile_commands.js, its fromXae/append arguments included).
@@ -246,6 +249,24 @@ const rows = (name) => readFixture(name).lines;
     assert(lines.some(l => /XAE window during the build: hidden \(SuppressUI=True, MainWindow\.Visible=False\) - headless\./.test(l)), 'the channel prints the mode that ran');
     assert(lines.includes('BUILD SUCCEEDED.') && !lines.some(l => l.startsWith('@@TCTK')), 'the driver\'s human lines are shown, its event lines are not');
     assert(calls.infos.some(i => /succeeded/.test(i.m)), 'an information notification');
+
+    // ── The XAE lock shared with the MCP server (R16 phase 5) ──────────────────────────────────
+    {
+        assert(!fs.existsSync(lockFile(LOCKS, SLN)), 'LOCK: a finished build released the solution\'s lock');
+        const agent = acquireXaeLock(LOCKS, { slnPath: SLN, owner: 'mcp', what: 'an AI agent' });
+        const n0 = fake.calls.length;
+        const locked = await run('twincat.xaeBuild', {});
+        assert(agent.ok && locked && locked.reason === 'locked' && fake.calls.length === n0
+            && calls.infos.some(i => /already running, started by an AI agent through the TC Toolkit MCP server/.test(i.m)),
+            'LOCK: while an agent\'s xae_build holds the solution, Build through XAE refuses, starts nothing and names the holder');
+        /** @type {{release: () => void}} */ (agent).release();
+        const after = await run('twincat.xaeBuild', {});
+        assert(after.ok && fake.calls.length === n0 + 1, 'LOCK: once the agent\'s build ends, the next build runs');
+        // A lock left by a process that is gone does not block.
+        fs.writeFileSync(lockFile(LOCKS, SLN), JSON.stringify({ version: 1, pid: 2 ** 22 + 12345, owner: 'mcp', slnPath: SLN, what: '', started: Date.now(), heartbeat: Date.now() }));
+        const stale = await run('twincat.xaeBuild', {});
+        assert(stale.ok && !fs.existsSync(lockFile(LOCKS, SLN)), 'LOCK: a lock whose process is gone is taken over, and released after the run');
+    }
 
     settings['tcToolkit.xaeBuild.showWindow'] = true;
     driver = () => ({ fixture: 'build-ok-visible' });

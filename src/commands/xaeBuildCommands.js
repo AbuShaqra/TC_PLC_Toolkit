@@ -44,6 +44,8 @@
  *     runtime in CONFIG. A shell this run did not start is never killed.
  *   - One run at a time; the context key `twincat.xaeRunning` says when one is in progress, and
  *     package.json disables the two build commands while it is set (`enablement`).
+ *   - Nor while an AI agent builds the same solution through the MCP server (`xae_build`): both take
+ *     the per-solution lock of src/core/xaeLock.js for the driver run, and refuse while the other holds it.
  *   - A Problems entry's code links back into the extension (`/xaeProblem?id=`, through Compile
  *     Project's URI handler), which opens the component, pane and line: a plain click cannot do that
  *     for a custom editor.
@@ -71,6 +73,7 @@ const { XAE_BUILD_SECTION, readXaeBuildSettings } = require('../xaeBuildSettings
 const { XAE_SHELL_SECTION, XAE_SHELL_VERSIONS, describeConfiguredShells, detectXaeShells, createRegQuery } = require('../xaeShellDetect');
 const { normalizeFileUri } = require('../fileUri');
 const { memberName } = require('../componentId');
+const { lockDir: xaeLockDir, lockHolder, acquireXaeLock, describeHolder } = require('../core/xaeLock');
 const { problemDiagnostic, openProblem, selectionOf, pickProjectKey, registerProblemLinkResolver, DIAGNOSTIC_SOURCE: COMPILE_DIAGNOSTIC_SOURCE } = require('./compileCommands');
 
 /** The output channel of every XAE build run. */
@@ -116,6 +119,7 @@ const STALL_WAIT = 'Keep waiting';
  * @param {number} [deps.stallCheckMs] How often the stall watchdog looks (30 s).
  * @param {number} [deps.listTimeoutMs] The `-ListTargets` run's timeout (60 s).
  * @param {string} [deps.tmpDir] Where cancel files are created.
+ * @param {string} [deps.lockDir] The shared XAE lock folder (`core/xaeLock.lockDir`, the default).
  * @param {() => Promise<Record<string, any>|null>} [deps.detectShells] Which XAE Shells this machine has
  *   (registry and default paths; `detectXaeShells`), for the pre-run shell check.
  * @returns {{xaeOptions: () => {available: boolean, showWindow: boolean, running: boolean, configuration: string, platform: string},
@@ -299,6 +303,19 @@ function registerXaeBuildCommands(context, deps) {
     function runDriver(o) {
         return runCoreDriver(o, driverEnv, ++cancelSeq);
     }
+
+    /** The most a lock step may block the extension host waiting for the lock's guard. */
+    const EXTENSION_GUARD_WAIT_MS = 40;
+    /** The shared XAE lock folder (`core/xaeLock`; tests point it elsewhere). */
+    const lockDirOf = () => deps.lockDir || xaeLockDir();
+    /**
+     * The message while someone else runs XAE on a solution.
+     * @param {string} slnPath
+     * @param {import('../core/xaeLock').XaeLockEntry} holder
+     * @returns {string}
+     */
+    const lockedText = (slnPath, holder) => `An XAE build of ${path.basename(slnPath)} is already running, started by ${describeHolder(holder)}. `
+        + 'Nothing was started; try again when it has finished.';
 
     // ── Shared steps of a command ──────────────────────────────────────────────────────────────
     /**
@@ -571,6 +588,12 @@ function registerXaeBuildCommands(context, deps) {
             const resolved = await resolveSolution(a, title);
             if (!('slnPath' in resolved)) return { ok: false, reason: resolved.reason };
             const { slnPath } = resolved;
+            // An AI agent's build of this solution (the MCP server's xae_build) holds the shared lock.
+            const holder = lockHolder(lockDirOf(), slnPath);
+            if (holder) {
+                vscode.window.showInformationMessage(lockedText(slnPath, holder));
+                return { ok: false, reason: 'locked' };
+            }
             const solutionName = path.basename(slnPath, path.extname(slnPath));
             // A re-run (stall offer, configuration pick, shell offer) was already checked.
             /** @type {string|undefined} */
@@ -676,13 +699,28 @@ function registerXaeBuildCommands(context, deps) {
             ch.appendLine(`  Requested: ${shellOverride && !settings.showWindow ? 'XAE window shown for the whole run (another XAE Shell than the project\'s: XAE may show dialogs to answer)' : showWindow ? 'XAE window shown for the whole run (tcToolkit.xaeBuild.showWindow)' : 'headless (XAE window hidden, UI suppressed)'}` +
                 (activate ? '; the window is shown during activation in either case.' : '.'));
             setRunning(true);
-            const run = await vscode.window.withProgress(
-                { location: vscode.ProgressLocation.Notification, title: `${title}: ${solutionName}`, cancellable: true },
-                (progress, token) => runDriver({
-                    mode: activate ? 'activate' : 'build', slnPath, showWindow, configuration, platform: pform,
-                    targetNetId: target ? target.netId : undefined, shellOverride, timeoutMs: settings.timeoutMinutes * minuteMs,
-                    stallMs: settings.stallMinutes * minuteMs, token, progress
-                }));
+            // Held for the driver run only: the questions before it may wait on the user for long.
+            // The guard wait blocks this (the extension host's) thread: a few tens of ms at most.
+            const lock = acquireXaeLock(lockDirOf(), { slnPath, owner: 'vscode', what: (vscode.workspace.workspaceFolders || []).map(f => f.uri.fsPath).join(', ') },
+                { guardWaitMs: EXTENSION_GUARD_WAIT_MS });
+            if (!lock.ok) {
+                const text = lockedText(slnPath, /** @type {{holder: import('../core/xaeLock').XaeLockEntry}} */ (lock).holder);
+                ch.appendLine(`${stamp()} ${title}: ${text}`);
+                vscode.window.showInformationMessage(text);
+                return { ok: false, reason: 'locked' };
+            }
+            let run;
+            try {
+                run = await vscode.window.withProgress(
+                    { location: vscode.ProgressLocation.Notification, title: `${title}: ${solutionName}`, cancellable: true },
+                    (progress, token) => runDriver({
+                        mode: activate ? 'activate' : 'build', slnPath, showWindow, configuration, platform: pform,
+                        targetNetId: target ? target.netId : undefined, shellOverride, timeoutMs: settings.timeoutMinutes * minuteMs,
+                        stallMs: settings.stallMinutes * minuteMs, token, progress
+                    }));
+            } finally {
+                /** @type {{release: () => void}} */ (lock).release();
+            }
             // The project's XAE Shell is missing and the pre-check could not tell: the driver names the
             // installed ones. One question per build: never after the pre-check asked, never for activation.
             const fatal = run.state.fatal;

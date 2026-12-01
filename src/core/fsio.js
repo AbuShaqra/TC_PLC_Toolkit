@@ -105,4 +105,42 @@ function createNodeIo() {
     };
 }
 
-module.exports = { BOM, readTextFile, writeFileAtomic, writeTextKeepingBom, editTextFile, createNodeIo };
+/**
+ * Writes a file the USER owns (an MCP client's config) atomically without changing what it is: a
+ * symbolic link is written through (the file it points at is replaced, the link stays), and the
+ * file's permission bits are kept (a 0600 `~/.claude.json` holds credentials and must stay 0600). A
+ * new file gets `newMode` (default 0600 on POSIX: these files can hold secrets).
+ * @param {string} file Absolute path.
+ * @param {string|Buffer} data
+ * @param {{newMode?: number}} [opts]
+ * @returns {string} The file actually written (the link's target for a link).
+ */
+function writeUserFileAtomic(file, data, opts = {}) {
+    let target = file;
+    for (let hops = 0; hops < 40; hops++) {
+        let st;
+        try { st = fs.lstatSync(target); } catch (_) { break; }
+        if (!st.isSymbolicLink()) break;
+        target = path.resolve(path.dirname(target), fs.readlinkSync(target));
+    }
+    let mode = opts.newMode === undefined ? 0o600 : opts.newMode;
+    try { mode = fs.statSync(target).mode & 0o7777; } catch (_) { /* a new file */ }
+    const tmp = path.join(path.dirname(target), `.${path.basename(target)}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`);
+    let fd = null;
+    try {
+        fd = fs.openSync(tmp, 'wx', mode);
+        // The umask narrowed the open's mode: set it exactly, before the content is there.
+        try { fs.fchmodSync(fd, mode); } catch (_) { /* Windows: no POSIX modes */ }
+        fs.writeFileSync(fd, data);
+        fs.closeSync(fd);
+        fd = null;
+        fs.renameSync(tmp, target);
+    } catch (err) {
+        if (fd !== null) { try { fs.closeSync(fd); } catch (_) { /* closing anyway */ } }
+        try { fs.rmSync(tmp, { force: true }); } catch (_) { /* best effort */ }
+        throw err;
+    }
+    return target;
+}
+
+module.exports = { BOM, readTextFile, writeFileAtomic, writeUserFileAtomic, writeTextKeepingBom, editTextFile, createNodeIo };

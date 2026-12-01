@@ -6,9 +6,13 @@
  * own engine, without VS Code: the instructions, the guide and object-tree resources, the prompts, the
  * read tools in `tools.js`, (phase 3) the write tools in `writeTools.js` and (phase 4) `compile` and
  * `xae_build` in `buildTools.js`. `xae_build` is listed on Windows only (a call elsewhere is refused);
- * the settings the two read come from the environment (`settings.js`).
+ * the settings the two read come from the extension's `config.json`, else the environment (`settings.js`).
+ * (Phase 5) `create_project`, `install_agent_guide` and `install_build_script` in `setupTools.js`.
  *
  *     node src/mcp/server.js [--root <dir>]
+ *
+ * MCP clients normally start it through the launcher `~/.tc-toolkit/mcp/launch.js` (`core/mcpConfig`),
+ * which loads this file from the extension install `config.json` records and calls {@link run}.
  *
  * Transport: stdio, newline-delimited JSON-RPC (`protocol.js`). stdout carries protocol messages only;
  * every log line goes to stderr, and `console.log` is redirected there before any engine module loads.
@@ -45,8 +49,11 @@ const { startLspClient } = require('./lspClient');
 const { createTools, projectTreeText } = require('./tools');
 const { createWriteTools } = require('./writeTools');
 const { createBuildTools, xaeBuildListed } = require('./buildTools');
+const { createSetupTools } = require('./setupTools');
+const { mcpDir, readMcpConfig } = require('../core/mcpConfig');
+const { readServerSettings } = require('./settings');
 const resources = require('./resources');
-const { createProjectCache, isImplicitProjectRoot } = require('./scope');
+const { createProjectCache, isImplicitProjectRoot, isCreationRoot } = require('./scope');
 const { CoreError } = require('../core/errors');
 const { fsPathToFileUri, fileUriToFsPath } = require('../fileUri');
 
@@ -92,6 +99,17 @@ function packageVersion() {
     } catch (e) {
         return '0.0.0';
     }
+}
+
+/**
+ * The instructions' line on where this server's settings come from (spec: a window's settings are
+ * never swapped in silently).
+ * @returns {string}
+ */
+function settingsInstruction() {
+    const { config, problem } = readMcpConfig(mcpDir());
+    return `Settings for compile and xae_build: from ${readServerSettings(process.env, { config, configProblem: problem }).origin}; `
+        + 'each compile and xae_build result names the values it used.';
 }
 
 /**
@@ -206,6 +224,11 @@ function main(options) {
         log(`language server started (pid ${client.pid})`);
         try {
             await client.ready();
+            // The diagnostics switches the editor uses, so `diagnostics` reports what the editor shows.
+            const { config } = readMcpConfig(mcpDir());
+            if (config && config.diagnostics && typeof config.diagnostics === 'object') {
+                await client.request('custom/setDiagnosticsConfig', config.diagnostics);
+            }
         } catch (e) {
             if (lsp === client) lsp = null;
             if (client.alive()) { recordCrash(`the language server failed to start (${e.message})`); await client.stop().catch(() => undefined); }
@@ -256,7 +279,22 @@ function main(options) {
         p.then(done, done);
     };
     const toolEnv = { root, projects, lsp: lspSerial, track };
-    const tools = [...createTools(toolEnv), ...createWriteTools(toolEnv), ...createBuildTools(toolEnv)];
+    const setupEnv = Object.assign({}, toolEnv, {
+        // create_project may run before any PLC project exists: the folder it may write in, and whether
+        // anyone named it (a working directory nobody named needs an explicit `location`).
+        creationRoot: async () => {
+            if (explicitRoot) return { root: explicitRoot, named: true };
+            const r = await decideRoot();
+            if (r) return { root: r, named: true };
+            return isCreationRoot(process.cwd()) ? { root: process.cwd(), named: false } : null;
+        },
+        // A new project under the root: forget an empty root decision and the discovery.
+        projectsChanged: () => {
+            for (const c of projectCaches.values()) c.invalidate();
+            if (rootPromise) rootPromise.then((r) => { if (!r) rootPromise = null; });
+        }
+    });
+    const tools = [...createTools(toolEnv), ...createWriteTools(toolEnv), ...createBuildTools(toolEnv), ...createSetupTools(setupEnv)];
     const toolByName = new Map(tools.map(t => [t.name, t]));
     const listed = tools.filter(t => t.name !== 'xae_build' || xaeBuildListed());
 
@@ -273,7 +311,7 @@ function main(options) {
     /** @type {import('./protocol').McpRegistry} */
     const registry = {
         serverInfo: { name: SERVER_NAME, version: packageVersion() },
-        instructions: resources.INSTRUCTIONS,
+        instructions: `${resources.INSTRUCTIONS}\n\n${settingsInstruction()}`,
         listTools: () => listed.map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })),
         callTool: async (name, args, ctx) => {
             lastCtx = ctx;
@@ -328,10 +366,14 @@ function main(options) {
     log(`${SERVER_NAME} ${registry.serverInfo.version} ready on stdio${explicitRoot ? ` (root ${explicitRoot})` : ''}.`);
 }
 
-if (require.main === module) {
+/**
+ * Parses the command line and serves (this file run directly, or the launcher's call).
+ * @param {string[]} argv The arguments after the script.
+ */
+function run(argv) {
     let options;
     try {
-        options = parseArgs(process.argv.slice(2));
+        options = parseArgs(argv);
     } catch (e) {
         log(`${e.message}. Usage: node src/mcp/server.js [--root <dir>]`);
         process.exit(2);
@@ -339,4 +381,6 @@ if (require.main === module) {
     main(options);
 }
 
-module.exports = { parseArgs, SERVER_NAME };
+if (require.main === module) run(process.argv.slice(2));
+
+module.exports = { parseArgs, run, SERVER_NAME };
