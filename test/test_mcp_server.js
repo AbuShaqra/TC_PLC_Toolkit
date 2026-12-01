@@ -389,7 +389,7 @@ const initParams = (version, capabilities = {}) => ({ protocolVersion: version, 
     await c3.close();
     const c4 = startClient(['--root', root]);
     const init4 = await c4.send('initialize', initParams('2025-03-26'));
-    assert(init4.result.protocolVersion === '2025-06-18', '2025-03-26 (the batching version) is not negotiated: 2025-06-18 is offered');
+    assert(init4.result.protocolVersion === '2024-11-05', '2025-03-26 (the batching version) is not negotiated: 2024-11-05, which its SDKs also speak, is offered');
     await c4.close();
 
     // ---- no root: never walk a directory the user did not name ----

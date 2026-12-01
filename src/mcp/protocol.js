@@ -25,7 +25,8 @@
  * The protocol versions this server speaks, newest first. The first is the one it offers.
  * `2025-03-26` is left out on purpose: it is the one version that requires receiving JSON-RPC batches
  * (added in it, removed again in `2025-06-18`), and this server does not take batches. A client asking
- * for it is offered `2025-06-18`. `2024-11-05` predates batching.
+ * for it is answered with `2024-11-05` (which predates batching): SDKs of the 2025-03-26 era also speak
+ * it, whereas they do not know `2025-06-18` and would disconnect.
  */
 const SUPPORTED_PROTOCOL_VERSIONS = Object.freeze(['2025-06-18', '2024-11-05']);
 
@@ -53,11 +54,13 @@ class RpcError extends Error {
 
 /**
  * The version to answer `initialize` with: the client's own when this server speaks it, otherwise
- * the newest this server speaks (the client then decides whether it can continue).
+ * the newest this server speaks (the client then decides whether it can continue); `2025-03-26`
+ * gets `2024-11-05`.
  * @param {unknown} requested The client's `protocolVersion`.
  * @returns {string}
  */
 function negotiateProtocolVersion(requested) {
+    if (requested === '2025-03-26') return '2024-11-05';
     return typeof requested === 'string' && SUPPORTED_PROTOCOL_VERSIONS.includes(requested)
         ? requested
         : SUPPORTED_PROTOCOL_VERSIONS[0];
