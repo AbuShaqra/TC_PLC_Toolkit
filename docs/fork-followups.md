@@ -71,6 +71,10 @@ The probe for each item was in the triage table (session scratchpad `s17-triage.
 - Found by S17 batch E (also on development): a global FB instance named like a runtime function (`ge`, emitted as
   `GE_`) with an FB_init fails g++ (the start-up call names `GE`). Left by #235: ROL/ROR nested inside arithmetic still
   rotates as WORD; negative untyped ROL/ROR inputs unchanged; a constant shift in arithmetic into an LREAL is still 32-bit.
+- Found by S17 batch B's matrix (also on development, the plain variable fails the same way): FOR with a TIME, DATE,
+  STRING or LTIME end value; SQRT of an integer; SEL/MUX/LIMIT of STRINGs into an LREAL; `lt := s`; `t AND 16#F0`;
+  ABS of a BOOL; BOOL + TIME; SEL/MUX of TIME with LTIME; an INT in-out bound to another type; an in-out bound to
+  `pi^` (`F_IO(pi^)`) fails g++ while the plain form runs.
 - Found by the #235 review (also on development or partial coverage): ROL not widened through `DWORD_TO_LWORD(ROL(1,31))`,
   `MOVE(ROR(1,1))` or `pd^ := ROL(1,31)`; `ROL(-2,1)` into DWORD still rotates as WORD; `(SHL(1,40) OR 1) + d` into LINT,
   `SHR(SHL(1,40),1)+1`, `LREAL := SHL(1,40)+1` and `LINT := SHL(1,30)*4` still in 32 bits; an FB_init reading what an
