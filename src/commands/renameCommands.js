@@ -50,6 +50,7 @@ const {
 const { applyReferenceEditsToXml } = require('../renameEngine');
 const { createRenameTransaction } = require('../renameTransaction');
 const { findPlcProjFile } = require('../plcProjHelper');
+const { folderNameProblem, virtualFolderNameProblem } = require('../core/objects');
 const { renamePlcProjEntries } = require('../plcProjText');
 const { TWINCAT_WATCH_EXTS } = require('../twincatWorkspace');
 const { isPropertyNode } = require('../objectKinds');
@@ -349,7 +350,7 @@ function registerRenameCommands(context, { treeView, treeProvider, applyXmlEdit,
             ignoreFocusOut: true,
             value: oldName,
             prompt: `New name for folder "${oldName}"`,
-            validateInput: makeFolderValidator(oldName, collision)
+            validateInput: makeFolderValidator(oldName, collision, folderNameProblem)
         });
         if (!raw) return;
         const newName = raw.trim();
@@ -404,7 +405,7 @@ function registerRenameCommands(context, { treeView, treeProvider, applyXmlEdit,
             ignoreFocusOut: true,
             value: oldLeaf,
             prompt: `New name for virtual folder "${oldLeaf}"`,
-            validateInput: makeFolderValidator(oldLeaf, collision)
+            validateInput: makeFolderValidator(oldLeaf, collision, virtualFolderNameProblem)
         });
         if (!raw) return;
         const newName = raw.trim();
@@ -1074,18 +1075,20 @@ function buildCollisionSet(names, oldName) {
 }
 
 /**
- * validateInput for folder names (physical and virtual): the objectCommands.js char set, plus the
- * shared "reject the unchanged name / reject a collision" rules. Whitespace is trimmed before every
- * check, matching how the caller trims the accepted value.
+ * validateInput for folder names (physical and virtual): the create rules of that kind of folder
+ * (src/core/objects.js `folderNameProblem` / `virtualFolderNameProblem`), plus the shared "reject the
+ * unchanged name / reject a collision" rules. Whitespace is trimmed before every check, matching how
+ * the caller trims the accepted value.
  * @param {string} oldName
  * @param {Set<string>} collision Sibling names, lowercased, excluding oldName.
+ * @param {(name: string) => (string|null)} nameProblem The create rule for this kind of folder.
  * @returns {(val: string) => (string|null)}
  */
-function makeFolderValidator(oldName, collision) {
+function makeFolderValidator(oldName, collision, nameProblem) {
     return (val) => {
         const v = (val || '').trim();
-        if (v.length === 0) return 'Folder name cannot be empty';
-        if (/[\\/:*?"<>|]/.test(v)) return 'Folder name contains invalid characters';
+        const problem = nameProblem(v);
+        if (problem) return problem;
         if (v === oldName) return 'Enter a different name';
         if (collision.has(v.toLowerCase())) return `"${v}" already exists`;
         return null;

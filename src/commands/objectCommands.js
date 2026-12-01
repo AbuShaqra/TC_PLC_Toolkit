@@ -152,11 +152,7 @@ function registerObjectCommands(context, { treeProvider }) {
                 ignoreFocusOut: true,
                 prompt: 'Enter Folder Name',
                 placeHolder: 'e.g. Internal',
-                validateInput: val => {
-                    if (!val || val.trim().length === 0) return 'Folder name cannot be empty';
-                    if (val.includes('\\') || val.includes('/')) return 'Folder name cannot contain slashes';
-                    return null;
-                }
+                validateInput: val => core.virtualFolderNameProblem(val)
             });
             if (!folderName) return;
 
@@ -275,7 +271,9 @@ function registerObjectCommands(context, { treeProvider }) {
             validateInput: val => {
                 if (!val || val.trim().length === 0) return `${componentType} name cannot be empty`;
                 if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(val)) return 'Invalid identifier';
-                return null;
+                // Methods, properties and actions share one name space (the core refuses a duplicate too).
+                const taken = core.existingMember(xmlText, val);
+                return taken ? `A ${taken.type.toLowerCase()} named "${taken.name}" already exists` : null;
             }
         });
         if (!name) return;
@@ -342,11 +340,7 @@ function registerObjectCommands(context, { treeProvider }) {
                 ignoreFocusOut: true,
                 prompt: 'Enter New Folder Name',
                 placeHolder: 'e.g. Internal',
-                validateInput: val => {
-                    if (!val || val.trim().length === 0) return 'Folder name cannot be empty';
-                    if (val.includes('\\') || val.includes('/')) return 'Folder name cannot contain slashes';
-                    return null;
-                }
+                validateInput: val => core.virtualFolderNameProblem(val)
             });
             if (!newFolderName) return;
 

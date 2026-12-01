@@ -212,6 +212,37 @@ function faultyIo(faults) {
         await rejects(() => objects.createMember(io, { file: MOTOR, type: 'Method', name: 'bad name' }), 'bad-name', 'createMember: invalid identifier refused');
     }
 
+    // ── objects: duplicates refused, names checked like create ───────────────────────────────────
+    fresh();
+    {
+        const before = read(MOTOR);
+        let err = await rejects(() => objects.createMember(io, { file: MOTOR, type: 'Method', name: 'p_value' }), 'exists',
+            'createMember: a method named like an existing property (any case) refused');
+        assert(!!err && /already has a property named "P_Value"/.test(err.message) && read(MOTOR) === before, 'createMember: the error names the member; the file is unchanged');
+        await objects.createMember(io, { file: MOTOR, type: 'Action', name: 'A_Go' });
+        await rejects(() => objects.createMember(io, { file: MOTOR, type: 'Method', name: 'A_GO' }), 'exists', 'createMember: a method named like an action refused (no overloads in ST)');
+        await rejects(() => objects.createMember(io, { file: MOTOR, type: 'Action', name: 'A_Go' }), 'exists', 'createMember: a second action of the same name refused');
+        assert(objects.existingMember(read(MOTOR).slice(1), 'FB_Motor') === null, 'existingMember: the object\'s own name is not a member');
+        await objects.createVirtualFolder(io, { file: MOTOR, name: 'Internal' });
+        const withFolder = read(MOTOR);
+        await rejects(() => objects.createVirtualFolder(io, { file: MOTOR, name: 'internal' }), 'exists', 'createVirtualFolder: an existing folder (any case) refused');
+        await rejects(() => objects.createMember(io, { file: MOTOR, type: 'Method', name: 'M_New', newFolder: { parentPath: '', name: 'Internal' } }), 'exists',
+            'createMember: a new folder that already exists refused');
+        assert(read(MOTOR) === withFolder, 'refused duplicates change nothing');
+        await objects.createVirtualFolder(io, { file: MOTOR, parentPath: 'Internal\\', name: 'Internal' });
+        assert(/Internal/.test(read(MOTOR)) && read(MOTOR) !== withFolder, 'createVirtualFolder: the same name under another parent is allowed');
+        await rejects(() => objects.createVirtualFolder(io, { file: MOTOR, name: 'A/B' }), 'bad-name', 'createVirtualFolder: a slash refused');
+        assert(objects.virtualFolderNameProblem('') === 'Folder name cannot be empty' && objects.virtualFolderNameProblem('ok') === null,
+            'virtualFolderNameProblem: the create prompt\'s rule');
+        await rejects(() => objects.addObjectFile(io, { file: path.join(POUS, 'CON.TcPOU'), text: '<x/>' }), 'bad-name', 'addObjectFile (paste): a device name refused');
+        await rejects(() => objects.addObjectFile(io, { file: path.join(POUS, '1st.TcPOU'), text: '<x/>' }), 'bad-name', 'addObjectFile (paste): an invalid identifier refused');
+        assert(!fs.existsSync(path.join(POUS, 'CON.TcPOU')) && !fs.existsSync(path.join(POUS, '1st.TcPOU')), 'addObjectFile: nothing written for a refused name');
+        assert(objects.mustChange('a', 'b', MOTOR, 'x') === 'a', 'mustChange: a changed text passes');
+        try { objects.mustChange('a', 'a', MOTOR, 'nothing pasted'); assert(false, 'mustChange: unchanged must throw'); } catch (e) {
+            assert(e.code === 'no-anchor' && /nothing pasted/.test(e.message), 'mustChange: an unchanged text is a no-anchor error (the paste guard)');
+        }
+    }
+
     // ── transaction: rollback ───────────────────────────────────────────────────────────────────
     fresh();
     {
