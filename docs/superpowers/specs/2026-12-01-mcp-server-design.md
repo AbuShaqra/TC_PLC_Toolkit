@@ -1,6 +1,7 @@
 # TC Toolkit MCP server — design
 
-**Status:** draft for the user's approval (2026-12-01), builder check done. Nothing is built yet.
+**Status:** approved by the user (2026-12-01) with the review amendments folded in below; roadmap item R16.
+Nothing is built yet.
 
 ## Intent
 
@@ -148,8 +149,18 @@ fingerprint, and that silently discards them (`:113`, `:136`). So the extension 
 currently have unsaved or pending edits to a small state file next to `config.json`, updated whenever
 that set changes. Every server write tool reads it first and **refuses** to write a listed file. The
 refusal names the file and tells the agent to ask the user to save or discard. A dirty TextDocument
-counts too. If the state file is missing or stale (no VS Code running), nothing is listed and writes
-proceed.
+counts too.
+
+*Stale* is defined, not guessed: each window writes its own entry with its process id and a heartbeat
+(refreshed every 30 s and on every change). An entry counts only while its process is alive and its
+heartbeat is under two minutes old; dead or expired entries are ignored. When no live entry remains (no
+VS Code running), nothing is listed and writes proceed.
+
+**Edits saved while VS Code was closed are kept, not dropped.** `src/pendingEditsStore.js` discards a
+component's pending edits when the file's fingerprint changed (`:113`, `:136`). A server write made while
+VS Code was closed would therefore lose them silently on the next open. The extension changes this: a
+fingerprint mismatch keeps the pending edits and shows them as a conflict ("the file changed on disk
+since these edits were made"), offering to apply them, compare, or discard. This ships with phase 3.
 
 **Deletes are permanent (user decision, 2026-12-01).** Server deletes remove the files outside the
 trash; recovery is through git. The `delete` tool's description and result say so. The extension's tree
@@ -167,8 +178,10 @@ the launcher's `config.json` on activation and whenever they change:
 - the diagnostics configuration it pushes to the language server (`custom/setDiagnosticsConfig`), so the
   `diagnostics` tool matches what the editor shows.
 
-The file is per user. The last activating window wins, and it records the install path and extension
-version it was written by. A project-local `.vscode/settings.json` is not consulted in v1. When there is
+The file is per user. The last activating window wins, and it records the install path, extension
+version, the writing window's workspace folder and a timestamp. The server's instructions and every
+`compile` / `xae_build` result name which window's settings are in use, so two windows with different
+settings cannot swap the server's behaviour silently. A project-local `.vscode/settings.json` is not consulted in v1. When there is
 no `config.json`, the server falls back to its own discovery (`findNode`, the bundled compiler,
 `xaeShellDetect`).
 
@@ -214,7 +227,7 @@ guide explains *why*". No second copy to drift.
 | `diagnostics` | language-server diagnostics for a file or the whole project | `lsp/features` over `lsp/workspaceScan` |
 | `find_symbol` / `references` / `hover` | navigation, library and `.tmc` symbols included | `lsp/features` |
 | `compile` | bundled STruC++ check of one project; problems mapped to file, component, pane, line. **No C++ generation and no g++ step in v1**; the instructions say this is the language check, not the C++ build | `core/compile` |
-| `xae_build` | XAE Shell build, headless; problems mapped the same way. Description says: only when the user asks. Absent (not listed) where XAE cannot run | `core/xaeBuild` |
+| `xae_build` | XAE Shell build, headless; problems mapped the same way. Absent (not listed) where XAE cannot run. **Gated:** off unless the setting `tcToolkit.mcp.allowXaeBuild` is on; when the client supports MCP elicitation the server also asks the user to confirm each run, otherwise the setting alone decides. A tool description cannot make an agent wait for the user | `core/xaeBuild` |
 | `create_project` | new solution + PLC project from `resources/templates/tc3.1.40xx/` | `projectTemplate.createProject` |
 | `install_agent_guide` | write `templates/twincat-project-CLAUDE.md` into the project as `CLAUDE.md` or `AGENTS.md`; never overwrites — if the file exists, returns the text for the agent to merge | file copy |
 | `install_build_script` | copy `templates/build_plc_project.{ps1,bat,md}` and `test-resolve-twincat-target.ps1` into the project | file copy |
@@ -238,7 +251,8 @@ prompts are optional in most clients.
   executable with `ELECTRON_RUN_AS_NODE=1`. (The compile tool still finds Node ≥ 22 for the compiler
   through `findNode`.)
 - **VS Code Copilot:** registered through `vscode.lm.registerMcpServerDefinitionProvider` when the API
-  exists (feature-detected; no `engines` bump).
+  exists (feature-detected; no `engines` bump). This also needs the `contributes.mcpServerDefinitionProviders`
+  entry in `package.json` with the provider id; older VS Code ignores the unknown contribution.
 - **Command "TC Toolkit: Connect AI Agent…"**: a quick-pick of Claude Code (user scope or a project
   `.mcp.json`), Cursor, Windsurf, Claude Desktop, Codex. It merges a `tc-toolkit` entry into that
   client's config, never touching other entries, and shows the file it changed. Config locations are
@@ -256,6 +270,10 @@ prompts are optional in most clients.
   - shapes seen in real projects, on synthetic fixtures: a solution in a subfolder, an HMI project in
     the solution (skipped), folder names with spaces, BOM + CRLF files, get-only properties;
   - conflict: a file changed between read and write is refused.
+  - unsaved-edit state: a live window's listed file is refused; a dead process or an expired heartbeat
+    is ignored;
+  - pending edits survive an external write (shown as a conflict, not dropped);
+  - `xae_build` is refused while `tcToolkit.mcp.allowXaeBuild` is off.
 - `xae_build`: contract-tested against recorded driver output (as `test_xae_driver_contract.js` does);
   a real XAE run is a Windows check by the user.
 - The open-editor reload/conflict behaviour: checked by hand in a real VS Code.
@@ -281,11 +299,16 @@ One roadmap item (proposed **R16**, after R11), in phases, each its own PR into 
 - Protocol layer **hand-written** (stdio, newline-delimited JSON-RPC, pinned MCP protocol version) rather
   than `@modelcontextprotocol/sdk`: the SDK brings a dependency tree into the VSIX; the toolkit already
   prefers small dependency-free readers (`libsymbols.js`). Revisit if the hand-written layer grows past
-  a few hundred lines.
+  a few hundred lines. Its minimum, each covered by the protocol harness: the `initialize` handshake with
+  protocol-version negotiation and `notifications/initialized`; `ping`; `notifications/cancelled`;
+  `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`; tool
+  failures returned as results with `isError: true` (JSON-RPC errors only for protocol faults); nothing
+  but protocol messages on stdout, logs on stderr.
 - Rename deferred to the first follow-up.
 - Server name `tc-toolkit`; tool names as above.
 - Guide kept as one file with a served preface.
-- `xae_build` hidden where it cannot run, not listed-and-failing.
+- `xae_build` hidden where it cannot run, not listed-and-failing; gated by a setting (and elicitation
+  where supported).
 - Settings passed through `config.json` (per user, last activation wins), not by reading VS Code's settings files.
 - `compile` is the STruC++ check only; C++ generation and g++ stay out of v1.
 - Diagnostics run by spawning the existing `src/lsp/server.js` over IPC, not by refactoring it.
