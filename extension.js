@@ -391,7 +391,7 @@ function activate(context) {
     treeProvider = new TwinCatTreeDataProvider(() => hostProjectMap, () => hostSolutionMap);
     treeView = vscode.window.createTreeView('twincatExplorer', {
         treeDataProvider: treeProvider,
-        dragAndDropController: new TwinCatDragAndDropController({ treeProvider, applyXmlEdit })
+        dragAndDropController: new TwinCatDragAndDropController({ treeProvider })
     });
     context.subscriptions.push(treeView);
     // revealUri skips a hidden view; when the view is shown, bring it to the file (and component)

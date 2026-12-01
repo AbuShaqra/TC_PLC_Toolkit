@@ -1,11 +1,17 @@
 /**
  * @file plcProjHelper.js
- * @description Helpers to find and synchronize physical files and folders in TwinCAT .plcproj project files.
+ * @description The extension's side of the VS Code-free core (src/core/): the `CoreIo` over
+ * `vscode.workspace` that the PLC Objects commands, drag & drop and paste hand to src/core/objects.js,
+ * plus the `.plcproj` lookup the rename commands use. The `.plcproj` text edits themselves live in
+ * src/plcProjText.js; the staging and rollback in src/core/structureEdit.js.
+ *
+ * Writes go through text documents (a WorkspaceEdit, then save), so an open editor's document stays
+ * in step and its unsaved content is never bypassed; deletes go to the OS trash.
  */
 
 const vscode = require('vscode');
 const path = require('path');
-const { TWINCAT_WATCH_EXTS } = require('./twincatWorkspace');
+const { findOwningPlcProj } = require('./core/project');
 
 /**
  * Updates a text document with new content using WorkspaceEdit.
@@ -23,184 +29,102 @@ function updateDocument(document, newText) {
 }
 
 /**
+ * Reads a file's text through the text-document layer (BOM-stripped, as VS Code supplies it).
+ * @param {vscode.Uri} fileUri
+ * @returns {Promise<string>}
+ */
+async function readDocumentText(fileUri) {
+    const document = await vscode.workspace.openTextDocument(fileUri);
+    return document.getText();
+}
+
+/**
+ * Replaces a file's whole text through a WorkspaceEdit and saves it. Unchanged text is a no-op. A
+ * failed save throws its own error after putting the document's text back (the document stays
+ * marked dirty: see below).
+ * A rejected edit THROWS: applyEdit resolving false means the write silently did not happen, and a
+ * caller that believes a file changed when it did not is exactly the failure this must not hide.
+ * @param {vscode.Uri} fileUri
+ * @param {string} newText The full replacement text.
+ * @returns {Promise<void>}
+ */
+async function writeDocumentText(fileUri, newText) {
+    const document = await vscode.workspace.openTextDocument(fileUri);
+    const before = document.getText();
+    if (newText === before) return;
+    const applied = await updateDocument(document, newText);
+    if (!applied) throw new Error(`the edit to "${path.basename(fileUri.fsPath)}" was not applied`);
+    let saveError = null;
+    try {
+        if ((await document.save()) === false) saveError = new Error(`"${path.basename(fileUri.fsPath)}" could not be saved`);
+    } catch (err) {
+        saveError = err instanceof Error ? err : new Error(String(err));
+    }
+    if (saveError) {
+        // Put the document's text back, so a failed save leaves no unsaved half of the edit behind.
+        // The save error is the one reported; a failed restore is added to it, never put in its place.
+        // VS Code still marks the document dirty after the restore (its text equals the file on disk,
+        // so saving it later writes nothing new). Reverting it would need the document to be the active
+        // editor (workbench.action.files.revert), which a .plcproj usually is not, so it is left so.
+        try {
+            if (!(await updateDocument(document, before))) throw new Error('the edit was not applied');
+        } catch (restoreErr) {
+            saveError.message += ` (and the unsaved change to "${path.basename(fileUri.fsPath)}" could not be undone: ${restoreErr.message})`;
+        }
+        throw saveError;
+    }
+}
+
+/**
+ * The `CoreIo` (src/core/structureEdit.js) over `vscode.workspace`.
+ * @returns {import('./core/structureEdit').CoreIo}
+ */
+function createVscodeIo() {
+    const U = (p) => vscode.Uri.file(p);
+    return {
+        readText: (file) => readDocumentText(U(file)),
+        writeText: (file, text) => writeDocumentText(U(file), text),
+        createFile: async (file, text) => { await vscode.workspace.fs.writeFile(U(file), Buffer.from(text, 'utf8')); },
+        exists: async (file) => {
+            try { await vscode.workspace.fs.stat(U(file)); return true; } catch (_) { return false; }
+        },
+        readDir: async (dir) => (await vscode.workspace.fs.readDirectory(U(dir)))
+            .map(([name, type]) => ({ name, isDirectory: type === vscode.FileType.Directory })),
+        mkdir: async (dir) => { await vscode.workspace.fs.createDirectory(U(dir)); },
+        rename: async (from, to) => {
+            // Through a WorkspaceEdit (not fs.rename) so open editors follow the file.
+            const edit = new vscode.WorkspaceEdit();
+            edit.renameFile(U(from), U(to));
+            if (!(await vscode.workspace.applyEdit(edit))) throw new Error('the filesystem rename was not applied');
+        },
+        remove: async (target, opts) => { await vscode.workspace.fs.delete(U(target), { recursive: !!opts.recursive, useTrash: true }); },
+        discard: async (target, opts) => { await vscode.workspace.fs.delete(U(target), { recursive: !!opts.recursive, useTrash: false }); }
+    };
+}
+
+/**
+ * Shows a core result's warnings (for example, an object created outside any PLC project).
+ * @param {{ warnings?: string[] }} result
+ */
+function showStructureWarnings(result) {
+    for (const w of (result && result.warnings) || []) vscode.window.showWarningMessage(w);
+}
+
+/**
  * Traverses parent directories to locate the closest .plcproj file.
  * @param {string} startPath Starting directory path.
  * @returns {Promise<vscode.Uri|null>} URI of the found .plcproj file, or null.
  */
 async function findPlcProjFile(startPath) {
-    let currentDir = startPath;
-    const maxDepth = 10;
-    for (let depth = 0; depth < maxDepth; depth++) {
-        try {
-            const dirUri = vscode.Uri.file(currentDir);
-            const entries = await vscode.workspace.fs.readDirectory(dirUri);
-            const plcProjEntry = entries.find(([name, type]) => type === vscode.FileType.File && name.toLowerCase().endsWith('.plcproj'));
-            if (plcProjEntry) {
-                return vscode.Uri.joinPath(dirUri, plcProjEntry[0]);
-            }
-        } catch (e) {
-            // ignore
-        }
-        const parent = path.dirname(currentDir);
-        if (parent === currentDir) break;
-        currentDir = parent;
-    }
-    return null;
-}
-
-/**
- * Registers a new file or directory in the closest .plcproj file.
- * @param {vscode.Uri} targetUri The URI of the created file/folder.
- * @param {boolean} isFolder True if registering a folder, false for a file.
- * @returns {Promise<void>}
- */
-async function registerInPlcProj(targetUri, isFolder) {
-    try {
-        const plcProjUri = await findPlcProjFile(path.dirname(targetUri.fsPath));
-        if (!plcProjUri) return;
-
-        const doc = await vscode.workspace.openTextDocument(plcProjUri);
-        let plcProjText = doc.getText();
-        
-        const relativePath = path.relative(path.dirname(plcProjUri.fsPath), targetUri.fsPath);
-        const projPath = relativePath.split(path.sep).join('\\');
-        
-        if (isFolder) {
-            const folderEsc = projPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            const folderRegex = new RegExp(`<Folder\\s+Include="${folderEsc}"\\s*/>`);
-            if (folderRegex.test(plcProjText)) return;
-
-            const folderMatch = plcProjText.match(/<Folder Include="[^"]*"\s*\/>/);
-            if (folderMatch) {
-                const closeItemGroupIdx = plcProjText.indexOf('</ItemGroup>', folderMatch.index);
-                if (closeItemGroupIdx !== -1) {
-                    let indent = '    ';
-                    const lines = plcProjText.substring(0, closeItemGroupIdx).split('\n');
-                    const lastLine = lines[lines.length - 1];
-                    const indentMatch = lastLine.match(/^(\s*)/);
-                    if (indentMatch) {
-                        indent = indentMatch[1] || '    ';
-                    }
-                    const newText = plcProjText.substring(0, closeItemGroupIdx) +
-                                    `${indent}<Folder Include="${projPath}" />\n` +
-                                    plcProjText.substring(closeItemGroupIdx);
-                    await updateDocument(doc, newText);
-                    await doc.save();
-                }
-            }
-        } else {
-            const compileEsc = projPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            const compileRegex = new RegExp(`<Compile\\s+Include="${compileEsc}">`);
-            if (compileRegex.test(plcProjText)) return;
-
-            const compileMatch = plcProjText.match(/<Compile Include="[^"]*">/);
-            if (compileMatch) {
-                const closeItemGroupIdx = plcProjText.indexOf('</ItemGroup>', compileMatch.index);
-                if (closeItemGroupIdx !== -1) {
-                    let indent = '    ';
-                    const lines = plcProjText.substring(0, closeItemGroupIdx).split('\n');
-                    let lastLine = '';
-                    for (let i = lines.length - 1; i >= 0; i--) {
-                        if (lines[i].trim().length > 0) {
-                            lastLine = lines[i];
-                            break;
-                        }
-                    }
-                    const indentMatch = lastLine.match(/^(\s*)/);
-                    if (indentMatch) {
-                        indent = indentMatch[1] || '    ';
-                    }
-                    const newCompileNode = `${indent}<Compile Include="${projPath}">\n${indent}  <SubType>Code</SubType>\n${indent}</Compile>\n`;
-                    const newText = plcProjText.substring(0, closeItemGroupIdx) +
-                                    newCompileNode +
-                                    plcProjText.substring(closeItemGroupIdx);
-                    await updateDocument(doc, newText);
-                    await doc.save();
-                }
-            }
-        }
-    } catch (err) {
-        console.error(`Failed to register in plcproj: ${err.message}`);
-    }
-}
-
-/**
- * Registers a directory AND everything inside it in the closest .plcproj file — the counterpart of
- * unregisterFromPlcProj(dir, true), which already removes nested Folder+Compile entries in one go.
- * Used after a directory move: the rename leaves the tree's contents intact on disk, but every
- * entry's project-relative path changed, so each one must be re-registered under its new prefix.
- * Only TwinCAT source files are registered — the .plcproj tracks nothing else.
- * @param {vscode.Uri} dirUri The URI of the moved directory (at its new location).
- * @returns {Promise<void>}
- */
-async function registerTreeInPlcProj(dirUri) {
-    await registerInPlcProj(dirUri, true);
-    try {
-        const entries = await vscode.workspace.fs.readDirectory(dirUri);
-        for (const [name, type] of entries) {
-            const childUri = vscode.Uri.joinPath(dirUri, name);
-            if (type === vscode.FileType.Directory) {
-                await registerTreeInPlcProj(childUri);
-            } else if (type === vscode.FileType.File) {
-                const ext = path.extname(name).toLowerCase();
-                if (TWINCAT_WATCH_EXTS.has(ext)) {
-                    await registerInPlcProj(childUri, false);
-                }
-            }
-        }
-    } catch (err) {
-        console.error(`Failed to register tree in plcproj: ${err.message}`);
-    }
-}
-
-/**
- * Removes a file or directory registration from the closest .plcproj file.
- * @param {vscode.Uri} targetUri The URI of the deleted file/folder.
- * @param {boolean} isFolder True if unregistering a folder, false for a file.
- * @returns {Promise<void>}
- */
-async function unregisterFromPlcProj(targetUri, isFolder) {
-    try {
-        const plcProjUri = await findPlcProjFile(isFolder ? targetUri.fsPath : path.dirname(targetUri.fsPath));
-        if (!plcProjUri) return;
-
-        const doc = await vscode.workspace.openTextDocument(plcProjUri);
-        let plcProjText = doc.getText();
-        
-        const relativePath = path.relative(path.dirname(plcProjUri.fsPath), targetUri.fsPath);
-        const projPath = relativePath.split(path.sep).join('\\');
-        
-        const escapeRegExp = (string) => string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const escapedPath = escapeRegExp(projPath);
-        
-        let newText = plcProjText;
-        if (isFolder) {
-            const folderRegex = new RegExp(`\\s*<Folder\\s+Include="${escapedPath}"\\s*/>`, 'g');
-            newText = newText.replace(folderRegex, '');
-
-            const nestedFolderRegex = new RegExp(`\\s*<Folder\\s+Include="${escapedPath}\\\\[^"]*"\\s*/>`, 'g');
-            newText = newText.replace(nestedFolderRegex, '');
-
-            const nestedCompileRegex = new RegExp(`\\s*<Compile\\s+Include="${escapedPath}\\\\[^"]*">[^]*?</Compile>`, 'g');
-            newText = newText.replace(nestedCompileRegex, '');
-        } else {
-            const compileRegex = new RegExp(`\\s*<Compile\\s+Include="${escapedPath}">[^]*?</Compile>`, 'g');
-            newText = newText.replace(compileRegex, '');
-        }
-        
-        if (newText !== plcProjText) {
-            await updateDocument(doc, newText);
-            await doc.save();
-        }
-    } catch (err) {
-        console.error(`Failed to unregister from plcproj: ${err.message}`);
-    }
+    const found = await findOwningPlcProj(startPath, createVscodeIo());
+    return found ? vscode.Uri.file(found) : null;
 }
 
 module.exports = {
+    createVscodeIo,
     findPlcProjFile,
-    registerInPlcProj,
-    registerTreeInPlcProj,
-    unregisterFromPlcProj,
-    updateDocument
+    readDocumentText,
+    showStructureWarnings,
+    updateDocument,
+    writeDocumentText
 };

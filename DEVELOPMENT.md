@@ -226,6 +226,9 @@ per-suite without aborting on the first failure. The main ones:
 | `test/test_rename_engine.js` | `src/renameEngine.js`: mapping workspace reference positions (raw-ST-unit coords) back into CDATA splices — synthesized-line skips (action headers, `GET`/`SET`), the PROGRAM→FUNCTION_BLOCK raw-mode column skew, the never-write-a-mismatch guard, CRLF byte preservation. |
 | `test/test_rename_transaction.js` | `src/renameTransaction.js`, the rollback transaction behind cross-file rename: stage-then-apply with first-staged-order writes, composed re-staging (original text kept from the first read), the pre-write re-read (`changed-on-disk` — a file that changed since staging is never written), reverse-order rollback on first failure, the rollback's own never-clobber verify (`changed-after-write`), per-file rollback-failure reporting, `revert()` after a successful apply, and single-shot apply. Fault-injected over a fake io; the three guards are each verified to FAIL when removed. `applyAsOne` (the rename's single WorkspaceEdit): one commit receives every change, a stale file fails before the commit runs, a commit that throws after landing part of the edit gets exactly the landed files restored, and a file holding neither text is reported, never overwritten. |
 | `test/test_rename_family.js` | R7: `memberRenameFamily` (features/references.js) — renaming a Method/Property reaches every implementor of a shared interface method, a second interface one of them also implements (and ITS implementors), an interface's second `EXTENDS` parent, a derived FB that inherits or overrides it, and the call sites through any of them (`itf.Start()` included); NOT a POU that only shares the name, an unrelated interface's same-named method, or another method of the same interface. Applied through `renameEngine` as the command does (structural Method renames, other files byte-identical), and the visualization side follows the same family. Verified to fail 32 ways without the family. |
+| `test/test_plcproj_register.js` | `src/plcProjText.js` register/unregister: the entry lands in the ItemGroup of its kind (with `<SubType>Code</SubType>` for a file); no entry of that kind (no anchor) → a new ItemGroup after the last one, in the file's line ending; no ItemGroup at all → before `</Project>`; not a `.plcproj` → refused; `&` XML-encoded; existing entries found case-insensitively; unregistering a folder takes its nested entries (a self-closing `<Compile />` too) but not a prefix-sharing sibling; other entries keep `<LinkAlways>`; both sample `.plcproj` files stay well-formed and get their entries back. The `.plcproj` must stay valid, not byte-identical (user ruling 2026-12-01).; an entry with other attributes (a `Condition`, Include not first) is found and removed, a commented-out entry is neither an existing entry, an anchor, nor removed. |
+| `test/test_core_objects.js` | `src/core/` under plain Node with the Node io: fsio keeps a BOM + CRLF file identical outside an edited CDATA and refuses a file changed between read and write; findOwningPlcProj / plcProjRelative / listPlcProjects (solution in a subfolder) / confineToRoot (`..`, absolute, prefix sibling, symlink); create/delete/move of objects and folders with spaces in their names, the `.plcproj` in step; members and virtual folders; rollback: a failing `.plcproj` write removes the created file or folder and moves a moved file back, a failing delete restores the `.plcproj`, a file changed after our write is reported not clobbered, a staged file changed on disk is refused; no `.plcproj` is a warning. Review of PR #55: moving a directory that holds its own `.plcproj` registers only its `<Folder>` in the outer project, and deleting it removes that entry; Windows-refused folder and object names (`.`, `..`, trailing dot/space, `|`, control characters, `CON`); a dangling symlink out of the root and a NUL refused; an accessor that exists, an unknown member/property/folder and a POU with no insert point are errors, not silent successes. |
+| `test/test_object_commands.js` | The PLC Objects create/delete/move commands: `objectCommands`, `plcProjHelper`'s CoreIo and the drag & drop controller under a filesystem-backed `vscode` stub (`test/_fsVscodeStub.js`: shared documents, BOM dropped on read and written back on save) on a project with spaces in folder names and BOM + CRLF files. Each create/delete/move command leaves the expected files and `.plcproj` entries (parsed, well-formed, BOM kept); each member/virtual-folder command applies exactly the xmlParser edit; an existing name is refused; an unwritable `.plcproj` (injected save failure) rolls the create/delete/move back and shows an error naming the `.plcproj`; no `.plcproj` → created with a warning; `&` in a folder name; an entry in another letter case is removed. The folder prompt refuses `..`, `Name.`, `CON`; an edit that finds nothing to change (an existing Get accessor, a member that is gone) is shown as an error. Not provable with the stub: the OS trash, an open editor following a move, the tree redraw. |
 | `test/test_plcproj_text.js` | `src/plcProjText.js`: the `.plcproj` rewrite a rename makes changes only the Include value (entry kept in place with its children, CRLF kept), case-insensitive, prefix-safe (`FB_A` vs `FB_AB`, `Sub` vs `SubX`), directory renames rewrite their nested Folder/Compile entries, library references are never touched, XML entities round-trip, and on both committed sample `.plcproj` files a rename inserts exactly the new characters and renaming back is byte-identical. |
 | `test/test_rename_commands.js` | `src/commands/renameCommands.js` end to end under a stubbed `vscode` with the real by-symbol query: a file, member or directory rename is ONE WorkspaceEdit (text edits, then the move LAST; the `.plcproj` edit inside it), the sibling implementor follows and the name-alike does not, a sibling that already has the new name stops the rename before any write, a failed move restores every landed buffer, and *Undo Last Rename* runs `undo` from a text editor and restores every file byte for byte — refusing once a participating file changed. The stub's `undo` follows the rule measured in a real VS Code (only from a text editor of a file in the group). |
 | `test/test_references_for_symbol.js` | The LSP's by-symbol references entry point (`custom/referencesForSymbol`) that powers rename: FB/GVL/DUT roots (a GVL name never appears in its own ST text, so the position-based API cannot seed it), methods/properties/actions, the name-keyed-index identity guard, and index restoration after the scan. |
@@ -525,8 +528,10 @@ extension.js            Thin activation hub: wires providers/views/watchers/LSP 
 src/
   commands/             Command registration, split out of extension.js — each exports register*(context, deps)
     objectCommands      "PLC Objects" create/delete (methods, properties, actions, files, folders);
-                        Add Get/Set Accessor re-adds a property's missing accessor (issue #25)
-    clipboardCommands   "PLC Objects" copy/paste (duplicate a component cross-file or a file under a new name)
+                        Add Get/Set Accessor re-adds a property's missing accessor (issue #25). A thin
+                        adapter: prompts, pickers and messages here, the edit in core/objects
+    clipboardCommands   "PLC Objects" copy/paste (duplicate a component cross-file or a file under a new name;
+                        a pasted file and its <Compile> entry land as one core/objects edit)
     renameCommands      "PLC Objects" rename (files, members, directories, virtual folders; reference-aware;
                         cross-file updates staged through renameTransaction and written as ONE
                         WorkspaceEdit with the .plcproj entry and the file move, so one undo restores
@@ -815,9 +820,13 @@ src/
                         failures reported per file). `applyAsOne(commit)` writes everything in ONE
                         caller step (the rename's single WorkspaceEdit) and restores what landed if
                         that step fails. Injected read/write, vscode-free, so testable
-  plcProjText           Rename: the in-place `.plcproj` Include rewrite for a renamed file or directory
-                        (keeps the entry's place and children, e.g. <LinkAlways>; vscode-free, testable)
-  treeDragAndDrop       Objects-tree drag & drop controller — executes the matrix's plans (needs VS Code 1.66+)
+  plcProjText           The `.plcproj` text edits, pure: the in-place Include rewrite for a renamed file or
+                        directory (keeps the entry's place and children, e.g. <LinkAlways>), and the
+                        <Compile>/<Folder> register (a new ItemGroup when the project has no entry of
+                        that kind) and unregister (a folder with everything below it); paths XML-encoded,
+                        matched case-insensitively (vscode-free, testable)
+  treeDragAndDrop       Objects-tree drag & drop controller — executes the matrix's plans (needs VS Code 1.66+);
+                        a move is one core/objects `movePath` edit
   libraryTreeProvider   "PLC Libraries" explorer tree (library → types → members). Scopes to the
                         ACTIVE file's project (revealUri → setActiveFile; refetches only when the
                         owning project changes) and says so in the view description (2+ projects
@@ -852,7 +861,35 @@ src/
                         `warnings` for members it cannot convert (SFC transitions);
                         clean mode flattens struct EXTENDS from collectStructDefinitions() over
                         the exported project's own DUTs — no hard-coded type names
-  plcProjHelper         Keeps the .plcproj file in sync on create/delete
+  plcProjHelper         The extension's CoreIo for src/core/: reads and writes through text documents
+                        (WorkspaceEdit + save; a failed save puts the document text back and throws the
+                        save error — the document stays marked dirty, its text equal to the disk), renames
+                        through a WorkspaceEdit, deletes to the OS trash; plus findPlcProjFile (rename)
+  core/                 VS Code-free operations shared by the extension and (R16) the MCP server. Each
+                        takes a CoreIo, so the caller decides how files are written and what a delete is
+    errors              CoreError: a stable `code` (exists, changed-on-disk, outside-root, bad-name, …),
+                        a message an adapter shows as is, and the path concerned
+    fsio                The one Node read/write path: BOM-less text out, BOM written back, line endings
+                        untouched; atomic write (temp file + rename); editTextFile = read → modify →
+                        re-read and compare → write; createNodeIo (permanent deletes)
+    project             findOwningPlcProj (nearest .plcproj upwards, 10 levels), plcProjRelative,
+                        listPlcProjects (lsp/projectMap's walk), confineToRoot (`..`, absolute paths,
+                        a NUL character, and symlinks out of a root refused — a dangling link by its
+                        target text)
+    structureEdit       The staged, all-or-nothing edit (after renameTransaction): text rewrites, new
+                        files/directories, moves and removes applied in staging order, undone in reverse
+                        on the first failure (verify-before-write, verify-before-restore); removes are
+                        not undoable, so they are staged last
+    objects             createObject (the FB/PRG/FUN/ITF/GVL templates), addObjectFile, createFolder,
+                        deletePath, movePath — each the file change and the .plcproj change as ONE
+                        structureEdit — and the in-object edits (createMember, addAccessor,
+                        deleteMember, create/deleteVirtualFolder, setMemberFolder, editObjectXml). A
+                        created/moved item with no .plcproj above it is a warning, not a failure; a
+                        member edit that finds nothing to change is a `no-anchor`/`not-found` error. A
+                        directory holding its own .plcproj is one <Folder> of the project around it:
+                        a move or delete never registers its contents there. Names follow Windows'
+                        rules (folderNameProblem, identifierProblem: no `.`/`..`, trailing dot or
+                        space, reserved characters or device names)
   lsp/
     server.js           LSP server (Node IPC) + custom JSON-RPC bridge requests; owns the workspace index
     projectMap.js       Which .plcproj owns which file: ownersOf() (every project that <Compile>s the
@@ -2588,6 +2625,17 @@ PLC state itself is the `#plc-indicator` status item in the header). Every reque
 
 On save, only the edited `<![CDATA[ ... ]]>` blocks are rewritten. The surrounding XML is preserved
 byte-for-byte, so TwinCAT and version control never see spurious diffs.
+
+Structure edits (create, delete or move an object or folder, members and virtual folders) are done
+by `src/core/objects.js`, VS Code-free, and the extension's commands are adapters over it (roadmap
+R16, phase 1). Each one is a staged `src/core/structureEdit.js` edit: the object file change and the
+`.plcproj` change are applied together, and the first failure undoes what already landed (the delete
+is the last step, because the OS trash cannot be undone from here). A failure reaches the user as an
+error naming the file and saying whether anything was left changed. The `.plcproj` edits keep the
+file valid and its other entries (with their children) intact; they are not byte-identical (user
+ruling 2026-12-01). The `CoreIo` decides how files are written: the extension's (`plcProjHelper`
+`createVscodeIo`) goes through text documents and deletes to the trash, `core/fsio`'s writes
+atomically and deletes permanently. Compile and XAE-build orchestration are not in `src/core/` yet.
 
 ### Library symbols
 

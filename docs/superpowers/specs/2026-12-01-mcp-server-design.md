@@ -111,8 +111,8 @@ found later, the tool's description calls its findings advisory: the compiler ch
         ├── src/core/         NEW: VS Code-free operations, shared with the extension
         │     project.js        locate .plcproj, solution, project root; path confinement
         │     objects.js        create/delete objects, folders, methods/properties/actions
-        │     (src/plcProjText.js, EXTENDED: <Compile>/<Folder> register/unregister, text-level,
-        │      byte-preserving; today it only renames)
+        │     (src/plcProjText.js, EXTENDED: <Compile>/<Folder> register/unregister, text-level;
+        │      the .plcproj stays well-formed, not byte-identical — see Anti-goals)
         │     compile.js        compile-check orchestration (check unit, defines, library decls)
         │     xaeBuild.js       XAE driver spawn + event reduction → problems
         │     fsio.js           the single read/write path (atomic write, conflict check)
