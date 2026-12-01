@@ -297,6 +297,14 @@ No estimates on purpose. Older reasons and numbers stay in [docs/handoff-finding
 "Deferred work".
 
 **Toolkit**
+- **Diagnostics false alarms on correct code** (found 2026-12-01 by running the engine over a real, compiling
+  project; generic form only): (1) an enum value used without its type prefix (`STATE_IDLE` for
+  `E_Steps.STATE_IDLE`) is "not declared" although TwinCAT allows it when the enum is not `qualified_only`,
+  reproduced on a two-file synthetic project in every declaration form; (2) the Event Logger's generated
+  `TC_EVENTS` type (event classes, present in the project's `.tmc`) is unknown; (3) the implicit `pValue` / `diSize`
+  members of an `ANY` input are "not a member". (2) and (3) are not reproduced synthetically yet. Each fix lands with
+  a synthetic test. Planned to precede the MCP server's diagnostics tool (design
+  `docs/superpowers/specs/2026-12-01-mcp-server-design.md`).
 - **Windows checks owed (v0.11.0):** the Start/Stop PLC toggle, the ADS DLL path settings and the new editor header;
   a run of `test-activation-target.ps1` plus one real stale-target refusal (`b5b2544`); the NetId-trust PowerShell test script (`c95d52b`).
 - **Start/Stop in an Error/Exception state:** offer Start or Stop there (disabled today)? The user decides.
