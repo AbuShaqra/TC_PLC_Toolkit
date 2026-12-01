@@ -8,6 +8,8 @@
  *     (`core/xaeBuild.runDriver` + `assessRun`, and `runCompileFallback` when XAE brings back no error
  *     details). Windows only; gated by `tcToolkit.mcp.allowXaeBuild` (default off) and, when the client
  *     supports MCP elicitation, by the user's yes to each run. Build only: never activation.
+ *     One run per server at a time, and never while VS Code (or another server) runs XAE on the same
+ *     solution: the per-solution lock of core/xaeLock.js, which the extension's XAE commands also take.
  *
  * Both read the files on disk under the root (a file with unsaved edits in a VS Code window is checked
  * as saved, and the result says so), report progress (`notifications/progress`, when the client sent a
@@ -38,6 +40,8 @@ const { readLiveStates, findUnsaved, stateDir } = require('../core/unsavedEdits'
 const { normalizeProjectPath } = require('../lsp/projectMap');
 const { displayPath, selectProjects, outsideNotice, isInsideRoot } = require('./scope');
 const { readServerSettings, ALLOW_XAE_BUILD } = require('./settings');
+const { mcpDir, readMcpConfig } = require('../core/mcpConfig');
+const { acquireXaeLock, lockHolder, describeHolder } = require('../core/xaeLock');
 
 /** Pane ids → the words results show (as tools.js). */
 const PANE_OUT = { decl: 'declaration', impl: 'implementation' };
@@ -73,6 +77,7 @@ const PLACED_IN = 'the list below';
 /**
  * @typedef {import('./tools').ToolEnv & {
  *   unsavedDir?: () => string,
+ *   configDir?: () => string,
  *   platform?: string,
  *   settingsEnv?: Object<string, string|undefined>,
  *   spawn?: Function,
@@ -88,7 +93,7 @@ const PLACED_IN = 'the list below';
  *   scanMaxFiles?: number,
  *   track?: (run: Promise<any>) => void
  * }} BuildEnv The read tools' env plus, for tests, the platform, the environment the settings are read
- *   from, the child-process factories (`spawn` for the compiler, `driverSpawn` / `driverExecFile` for
+ *   from, the shared folder holding `config.json` and the XAE build locks (`core/mcpConfig.mcpDir`), the child-process factories (`spawn` for the compiler, `driverSpawn` / `driverExecFile` for
  *   the XAE driver and its taskkill) and the driver's timings; `track` is told every run in progress
  *   (the server waits for them before it exits).
  */
@@ -230,7 +235,12 @@ function createBuildTools(env) {
     const platform = env.platform || process.platform;
     const extensionRoot = env.extensionRoot || EXTENSION_ROOT;
     const unsavedDir = env.unsavedDir || (() => stateDir());
-    const settingsOf = () => readServerSettings(env.settingsEnv || process.env);
+    const configDir = env.configDir || (() => mcpDir());
+    const settingsOf = () => {
+        const { config, problem } = readMcpConfig(configDir());
+        return readServerSettings(env.settingsEnv || process.env, { config, configProblem: problem });
+    };
+    const xaeLockDir = () => path.join(configDir(), 'xae-locks');
     const track = env.track || (() => undefined);
     let seq = 0;
     /** The XAE build in progress (one at a time, as in the extension): its solution, else null. */
@@ -360,8 +370,8 @@ function createBuildTools(env) {
                 const gate = settings.value(ALLOW_XAE_BUILD);
                 if (gate.value !== true) {
                     throw new CoreError('xae-build-off', `XAE builds are off: ${ALLOW_XAE_BUILD} is not on [${gate.source}]. Nothing was started. `
-                        + 'Only the user turns it on (in this server\'s environment: TC_TOOLKIT_MCP_ALLOW_XAE_BUILD=1); do not change it yourself. '
-                        + 'Use the compile tool for the language check.');
+                        + 'Only the user turns it on, in VS Code\'s user settings (TC Toolkit passes it to this server); do not change it yourself. '
+                        + `Settings from ${settings.origin}. Use the compile tool for the language check.`);
                 }
                 const badXae = settings.problems(XAE_KEYS);
                 if (badXae.length > 0) throw new CoreError('bad-setting', `The XAE build cannot run: ${badXae.join('; ')}. Nothing was started.`);
@@ -384,6 +394,9 @@ function createBuildTools(env) {
                 if (xaeRunning) {
                     throw new CoreError('busy', `An XAE build is already running (${displayPath(root, xaeRunning)}). Nothing was started; wait for it to finish.`);
                 }
+                // Nor while VS Code (or another server) runs XAE on this solution: the lock both sides respect.
+                const holder = lockHolder(xaeLockDir(), slnPath);
+                if (holder) throw busyElsewhere(root, slnPath, holder);
                 xaeRunning = slnPath;
                 try {
                     return await buildSolution({ root, slnPath, solutionProjects, settings, xs, configuration, pform, what }, ctx);
@@ -425,7 +438,37 @@ function createBuildTools(env) {
             }
         }
         if (ctx.cancelled()) return 'Cancelled.';
+        // Taken after the user's yes (which may take a while) and held for the whole run.
+        const lock = acquireXaeLock(xaeLockDir(), { slnPath, owner: 'mcp', what: 'an AI agent' });
+        if (!lock.ok) throw busyElsewhere(root, slnPath, /** @type {{holder: import('../core/xaeLock').XaeLockEntry}} */ (lock).holder);
+        try {
+            return await runLocked({ root, slnPath, solutionProjects, settings, xs, configuration, pform, what }, ctx);
+        } finally {
+            /** @type {{release: () => void}} */ (lock).release();
+        }
+    }
 
+    /**
+     * The refusal while someone else holds a solution's XAE lock.
+     * @param {string} root
+     * @param {string} slnPath
+     * @param {import('../core/xaeLock').XaeLockEntry} holder
+     * @returns {Error}
+     */
+    function busyElsewhere(root, slnPath, holder) {
+        return new CoreError('busy', `An XAE build of ${displayPath(root, slnPath)} is already running, started by ${describeHolder(holder)}. `
+            + 'Nothing was started; wait for it to finish, then try again.');
+    }
+
+    /**
+     * The run itself, once the lock is held.
+     * @param {{root: string, slnPath: string, solutionProjects: import('./scope').ProjectInfo[],
+     *   settings: ReturnType<typeof readServerSettings>, xs: import('../xaeBuildSettings').XaeBuildSettings,
+     *   configuration: string, pform: string, what: string}} b
+     * @param {import('./protocol').ToolContext} ctx
+     * @returns {Promise<string>}
+     */
+    async function runLocked({ root, slnPath, solutionProjects, settings, xs, configuration, pform, what }, ctx) {
         const log = [];
         const warnings = [];
         const scanMax = env.scanMaxFiles || SCAN_MAX_FILES;

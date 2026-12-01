@@ -4,36 +4,43 @@
  * without VS Code, each with the source it came from so every result can say which values it ran with.
  *
  * Sources, first match wins:
- *   1. an environment variable of the server process, named after the setting key: the key without its
+ *   1. the launcher's `config.json` (`core/mcpConfig`), written by the extension from the user's VS Code
+ *      settings on activation and on every change. It holds the XAE gate always and every other key only
+ *      when the user set it in VS Code, so a key left at its default there does not hide (2);
+ *   2. an environment variable of the server process, named after the setting key: the key without its
  *      dots, camelCase split into words, upper-cased, joined by `_` (`tcToolkit.compiler.nodePath` →
  *      `TC_TOOLKIT_COMPILER_NODE_PATH`, `tcToolkit.mcp.allowXaeBuild` → `TC_TOOLKIT_MCP_ALLOW_XAE_BUILD`).
  *      An MCP client sets them in its server entry (`"env": {…}`);
- *   2. the setting's default, the same one package.json contributes (an empty compiler path means the
+ *   3. the setting's default, the same one package.json contributes (an empty compiler path means the
  *      bundled compiler; an empty Node path means discovery).
  *
- * VS Code's own settings are never read here: the server runs without VS Code, and reading its
- * settings files would guess at profiles, workspaces and remote hosts. Phase 5 puts the launcher's
- * `config.json` (written by the extension) in front of the environment as a third source; the
- * `source` strings are the only thing results show, so that change touches this module alone.
+ * **The XAE gate is the exception.** `tcToolkit.mcp.allowXaeBuild` is read from `config.json` alone
+ * whenever one exists — a missing or unreadable value there is off — and the environment is ignored for
+ * it: an agent that can edit a project-level client config (`.mcp.json`) can set the server's
+ * environment, but not the user's VS Code settings (the extension reads the gate from the user scope
+ * only). Only without any `config.json` (no VS Code window with this TC Toolkit has started on this
+ * machine) does the environment decide, as in phase 4.
+ *
+ * VS Code's settings files are never read here: the server runs without VS Code, and reading them
+ * would guess at profiles, workspaces and remote hosts. The `source` strings are the only thing results
+ * show, and `sourceLine` names the window whose settings `config.json` carries.
  *
  * An empty variable counts as unset. A blank one (only spaces) also falls back to the default, and its
  * source says so. A value that cannot be read as its type (a boolean that is not 1/0/true/false/on/off/
  * yes/no, a number that is not a number) falls back to the default and says so in its source — for the
  * XAE gate that means off. A path setting must be absolute (a Node path may also be a bare command name
  * found on PATH): a relative one is a `problem`, and the tools that read it refuse to run rather than
- * guess what it is relative to.
+ * guess what it is relative to. The same rules hold for a value from `config.json`.
  *
- * Trust: these variables choose the executables a run starts (the compiler file and the Node that runs
+ * Trust: these values choose the executables a run starts (the compiler file and the Node that runs
  * it). That is no more than the client's server entry already chooses (its launch command), so whoever
- * can set one can set the other. But an agent that can edit a project-level client config (`.mcp.json`)
- * can also turn the XAE gate on through it; phase 5's `config.json`, written by the extension from the
- * user's VS Code setting, must take precedence over the environment for `tcToolkit.mcp.allowXaeBuild`.
+ * can set one can set the other.
  */
 
-'use strict';
 
 const path = require('path');
 const { readXaeBuildSettings, XAE_BUILD_DEFAULTS } = require('../xaeBuildSettings');
+const { describeConfigOrigin } = require('../core/mcpConfig');
 
 /**
  * The settings the tools read, with their types and defaults.
@@ -70,62 +77,98 @@ const FALSE_WORDS = ['0', 'false', 'off', 'no'];
 /**
  * @typedef {Object} SettingValue
  * @property {string|boolean|number} value
- * @property {string} source Where it came from, as results show it (`default`, `environment
+ * @property {string} source Where it came from, as results show it (`default`, `VS Code (config.json)`, `environment
  *   TC_TOOLKIT_…`, or `default (environment TC_TOOLKIT_… = "x" is not a boolean)`).
  * @property {boolean} fromDefault
  * @property {string} [problem] Why the value cannot be used (a relative path); the tools refuse.
  */
 
 /**
+ * Reads one raw value as its setting's type.
+ * @param {string} key
+ * @param {{type: string, default: string|boolean|number}} spec
+ * @param {unknown} raw A string (environment) or a JSON value (`config.json`).
+ * @param {string} label The source, e.g. `environment TC_TOOLKIT_…` or `VS Code`.
+ * @param {(p: string) => boolean} isAbsolute
+ * @returns {SettingValue}
+ */
+function parseValue(key, spec, raw, label, isAbsolute) {
+    const shown = typeof raw === 'string' ? raw : JSON.stringify(raw);
+    const str = typeof raw === 'string' ? raw : (typeof raw === 'number' || typeof raw === 'boolean' ? String(raw) : null);
+    if (str !== null && str.trim() === '' && str !== '') {
+        return { value: spec.default, source: `default (${label} is blank)`, fromDefault: true };
+    }
+    if (spec.type === 'string') {
+        if (typeof raw !== 'string') return { value: spec.default, source: `default (${label} = ${shown} is not text)`, fromDefault: true };
+        return { value: raw, source: label, fromDefault: false };
+    }
+    if (spec.type === 'path' || spec.type === 'command') {
+        if (typeof raw !== 'string') return { value: spec.default, source: `default (${label} = ${shown} is not a path)`, fromDefault: true };
+        const v = raw.trim();
+        // VS Code stores an empty path for "not set": that is the default, not a problem.
+        if (v === '') return { value: spec.default, source: label, fromDefault: true };
+        const bare = spec.type === 'command' && !/[\\/]/.test(v);
+        /** @type {SettingValue} */
+        const sv = { value: v, source: label, fromDefault: false };
+        if (!bare && !isAbsolute(v)) {
+            sv.problem = `${key} must be an absolute path${spec.type === 'command' ? ' or a command name' : ''}; ${label} = "${raw}" is relative`;
+        }
+        return sv;
+    }
+    if (spec.type === 'boolean') {
+        if (typeof raw === 'boolean') return { value: raw, source: label, fromDefault: false };
+        const w = (str || '').trim().toLowerCase();
+        if (str !== null && (TRUE_WORDS.includes(w) || FALSE_WORDS.includes(w))) return { value: TRUE_WORDS.includes(w), source: label, fromDefault: false };
+        return { value: spec.default, source: `default (${label} = ${typeof raw === 'string' ? `"${raw}"` : shown} is not a boolean)`, fromDefault: true };
+    }
+    const n = typeof raw === 'number' ? raw : (typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN);
+    if (Number.isFinite(n)) return { value: n, source: label, fromDefault: false };
+    return { value: spec.default, source: `default (${label} = ${typeof raw === 'string' ? `"${raw}"` : shown} is not a number)`, fromDefault: true };
+}
+
+/**
  * Reads every setting.
  * @param {Object<string, string|undefined>} [env] The process environment (tests pass their own).
- * @param {{isAbsolute?: (p: string) => boolean}} [opts] The absolute-path test (default this platform's;
- *   tests pass `path.win32.isAbsolute`).
+ * @param {{isAbsolute?: (p: string) => boolean, config?: import('../core/mcpConfig').McpConfig|null, configProblem?: string}} [opts]
+ *   The absolute-path test (default this platform's; tests pass `path.win32.isAbsolute`), and the
+ *   launcher's `config.json` (`core/mcpConfig.readMcpConfig`; absent or null: none) with why it could
+ *   not be used, if so.
  * @returns {{get: (key: string) => any, value: (key: string) => SettingValue, sourceLine: (keys: string[]) => string,
- *   problems: (keys: string[]) => string[], xaeBuild: () => import('../xaeBuildSettings').XaeBuildSettings}}
+ *   problems: (keys: string[]) => string[], xaeBuild: () => import('../xaeBuildSettings').XaeBuildSettings, origin: string}}
  */
 function readServerSettings(env = process.env, opts = {}) {
     const isAbsolute = opts.isAbsolute || path.isAbsolute;
+    const config = opts.config || null;
+    const fromConfig = config && config.settings && typeof config.settings === 'object' ? config.settings : null;
     /** @type {Map<string, SettingValue>} */
     const values = new Map();
     for (const [key, spec] of Object.entries(SETTINGS)) {
+        if (fromConfig && Object.prototype.hasOwnProperty.call(fromConfig, key)) {
+            values.set(key, parseValue(key, spec, fromConfig[key], 'VS Code (config.json)', isAbsolute));
+            continue;
+        }
         const name = envName(key);
+        if (key === ALLOW_XAE_BUILD && config) {
+            // The gate comes from VS Code alone once there is a config.json; the environment cannot open it.
+            const ignored = env[name] !== undefined && env[name] !== '' ? `; environment ${name} ignored` : '';
+            values.set(key, { value: false, source: `default (config.json holds no value${ignored})`, fromDefault: true });
+            continue;
+        }
         const raw = env[name];
         if (raw === undefined || raw === '') {
             values.set(key, { value: spec.default, source: 'default', fromDefault: true });
             continue;
         }
-        if (raw.trim() === '') {
-            values.set(key, { value: spec.default, source: `default (environment ${name} is blank)`, fromDefault: true });
-            continue;
-        }
-        if (spec.type === 'string') {
-            values.set(key, { value: raw, source: `environment ${name}`, fromDefault: false });
-        } else if (spec.type === 'path' || spec.type === 'command') {
-            const v = raw.trim();
-            const bare = spec.type === 'command' && !/[\\/]/.test(v);
-            /** @type {SettingValue} */
-            const sv = { value: v, source: `environment ${name}`, fromDefault: false };
-            if (!bare && !isAbsolute(v)) {
-                sv.problem = `${key} must be an absolute path${spec.type === 'command' ? ' or a command name' : ''}; environment ${name} = "${raw}" is relative`;
-            }
-            values.set(key, sv);
-        } else if (spec.type === 'boolean') {
-            const w = raw.trim().toLowerCase();
-            if (TRUE_WORDS.includes(w) || FALSE_WORDS.includes(w)) {
-                values.set(key, { value: TRUE_WORDS.includes(w), source: `environment ${name}`, fromDefault: false });
-            } else {
-                values.set(key, { value: spec.default, source: `default (environment ${name} = "${raw}" is not a boolean)`, fromDefault: true });
-            }
-        } else {
-            const n = Number(raw);
-            if (raw.trim() !== '' && Number.isFinite(n)) {
-                values.set(key, { value: n, source: `environment ${name}`, fromDefault: false });
-            } else {
-                values.set(key, { value: spec.default, source: `default (environment ${name} = "${raw}" is not a number)`, fromDefault: true });
-            }
-        }
+        values.set(key, parseValue(key, spec, raw, `environment ${name}`, isAbsolute));
     }
+    if (config && fromConfig && Object.prototype.hasOwnProperty.call(fromConfig, ALLOW_XAE_BUILD)) {
+        const name = envName(ALLOW_XAE_BUILD);
+        const v = values.get(ALLOW_XAE_BUILD);
+        if (v && env[name] !== undefined && env[name] !== '') v.source += `; environment ${name} ignored`;
+    }
+    const origin = config
+        ? `TC Toolkit's config.json, written by ${describeConfigOrigin(config)}`
+        : `no TC Toolkit config.json${opts.configProblem ? ` (${opts.configProblem})` : ' (no VS Code window with TC Toolkit has written one)'}`;
     /** @param {string} key */
     const value = (key) => {
         const v = values.get(key);
@@ -135,11 +178,12 @@ function readServerSettings(env = process.env, opts = {}) {
     return {
         get: (key) => value(key).value,
         value,
+        origin,
         /**
-         * One line naming each key's value and source, for a tool result.
+         * One line naming where the settings come from, then each key's value and source, for a tool result.
          * @param {string[]} keys
          */
-        sourceLine: (keys) => 'Settings (this server reads its environment variables, else the defaults; never VS Code\'s settings): '
+        sourceLine: (keys) => `Settings (from ${origin}; else this server's environment variables; else the defaults): `
             + keys.map((k) => {
                 const v = value(k);
                 const shown = v.value === '' ? '(empty)' : (typeof v.value === 'string' ? `"${v.value}"` : String(v.value));
@@ -155,4 +199,10 @@ function readServerSettings(env = process.env, opts = {}) {
     };
 }
 
-module.exports = { readServerSettings, envName, SETTINGS, ALLOW_XAE_BUILD };
+/**
+ * The settings keys the extension records in `config.json` (all of {@link SETTINGS}).
+ * @returns {string[]}
+ */
+const configKeys = () => Object.keys(SETTINGS);
+
+module.exports = { readServerSettings, parseValue, envName, configKeys, SETTINGS, ALLOW_XAE_BUILD };

@@ -22,9 +22,9 @@
 'use strict';
 
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { writeFileAtomic } = require('./fsio');
+const { mcpDir } = require('./mcpConfig');
 
 /** How often a window refreshes its heartbeat while it lists anything. */
 const HEARTBEAT_MS = 30000;
@@ -55,8 +55,7 @@ const STATE_VERSION = 1;
  * @returns {string}
  */
 function stateDir(env = process.env) {
-    const base = env.TC_TOOLKIT_MCP_DIR ? path.resolve(env.TC_TOOLKIT_MCP_DIR) : path.join(os.homedir(), '.tc-toolkit', 'mcp');
-    return path.join(base, 'unsaved-edits');
+    return path.join(mcpDir(env), 'unsaved-edits');
 }
 
 /**
