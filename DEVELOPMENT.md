@@ -133,6 +133,8 @@ node test/test_solution_map.js # solution → PLC-project discovery/grouping
 node test/test_tree_reveal.js # exact component → project → solution parent chains
 node test/test_objects_tree_model.js # the vscode-free Objects-tree model
 node test/test_objects_tree_ids.js   # every Objects-tree id pinned on sample/ (--write regenerates)
+node test/test_mcp_server.js  # the MCP server over stdio on a copy of sample/
+node src/mcp/server.js --root sample  # run the MCP server by hand (stdio; logs on stderr)
 npm run typecheck             # type-check gate: tsc --noEmit (no emit — runtime stays plain JS)
 npm run lint                  # ESLint 10, flat config — a DEFECT check, not a style check; the
                               # policy and every relaxation are documented in eslint.config.js
@@ -230,6 +232,7 @@ per-suite without aborting on the first failure. The main ones:
 | `test/test_core_objects.js` | `src/core/` under plain Node with the Node io: fsio keeps a BOM + CRLF file identical outside an edited CDATA and refuses a file changed between read and write; findOwningPlcProj / plcProjRelative / listPlcProjects (solution in a subfolder) / confineToRoot (`..`, absolute, prefix sibling, symlink); create/delete/move of objects and folders with spaces in their names, the `.plcproj` in step; members and virtual folders; rollback: a failing `.plcproj` write removes the created file or folder and moves a moved file back, a failing delete restores the `.plcproj`, a file changed after our write is reported not clobbered, a staged file changed on disk is refused; no `.plcproj` is a warning. Review of PR #55: moving a directory that holds its own `.plcproj` registers only its `<Folder>` in the outer project, and deleting it removes that entry; Windows-refused folder and object names (`.`, `..`, trailing dot/space, `|`, control characters, `CON`); a dangling symlink out of the root and a NUL refused; an accessor that exists, an unknown member/property/folder and a POU with no insert point are errors, not silent successes. Slice 2: a member named like an existing property/action (any case) and a virtual folder that exists under the same parent are refused unchanged (the same name under another parent is allowed), a slash in a virtual folder name, a pasted file named `CON` or `1st` refused before anything is written, `mustChange` (the paste guard). |
 | `test/test_core_compile.js` | `src/core/compile.js` under plain Node with a fake compiler process: a missing override compiler refused with its setting, the settings as parameters, a clean run (the vendored dialect from the extension root), the `.plcproj` read through the caller and its defines reaching the compiler, an error and a warning placed on file / component / pane / pane line, the caller's text (not the disk) reaching the compiler, an unreadable file in the notes, an empty project, a cancel while reading (the compiler never starts), `onDefines` before the run and `compilerRun` returned for the C++ step, `checkNotes` order, the library-definitions hint rule. |
 | `test/test_core_xae_build.js` | `src/core/xaeBuild.js` without VS Code, on the fake driver: the argv (headless, `-Json`, a cancel file), phases as progress, a clean build's verdict and stamped log lines, the cancel file removed after the run; a failed build with no details asks for the fallback, and `runCompileFallback` (append after the first success, stop at `setup`, a throw is a failed result); cancel through the cancel file (exit 4, nothing killed, no refusal); the stall offer through `askStall` (yes → `rerunVisible`, exit 4); `-ListTargets` (no cancel file) and `targetListLines`; `projectTcBuild`. |
+| `test/test_mcp_server.js` | The MCP server (`src/mcp/`) over real stdio on a copy of `sample/` (root folder name with a space): initialize (a supported version echoed, an unknown one answered with the newest), the server name, the instructions (never "TwinCAT" as a name), `notifications/initialized`, ping; `tools/list` is exactly the seven read-only tools; the resources (guide with its preface, one section, the build guide, the object tree; an unknown uri is -32002) and the prompt; every tool on the sample, `diagnostics` ZERO on both sample projects; an object edited on disk is re-indexed before the next check (and restored); a relative, an absolute and a symlinked path out of the root refused as `isError` results; an unknown tool / method / bad JSON are JSON-RPC errors; a cancelled request gets no response and the server keeps answering; stdout carries only JSON-RPC; with no `--root` and no project in the working directory, the client's MCP roots are asked; a bad `--root` exits 2. |
 | `test/test_object_commands.js` | The PLC Objects create/delete/move commands: `objectCommands`, `plcProjHelper`'s CoreIo and the drag & drop controller under a filesystem-backed `vscode` stub (`test/_fsVscodeStub.js`: shared documents, BOM dropped on read and written back on save) on a project with spaces in folder names and BOM + CRLF files. Each create/delete/move command leaves the expected files and `.plcproj` entries (parsed, well-formed, BOM kept); each member/virtual-folder command applies exactly the xmlParser edit; an existing name is refused; an unwritable `.plcproj` (injected save failure) rolls the create/delete/move back and shows an error naming the `.plcproj`; no `.plcproj` → created with a warning; `&` in a folder name; an entry in another letter case is removed. The folder prompt refuses `..`, `Name.`, `CON`; an edit that finds nothing to change (an existing Get accessor, a member that is gone) is shown as an error. Not provable with the stub: the OS trash, an open editor following a move, the tree redraw. |
 | `test/test_plcproj_text.js` | `src/plcProjText.js`: the `.plcproj` rewrite a rename makes changes only the Include value (entry kept in place with its children, CRLF kept), case-insensitive, prefix-safe (`FB_A` vs `FB_AB`, `Sub` vs `SubX`), directory renames rewrite their nested Folder/Compile entries, library references are never touched, XML entities round-trip, and on both committed sample `.plcproj` files a rename inserts exactly the new characters and renaming back is byte-identical; `Include` after another attribute (and with spaces around `=`) is found, a commented-out entry is left alone. |
 | `test/test_rename_commands.js` | `src/commands/renameCommands.js` end to end under a stubbed `vscode` with the real by-symbol query: a file, member or directory rename is ONE WorkspaceEdit (text edits, then the move LAST; the `.plcproj` edit inside it), the sibling implementor follows and the name-alike does not, a sibling that already has the new name stops the rename before any write, a failed move restores every landed buffer, and *Undo Last Rename* runs `undo` from a text editor and restores every file byte for byte — refusing once a participating file changed. The stub's `undo` follows the rule measured in a real VS Code (only from a text editor of a file in the group). The folder rename prompt refuses what Create Folder refuses (`CON`, a trailing dot, `:`). |
@@ -910,6 +913,28 @@ src/
                         the log lines, whether TC Toolkit's own check should stand in),
                         runCompileFallback, targetListLines, projectTcBuild. The pure protocol and texts
                         stay in src/xaeBuild.js
+  mcp/                  The MCP server `tc-toolkit` (R16; phase 2: read-only). Its own process, started by
+                        an MCP client: `node src/mcp/server.js [--root <dir>]`. No vscode, no dependency
+    server.js           Entry point: arguments, the project root (--root, else cwd, else the client's MCP
+                        roots), the registry wiring, the language server started on first use and kept in
+                        step with the disk (a changed object → custom/indexXmlDocument, a changed or
+                        removed .plcproj → custom/reindex). console.log/info/debug go to stderr
+    protocol.js         Hand-written MCP over stdio: newline-delimited JSON-RPC, initialize (version
+                        negotiation, instructions), ping, notifications/cancelled (no response), tools/*,
+                        resources/*, prompts/*; a tool failure is a result with isError, JSON-RPC errors
+                        only for protocol faults
+    lspClient.js        Forks src/lsp/server.js over Node IPC (as the extension's client does) and sends it
+                        the same custom/* requests; a dozen-line JSON-RPC client over process.send
+    scope.js            Path confinement (core/project.confineToRoot), object-file checks, the projects
+                        under the root (lsp/projectMap + solutionMap, TcVersion from the system project)
+    tools.js            list_projects, list_objects (objectsTreeModel over a Node host), read_object
+                        (pane-local line numbers), diagnostics (livePath.assembleSt → custom/diagnostics →
+                        mapDiagnosticsToLocal), find_symbol (objects, members, GVL variables, read from the
+                        files), references (custom/references by position, custom/referencesForSymbol by
+                        name), hover (custom/hover for a pragma, else custom/definition + the declaration line)
+    resources.js        The instructions, the resources (templates/twincat-project-CLAUDE.md with a served
+                        preface, one resource per `##` section, templates/build_plc_project.md, the object
+                        tree) and the review-plc-change prompt
   lsp/
     server.js           LSP server (Node IPC) + custom JSON-RPC bridge requests; owns the workspace index
     projectMap.js       Which .plcproj owns which file: ownersOf() (every project that <Compile>s the
@@ -2658,6 +2683,31 @@ ruling 2026-12-01). The `CoreIo` decides how files are written: the extension's 
 atomically and deletes permanently. The compile check (`src/core/compile.js`) and the XAE driver run
 with its verdict (`src/core/xaeBuild.js`) are in `src/core/` too, with their settings as parameters; the
 C++ generation and g++ build after a check stay in `compileCommands.js`.
+
+### The MCP server (roadmap R16)
+
+`src/mcp/server.js` is a separate process an MCP client starts over stdio (design:
+`docs/superpowers/specs/2026-12-01-mcp-server-design.md`). Phase 2 serves the read-only surface: the
+instructions, the guide / build-guide / object-tree resources, the `review-plc-change` prompt, and the
+tools `list_projects`, `list_objects`, `read_object`, `diagnostics`, `find_symbol`, `references`, `hover`.
+There are no write, compile or build tools yet, and no launcher or Connect command (phases 3–5).
+
+- **Protocol** (`protocol.js`) is hand-written, not the SDK: newline-delimited JSON-RPC, protocol versions
+  `2025-06-18` (offered), `2025-03-26`, `2024-11-05`. stdout is protocol only — `server.js` redirects
+  `console.log` to stderr before any engine module loads, and the language-server child's stdout is
+  ignored.
+- **Scope.** One root: `--root`, else the working directory, else (when that holds no `.plcproj` and the
+  client declared `roots`) the first MCP root holding one. Every path argument goes through
+  `core/project.confineToRoot`.
+- **Language features** run through `src/lsp/server.js`, forked over Node IPC exactly as the extension does,
+  with the same `custom/*` requests; the server is not refactored. An object is assembled into its ST unit
+  with `livePath.assembleSt` and answers are mapped back with the live path's own mappers, so a tool's
+  component / pane / line is what the editor shows. Before each use, object files whose mtime changed are
+  re-sent (`custom/indexXmlDocument`); a changed or vanished `.plcproj` triggers `custom/reindex`.
+- **Limits.** The language server's hover is pragma-only, so `hover` on an identifier answers with its
+  definition and declaration line; definitions skip library symbols, so `find_symbol` / `hover` say a name
+  not in the project may be a library symbol. `find_symbol` reads the files (objects, members, GVL
+  variables), not the index.
 
 ### Library symbols
 
