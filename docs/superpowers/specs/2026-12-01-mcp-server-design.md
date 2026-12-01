@@ -163,6 +163,9 @@ component's pending edits when the file's fingerprint changed (`:113`, `:136`). 
 VS Code was closed would therefore lose them silently on the next open. The extension changes this: a
 fingerprint mismatch keeps the pending edits and shows them as a conflict ("the file changed on disk
 since these edits were made"), offering to apply them, compare, or discard. This ships with phase 3.
+**Refined in phase 3 (user decision, 2026-12-01):** edits whose blocks the outside change left untouched
+are re-applied onto the new text silently; only an edited block the change also touched (or removed) is a
+conflict. Nothing is overwritten either way.
 
 **Deletes are permanent (user decision, 2026-12-01).** Server deletes remove the files outside the
 trash; recovery is through git. The `delete` tool's description and result say so. The extension's tree
@@ -221,7 +224,7 @@ guide explains *why*". No second copy to drift.
 | `list_projects` | `.plcproj` files under the root, with solution and TwinCAT version | `twincatWorkspace`, `solutionMap` |
 | `list_objects` | objects, folders and components of one project | `objectsTreeModel` |
 | `read_object` | one component's declaration and implementation ST (pane-local line numbers) | `xmlParser.parseTwinCatXml` |
-| `write_object` | replace a component's declaration and/or implementation; returns the diagnostics for that file | `xmlParser.replaceComponentCdata` via `core/fsio` |
+| `write_object` | replace a component's declaration and/or implementation; `expected_version` (the version `read_object` prints) is required (user decision, 2026-12-01); returns the diagnostics for that file | `xmlParser.replaceComponentCdata` via `core/fsio` |
 | `create_object` | new FB / PROGRAM / FUNCTION / INTERFACE / GVL / DUT (+ optional initial ST) in a folder, registered in `.plcproj` | `core/objects`, `core/plcproj` |
 | `create_member` | method / property (+ accessors) / action inside a POU | `xmlParser.insertComponentIntoXml` etc. |
 | `delete` | object, member, physical or virtual folder; unregistered in the same operation | `core/objects`, `core/plcproj` |

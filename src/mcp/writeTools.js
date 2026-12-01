@@ -14,7 +14,7 @@
  *   - a file it would write has unsaved edits in a VS Code window (src/core/unsavedEdits.js: pending
  *     Manual Sync edits or a dirty document; a dead or silent window's entry is ignored) — the agent
  *     is told to ask the user to save or discard them;
- *   - the file changed since the agent read it (`expected_version`, the version read_object prints),
+ *   - the file changed since the agent read it, or no version given (`expected_version`, required: the version read_object prints),
  *     or changes between this tool's own read and its write (the structure edit re-checks);
  *   - a name is not a valid identifier / folder name, or the object or member exists already.
  *
@@ -258,7 +258,7 @@ function createWriteTools(env) {
         {
             name: 'write_object',
             description: 'Replaces the declaration and/or the implementation of one component of a PLC object (the root POU/GVL/DUT/interface, a method, a property accessor, an action, a transition). '
-                + 'Only that CDATA block changes; the XML wrapper stays byte for byte. Pass the version read_object printed as expected_version so a file changed since you read it is refused. '
+                + 'Only that CDATA block changes; the XML wrapper stays byte for byte. expected_version is required: pass the Version read_object printed, so a file changed since you read it is refused. '
                 + 'Refused while the file has unsaved edits in the editor. Returns the language checks of the file.',
             inputSchema: {
                 type: 'object',
@@ -269,7 +269,7 @@ function createWriteTools(env) {
                     implementation: { type: 'string', description: 'The new implementation pane text (the whole pane; Structured Text only).' },
                     expected_version: { type: 'string', description: 'The Version read_object printed; the write is refused if the file changed since.' }
                 },
-                required: ['path'],
+                required: ['path', 'expected_version'],
                 additionalProperties: false
             },
             run: async (args) => {
@@ -282,7 +282,10 @@ function createWriteTools(env) {
                 const impl = args.implementation === undefined ? undefined : cdataText(args.implementation, 'implementation');
                 refuseUnsaved(root, unsavedDir(), [{ path: abs }]);
                 const { text, parsed } = readObject(abs);
-                if (args.expected_version !== undefined && String(args.expected_version) !== fileVersion(text)) {
+                if (args.expected_version === undefined || args.expected_version === null || args.expected_version === '') {
+                    throw new CoreError('bad-argument', `Give expected_version: read "${displayPath(root, abs)}" with read_object and pass the Version it prints. Nothing was changed.`, abs);
+                }
+                if (String(args.expected_version) !== fileVersion(text)) {
                     throw new CoreError('changed-on-disk', `"${displayPath(root, abs)}" changed since version ${args.expected_version} was read (it is ${fileVersion(text)} now). `
                         + 'Read it again with read_object and redo the change on the current text. Nothing was changed.', abs);
                 }

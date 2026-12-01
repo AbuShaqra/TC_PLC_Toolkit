@@ -173,19 +173,23 @@ async function writeToolChecks() {
     assert(stale.isError && /changed-on-disk/.test(stale.text) && fs.readFileSync(stationAbs, 'utf8') === after, 'a file changed since its version was read is refused, unchanged');
     const cdata = await w.call('write_object', { path: STATION, component: 'method_Cyclic', implementation: 's := \']]>\';' });
     assert(cdata.isError && /bad-content/.test(cdata.text), 'content holding "]]>" is refused');
-    const hdr = await w.call('write_object', { path: STATION, declaration: 'FUNCTION_BLOCK FB_Other\nVAR\nEND_VAR\n' });
+    const ver = async () => (/Version: ([0-9a-f]{12})/.exec((await w.call('read_object', { path: STATION })).text) || [])[1];
+    const noVer = await w.call('write_object', { path: STATION, component: 'method_Cyclic', implementation: 'x := 1;' });
+    assert(noVer.isError && /bad-argument/.test(noVer.text) && /expected_version/.test(noVer.text) && fs.readFileSync(stationAbs, 'utf8') === after,
+        'a write without expected_version is refused, unchanged');
+    const hdr = await w.call('write_object', { expected_version: await ver(), path: STATION, declaration: 'FUNCTION_BLOCK FB_Other\nVAR\nEND_VAR\n' });
     assert(hdr.isError && /bad-content/.test(hdr.text) && /FB_Other/.test(hdr.text), 'a declaration naming another object is refused (no rename here)');
-    const noPane = await w.call('write_object', { path: STATION, component: 'prop_State', implementation: 'x := 1;' });
+    const noPane = await w.call('write_object', { expected_version: await ver(), path: STATION, component: 'prop_State', implementation: 'x := 1;' });
     assert(noPane.isError && /no-pane/.test(noPane.text), 'a pane the component lacks is refused');
     const outW = await w.call('write_object', { path: '../outside/SECRET.TcPOU', implementation: 'x := 1;' });
     assert(outW.isError && /outside-root/.test(outW.text), 'write_object refuses a path out of the root');
-    const same = await w.call('write_object', { path: STATION, component: 'method_Cyclic', implementation: newImpl });
+    const same = await w.call('write_object', { expected_version: await ver(), path: STATION, component: 'method_Cyclic', implementation: newImpl });
     assert(!same.isError && /^No change/.test(same.text) && fs.readFileSync(stationAbs, 'utf8') === after, 'writing the same text again changes nothing');
 
     // ---- unsaved edits in a live window are refused; a dead or silent window is ignored ----
     const now = Date.now();
     writeWindowState(unsavedDir, { pid: process.pid, heartbeat: now, window: 'C:\\Work\\Line 1', files: [{ path: stationAbs, reason: 'pending' }] });
-    const blocked = await w.call('write_object', { path: STATION, component: 'method_Cyclic', implementation: 'x := 1;' });
+    const blocked = await w.call('write_object', { expected_version: await ver(), path: STATION, component: 'method_Cyclic', implementation: 'x := 1;' });
     assert(blocked.isError && /unsaved-edits/.test(blocked.text) && /Line 1/.test(blocked.text) && /save or discard/.test(blocked.text)
         && fs.readFileSync(stationAbs, 'utf8') === after, 'a file a live window lists as unsaved is refused, naming the window, unchanged');
     const blockedDel = await w.call('delete', { path: `${PLC}/POUs/Machine` });
@@ -196,7 +200,7 @@ async function writeToolChecks() {
         'a structure change is refused while the .plcproj is dirty in a window');
     writeWindowState(unsavedDir, { pid: process.pid, heartbeat: now - 3 * 60000, window: 'old', files: [{ path: plcprojAbs, reason: 'dirty' }, { path: stationAbs, reason: 'pending' }] });
     writeWindowState(unsavedDir, { pid: deadPid, heartbeat: now, window: 'dead', files: [{ path: plcprojAbs, reason: 'dirty' }, { path: stationAbs, reason: 'pending' }] });
-    const staleOk = await w.call('write_object', { path: STATION, component: 'method_Cyclic', implementation: oldImpl });
+    const staleOk = await w.call('write_object', { expected_version: await ver(), path: STATION, component: 'method_Cyclic', implementation: oldImpl });
     assert(!staleOk.isError && fs.readFileSync(stationAbs, 'utf8') === before, `an expired heartbeat and a dead process are ignored: the write goes through (and restores the file byte for byte)`);
     fs.rmSync(mcpDir, { recursive: true, force: true });
 

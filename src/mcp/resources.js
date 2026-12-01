@@ -32,7 +32,7 @@ const INSTRUCTIONS = [
     'Rules:',
     '- Read and navigate PLC code through these tools: list_projects, list_objects, read_object (pane-local line numbers and the file version), diagnostics, find_symbol, references, hover.',
     '- Change PLC code only through write_object, create_object, create_member, create_folder and delete. Never write a .TcPOU, .TcGVL, .TcDUT, .TcIO or .plcproj file directly: TwinCAT owns the XML wrapper (GUIDs, LineIds, registration), and these tools keep it intact and the .plcproj in step.',
-    '- Pass the version read_object printed to write_object as expected_version. A write refused because the file changed: read it again and redo the change on the current text.',
+    '- write_object requires expected_version: pass the version read_object printed. A write refused because the file changed: read it again and redo the change on the current text.',
     '- A write refused because the user has unsaved edits in the editor: ask the user to save or discard them. Never write the file another way.',
     '- delete is permanent (no trash): be sure, and say what you deleted.',
     '- A name the checks cannot resolve is usually a library symbol, not a bug.',
