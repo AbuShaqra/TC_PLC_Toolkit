@@ -2820,7 +2820,11 @@ tools `list_projects`, `list_objects`, `read_object`, `diagnostics`, `find_symbo
   20 000 files; `.git`, `node_modules`, `.vscode`, `_Libraries` skipped, symbolic links not followed) and
   the last 60 log lines. Any path outside the root — in a problem, an unplaced message, a warning or the
   log (drive, UNC, `/`-rooted or `..`-relative to the solution folder) — is shown as
-  `<outside the project root>` (`redactPaths`), as the read tools never print one. A file with unsaved
+  `<outside the project root>` (`redactPaths`), as the read tools never print one. Inside/outside is decided on canonical
+  paths (`core/project.realpathFollowingLinks` uses `fs.realpathSync.native`, which on Windows expands 8.3
+  names like `RUNNER~1` that the JavaScript `realpathSync` keeps; XAE's placed files are canonical), case
+  ignored on Windows; `confineToRoot` / `isInsideRoot` / `showPath` take an optional `PathIo` so tests
+  simulate Windows with `path.win32`. A file with unsaved
   edits in a live window is named, not refused: neither tool writes PLC files.
 - **Wording.** The core's shared texts name VS Code things by default (Problems, the output channel, the
   "Update Library Definitions" command). The MCP tools pass their own: `assessRun`'s `logRef` / `placedIn`

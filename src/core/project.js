@@ -63,30 +63,43 @@ function listPlcProjects(root) {
  * Resolves `candidate` (absolute, or relative to `root`) and refuses anything outside `root`. Symbolic
  * links are followed for the part of the path that exists, a dangling link included (its target text
  * is resolved), so no link can lead out of the root. A path containing a NUL character is refused.
- * Comparison ignores case on Windows.
+ * Both sides are compared in their canonical form (`fs.realpathSync.native`: on Windows it expands 8.3
+ * short names such as `RUNNER~1` and spells the drive and the separators one way), and case is ignored
+ * on Windows.
  * @param {string} root Absolute root directory.
  * @param {string} candidate The path to confine.
+ * @param {PathIo} [io] For tests: another platform's path module, real-path function and platform.
  * @returns {string} The resolved absolute path (as spelled, not link-resolved).
  * @throws {CoreError} `outside-root`, or `bad-path` for a NUL character.
  */
-function confineToRoot(root, candidate) {
+function confineToRoot(root, candidate, io = {}) {
     if (String(candidate).includes('\0') || String(root).includes('\0')) {
         throw new CoreError('bad-path', 'A path cannot contain a NUL character.');
     }
-    const resolved = path.resolve(root, String(candidate));
-    const real = realpathFollowingLinks(resolved);
-    const realRoot = realpathFollowingLinks(path.resolve(root));
-    const norm = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+    const px = io.path || path;
+    const realpath = io.realpath || realpathFollowingLinks;
+    const resolved = px.resolve(root, String(candidate));
+    const real = realpath(resolved);
+    const realRoot = realpath(px.resolve(root));
+    const norm = (/** @type {string} */ p) => ((io.platform || process.platform) === 'win32' ? p.toLowerCase() : p);
     const r = norm(realRoot);
     const p = norm(real);
-    if (p !== r && !p.startsWith(r.endsWith(path.sep) ? r : r + path.sep)) {
+    if (p !== r && !p.startsWith(r.endsWith(px.sep) ? r : r + px.sep)) {
         throw new CoreError('outside-root', `"${candidate}" is outside the project root "${root}".`, resolved);
     }
     return resolved;
 }
 
 /**
- * The real path of `p`: `fs.realpathSync` of the longest existing prefix, with the missing tail
+ * @typedef {Object} PathIo How {@link confineToRoot} reads paths (each defaults to this machine's).
+ * @property {typeof path} [path] `path` or `path.win32` / `path.posix`.
+ * @property {(p: string) => string} [realpath] The canonical path (default {@link realpathFollowingLinks}).
+ * @property {string} [platform] `process.platform` or a stand-in.
+ */
+
+/**
+ * The real path of `p`: `fs.realpathSync.native` of the longest existing prefix (on Windows the long
+ * name of every 8.3 component, which the JavaScript `fs.realpathSync` keeps as spelled), with the missing tail
  * appended. A component that is a dangling symbolic link is replaced by its target (resolved against
  * the link's directory) and resolution continues from there, up to 40 links.
  * @param {string} p Absolute path.
@@ -98,7 +111,7 @@ function realpathFollowingLinks(p, hops = 0) {
     let cur = p;
     for (;;) {
         try {
-            return path.join(fs.realpathSync(cur), ...tail.reverse());
+            return path.join(fs.realpathSync.native(cur), ...tail.reverse());
         } catch (_) {
             let target = null;
             try {
@@ -116,4 +129,4 @@ function realpathFollowingLinks(p, hops = 0) {
     }
 }
 
-module.exports = { findOwningPlcProj, plcProjRelative, listPlcProjects, confineToRoot, MAX_PLCPROJ_DEPTH };
+module.exports = { findOwningPlcProj, plcProjRelative, listPlcProjects, confineToRoot, realpathFollowingLinks, MAX_PLCPROJ_DEPTH };

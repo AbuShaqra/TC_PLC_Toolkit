@@ -32,6 +32,7 @@ const { compileProject, checkCompileSetup } = require('../core/compile');
 const { runDriver, assessRun, runCompileFallback } = require('../core/xaeBuild');
 const { FALLBACK_INTRO, compileFallbackText } = require('../xaeBuild');
 const { CoreError } = require('../core/errors');
+const { realpathFollowingLinks } = require('../core/project');
 const { readTextFile } = require('../core/fsio');
 const { readLiveStates, findUnsaved, stateDir } = require('../core/unsavedEdits');
 const { normalizeProjectPath } = require('../lsp/projectMap');
@@ -118,12 +119,22 @@ function unsavedNote(root, dir, files) {
 }
 
 /**
- * A path as results show it: relative to the root, or {@link OUTSIDE} when it is not inside it.
+ * A path as results show it: relative to the root, or {@link OUTSIDE} when it is not inside it. Both
+ * are compared and related in their canonical form: XAE's problems carry the long, canonical spelling
+ * (`C:\Users\runneradmin\…`) while the root may be spelled with an 8.3 name (`RUNNER~1`) or another
+ * drive-letter case.
  * @param {string} root
  * @param {string} abs
+ * @param {import('../core/project').PathIo} [io] For tests: another platform's path semantics.
  * @returns {string}
  */
-const showPath = (root, abs) => (isInsideRoot(root, abs) ? displayPath(root, abs) : OUTSIDE);
+function showPath(root, abs, io = {}) {
+    if (!isInsideRoot(root, abs, io)) return OUTSIDE;
+    const px = io.path || path;
+    const realpath = io.realpath || realpathFollowingLinks;
+    const rel = px.relative(realpath(px.resolve(root)), realpath(px.resolve(abs)));
+    return rel === '' ? '.' : rel.split(px.sep).join('/');
+}
 
 /**
  * Text from XAE (log lines, unplaced messages) with every path in it that lies outside the root

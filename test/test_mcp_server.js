@@ -36,10 +36,10 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
-const { createProjectCache, isImplicitProjectRoot, DISCOVERY_TTL_MS } = require('../src/mcp/scope');
+const { createProjectCache, isImplicitProjectRoot, isInsideRoot, DISCOVERY_TTL_MS } = require('../src/mcp/scope');
 const { parseTwinCatXml, componentCdataSpan } = require('../src/xmlParser');
 const { writeWindowState, stateDir } = require('../src/core/unsavedEdits');
-const { createBuildTools, OUTSIDE, LOG_TAIL } = require('../src/mcp/buildTools');
+const { createBuildTools, OUTSIDE, LOG_TAIL, showPath } = require('../src/mcp/buildTools');
 const { readServerSettings } = require('../src/mcp/settings');
 const { serveMcp } = require('../src/mcp/protocol');
 const { checkSetup } = require('../src/compileCheck');
@@ -537,6 +537,26 @@ async function buildToolChecks() {
     const broot = path.join(tmp, 'build root');
     fs.cpSync(SAMPLE, broot, { recursive: true });
     await protocolChecks();
+
+    // ---- Windows path forms (simulated with path.win32): an 8.3 short name in the root, another
+    // drive-letter case and forward slashes compare equal to the canonical long form XAE reports ----
+    const win = {
+        path: path.win32, platform: 'win32',
+        // What fs.realpathSync.native does there: the long name of an 8.3 component, the drive upper-cased.
+        realpath: (p) => p.replace(/^[a-z]:/i, (d) => d.toUpperCase()).replace(/\\Users\\RUNNER~1(?=\\|$)/i, '\\Users\\runneradmin')
+    };
+    const winRoot = 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc_mcp_x\\build root';
+    const longFile = 'C:\\Users\\runneradmin\\AppData\\Local\\Temp\\tc_mcp_x\\build root\\TcToolkitSample\\PLC\\POUs\\FB_Station.TcPOU';
+    assert(isInsideRoot(winRoot, longFile, win) && showPath(winRoot, longFile, win) === 'TcToolkitSample/PLC/POUs/FB_Station.TcPOU',
+        `WINDOWS PATHS: the long form of a file under an 8.3-spelled root is inside, shown relative (${showPath(winRoot, longFile, win)})`);
+    const lowerSlashes = 'c:/users/RUNNER~1/AppData/Local/Temp/tc_mcp_x/BUILD ROOT/TcToolkitSample/x.TcPOU';
+    assert(isInsideRoot(winRoot, lowerSlashes, win) && showPath(winRoot, lowerSlashes, win) === 'TcToolkitSample/x.TcPOU',
+        'WINDOWS PATHS: drive-letter and name case and forward slashes do not matter');
+    assert(isInsideRoot(winRoot.replace('RUNNER~1', 'runneradmin'), 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc_mcp_x\\build root\\a.TcPOU', win),
+        'WINDOWS PATHS: the reverse (long root, short file) is inside too');
+    for (const out of ['C:\\Users\\runneradmin\\AppData\\Local\\Temp\\tc_mcp_x\\build root-sibling\\a.TcPOU', 'D:\\a\\a.TcPOU', 'C:\\Users\\RUNNER~1\\Secret.TcPOU']) {
+        assert(!isInsideRoot(winRoot, out, win) && showPath(winRoot, out, win) === OUTSIDE, `WINDOWS PATHS: ${out} is outside`);
+    }
 
     // ---- settings (in process) ----
     let st = readServerSettings({});
