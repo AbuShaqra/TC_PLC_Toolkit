@@ -313,7 +313,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 
 ## Start here (next session)
 - **MCP server, R16: design APPROVED 2026-12-01** (spec on dev via #52; review amendments folded in): `docs/superpowers/specs/2026-12-01-mcp-server-design.md`
-  (approach A; writes refused on unsaved edits; deletes permanent; stale-state rule; pending edits kept as conflicts; `tcToolkit.mcp.allowXaeBuild` gate). On the roadmap as R16, planned after R11. Phase 1b merged (#54; TC_EVENTS silenced, not resolved). Phase 1 slice 1 (src/core object/.plcproj edits, adapters; hand checks owed: OS trash, editor follows a drag, read-only .plcproj save, tree redraw) in review; compile/XAE extraction left.
+  (approach A; writes refused on unsaved edits; deletes permanent; stale-state rule; pending edits kept as conflicts; `tcToolkit.mcp.allowXaeBuild` gate). On the roadmap as R16, planned after R11. Phase 1b merged (#54; TC_EVENTS silenced, not resolved). Phase 1 slice 1 merged (#55; hand checks owed: OS trash, editor follows a drag, failed .plcproj save leaves the doc dirty, tree redraw). Left: compile/XAE extraction; paste + rename folder prompt without the new name rules; paste without the no-change guard; duplicate method/virtual folder created silently; rename's .plcproj match expects Include first.
 - **R3.1 spike findings are DONE** (2026-11-09): `docs/r3.1-strucpp-spike.md` (deleted; git history `c021eaa`). Headline: 27 parse errors as
   converted; 1 converter cause (methods/properties emitted after the POU body — the compiler wants them first) +
   9 compiler gaps; with scratch workarounds 0 errors under twincat3, 6 under iec (REFERENCE TO, REF=). No
