@@ -10,7 +10,11 @@
  *  - a tool that fails answers with a RESULT carrying `isError: true`; JSON-RPC errors are only for
  *    protocol faults (bad JSON, unknown method, bad params);
  *  - a request the client cancelled gets no response at all (the MCP cancellation rule); its handler
- *    sees `ctx.cancelled` turn true and may stop early;
+ *    sees `ctx.cancelled` turn true and may stop early, and the callbacks it gave `ctx.onCancelled`
+ *    run at once (a long run stops its child process there). When the input ends, every request
+ *    still in flight is cancelled the same way before `onClose`;
+ *  - progress: a request whose `_meta.progressToken` is set gets `notifications/progress` for each
+ *    `ctx.progress(...)` call, with a strictly increasing `progress`; without a token, nothing is sent;
  *  - a request id is a string or an integer; anything else (`null` included) is an invalid request
  *    (-32600), never a notification. Ids are told apart by type, so `77` and `"77"` are two requests;
  *  - before `initialize` only `ping` is served (others get -32600), and `initialize` is accepted once.
@@ -71,6 +75,10 @@ function negotiateProtocolVersion(requested) {
  * @property {() => boolean} cancelled True once the client cancelled this request.
  * @property {(method: string, params?: Object) => Promise<any>} request Sends a request to the client.
  * @property {Object|null} clientCapabilities The capabilities the client declared in `initialize`.
+ * @property {(fn: () => void) => void} onCancelled Runs `fn` once when the client cancels this request
+ *   (or the connection closes while it runs); at once when that already happened.
+ * @property {(message: string) => void} progress Sends `notifications/progress` when the request
+ *   carried a progress token; a no-op otherwise.
  */
 
 /**
@@ -95,7 +103,8 @@ function negotiateProtocolVersion(requested) {
  * @param {McpRegistry} opts.registry
  * @param {(line: string) => void} opts.log Diagnostic lines (stderr).
  * @param {() => void} [opts.onClose] Called once the input ends.
- * @returns {{notify: (method: string, params?: Object) => void, request: (method: string, params?: Object) => Promise<any>}}
+ * @returns {{notify: (method: string, params?: Object) => void, request: (method: string, params?: Object) => Promise<any>,
+ *   cancelAll: () => void}} `cancelAll` cancels every request in flight (a signal ends the server).
  */
 function serveMcp({ input, output, registry, log, onClose }) {
     /** Requests in flight, by JSON-RPC id (stringified), for cancellation. */
@@ -117,11 +126,47 @@ function serveMcp({ input, output, registry, log, onClose }) {
         send(params === undefined ? { jsonrpc: '2.0', id, method } : { jsonrpc: '2.0', id, method, params });
     });
 
-    const contextFor = (key) => ({
-        cancelled: () => !!(inFlight.get(key) && inFlight.get(key).cancelled),
-        request,
-        clientCapabilities
-    });
+    /**
+     * Marks one in-flight request cancelled and runs its cancel callbacks, once.
+     * @param {{cancelled: boolean, listeners: Array<() => void>}} entry
+     */
+    const cancelEntry = (entry) => {
+        if (entry.cancelled) return;
+        entry.cancelled = true;
+        for (const fn of entry.listeners.splice(0)) {
+            try { fn(); } catch (e) { log(`cancel callback failed: ${e && e.message ? e.message : e}`); }
+        }
+    };
+
+    /**
+     * The context of one request.
+     * @param {string} key Its in-flight key ('' for a notification).
+     * @param {Object} [params] Its params (for `_meta.progressToken`).
+     * @returns {ToolContext}
+     */
+    const contextFor = (key, params) => {
+        const meta = params && params._meta;
+        // MCP: a progress token is a string or a number (any number, not only an integer).
+        const token = meta && (typeof meta.progressToken === 'string' || (typeof meta.progressToken === 'number' && Number.isFinite(meta.progressToken)))
+            ? meta.progressToken : null;
+        let step = 0;
+        return {
+            cancelled: () => !!(inFlight.get(key) && inFlight.get(key).cancelled),
+            onCancelled: (fn) => {
+                const entry = inFlight.get(key);
+                if (!entry) return;
+                if (entry.cancelled) { try { fn(); } catch (e) { /* reported by its owner */ } return; }
+                entry.listeners.push(fn);
+            },
+            progress: (message) => {
+                const entry = inFlight.get(key);
+                if (token === null || !entry || entry.cancelled) return;
+                notify('notifications/progress', { progressToken: token, progress: ++step, message });
+            },
+            request,
+            clientCapabilities
+        };
+    };
 
     /**
      * Answers one request, unless it was cancelled meanwhile.
@@ -130,7 +175,7 @@ function serveMcp({ input, output, registry, log, onClose }) {
      */
     async function answer(id, work) {
         const key = keyOf(id);
-        const entry = { cancelled: false };
+        const entry = { cancelled: false, listeners: [] };
         inFlight.set(key, entry);
         let message;
         try {
@@ -162,7 +207,7 @@ function serveMcp({ input, output, registry, log, onClose }) {
             initialized = true;
             clientCapabilities = (params && params.capabilities) || {};
         }
-        const ctx = contextFor(key);
+        const ctx = contextFor(key, params);
         switch (method) {
             case 'initialize':
                 return {
@@ -242,7 +287,7 @@ function serveMcp({ input, output, registry, log, onClose }) {
             if (msg.method === 'notifications/cancelled') {
                 const id = msg.params && msg.params.requestId;
                 const entry = typeof id === 'string' || Number.isInteger(id) ? inFlight.get(keyOf(id)) : null;
-                if (entry) entry.cancelled = true;
+                if (entry) cancelEntry(entry);
             } else if (msg.method === 'notifications/initialized') {
                 if (registry.onInitialized) {
                     try { registry.onInitialized(contextFor('')); } catch (e) { log(`onInitialized failed: ${e.message}`); }
@@ -253,6 +298,9 @@ function serveMcp({ input, output, registry, log, onClose }) {
         }
         answer(msg.id, () => dispatch(msg.method, msg.params || {}, keyOf(msg.id)));
     }
+
+    /** Cancels every request in flight. */
+    const cancelAll = () => { for (const entry of inFlight.values()) cancelEntry(entry); };
 
     input.setEncoding && input.setEncoding('utf8');
     input.on('data', (chunk) => {
@@ -273,12 +321,13 @@ function serveMcp({ input, output, registry, log, onClose }) {
         }
     });
     input.on('end', () => {
+        cancelAll();
         for (const w of pending.values()) w.reject(new Error('connection closed'));
         pending.clear();
         if (onClose) onClose();
     });
 
-    return { notify, request };
+    return { notify, request, cancelAll };
 }
 
 module.exports = { serveMcp, negotiateProtocolVersion, RpcError, RPC, SUPPORTED_PROTOCOL_VERSIONS };

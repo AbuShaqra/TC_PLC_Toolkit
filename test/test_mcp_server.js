@@ -1,13 +1,19 @@
 /**
  * @file test_mcp_server.js
- * @description The TC Toolkit MCP server (src/mcp/server.js, roadmap R16 phases 2 and 3) as a client sees it:
+ * @description The TC Toolkit MCP server (src/mcp/server.js, roadmap R16 phases 2 to 4) as a client sees it:
  * spawned over stdio on a copy of the committed sample, spoken to in newline-delimited JSON-RPC.
  *
  * Pinned:
  *   - the handshake: `initialize` echoes a supported protocol version and offers the newest for an
  *     unknown one, names the server `tc-toolkit`, sends the instructions; `notifications/initialized`;
  *     `ping`; every stdout line is a JSON-RPC message (logs go to stderr); bad JSON is a -32700;
- *   - `tools/list` is exactly the read and write surface (no compile or build tool yet);
+ *   - `tools/list` is exactly the read, write and compile surface (`xae_build` on Windows only);
+ *   - the compile and build tools (phase 4): `compile` with ZERO findings on the sample (the bundled
+ *     compiler, where a Node >= 22 runs it: the optional gate `mcp-compile-real`), progress, the settings
+ *     and their source named, a compiler path from the environment, out-of-root refused, a cancel and
+ *     the end of the input stopping the compiler with nothing left behind; `xae_build` refused off
+ *     Windows and while `tcToolkit.mcp.allowXaeBuild` is off, and in process against the scripted
+ *     driver: placed problems, generated files, elicitation, cancel and force stop, the compile fallback;
  *   - the write tools on a fresh copy of the sample (phase 3): every tool's success and its result,
  *     the bytes outside the edited block identical (BOM and CRLF kept), the .plcproj in step; refusals
  *     for unsaved edits in a live window (a dead process or an expired heartbeat ignored), a path out of
@@ -30,9 +36,16 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
-const { createProjectCache, isImplicitProjectRoot, DISCOVERY_TTL_MS } = require('../src/mcp/scope');
+const { createProjectCache, isImplicitProjectRoot, isInsideRoot, DISCOVERY_TTL_MS } = require('../src/mcp/scope');
 const { parseTwinCatXml, componentCdataSpan } = require('../src/xmlParser');
 const { writeWindowState, stateDir } = require('../src/core/unsavedEdits');
+const { createBuildTools, OUTSIDE, LOG_TAIL, showPath } = require('../src/mcp/buildTools');
+const { readServerSettings } = require('../src/mcp/settings');
+const { serveMcp } = require('../src/mcp/protocol');
+const { checkSetup } = require('../src/compileCheck');
+const { FALLBACK_INTRO } = require('../src/xaeBuild');
+const { createFakeXaeSpawn } = require('./_fakeXaeDriver');
+const { reportCoverage } = require('./_coverage');
 
 let errors = 0;
 function assert(cond, msg) {
@@ -356,6 +369,437 @@ async function writeToolChecks() {
     await w.close();
 }
 
+/** Polls `cond` every 50 ms until it holds or `ms` pass; resolves with its last value. */
+async function waitFor(cond, ms) {
+    const end = Date.now() + ms;
+    for (;;) {
+        const v = cond();
+        if (v || Date.now() > end) return v;
+        await new Promise(r => setTimeout(r, 50));
+    }
+}
+
+/**
+ * Whether a process still runs. A zombie (killed, not yet reaped: the parent server may have exited
+ * first, leaving init to reap it) counts as gone.
+ * @param {number} pid
+ * @returns {boolean}
+ */
+const alive = (pid) => {
+    try {
+        const st = /^State:\s+(\S)/m.exec(fs.readFileSync(`/proc/${pid}/status`, 'utf8'));
+        if (st) return st[1] !== 'Z';
+    } catch (e) { /* no /proc, or gone */ }
+    try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+};
+
+/**
+ * A compile that never ends unless killed: TC_TOOLKIT_COMPILER_NODE_PATH points at a script that
+ * reports Node 22 and then sleeps, writing its PID first. Checked: a cancel kills it (the request gets
+ * no response, the server keeps answering), the end of the input and SIGTERM each stop it before the
+ * server exits (the exit waits for the run: "every run stopped"), and the run's temporary folder is gone.
+ * @param {string} broot
+ */
+async function slowCompilerChecks(broot) {
+    const dir = path.join(tmp, 'slow');
+    fs.mkdirSync(dir);
+    const pidFile = path.join(dir, 'pids');
+    const node = path.join(dir, 'slownode');
+    fs.writeFileSync(node, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo v22.9.0; exit 0; fi\necho $$ >> '${pidFile}'\nexec sleep 60\n`);
+    fs.chmodSync(node, 0o755);
+    const runTmp = path.join(dir, 'tmp');
+    fs.mkdirSync(runTmp);
+    const pids = () => (fs.existsSync(pidFile) ? fs.readFileSync(pidFile, 'utf8').split('\n').filter(Boolean).map(Number) : []);
+    const start = async () => {
+        const c = startClient(['--root', broot], { env: { TC_TOOLKIT_COMPILER_NODE_PATH: node, TMPDIR: runTmp, TMP: runTmp, TEMP: runTmp, TC_TOOLKIT_MCP_DIR: path.join(dir, 'state') } });
+        await c.send('initialize', initParams('2025-06-18'));
+        c.notify('notifications/initialized');
+        return c;
+    };
+    /** Starts a compile and waits until the slow "compiler" runs; resolves with its PID. */
+    const startCompile = async (c, id) => {
+        const known = pids().length;
+        c.writeRaw(JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'compile', arguments: { project: 'TcToolkitSample_PLC' }, _meta: { progressToken: id } } }) + '\n');
+        await waitFor(() => pids().length > known, 20000);
+        return pids()[known];
+    };
+    // 'close', not 'exit': the server's last stderr lines are read by then.
+    const exited = (c) => new Promise((resolve) => { c.child.on('close', () => resolve(true)); });
+
+    // A cancel.
+    const c = await start();
+    const pid = await startCompile(c, 'slow-1');
+    const tempDuring = fs.readdirSync(runTmp).length;
+    const progressBefore = c.received.filter(x => x.method === 'notifications/progress').length;
+    c.notify('notifications/cancelled', { requestId: 'slow-1', reason: 'test' });
+    const killed = await waitFor(() => !alive(pid) && fs.readdirSync(runTmp).length === 0, 5000);
+    const pong = await c.send('ping');
+    await new Promise(r => setTimeout(r, 300));
+    assert(!!pid && tempDuring > 0 && killed && pong.result && !c.received.some(x => x.id === 'slow-1'),
+        `a cancelled compile: its compiler process (pid ${pid}) is killed, its temporary folder removed, no response, the server keeps answering`);
+    assert(c.received.filter(x => x.method === 'notifications/progress').length === progressBefore, 'no progress is sent for a request after its cancel');
+    await c.close();
+
+    // The end of the input.
+    const d = await start();
+    const pid2 = await startCompile(d, 'slow-2');
+    const t0 = Date.now();
+    d.child.stdin.end();
+    await Promise.race([exited(d), new Promise(r => setTimeout(r, 15000))]);
+    await waitFor(() => !alive(pid2), 5000);
+    assert(d.child.exitCode !== null && !alive(pid2) && fs.readdirSync(runTmp).length === 0 && /every run stopped/.test(d.stderr()),
+        `the end of the input mid-compile kills the compiler and the server exits after the run stopped, nothing left (${Date.now() - t0} ms)`);
+
+    // SIGTERM, the input still open.
+    const e = await start();
+    const pid3 = await startCompile(e, 'slow-3');
+    e.child.kill('SIGTERM');
+    await Promise.race([exited(e), new Promise(r => setTimeout(r, 15000))]);
+    await waitFor(() => !alive(pid3), 5000);
+    assert((e.child.exitCode !== null || e.child.signalCode !== null) && !alive(pid3) && fs.readdirSync(runTmp).length === 0 && /every run stopped/.test(e.stderr()),
+        'SIGTERM mid-compile cancels the run, kills the compiler and exits after it stopped');
+    for (const p of pids()) { if (alive(p)) { try { process.kill(p, 'SIGKILL'); } catch (err) { /* gone */ } } }
+}
+
+/**
+ * The protocol layer's progress and cancellation, in process over a pair of streams: a numeric (even
+ * fractional) progress token, no progress without a token or after a cancel, a cancel runs the
+ * handler's callbacks at once, the end of the input cancels every request before onClose, and
+ * cancelAll cancels what is in flight.
+ */
+async function protocolChecks() {
+    const { PassThrough } = require('stream');
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const sent = [];
+    let outBuf = '';
+    output.setEncoding('utf8');
+    output.on('data', (chunk) => {
+        outBuf += chunk;
+        let nl;
+        while ((nl = outBuf.indexOf('\n')) >= 0) { sent.push(JSON.parse(outBuf.slice(0, nl))); outBuf = outBuf.slice(nl + 1); }
+    });
+    const events = [];
+    /** @type {Map<string, (v: any) => void>} */
+    const release = new Map();
+    const registry = {
+        serverInfo: { name: 't', version: '1' }, instructions: '',
+        listTools: () => [], listResources: () => [], readResource: async () => null, listPrompts: () => [], getPrompt: () => null,
+        callTool: (name, args, ctx) => new Promise((resolve) => {
+            ctx.onCancelled(() => events.push(`cancelled ${name}`));
+            ctx.progress(`${name} step 1`);
+            release.set(name, () => { ctx.progress(`${name} step 2`); resolve({ text: 'done' }); });
+        })
+    };
+    let closedAfter = null;
+    const conn = serveMcp({ input, output, registry, log: () => undefined, onClose: () => { closedAfter = events.slice(); } });
+    const write = (m) => input.write(JSON.stringify(m) + '\n');
+    const tick = () => new Promise(r => setTimeout(r, 20));
+    write({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {} } });
+    await tick();
+    write({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'frac', arguments: {}, _meta: { progressToken: 1.5 } } });
+    write({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'none', arguments: {} } });
+    write({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'cut', arguments: {}, _meta: { progressToken: 'c' } } });
+    await tick();
+    const progress = () => sent.filter(m => m.method === 'notifications/progress');
+    assert(progress().some(m => m.params.progressToken === 1.5 && m.params.message === 'frac step 1'), 'PROTOCOL: a fractional numeric progress token is accepted');
+    assert(!progress().some(m => /^none/.test(m.params.message)), 'PROTOCOL: no progress for a request without a token');
+    write({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 4 } });
+    await tick();
+    assert(events.includes('cancelled cut'), 'PROTOCOL: a cancel runs the handler\'s onCancelled callbacks at once');
+    release.get('cut')();
+    await tick();
+    assert(!progress().some(m => m.params.message === 'cut step 2') && !sent.some(m => m.id === 4), 'PROTOCOL: nothing is sent for a request after its cancel, progress or response');
+    release.get('frac')();
+    await tick();
+    assert(progress().filter(m => m.params.progressToken === 1.5).map(m => m.params.progress).join(',') === '1,2' && sent.some(m => m.id === 2),
+        'PROTOCOL: progress counts up per request and the request is answered');
+    write({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'all', arguments: {} } });
+    await tick();
+    conn.cancelAll();
+    assert(events.includes('cancelled all'), 'PROTOCOL: cancelAll cancels every request in flight');
+    write({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'atend', arguments: {} } });
+    await tick();
+    input.end();
+    await tick();
+    assert(closedAfter && closedAfter.includes('cancelled atend') && closedAfter.includes('cancelled none'),
+        `PROTOCOL: the end of the input cancels every request in flight before onClose (${closedAfter})`);
+}
+
+/**
+ * The compile and build tools (phase 4): `compile` on a fresh copy of the sample (ZERO findings with
+ * the bundled compiler where a Node >= 22 runs it), the settings source named, a path out of the root
+ * refused, progress and cancellation (the compiler killed, its temporary folder gone), the end of the
+ * input stopping a run; `xae_build` refused off Windows and while its setting is off, and run in
+ * process against the scripted driver (problems placed, generated files, cancel, elicitation).
+ */
+async function buildToolChecks() {
+    const broot = path.join(tmp, 'build root');
+    fs.cpSync(SAMPLE, broot, { recursive: true });
+    await protocolChecks();
+
+    // ---- Windows path forms (simulated with path.win32): an 8.3 short name in the root, another
+    // drive-letter case and forward slashes compare equal to the canonical long form XAE reports ----
+    const win = {
+        path: path.win32, platform: 'win32',
+        // What fs.realpathSync.native does there: the long name of an 8.3 component, the drive upper-cased.
+        realpath: (p) => p.replace(/^[a-z]:/i, (d) => d.toUpperCase()).replace(/\\Users\\RUNNER~1(?=\\|$)/i, '\\Users\\runneradmin')
+    };
+    const winRoot = 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc_mcp_x\\build root';
+    const longFile = 'C:\\Users\\runneradmin\\AppData\\Local\\Temp\\tc_mcp_x\\build root\\TcToolkitSample\\PLC\\POUs\\FB_Station.TcPOU';
+    assert(isInsideRoot(winRoot, longFile, win) && showPath(winRoot, longFile, win) === 'TcToolkitSample/PLC/POUs/FB_Station.TcPOU',
+        `WINDOWS PATHS: the long form of a file under an 8.3-spelled root is inside, shown relative (${showPath(winRoot, longFile, win)})`);
+    const lowerSlashes = 'c:/users/RUNNER~1/AppData/Local/Temp/tc_mcp_x/BUILD ROOT/TcToolkitSample/x.TcPOU';
+    assert(isInsideRoot(winRoot, lowerSlashes, win) && showPath(winRoot, lowerSlashes, win) === 'TcToolkitSample/x.TcPOU',
+        'WINDOWS PATHS: drive-letter and name case and forward slashes do not matter');
+    assert(isInsideRoot(winRoot.replace('RUNNER~1', 'runneradmin'), 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\tc_mcp_x\\build root\\a.TcPOU', win),
+        'WINDOWS PATHS: the reverse (long root, short file) is inside too');
+    for (const out of ['C:\\Users\\runneradmin\\AppData\\Local\\Temp\\tc_mcp_x\\build root-sibling\\a.TcPOU', 'D:\\a\\a.TcPOU', 'C:\\Users\\RUNNER~1\\Secret.TcPOU']) {
+        assert(!isInsideRoot(winRoot, out, win) && showPath(winRoot, out, win) === OUTSIDE, `WINDOWS PATHS: ${out} is outside`);
+    }
+
+    // ---- settings (in process) ----
+    let st = readServerSettings({});
+    assert(st.value('tcToolkit.compiler.path').source === 'default' && st.get('tcToolkit.mcp.allowXaeBuild') === false, 'SETTINGS: nothing set: defaults, the XAE gate off');
+    st = readServerSettings({ TC_TOOLKIT_COMPILER_PATH: '', TC_TOOLKIT_COMPILER_NODE_PATH: '   ' });
+    assert(st.value('tcToolkit.compiler.path').source === 'default' && st.get('tcToolkit.compiler.path') === '', 'SETTINGS: an empty variable counts as unset');
+    assert(/^default \(environment TC_TOOLKIT_COMPILER_NODE_PATH is blank\)$/.test(st.value('tcToolkit.compiler.nodePath').source) && st.problems(['tcToolkit.compiler.nodePath']).length === 0,
+        'SETTINGS: a blank variable falls back to the default and says so');
+    st = readServerSettings({ TC_TOOLKIT_COMPILER_NODE_PATH: 'node', TC_TOOLKIT_COMPILER_PATH: 'C:\\tools\\c.cjs', TC_TOOLKIT_ADS_DLL_NATIVE_DLL_FOLDER: 'bin' },
+        { isAbsolute: path.win32.isAbsolute });
+    assert(st.problems(['tcToolkit.compiler.nodePath', 'tcToolkit.compiler.path']).length === 0 && st.problems(['tcToolkit.adsDll.nativeDllFolder']).length === 1,
+        'SETTINGS: a bare Node command name and an absolute path are fine; a relative folder is a problem');
+    st = readServerSettings({ TC_TOOLKIT_MCP_ALLOW_XAE_BUILD: 'on', TC_TOOLKIT_XAE_BUILD_TIMEOUT_MINUTES: 'soon' });
+    assert(st.get('tcToolkit.mcp.allowXaeBuild') === true && st.xaeBuild().timeoutMinutes === 30 && /is not a number/.test(st.value('tcToolkit.xaeBuild.timeoutMinutes').source),
+        'SETTINGS: a boolean word is read; a number that is not one falls back to its default, said so');
+    const setup = await checkSetup({ compilerPath: '', nodePath: '' });
+    const compilerReady = setup.ok;
+    if (!compilerReady) {
+        console.log(`[SKIP] the real compile checks: ${setup.problems.map(p => p.message).join(' ')}`);
+        reportCoverage('mcp-compile-real', 'skipped', setup.problems.map(p => p.message).join(' '));
+    }
+
+    // ---- compile over stdio ----
+    const b = startClient(['--root', broot], { env: { TC_TOOLKIT_MCP_DIR: path.join(tmp, 'build state') } });
+    await b.send('initialize', initParams('2025-06-18'));
+    b.notify('notifications/initialized');
+    const list = await b.send('tools/list');
+    const listedNames = list.result.tools.map(t => t.name);
+    assert(listedNames.includes('compile'), 'tools/list offers compile');
+    if (process.platform !== 'win32') {
+        assert(!listedNames.includes('xae_build'), 'xae_build is not listed where XAE cannot run (not Windows)');
+        const xr = await b.call('xae_build', {});
+        assert(xr.isError && /not-supported/.test(xr.text) && /Windows/.test(xr.text) && /Nothing was started/.test(xr.text),
+            `xae_build called off Windows is refused cleanly (${xr.text.split('.')[0]})`);
+    }
+    const outC = await b.call('compile', { project: '../outside' });
+    assert(outC.isError && /outside-root/.test(outC.text), 'compile refuses a project path out of the root');
+    const noP = await b.call('compile', { project: 'NoSuchProject' });
+    assert(noP.isError && /no-project/.test(noP.text), 'compile refuses an unknown project');
+    if (compilerReady) {
+        const before = b.received.length;
+        const m = await b.send('tools/call', { name: 'compile', arguments: {}, _meta: { progressToken: 'compile-1' } });
+        const text = m.result.content[0].text;
+        assert(!m.result.isError && /TcToolkitSample_PLC .*: 0 error\(s\), 0 warning\(s\)/.test(text) && /TcToolkitSample2_PLC .*: 0 error\(s\), 0 warning\(s\)/.test(text),
+            `compile: ZERO errors and warnings on both sample projects (${text.split('\n').filter(l => /^Project/.test(l)).join(' | ')})`);
+        assert(/the bundled one \(.*compiler\.cjs\)/.test(text) && /Generated files: none/.test(text),
+            'compile names the compiler it ran (bundled) and that it generated no file');
+        assert(/tcToolkit\.compiler\.path = \(empty\) \[default\]/.test(text) && /tcToolkit\.compiler\.nodePath = \(empty\) \[default\]/.test(text),
+            'compile names each setting and its source (defaults here)');
+        const progress = b.received.slice(before).filter(x => x.method === 'notifications/progress' && x.params.progressToken === 'compile-1');
+        assert(progress.length === 2 && progress[0].params.progress < progress[1].params.progress && /Checking/.test(progress[0].params.message),
+            `compile reports progress per project, increasing (${progress.map(p => p.params.message).join(' | ')})`);
+        const single = await b.call('compile', { project: 'TcToolkitSample2_PLC' });
+        assert(!single.isError && !/TcToolkitSample_PLC /.test(single.text) && /TcToolkitSample2_PLC/.test(single.text), 'compile checks only the project named');
+
+        assert(/Update Library Definitions" in the TC Toolkit editor/.test(text) && !/Run "TC Toolkit: Update Library Definitions"/.test(text),
+            'the library hint is worded for an agent (what the user can do), not as a VS Code command to run');
+
+        // A file with unsaved edits in a live window is named: the check read the saved file.
+        const stateUnsaved = stateDir({ TC_TOOLKIT_MCP_DIR: path.join(tmp, 'build state') });
+        writeWindowState(stateUnsaved, { pid: process.pid, heartbeat: Date.now(), window: 'W', files: [{ path: path.join(broot, ...MAIN.split('/')), reason: 'pending' }] });
+        const n0 = b.received.length;
+        const noted = await b.call('compile', { project: 'TcToolkitSample_PLC' });
+        assert(!noted.isError && /Note: 1 file\(s\) have edits in a VS Code window that are not saved \(TcToolkitSample\/TcToolkitSample_PLC\/POUs\/MAIN\.TcPOU\)/.test(noted.text),
+            'compile names a file with unsaved edits in a live window (the check used the saved file)');
+        fs.rmSync(stateUnsaved, { recursive: true, force: true });
+        assert(!b.received.slice(n0).some(x => x.method === 'notifications/progress'), 'a request without a progress token gets no progress notification');
+    }
+    assert(b.badLines.length === 0, 'stdout carried only JSON-RPC during the compile and build calls');
+    await b.close();
+
+    // The settings come from the environment, and the result says so.
+    const e = startClient(['--root', broot], { env: { TC_TOOLKIT_COMPILER_PATH: path.join(tmp, 'no-compiler.cjs'), TC_TOOLKIT_MCP_DIR: path.join(tmp, 'build state') } });
+    await e.send('initialize', initParams('2025-06-18'));
+    e.notify('notifications/initialized');
+    const er = await e.call('compile', {});
+    assert(er.isError && /compiler-setup/.test(er.text) && /no-compiler\.cjs/.test(er.text) && /\[environment TC_TOOLKIT_COMPILER_PATH\]/.test(er.text),
+        `a compiler path set in the environment is used, and the refusal names that source (${(/tcToolkit\.compiler\.path = [^;]*/.exec(er.text) || [''])[0]})`);
+    await e.close();
+
+    // A relative path setting is refused, not guessed at.
+    const rel = startClient(['--root', broot], { env: { TC_TOOLKIT_COMPILER_PATH: 'tools/compiler.cjs', TC_TOOLKIT_MCP_DIR: path.join(tmp, 'build state') } });
+    await rel.send('initialize', initParams('2025-06-18'));
+    rel.notify('notifications/initialized');
+    const relR = await rel.call('compile', {});
+    assert(relR.isError && /bad-setting/.test(relR.text) && /must be an absolute path/.test(relR.text) && /TC_TOOLKIT_COMPILER_PATH/.test(relR.text),
+        'a relative compiler path from the environment is refused, naming the variable');
+    await rel.close();
+
+    // The kill path, with a "Node" that answers --version and then hangs (POSIX shells only): a cancel,
+    // the end of the input and SIGTERM each stop it, remove the run's temporary folder, and the request
+    // gets no response.
+    if (process.platform !== 'win32') await slowCompilerChecks(broot);
+    else console.log('[SKIP] the slow-compiler kill checks (POSIX shell script)');
+
+    // ---- xae_build in process, against the scripted driver ----
+    const cache = createProjectCache(broot);
+    const unsavedDir = path.join(tmp, 'build state');
+    const driverTmp = path.join(tmp, 'driver tmp');
+    fs.mkdirSync(driverTmp);
+    let script = () => ({ fixture: 'errors-typed' });
+    const fake = createFakeXaeSpawn((call) => script(call));
+    const toolsFor = (over) => Object.fromEntries(createBuildTools(Object.assign({
+        root: async () => broot, projects: async () => cache.get(), lsp: async () => { throw new Error('not used'); }, unsavedDir: () => unsavedDir,
+        platform: 'win32', settingsEnv: { TC_TOOLKIT_MCP_ALLOW_XAE_BUILD: '1' }, driverSpawn: fake.spawn, driverExecFile: fake.execFile,
+        tmpDir: driverTmp, minuteMs: 1000, graceMs: 200, stallCheckMs: 50
+    }, over)).map(t => [t.name, t]));
+    const ctxFor = (o = {}) => {
+        let cancelled = false;
+        const listeners = [];
+        const progress = [];
+        return {
+            ctx: {
+                cancelled: () => cancelled, onCancelled: (fn) => { if (cancelled) fn(); else listeners.push(fn); },
+                progress: (m) => progress.push(m), request: o.request || (async () => { throw new Error('no client'); }), clientCapabilities: o.caps || {}
+            },
+            cancel: () => { cancelled = true; listeners.splice(0).forEach(fn => fn()); },
+            progress
+        };
+    };
+    const refusal = async (tool, args, ctx) => { try { await tool.run(args, ctx); return null; } catch (err) { return err; } };
+
+    let r = await refusal(toolsFor({ settingsEnv: {} }).xae_build, { project: 'TcToolkitSample_PLC' }, ctxFor().ctx);
+    assert(r && r.code === 'xae-build-off' && /tcToolkit\.mcp\.allowXaeBuild is not on \[default\]/.test(r.message) && fake.calls.length === 0,
+        'xae_build is refused while tcToolkit.mcp.allowXaeBuild is off (the default), nothing started, the source named');
+    r = await refusal(toolsFor({ settingsEnv: { TC_TOOLKIT_MCP_ALLOW_XAE_BUILD: 'maybe' } }).xae_build, {}, ctxFor().ctx);
+    assert(r && r.code === 'xae-build-off' && /is not a boolean/.test(r.message), 'an unreadable gate value counts as off, and says why');
+    r = await refusal(toolsFor({ platform: 'linux' }).xae_build, {}, ctxFor().ctx);
+    assert(r && r.code === 'not-supported' && fake.calls.length === 0, 'xae_build is refused on a platform other than Windows even with the setting on');
+    r = await refusal(toolsFor({}).xae_build, { project: '../outside' }, ctxFor().ctx);
+    assert(r && r.code === 'outside-root' && fake.calls.length === 0, 'xae_build refuses a project path out of the root');
+    const declined = ctxFor({ caps: { elicitation: {} }, request: async (method) => (method === 'elicitation/create' ? { action: 'decline' } : null) });
+    r = await refusal(toolsFor({}).xae_build, { project: 'TcToolkitSample_PLC' }, declined.ctx);
+    assert(r && r.code === 'declined' && fake.calls.length === 0, 'with elicitation, a user who declines stops the build before anything starts');
+
+    let asked = '';
+    const accepted = ctxFor({ caps: { elicitation: {} }, request: async (method, params) => { asked = params.message; return { action: 'accept', content: {} }; } });
+    const slnDir = path.join(broot, 'TcToolkitSample');
+    script = () => {
+        // What a build leaves next to the solution.
+        fs.mkdirSync(path.join(slnDir, 'TcToolkitSample_PLC', '_CompileInfo'), { recursive: true });
+        fs.writeFileSync(path.join(slnDir, 'TcToolkitSample_PLC', '_CompileInfo', 'build.compileinfo'), 'x');
+        return { fixture: 'errors-typed' };
+    };
+    const built = await toolsFor({}).xae_build.run({ project: 'TcToolkitSample_PLC', configuration: 'Debug' }, accepted.ctx);
+    const call = fake.calls[fake.calls.length - 1];
+    assert(/Build .*TcToolkitSample\.sln \(Debug \| TwinCAT RT \(x64\)\)/.test(asked), `with elicitation the user is asked to confirm each run (${asked})`);
+    assert(call.command === 'powershell.exe' && call.args.includes('-Json') && !call.args.includes('-ShowWindow') && call.args.includes('Debug'),
+        'the driver runs headless with the configuration given');
+    assert(/XAE build of TcToolkitSample\/TcToolkitSample\.sln \(Debug \| TwinCAT RT \(x64\)\)/.test(built) && /FB_Station\.TcPOU\s+root\s+implementation\s+2:\d+\s+error\s+C0046\s+Identifier 'nNope'/.test(built),
+        `xae_build names what was built and places XAE's error on file, component, pane and line (${(built.split('\n').find(l => /C0046/.test(l)) || '').trim()})`);
+    assert(/Files the build created or changed under TcToolkitSample: 1 created/.test(built) && /\+ TcToolkitSample\/TcToolkitSample_PLC\/_CompileInfo\/build\.compileinfo/.test(built),
+        'xae_build lists the files the build generated');
+    assert(/tcToolkit\.mcp\.allowXaeBuild = true \[environment TC_TOOLKIT_MCP_ALLOW_XAE_BUILD\]/.test(built) && /tcToolkit\.xaeBuild\.platform = "TwinCAT RT \(x64\)" \[default\]/.test(built),
+        'xae_build names each setting and its source');
+    assert(accepted.progress.some(p => /^XAE build: /.test(p)), `xae_build reports the driver's phases as progress (${accepted.progress.join(' | ')})`);
+    assert(!fs.readdirSync(driverTmp).some(f => f.startsWith('tc-toolkit-xae-cancel-')), 'no cancel file is left after a run');
+
+    // A cancel: the cancel file, the driver's own exit; nothing killed, nothing left.
+    script = () => ({ lines: [{ v: 1, t: 'phase', name: 'build' }], hang: true, onCancelFile: {} });
+    const cc = ctxFor();
+    const pending = toolsFor({}).xae_build.run({ project: 'TcToolkitSample_PLC' }, cc.ctx);
+    await waitFor(() => fake.calls.length > 0 && fake.calls[fake.calls.length - 1].args.includes('-CancelFile') && cc.progress.length > 1, 2000);
+    cc.cancel();
+    const cancelledText = await pending;
+    const last = fake.calls[fake.calls.length - 1];
+    assert(cancelledText === 'Cancelled.' && last.cancelFileSeen && !last.killed && !fs.readdirSync(driverTmp).some(f => f.startsWith('tc-toolkit-xae-cancel-')),
+        'a cancelled xae_build writes the cancel file, the driver exits on its own, no cancel file is left');
+    script = () => ({ lines: [{ v: 1, t: 'phase', name: 'build' }], hang: true, onCancelFile: { ignore: true } });
+    const ck = ctxFor();
+    const stuck = toolsFor({}).xae_build.run({ project: 'TcToolkitSample_PLC' }, ck.ctx);
+    await waitFor(() => ck.progress.length > 1, 2000);
+    ck.cancel();
+    await stuck;
+    assert(fake.calls[fake.calls.length - 1].killed, 'a driver that ignores the cancel file is force-stopped after the grace period');
+
+    // One XAE build at a time.
+    script = () => ({ lines: [{ v: 1, t: 'phase', name: 'build' }], hang: true, onCancelFile: {} });
+    const shared = toolsFor({}).xae_build;
+    const first = ctxFor();
+    const n1 = fake.calls.length;
+    const firstRun = shared.run({ project: 'TcToolkitSample_PLC' }, first.ctx);
+    await waitFor(() => fake.calls.length > n1, 2000);
+    r = await refusal(shared, { project: 'TcToolkitSample_PLC' }, ctxFor().ctx);
+    assert(r && r.code === 'busy' && fake.calls.length === n1 + 1, 'a second xae_build while one runs is refused (busy), nothing more started');
+    first.cancel();
+    await firstRun;
+    script = () => ({ fixture: 'build-ok-headless' });
+    const again = await shared.run({ project: 'TcToolkitSample_PLC' }, ctxFor().ctx);
+    assert(/succeeded/.test(again.split('\n')[0]), 'once it has ended, the next xae_build runs');
+
+    // An elicitation the client never answers: a cancel ends the call, nothing started.
+    const hung = ctxFor({ caps: { elicitation: {} }, request: () => new Promise(() => undefined) });
+    const n2 = fake.calls.length;
+    const hungRun = shared.run({ project: 'TcToolkitSample_PLC' }, hung.ctx);
+    setTimeout(() => hung.cancel(), 50);
+    const hungResult = await Promise.race([hungRun, new Promise(res => setTimeout(() => res('still pending'), 2000))]);
+    assert(hungResult === 'Cancelled.' && fake.calls.length === n2, `a cancel during an unanswered elicitation ends the call, nothing started (${hungResult})`);
+
+    // Paths outside the root never appear; the log is the tail; the generated-files scan skips
+    // vendor and tooling folders and is bounded; unsaved edits are named; the wording is for an agent.
+    const logLines = Array.from({ length: LOG_TAIL + 40 }, (_, i) => ({ log: `L${String(i).padStart(3, '0')}` }));
+    script = () => {
+        for (const sub of ['.git', '_Libraries', 'node_modules', 'Gen']) {
+            fs.mkdirSync(path.join(slnDir, sub), { recursive: true });
+            fs.writeFileSync(path.join(slnDir, sub, 'made.txt'), 'x');
+        }
+        return { lines: [
+            { v: 1, t: 'hello', mode: 'build', showWindow: false }, { v: 1, t: 'phase', name: 'build' },
+            { log: 'Loading C:\\Users\\alice smith\\AppData\\token.dll' }, ...logLines,
+            { v: 1, t: 'buildResult', failedProjects: 1 }, { v: 1, t: 'phase', name: 'errors' },
+            { v: 1, t: 'errorItem', file: '..\\..\\..\\outside\\Secret.TcPOU', line: 3, column: 1, description: 'C0001: in an outside file', project: 'TcToolkitSample_PLC', level: 'vsBuildErrorLevelHigh' },
+            { v: 1, t: 'errorItem', file: 'C:\\Users\\alice\\Private\\Lib.TcPOU', line: 9, column: 1, description: 'C0002: absolute outside', project: 'TcToolkitSample_PLC', level: 'vsBuildErrorLevelHigh' },
+            { v: 1, t: 'errorItem', file: 'TcToolkitSample_PLC\\POUs\\Machine\\FB_Station.TcPOU', line: 2, column: 5, description: 'C0046: Identifier \'nNope\' not defined', project: 'TcToolkitSample_PLC', level: 'vsBuildErrorLevelHigh' },
+            { v: 1, t: 'errorDetails', errorItems: 3, outputPanes: 0, reasons: [], route: 'typed', errorListRoute: 'typed', outputRoute: 'typed' },
+            { v: 1, t: 'done', exitCode: 1, ui: { requested: 'headless', buildPhase: { suppressUI: true, mainWindowVisible: null }, versionSwitchKeptVisible: false, activationShown: false } }], exit: 1 };
+    };
+    writeWindowState(unsavedDir, { pid: process.pid, heartbeat: Date.now(), window: 'W', files: [{ path: path.join(broot, ...STATION.split('/')), reason: 'dirty' }] });
+    const big = await toolsFor({}).xae_build.run({ project: 'TcToolkitSample_PLC' }, ctxFor().ctx);
+    fs.rmSync(path.join(unsavedDir, `${process.pid}.json`), { force: true });
+    assert(!/alice|Secret|Private|token\.dll/.test(big) && big.includes(OUTSIDE), 'paths outside the root (drive paths, ..-relative ones) are shown as "<outside the project root>"');
+    assert(new RegExp(`Run log \\(last ${LOG_TAIL} of \\d+ lines\\)`).test(big) && big.includes('L099') && !big.includes('L000'), 'the run log is its tail, said as such');
+    assert(/under TcToolkitSample: 1 created/.test(big) && /\+ TcToolkitSample\/Gen\/made\.txt/.test(big) && !/\.git|_Libraries|node_modules/.test(big.split('Run log')[0]),
+        'the generated-files scan skips .git, _Libraries and node_modules');
+    assert(/Note: 1 file\(s\) have edits in a VS Code window that are not saved \(.*FB_Station\.TcPOU\)/.test(big), 'xae_build names a file with unsaved edits');
+    assert(/placed in the list below/.test(big) && !/placed in Problems|See '|see '/.test(big), 'xae_build says where its problems are in this result, not in a Problems panel or an output channel');
+    for (const sub of ['.git', '_Libraries', 'node_modules', 'Gen']) fs.rmSync(path.join(slnDir, sub), { recursive: true, force: true });
+    script = () => ({ fixture: 'build-ok-headless' });
+    const capped = await toolsFor({ scanMaxFiles: 5 }).xae_build.run({ project: 'TcToolkitSample_PLC' }, ctxFor().ctx);
+    assert(/\(only the first 5 files were compared\)/.test(capped), 'the generated-files comparison is bounded, and says so');
+    r = await refusal(toolsFor({ settingsEnv: { TC_TOOLKIT_MCP_ALLOW_XAE_BUILD: '1', TC_TOOLKIT_ADS_DLL_NATIVE_DLL_FOLDER: 'rel/dir' } }).xae_build, {}, ctxFor().ctx);
+    assert(r && r.code === 'bad-setting' && /must be an absolute path/.test(r.message), 'xae_build refuses a relative path setting');
+
+    // No error details: TC Toolkit's own check stands in, and says so.
+    script = () => ({ fixture: 'errors-no-details-headless' });
+    const nd = await toolsFor({}).xae_build.run({ project: 'TcToolkitSample_PLC' }, ctxFor().ctx);
+    assert(/See the run log at the end of this result\./.test(nd) && !/in Problems/.test(nd), 'with no error details the result points at its own run log, not a channel or Problems');
+    assert(nd.includes(FALLBACK_INTRO) && (compilerReady ? /TC Toolkit's own compile check \(not XAE's.*TcToolkitSample_PLC: no errors/.test(nd) : /own compile check/.test(nd)),
+        `a failed build with no error details runs TC Toolkit's own check on the solution's projects (${(nd.split('\n').find(l => /own compile check \(/.test(l)) || '').slice(0, 120)})`);
+    fs.rmSync(path.join(slnDir, 'TcToolkitSample_PLC', '_CompileInfo'), { recursive: true, force: true });
+    if (compilerReady) reportCoverage('mcp-compile-real', 'ran');
+}
+
 const initParams = (version, capabilities = {}) => ({ protocolVersion: version, capabilities, clientInfo: { name: 'test', version: '1' } });
 
 (async () => {
@@ -377,9 +821,9 @@ const initParams = (version, capabilities = {}) => ({ protocolVersion: version, 
     // ---- tools/list ----
     const tl = await c.send('tools/list');
     const names = (tl.result.tools || []).map(t => t.name).sort();
-    assert(JSON.stringify(names) === JSON.stringify(['create_folder', 'create_member', 'create_object', 'delete', 'diagnostics', 'find_symbol', 'hover',
-        'list_objects', 'list_projects', 'read_object', 'references', 'write_object']),
-        `tools/list is the read and write surface (${names.join(', ')})`);
+    assert(JSON.stringify(names) === JSON.stringify(['compile', 'create_folder', 'create_member', 'create_object', 'delete', 'diagnostics', 'find_symbol', 'hover',
+        'list_objects', 'list_projects', 'read_object', 'references', 'write_object', ...(process.platform === 'win32' ? ['xae_build'] : [])]),
+        `tools/list is the read, write and compile surface, xae_build on Windows only (${names.join(', ')})`);
     assert(tl.result.tools.every(t => t.description && t.inputSchema && t.inputSchema.type === 'object'), 'every tool has a description and an object input schema');
 
     // ---- resources ----
@@ -489,8 +933,8 @@ const initParams = (version, capabilities = {}) => ({ protocolVersion: version, 
     assert(nf.isError && /does not exist/.test(nf.text), 'a missing file is an isError result');
     const badLine = await c.call('hover', { path: MAIN, pane: 'implementation', line: 0, column: 1 });
     assert(badLine.isError && /line/.test(badLine.text), 'a bad argument is an isError result');
-    const unknownTool = await c.send('tools/call', { name: 'compile', arguments: {} });
-    assert(unknownTool.error && unknownTool.error.code === -32602, 'an unknown tool is a JSON-RPC error (there is no compile tool yet)');
+    const unknownTool = await c.send('tools/call', { name: 'compile_cpp', arguments: {} });
+    assert(unknownTool.error && unknownTool.error.code === -32602, 'an unknown tool is a JSON-RPC error');
     const unknownMethod = await c.send('nope/nope');
     assert(unknownMethod.error && unknownMethod.error.code === -32601, 'an unknown method is -32601');
     const parseErrorsBefore = c.received.filter(m => m.error && m.error.code === -32700).length;
@@ -676,6 +1120,7 @@ const initParams = (version, capabilities = {}) => ({ protocolVersion: version, 
     assert(badCode === 2, 'a --root that is not a directory exits with code 2');
 
     await writeToolChecks();
+    await buildToolChecks();
 
     fs.rmSync(tmp, { recursive: true, force: true });
     if (errors > 0) {

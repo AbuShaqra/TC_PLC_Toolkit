@@ -146,11 +146,12 @@ const LIBRARY_DUMP_HINT = 'Run "TC Toolkit: Update Library Definitions" to check
  * What a finished check could not show as problems, as sentences for its summary: messages tied to
  * no object, files not compiled, filtered library errors, the compiler defines' notes.
  * @param {CheckOutcome} outcome A finished check (`result.status === 'done'`).
- * @param {{definesWhere: string, dumpHint?: boolean}} o `definesWhere`: where the defines' notes can
- *   be read (`the "…" output`); `dumpHint`: add the library-definitions hint.
+ * @param {{definesWhere: string, dumpHint?: boolean, dumpHintText?: string}} o `definesWhere`: where the defines' notes can
+ *   be read (`the "…" output`); `dumpHint`: add the library-definitions hint (`dumpHintText`, default
+ *   {@link LIBRARY_DUMP_HINT}: a caller that cannot run the command words it its own way).
  * @returns {string[]}
  */
-function checkNotes(outcome, { definesWhere, dumpHint }) {
+function checkNotes(outcome, { definesWhere, dumpHint, dumpHintText }) {
     const { result, built, unreadable, defines } = outcome;
     /** @type {string[]} */
     const notes = [];
@@ -172,7 +173,7 @@ function checkNotes(outcome, { definesWhere, dumpHint }) {
     if (defines && defines.notes.length > 0) {
         notes.push(`${defines.notes.length} note(s) on the project's compiler defines: see ${definesWhere}.`);
     }
-    if (dumpHint) notes.push(LIBRARY_DUMP_HINT);
+    if (dumpHint) notes.push(dumpHintText || LIBRARY_DUMP_HINT);
     return notes;
 }
 
@@ -206,6 +207,8 @@ function checkNotes(outcome, { definesWhere, dumpHint }) {
  * @param {(cancel: () => void) => void} [o.onCancel]
  * @param {() => boolean} [o.isCancelled]
  * @param {string} [o.definesWhere] Where the defines' notes go (default: the result's `defines`).
+ * @param {string} [o.dumpHintText] The library-definitions hint in this caller's words (default
+ *   {@link LIBRARY_DUMP_HINT}, which names the VS Code command).
  * @returns {Promise<CompileProjectResult>}
  */
 async function compileProject(o) {
@@ -219,7 +222,7 @@ async function compileProject(o) {
     if (!outcome.result) return { ok: false, reason: 'empty', message: `${o.projectName} has no TwinCAT objects to compile.` };
     const { result } = outcome;
     if (result.status !== 'done') return { ok: false, reason: result.status, message: result.message };
-    const notes = checkNotes(outcome, { definesWhere: o.definesWhere || 'the result\'s defines', dumpHint: needsLibraryDumpHint(outcome.library) });
+    const notes = checkNotes(outcome, { definesWhere: o.definesWhere || 'the result\'s defines', dumpHint: needsLibraryDumpHint(outcome.library), dumpHintText: o.dumpHintText });
     return {
         ok: true, errors: result.errors, warnings: result.warnings, problems: result.diagnostics.slice(), notes,
         summary: [summarize(result, o.projectName), ...notes].join(' '), defines: outcome.defines, durationMs: result.durationMs

@@ -136,6 +136,8 @@ const coverageFull = !filter && fixtures.full && missedGates.length === 0;
 // REDUCED and never fail REQUIRE_FULL_SUITE — but whether each ran is printed, so a skip is seen.
 const optionalGates = [
     'compile-real',
+    // R16 phase 4 (test_mcp_server.js): the MCP compile tool on the sample with the bundled compiler (Node >= 22).
+    'mcp-compile-real',
     // R13 (test_cpp_real.js): C++ generation needs the compiler's Node >= 22; the g++ build also a g++.
     'cpp-real',
     'gpp-real'

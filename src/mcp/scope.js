@@ -88,11 +88,12 @@ function solutionTcVersion(slnPath) {
  * True when `abs` lies inside `root` (symbolic links followed, as {@link confineToRoot} does).
  * @param {string} root
  * @param {string} abs
+ * @param {import('../core/project').PathIo} [io] For tests: another platform's path semantics.
  * @returns {boolean}
  */
-function isInsideRoot(root, abs) {
+function isInsideRoot(root, abs, io) {
     try {
-        confineToRoot(root, abs);
+        confineToRoot(root, abs, io);
         return true;
     } catch (e) {
         return false;

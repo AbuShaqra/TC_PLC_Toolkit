@@ -584,6 +584,15 @@ toolkit's own engine. It never writes a file you have unsaved edits in: each VS 
 in `~/.tc-toolkit/mcp/unsaved-edits/`, and the server refuses them and tells the agent to ask you to save or
 discard first.
 
+The server's `compile` tool runs the bundled compiler's check on the project (no C++, nothing built); its
+`xae_build` tool builds the solution in the XAE Shell, on Windows only and only once you allow it. Until the
+extension passes its settings to the server (a later step of R16), the server reads them from its own
+environment, set in your agent's server entry: each setting as a variable named after it —
+`TC_TOOLKIT_COMPILER_PATH`, `TC_TOOLKIT_COMPILER_NODE_PATH`, `TC_TOOLKIT_XAE_BUILD_CONFIGURATION`, … — and
+`TC_TOOLKIT_MCP_ALLOW_XAE_BUILD=1` to allow XAE builds (off by default). Paths must be absolute. These
+variables choose the programs the server starts, so set them only in a configuration you control: an agent
+that may edit a project's `.mcp.json` could also switch XAE builds on there.
+
 ---
 
 ## Settings

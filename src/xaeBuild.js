@@ -1149,7 +1149,8 @@ const FALLBACK_INTRO = "Running TC Toolkit's own compile check instead: its erro
  * The one sentence that reports the fallback: per project, its counts or why it did not run; a
  * missing compiler is said once, as such ("skipped").
  * @param {FallbackResult[]} results
- * @param {string} compileSource The Problems source of TC Toolkit's check ('TC Toolkit compile').
+ * @param {string} compileSource The Problems source of TC Toolkit's check ('TC Toolkit compile'); empty
+ *   for a caller with no Problems panel (the MCP server lists the problems itself).
  * @returns {{text: string, ran: number, skipped: boolean}}
  */
 function compileFallbackText(results, compileSource) {
@@ -1174,7 +1175,7 @@ function compileFallbackText(results, compileSource) {
     const ran = results.filter(r => r.ok).length;
     return {
         text: `TC Toolkit's own compile check (not XAE's; it can differ from XAE's): ${parts.join('; ') || 'no PLC project to check'}.` +
-            (ran > 0 ? ` Its problems are in Problems as '${compileSource}'.` : ''),
+            (ran > 0 && compileSource ? ` Its problems are in Problems as '${compileSource}'.` : ''),
         ran, skipped: false
     };
 }
