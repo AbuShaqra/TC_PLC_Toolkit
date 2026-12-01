@@ -146,7 +146,9 @@ function serveMcp({ input, output, registry, log, onClose }) {
      */
     const contextFor = (key, params) => {
         const meta = params && params._meta;
-        const token = meta && (typeof meta.progressToken === 'string' || Number.isInteger(meta.progressToken)) ? meta.progressToken : null;
+        // MCP: a progress token is a string or a number (any number, not only an integer).
+        const token = meta && (typeof meta.progressToken === 'string' || (typeof meta.progressToken === 'number' && Number.isFinite(meta.progressToken)))
+            ? meta.progressToken : null;
         let step = 0;
         return {
             cancelled: () => !!(inFlight.get(key) && inFlight.get(key).cancelled),

@@ -312,11 +312,12 @@ function main(options) {
         if (runs.size > 0) {
             log(`waiting for ${runs.size} run(s) to stop`);
             let timer;
-            await Promise.race([
-                Promise.allSettled([...runs]),
-                new Promise((resolve) => { timer = setTimeout(resolve, SHUTDOWN_WAIT_MS); })
+            const how = await Promise.race([
+                Promise.allSettled([...runs]).then(() => 'stopped'),
+                new Promise((resolve) => { timer = setTimeout(() => resolve('timeout'), SHUTDOWN_WAIT_MS); })
             ]);
             clearTimeout(timer);
+            log(how === 'stopped' ? 'every run stopped' : `gave up waiting for the runs after ${SHUTDOWN_WAIT_MS / 1000} s`);
         }
         if (lsp) { try { await lsp.stop(); } catch (e) { /* exiting anyway */ } }
         process.exit(0);

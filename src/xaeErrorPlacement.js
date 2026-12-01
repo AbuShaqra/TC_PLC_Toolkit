@@ -486,10 +486,14 @@ function placeOne(rec, entry, suffix, lineBase, toUnit) {
  * @param {{placed: number, total: number, errors?: number, warnings?: number, infos?: number}} placement
  * @param {number} exitCode
  * @param {string} channelName
+ * @param {{logRef?: string, placedIn?: string}} [wording] For a caller with no Problems panel or output
+ *   channel (the MCP server): what to call the log (default `'<channelName>'`) and where placed
+ *   problems go (default `Problems`).
  * @returns {string}
  */
-function placementSummary(placement, exitCode, channelName) {
-    if (exitCode === 1 && placement.total === 0) return `XAE named no error with a file and line; see '${channelName}'.`;
+function placementSummary(placement, exitCode, channelName, wording = {}) {
+    const logRef = wording.logRef || `'${channelName}'`;
+    if (exitCode === 1 && placement.total === 0) return `XAE named no error with a file and line; see ${logRef}.`;
     if (placement.total === 0) return '';
     const plural = (/** @type {number} */ n, /** @type {string} */ word) => `${n} ${word}${n === 1 ? '' : 's'}`;
     const errors = placement.errors === undefined ? placement.total : placement.errors;
@@ -499,7 +503,7 @@ function placementSummary(placement, exitCode, channelName) {
     if (errors > 0 || (warnings === 0 && infos === 0)) parts.push(plural(errors, 'error'));
     if (warnings > 0) parts.push(plural(warnings, 'warning'));
     if (infos > 0) parts.push(plural(infos, 'message'));
-    return `${parts.join(', ')} (${placement.placed} placed in Problems).`;
+    return `${parts.join(', ')} (${placement.placed} placed in ${wording.placedIn || 'Problems'}).`;
 }
 
 module.exports = {

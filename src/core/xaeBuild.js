@@ -304,8 +304,11 @@ async function runDriver(o, env, seq) {
  * @param {DriverRun} run
  * @param {string} slnPath
  * @param {{adsDllConfigured: boolean, retargetProblem?: string, channelName: string, stamp?: () => string,
+ *   logRef?: string, placedIn?: string,
  *   fsx?: {readFile: (p: string) => string, exists: (p: string) => boolean, canonical: (p: string) => string}}} o
- *   `channelName`: where the full log is, for the texts that point at it.
+ *   `channelName`: where the full log is, for the texts that point at it. A caller with no output
+ *   channel or Problems panel (the MCP server) names its own: `logRef` (default `'<channelName>'`) and
+ *   `placedIn` (default `Problems`).
  * @returns {RunAssessment}
  */
 function assessRun(run, slnPath, o) {
@@ -333,8 +336,9 @@ function assessRun(run, slnPath, o) {
     const missingDetails = built ? noErrorDetails(run.code, run.outcome, state) : null;
     // A confirmed compile failure with nothing placed in Problems: TC Toolkit's own check stands in.
     const runFallback = built && needsCompileFallback(run.code, run.outcome, state, placement.placed);
-    const errorsLine = missingDetails ? `${missingDetails.text} See '${o.channelName}'.`
-        : (built ? placementSummary(placement, run.code === null ? -1 : run.code, o.channelName) : '');
+    const logRef = o.logRef || `'${o.channelName}'`;
+    const errorsLine = missingDetails ? `${missingDetails.text} See ${logRef}.`
+        : (built ? placementSummary(placement, run.code === null ? -1 : run.code, o.channelName, { logRef, placedIn: o.placedIn }) : '');
     let title = d.title;
     let severity = d.severity;
     if (state.targetMismatch) {

@@ -16,28 +16,40 @@
  * `config.json` (written by the extension) in front of the environment as a third source; the
  * `source` strings are the only thing results show, so that change touches this module alone.
  *
- * A value that cannot be read as its type (a boolean that is not 1/0/true/false/on/off/yes/no, a
- * number that is not a number) falls back to the default and says so in its source.
+ * An empty variable counts as unset. A blank one (only spaces) also falls back to the default, and its
+ * source says so. A value that cannot be read as its type (a boolean that is not 1/0/true/false/on/off/
+ * yes/no, a number that is not a number) falls back to the default and says so in its source — for the
+ * XAE gate that means off. A path setting must be absolute (a Node path may also be a bare command name
+ * found on PATH): a relative one is a `problem`, and the tools that read it refuse to run rather than
+ * guess what it is relative to.
+ *
+ * Trust: these variables choose the executables a run starts (the compiler file and the Node that runs
+ * it). That is no more than the client's server entry already chooses (its launch command), so whoever
+ * can set one can set the other. But an agent that can edit a project-level client config (`.mcp.json`)
+ * can also turn the XAE gate on through it; phase 5's `config.json`, written by the extension from the
+ * user's VS Code setting, must take precedence over the environment for `tcToolkit.mcp.allowXaeBuild`.
  */
 
 'use strict';
 
+const path = require('path');
 const { readXaeBuildSettings, XAE_BUILD_DEFAULTS } = require('../xaeBuildSettings');
 
 /**
  * The settings the tools read, with their types and defaults.
- * @type {Readonly<Record<string, {type: 'string'|'boolean'|'number', default: string|boolean|number}>>}
+ * `path`: an absolute path; `command`: an absolute path or a bare command name (looked up on PATH).
+ * @type {Readonly<Record<string, {type: 'string'|'path'|'command'|'boolean'|'number', default: string|boolean|number}>>}
  */
 const SETTINGS = Object.freeze({
-    'tcToolkit.compiler.path': { type: 'string', default: '' },
-    'tcToolkit.compiler.nodePath': { type: 'string', default: '' },
+    'tcToolkit.compiler.path': { type: 'path', default: '' },
+    'tcToolkit.compiler.nodePath': { type: 'command', default: '' },
     'tcToolkit.mcp.allowXaeBuild': { type: 'boolean', default: false },
     'tcToolkit.xaeBuild.showWindow': { type: 'boolean', default: XAE_BUILD_DEFAULTS.showWindow },
     'tcToolkit.xaeBuild.configuration': { type: 'string', default: XAE_BUILD_DEFAULTS.configuration },
     'tcToolkit.xaeBuild.platform': { type: 'string', default: XAE_BUILD_DEFAULTS.platform },
     'tcToolkit.xaeBuild.timeoutMinutes': { type: 'number', default: XAE_BUILD_DEFAULTS.timeoutMinutes },
     'tcToolkit.xaeBuild.stallMinutes': { type: 'number', default: XAE_BUILD_DEFAULTS.stallMinutes },
-    'tcToolkit.adsDll.nativeDllFolder': { type: 'string', default: '' }
+    'tcToolkit.adsDll.nativeDllFolder': { type: 'path', default: '' }
 });
 
 /** The gate of `xae_build`. */
@@ -61,15 +73,19 @@ const FALSE_WORDS = ['0', 'false', 'off', 'no'];
  * @property {string} source Where it came from, as results show it (`default`, `environment
  *   TC_TOOLKIT_…`, or `default (environment TC_TOOLKIT_… = "x" is not a boolean)`).
  * @property {boolean} fromDefault
+ * @property {string} [problem] Why the value cannot be used (a relative path); the tools refuse.
  */
 
 /**
  * Reads every setting.
  * @param {Object<string, string|undefined>} [env] The process environment (tests pass their own).
+ * @param {{isAbsolute?: (p: string) => boolean}} [opts] The absolute-path test (default this platform's;
+ *   tests pass `path.win32.isAbsolute`).
  * @returns {{get: (key: string) => any, value: (key: string) => SettingValue, sourceLine: (keys: string[]) => string,
- *   xaeBuild: () => import('../xaeBuildSettings').XaeBuildSettings}}
+ *   problems: (keys: string[]) => string[], xaeBuild: () => import('../xaeBuildSettings').XaeBuildSettings}}
  */
-function readServerSettings(env = process.env) {
+function readServerSettings(env = process.env, opts = {}) {
+    const isAbsolute = opts.isAbsolute || path.isAbsolute;
     /** @type {Map<string, SettingValue>} */
     const values = new Map();
     for (const [key, spec] of Object.entries(SETTINGS)) {
@@ -79,8 +95,21 @@ function readServerSettings(env = process.env) {
             values.set(key, { value: spec.default, source: 'default', fromDefault: true });
             continue;
         }
+        if (raw.trim() === '') {
+            values.set(key, { value: spec.default, source: `default (environment ${name} is blank)`, fromDefault: true });
+            continue;
+        }
         if (spec.type === 'string') {
             values.set(key, { value: raw, source: `environment ${name}`, fromDefault: false });
+        } else if (spec.type === 'path' || spec.type === 'command') {
+            const v = raw.trim();
+            const bare = spec.type === 'command' && !/[\\/]/.test(v);
+            /** @type {SettingValue} */
+            const sv = { value: v, source: `environment ${name}`, fromDefault: false };
+            if (!bare && !isAbsolute(v)) {
+                sv.problem = `${key} must be an absolute path${spec.type === 'command' ? ' or a command name' : ''}; environment ${name} = "${raw}" is relative`;
+            }
+            values.set(key, sv);
         } else if (spec.type === 'boolean') {
             const w = raw.trim().toLowerCase();
             if (TRUE_WORDS.includes(w) || FALSE_WORDS.includes(w)) {
@@ -116,6 +145,11 @@ function readServerSettings(env = process.env) {
                 const shown = v.value === '' ? '(empty)' : (typeof v.value === 'string' ? `"${v.value}"` : String(v.value));
                 return `${k} = ${shown} [${v.source}]`;
             }).join('; ') + '.',
+        /**
+         * Why the values of these keys cannot be used (empty when they can).
+         * @param {string[]} keys
+         */
+        problems: (keys) => keys.map(k => value(k).problem).filter((p) => !!p).map(String),
         // Clamped and checked as the extension reads them.
         xaeBuild: () => readXaeBuildSettings((k) => value(`tcToolkit.xaeBuild.${k}`).value)
     };

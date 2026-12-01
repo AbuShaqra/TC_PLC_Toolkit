@@ -35,7 +35,7 @@ const { CoreError } = require('../core/errors');
 const { readTextFile } = require('../core/fsio');
 const { readLiveStates, findUnsaved, stateDir } = require('../core/unsavedEdits');
 const { normalizeProjectPath } = require('../lsp/projectMap');
-const { displayPath, selectProjects, outsideNotice } = require('./scope');
+const { displayPath, selectProjects, outsideNotice, isInsideRoot } = require('./scope');
 const { readServerSettings, ALLOW_XAE_BUILD } = require('./settings');
 
 /** Pane ids → the words results show (as tools.js). */
@@ -49,8 +49,8 @@ const COMPILE_KEYS = ['tcToolkit.compiler.path', 'tcToolkit.compiler.nodePath'];
 const XAE_KEYS = [ALLOW_XAE_BUILD, 'tcToolkit.xaeBuild.configuration', 'tcToolkit.xaeBuild.platform', 'tcToolkit.xaeBuild.showWindow',
     'tcToolkit.xaeBuild.timeoutMinutes', 'tcToolkit.xaeBuild.stallMinutes', 'tcToolkit.adsDll.nativeDllFolder'];
 
-/** What the compile fallback's problems are called in an `xae_build` result. */
-const COMPILE_SOURCE = 'TC Toolkit compile';
+/** What an elicitation that a cancel ended resolves to. */
+const CANCELLED = Symbol('cancelled');
 
 /** Folders the generated-files scan never enters (vendor archives, VCS and tooling folders). */
 const SCAN_SKIP_DIRS = new Set(['.git', 'node_modules', '.vscode', '_libraries']);
@@ -60,6 +60,14 @@ const SCAN_MAX_FILES = 20000;
 const LIST_MAX = 40;
 /** At most this many lines of the XAE run log are returned. */
 const LOG_TAIL = 60;
+/** What a path outside the project root is shown as (the read tools never print one either). */
+const OUTSIDE = '<outside the project root>';
+/** The library-definitions hint, in words an agent can act on (core's names the VS Code command). */
+const DUMP_HINT = 'Calls into libraries were not checked: no library signatures are available here. '
+    + 'The user can add them with "Update Library Definitions" in the TC Toolkit editor.';
+/** How results refer to the XAE run's log, and where its placed problems are. */
+const LOG_REF = 'the run log at the end of this result';
+const PLACED_IN = 'the list below';
 
 /**
  * @typedef {import('./tools').ToolEnv & {
@@ -76,6 +84,7 @@ const LOG_TAIL = 60;
  *   minuteMs?: number,
  *   graceMs?: number,
  *   stallCheckMs?: number,
+ *   scanMaxFiles?: number,
  *   track?: (run: Promise<any>) => void
  * }} BuildEnv The read tools' env plus, for tests, the platform, the environment the settings are read
  *   from, the child-process factories (`spawn` for the compiler, `driverSpawn` / `driverExecFile` for
@@ -103,9 +112,40 @@ const compileProjectOf = (p) => ({
 function unsavedNote(root, dir, files) {
     const hits = findUnsaved(readLiveStates(dir).entries, files.map(f => ({ path: f })));
     if (hits.length === 0) return '';
-    const names = [...new Set(hits.map(h => displayPath(root, h.file)))];
+    const names = [...new Set(hits.map(h => showPath(root, h.file)))];
     return `Note: ${names.length} file(s) have edits in a VS Code window that are not saved (${names.slice(0, 5).join(', ')}${names.length > 5 ? ', …' : ''}); `
         + 'this run used the files as saved on disk. Ask the user to save them if the run should include those edits.';
+}
+
+/**
+ * A path as results show it: relative to the root, or {@link OUTSIDE} when it is not inside it.
+ * @param {string} root
+ * @param {string} abs
+ * @returns {string}
+ */
+const showPath = (root, abs) => (isInsideRoot(root, abs) ? displayPath(root, abs) : OUTSIDE);
+
+/**
+ * Text from XAE (log lines, unplaced messages) with every path in it that lies outside the root
+ * replaced by {@link OUTSIDE}: a drive or UNC path, a `/`-rooted one, or a relative one with `..`
+ * (resolved against the solution folder, as XAE names files). Windows paths are read as such on any
+ * platform; one this machine cannot resolve is outside by definition.
+ * @param {string} root
+ * @param {string} slnDir
+ * @param {string} text
+ * @returns {string}
+ */
+function redactPaths(root, slnDir, text) {
+    // A segment may hold spaces ("C:\Program Files (x86)\…") when a separator follows the words after it.
+    const token = /(?:[A-Za-z]:[\\/]|\\\\|\/(?!\/)|(?:\.\.[\\/])+)[^\s'"<>|*?:[\]]*(?:(?: [^\s'"<>|*?:[\]\\/]+)+[\\/][^\s'"<>|*?:[\]]*)*/g;
+    return String(text).replace(token, (m, offset, whole) => {
+        // A `/` inside a word (a ratio, "and/or") is not a path.
+        if (m[0] === '/' && offset > 0 && /[A-Za-z0-9_.]/.test(whole[offset - 1])) return m;
+        const native = /^[A-Za-z]:[\\/]|^\\\\/.test(m) && path.sep !== '\\' ? null : m.replace(/[\\/]/g, path.sep);
+        if (native === null) return OUTSIDE;
+        const abs = path.resolve(slnDir, native);
+        return isInsideRoot(root, abs) ? m : OUTSIDE;
+    });
 }
 
 /**
@@ -115,16 +155,17 @@ function unsavedNote(root, dir, files) {
  *   code?: string|null}} d XAE's problems carry the compiler code.
  * @returns {string}
  */
-const problemLine = (root, d) => `  ${displayPath(root, d.filePath)}  ${d.componentId}  ${PANE_OUT[d.pane] || d.pane}  ${d.line}:${d.column}  `
+const problemLine = (root, d) => `  ${showPath(root, d.filePath)}  ${d.componentId}  ${PANE_OUT[d.pane] || d.pane}  ${d.line}:${d.column}  `
     + `${d.severity}${d.code ? ` ${d.code}` : ''}  ${d.message}`;
 
 /**
  * Every file under `dir` with its size and modification time, for the before/after comparison of a
- * build. Bounded: stops after {@link SCAN_MAX_FILES} files (`complete` false then).
+ * build. Bounded: stops after `maxFiles` files (`complete` false then). Symbolic links are not followed.
  * @param {string} dir
+ * @param {number} [maxFiles] Default {@link SCAN_MAX_FILES}.
  * @returns {{files: Map<string, string>, complete: boolean}}
  */
-function scanFiles(dir) {
+function scanFiles(dir, maxFiles = SCAN_MAX_FILES) {
     /** @type {Map<string, string>} */
     const files = new Map();
     const stack = [dir];
@@ -137,7 +178,7 @@ function scanFiles(dir) {
             if (e.isDirectory()) {
                 if (!SCAN_SKIP_DIRS.has(e.name.toLowerCase())) stack.push(p);
             } else if (e.isFile()) {
-                if (files.size >= SCAN_MAX_FILES) return { files, complete: false };
+                if (files.size >= maxFiles) return { files, complete: false };
                 try { const st = fs.statSync(p); files.set(p, `${st.size}:${st.mtimeMs}`); } catch (e2) { /* gone meanwhile */ }
             }
         }
@@ -150,10 +191,11 @@ function scanFiles(dir) {
  * @param {string} root
  * @param {string} slnDir
  * @param {{files: Map<string, string>, complete: boolean}} before
+ * @param {number} [maxFiles]
  * @returns {string[]}
  */
-function generatedLines(root, slnDir, before) {
-    const after = scanFiles(slnDir);
+function generatedLines(root, slnDir, before, maxFiles = SCAN_MAX_FILES) {
+    const after = scanFiles(slnDir, maxFiles);
     const created = [];
     const changed = [];
     for (const [f, stamp] of after.files) {
@@ -161,8 +203,8 @@ function generatedLines(root, slnDir, before) {
         else if (before.files.get(f) !== stamp) changed.push(f);
     }
     const lines = [`Files the build created or changed under ${displayPath(root, slnDir)}: ${created.length} created, ${changed.length} changed`
-        + `${before.complete && after.complete ? '' : ` (only the first ${SCAN_MAX_FILES} files were compared)`}.`];
-    const all = [...created.map(f => `  + ${displayPath(root, f)}`), ...changed.map(f => `  ~ ${displayPath(root, f)}`)].sort();
+        + `${before.complete && after.complete ? '' : ` (only the first ${maxFiles} files were compared)`}.`];
+    const all = [...created.map(f => `  + ${showPath(root, f)}`), ...changed.map(f => `  ~ ${showPath(root, f)}`)].sort();
     lines.push(...all.slice(0, LIST_MAX));
     if (all.length > LIST_MAX) lines.push(`  … and ${all.length - LIST_MAX} more.`);
     return lines;
@@ -180,6 +222,8 @@ function createBuildTools(env) {
     const settingsOf = () => readServerSettings(env.settingsEnv || process.env);
     const track = env.track || (() => undefined);
     let seq = 0;
+    /** The XAE build in progress (one at a time, as in the extension): its solution, else null. */
+    let xaeRunning = null;
 
     /**
      * One project's compile check, cancellable through the request.
@@ -202,7 +246,8 @@ function createBuildTools(env) {
             nodeDiscovery: env.nodeDiscovery,
             onCancel: (cancel) => ctx.onCancelled(cancel),
             isCancelled: ctx.cancelled,
-            definesWhere: 'the compiler-defines lines of this result'
+            definesWhere: 'the compiler-defines lines of this result',
+            dumpHintText: DUMP_HINT
         });
         track(run);
         return run;
@@ -245,6 +290,8 @@ function createBuildTools(env) {
                 const selected = selectProjects(root, (await env.projects()).projects, args.project);
                 if (selected.length === 0) return `No PLC project (.plcproj) under ${root}.`;
                 const settings = settingsOf();
+                const bad = settings.problems(COMPILE_KEYS);
+                if (bad.length > 0) throw new CoreError('bad-setting', `The compile check cannot run: ${bad.join('; ')}. ${settings.sourceLine(COMPILE_KEYS)}`);
                 const compilerSettings = { compilerPath: String(settings.get('tcToolkit.compiler.path')), nodePath: String(settings.get('tcToolkit.compiler.nodePath')) };
                 const setup = await checkCompileSetup(compilerSettings, { extensionRoot, spawn: env.spawn, nodeDiscovery: env.nodeDiscovery });
                 if (!setup.ok) {
@@ -305,6 +352,8 @@ function createBuildTools(env) {
                         + 'Only the user turns it on (in this server\'s environment: TC_TOOLKIT_MCP_ALLOW_XAE_BUILD=1); do not change it yourself. '
                         + 'Use the compile tool for the language check.');
                 }
+                const badXae = settings.problems(XAE_KEYS);
+                if (badXae.length > 0) throw new CoreError('bad-setting', `The XAE build cannot run: ${badXae.join('; ')}. Nothing was started.`);
                 const root = await env.root();
                 const all = (await env.projects()).projects;
                 const selected = selectProjects(root, all, args.project);
@@ -320,101 +369,133 @@ function createBuildTools(env) {
                 const configuration = typeof args.configuration === 'string' && args.configuration.trim() ? args.configuration.trim() : xs.configuration;
                 const pform = typeof args.platform === 'string' && args.platform.trim() ? args.platform.trim() : xs.platform;
                 const what = `${displayPath(root, slnPath)} (${configuration} | ${pform})`;
-
-                // The user's yes to this run, where the client can ask.
-                const caps = ctx.clientCapabilities || {};
-                if (/** @type {any} */ (caps).elicitation) {
-                    let answer;
-                    try {
-                        answer = await ctx.request('elicitation/create', {
-                            message: `Build ${what} in the XAE Shell (headless; it may take several minutes)?`,
-                            requestedSchema: { type: 'object', properties: {} }
-                        });
-                    } catch (e) {
-                        throw new CoreError('not-confirmed', `The user could not be asked to confirm the XAE build (${e.message}). Nothing was started.`);
-                    }
-                    if (!answer || answer.action !== 'accept') {
-                        throw new CoreError('declined', `The user did not confirm the XAE build of ${what}. Nothing was started.`);
-                    }
+                // One XAE build at a time: a second would start a second XAE Shell on the same files.
+                if (xaeRunning) {
+                    throw new CoreError('busy', `An XAE build is already running (${displayPath(root, xaeRunning)}). Nothing was started; wait for it to finish.`);
                 }
-                if (ctx.cancelled()) return 'Cancelled.';
-
-                const log = [];
-                const warnings = [];
-                const before = scanFiles(path.dirname(slnPath));
-                /** @type {import('../core/xaeBuild').DriverEnv} */
-                const driverEnv = {
-                    spawn: env.driverSpawn || childProcess.spawn,
-                    execFile: env.driverExecFile || childProcess.execFile,
-                    platform,
-                    scriptPath: env.scriptPath || path.join(extensionRoot, 'resources', 'xae', 'build-plc-project.ps1'),
-                    tmpDir: env.tmpDir || os.tmpdir(),
-                    minuteMs: env.minuteMs || 60000,
-                    graceMs: env.graceMs === undefined ? 60000 : env.graceMs,
-                    stallCheckMs: env.stallCheckMs || 30000,
-                    adsDllDir: () => String(settings.get('tcToolkit.adsDll.nativeDllFolder')),
-                    log: (line) => { log.push(line); process.stderr.write(`[tc-toolkit] xae: ${line}\n`); },
-                    warn: (text) => { warnings.push(text); },
-                    // Nobody can answer a dialog here: keep waiting; the timeout ends a run that never moves.
-                    askStall: async (message) => { warnings.push(`${message} Kept waiting (the run's timeout still applies).`); return false; }
-                };
-                const minuteMs = driverEnv.minuteMs;
-                ctx.progress(`Starting the XAE build of ${what}`);
-                const running = runDriver({
-                    mode: 'build', slnPath, showWindow: xs.showWindow, configuration, platform: pform,
-                    timeoutMs: xs.timeoutMinutes * minuteMs, stallMs: xs.stallMinutes * minuteMs,
-                    token: {
-                        get isCancellationRequested() { return ctx.cancelled(); },
-                        onCancellationRequested: (fn) => ctx.onCancelled(fn)
-                    },
-                    progress: { report: (v) => { if (v && v.message) ctx.progress(`XAE build: ${v.message}`); } }
-                }, driverEnv, ++seq);
-                track(running);
-                const run = await running;
-                if (ctx.cancelled()) return 'Cancelled.';
-
-                const a = assessRun(run, slnPath, {
-                    adsDllConfigured: !!settings.get('tcToolkit.adsDll.nativeDllFolder'), channelName: 'the run log in this result', stamp: () => ''
-                });
-                const out = [`XAE build of ${what}: ${a.title}${a.errorsLine ? ` ${a.errorsLine}` : ''}`];
-                if (a.exit.detail) out.push(a.exit.detail);
-                out.push(`UI mode: ${a.uiMode}`);
-                if (a.built) {
-                    const problems = [...a.placement.byFile.values()].flat();
-                    out.push(`Problems placed: ${a.placement.placed} of ${a.placement.total} (${a.placement.errors} error(s), ${a.placement.warnings} warning(s)).`);
-                    for (const d of problems) out.push(problemLine(root, d));
-                    for (const g of a.placement.general) out.push(`  ${g.severity} (not placed): ${g.description}${g.file ? ` [${g.file}${g.line ? `:${g.line}` : ''}]` : ''}`);
-                } else {
-                    out.push('The run did not reach a build result, so it says nothing about the code.');
+                xaeRunning = slnPath;
+                try {
+                    return await buildSolution({ root, slnPath, solutionProjects, settings, xs, configuration, pform, what }, ctx);
+                } finally {
+                    xaeRunning = null;
                 }
-                if (a.runFallback && !run.rerunVisible) {
-                    // XAE brought back no error details: TC Toolkit's own check stands in, said as such.
-                    out.push(FALLBACK_INTRO);
-                    const fallbackProblems = [];
-                    const byKey = new Map(solutionProjects.map(p => [p.key, p]));
-                    const results = await runCompileFallback(solutionProjects.map(p => p.key), {
-                        displayName: (k) => (byKey.get(k) || { name: k }).name,
-                        check: async (k) => {
-                            const r = await checkProject(root, /** @type {import('./scope').ProjectInfo} */ (byKey.get(k)), settings, ctx);
-                            if (r.ok) fallbackProblems.push(...(r.problems || []));
-                            return r;
-                        }
-                    });
-                    out.push(compileFallbackText(results, COMPILE_SOURCE).text.replace(/ Its problems are in Problems as '[^']*'\./, ''));
-                    for (const d of fallbackProblems) out.push(problemLine(root, d));
-                }
-                for (const w of warnings) out.push(`Warning: ${w}`);
-                const note = unsavedNote(root, unsavedDir(), solutionProjects.flatMap(p => p.objectFiles));
-                if (note) out.push(note);
-                out.push(...generatedLines(root, path.dirname(slnPath), before));
-                out.push(settings.sourceLine(XAE_KEYS));
-                const tail = [...log, ...a.lines].map(l => l.replace(/^\s*$/, '')).filter(Boolean);
-                out.push(`Run log (${tail.length > LOG_TAIL ? `last ${LOG_TAIL} of ${tail.length} lines` : `${tail.length} line(s)`}):`);
-                out.push(...tail.slice(-LOG_TAIL).map(l => `  ${l.trim()}`));
-                return out.join('\n');
             }
         }
     ];
+
+    /**
+     * One XAE build of a solution, once every refusal has passed (the caller holds the one-run lock).
+     * @param {{root: string, slnPath: string, solutionProjects: import('./scope').ProjectInfo[],
+     *   settings: ReturnType<typeof readServerSettings>, xs: import('../xaeBuildSettings').XaeBuildSettings,
+     *   configuration: string, pform: string, what: string}} b
+     * @param {import('./protocol').ToolContext} ctx
+     * @returns {Promise<string>}
+     */
+    async function buildSolution({ root, slnPath, solutionProjects, settings, xs, configuration, pform, what }, ctx) {
+        // The user's yes to this run, where the client can ask.
+        const caps = ctx.clientCapabilities || {};
+        if (/** @type {any} */ (caps).elicitation) {
+            let answer;
+            try {
+                // A cancel while the question is open ends the call; a late answer is ignored.
+                answer = await Promise.race([
+                    ctx.request('elicitation/create', {
+                        message: `Build ${what} in the XAE Shell (headless; it may take several minutes)?`,
+                        requestedSchema: { type: 'object', properties: {} }
+                    }),
+                    new Promise((resolve) => ctx.onCancelled(() => resolve(CANCELLED)))
+                ]);
+            } catch (e) {
+                throw new CoreError('not-confirmed', `The user could not be asked to confirm the XAE build (${e.message}). Nothing was started.`);
+            }
+            if (answer === CANCELLED || ctx.cancelled()) return 'Cancelled.';
+            if (!answer || answer.action !== 'accept') {
+                throw new CoreError('declined', `The user did not confirm the XAE build of ${what}. Nothing was started.`);
+            }
+        }
+        if (ctx.cancelled()) return 'Cancelled.';
+
+        const log = [];
+        const warnings = [];
+        const scanMax = env.scanMaxFiles || SCAN_MAX_FILES;
+        const before = scanFiles(path.dirname(slnPath), scanMax);
+        /** @type {import('../core/xaeBuild').DriverEnv} */
+        const driverEnv = {
+            spawn: env.driverSpawn || childProcess.spawn,
+            execFile: env.driverExecFile || childProcess.execFile,
+            platform,
+            scriptPath: env.scriptPath || path.join(extensionRoot, 'resources', 'xae', 'build-plc-project.ps1'),
+            tmpDir: env.tmpDir || os.tmpdir(),
+            minuteMs: env.minuteMs || 60000,
+            graceMs: env.graceMs === undefined ? 60000 : env.graceMs,
+            stallCheckMs: env.stallCheckMs || 30000,
+            adsDllDir: () => String(settings.get('tcToolkit.adsDll.nativeDllFolder')),
+            log: (line) => { log.push(line); process.stderr.write(`[tc-toolkit] xae: ${line}\n`); },
+            warn: (text) => { warnings.push(text); },
+            // Nobody can answer a dialog here: keep waiting; the timeout ends a run that never moves.
+            askStall: async (message) => { warnings.push(`${message} Kept waiting (the run's timeout still applies).`); return false; }
+        };
+        const minuteMs = driverEnv.minuteMs;
+        ctx.progress(`Starting the XAE build of ${what}`);
+        const running = runDriver({
+            mode: 'build', slnPath, showWindow: xs.showWindow, configuration, platform: pform,
+            timeoutMs: xs.timeoutMinutes * minuteMs, stallMs: xs.stallMinutes * minuteMs,
+            token: {
+                get isCancellationRequested() { return ctx.cancelled(); },
+                onCancellationRequested: (fn) => ctx.onCancelled(fn)
+            },
+            progress: { report: (v) => { if (v && v.message) ctx.progress(`XAE build: ${v.message}`); } }
+        }, driverEnv, ++seq);
+        track(running);
+        const run = await running;
+        if (ctx.cancelled()) return 'Cancelled.';
+
+        const slnDir = path.dirname(slnPath);
+        const a = assessRun(run, slnPath, {
+            adsDllConfigured: !!settings.get('tcToolkit.adsDll.nativeDllFolder'), channelName: 'run log', logRef: LOG_REF, placedIn: PLACED_IN,
+            stamp: () => ''
+        });
+        const redact = (/** @type {string} */ t) => redactPaths(root, slnDir, t);
+        const out = [`XAE build of ${what}: ${redact(a.title)}${a.errorsLine ? ` ${redact(a.errorsLine)}` : ''}`];
+        if (a.exit.detail) out.push(redact(a.exit.detail));
+        out.push(`UI mode: ${a.uiMode}`);
+        if (a.built) {
+            const problems = [...a.placement.byFile.values()].flat();
+            out.push(`XAE reported ${a.placement.total} message(s) (${a.placement.errors} error(s), ${a.placement.warnings} warning(s)); `
+                + `${a.placement.placed} placed on a file and line:`);
+            for (const d of problems) out.push(problemLine(root, d));
+            for (const g of a.placement.general) {
+                out.push(redact(`  ${g.severity} (not placed): ${g.description}${g.file ? ` [${g.file}${g.line ? `:${g.line}` : ''}]` : ''}`));
+            }
+        } else {
+            out.push('The run did not reach a build result, so it says nothing about the code.');
+        }
+        if (a.runFallback && !run.rerunVisible) {
+            // XAE brought back no error details: TC Toolkit's own check stands in, said as such.
+            out.push(FALLBACK_INTRO);
+            const fallbackProblems = [];
+            const byKey = new Map(solutionProjects.map(p => [p.key, p]));
+            const results = await runCompileFallback(solutionProjects.map(p => p.key), {
+                displayName: (k) => (byKey.get(k) || { name: k }).name,
+                check: async (k) => {
+                    const r = await checkProject(root, /** @type {import('./scope').ProjectInfo} */ (byKey.get(k)), settings, ctx);
+                    if (r.ok) fallbackProblems.push(...(r.problems || []));
+                    return r;
+                }
+            });
+            out.push(compileFallbackText(results, '').text);
+            for (const d of fallbackProblems) out.push(problemLine(root, d));
+        }
+        for (const w of warnings) out.push(redact(`Warning: ${w}`));
+        const note = unsavedNote(root, unsavedDir(), solutionProjects.flatMap(p => p.objectFiles));
+        if (note) out.push(note);
+        out.push(...generatedLines(root, slnDir, before, scanMax));
+        out.push(settings.sourceLine(XAE_KEYS));
+        const tail = [...log, ...a.lines].map(l => l.replace(/^\s*$/, '')).filter(Boolean);
+        out.push(`Run log (${tail.length > LOG_TAIL ? `last ${LOG_TAIL} of ${tail.length} lines` : `${tail.length} line(s)`}):`);
+        out.push(...tail.slice(-LOG_TAIL).map(l => `  ${redact(l.trim())}`));
+        return out.join('\n');
+    }
 }
 
 /**
@@ -425,4 +506,4 @@ function createBuildTools(env) {
  */
 const xaeBuildListed = (platform = process.platform) => platform === 'win32';
 
-module.exports = { createBuildTools, xaeBuildListed, scanFiles, unsavedNote, EXTENSION_ROOT };
+module.exports = { createBuildTools, xaeBuildListed, scanFiles, unsavedNote, redactPaths, showPath, OUTSIDE, LOG_TAIL, SCAN_SKIP_DIRS, EXTENSION_ROOT };

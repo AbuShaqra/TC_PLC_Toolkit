@@ -294,9 +294,13 @@ One roadmap item (proposed **R16**, after R11), in phases, each its own PR into 
 2. **Server + read-only surface** — protocol, instructions, resources, `list_*`, `read_object`,
    `diagnostics`, navigation.
 3. **Write tools** — `write_object`, `create_*`, `delete`, conflict handling, editor reload.
-4. **Compile and XAE build tools.**
+4. **Compile and XAE build tools.** Until phase 5 the server reads its settings from environment variables
+   named after the keys (`src/mcp/settings.js`), else the defaults.
 5. **Connecting** — launcher, Connect command, Copilot registration, `create_project`, the `install_*`
-   tools.
+   tools. From phase 4's review: `config.json` must take precedence over the environment for
+   `tcToolkit.mcp.allowXaeBuild` (an agent that can edit a project `.mcp.json` can set the environment
+   gate), and `xae_build` must not start while a VS Code XAE build of the same solution runs (today it is
+   one build at a time per server only).
 6. **Docs** — DEVELOPMENT.md (architecture, tests), user guide, CHANGELOG, ROADMAP + roadmap page.
 
 ## Calls made (Claude's, open to correction)
