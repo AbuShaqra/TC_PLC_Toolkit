@@ -301,6 +301,34 @@ function deref(type) {
 }
 
 /**
+ * The implicit members TwinCAT gives an `ANY` / `ANY_*` input: the address, size and type class of
+ * the value passed in. `TypeClass` is `__SYSTEM.TYPE_CLASS`, which is not modelled, so it resolves to
+ * a named unknown (nothing hung off it is ever flagged).
+ */
+const ANY_MEMBERS = {
+    pvalue: 'POINTER TO BYTE',
+    disize: 'DINT',
+    typeclass: '__SYSTEM.TYPE_CLASS'
+};
+
+/** True for the generic `ANY` and `ANY_*` type names (any casing). */
+function isGenericAny(name) {
+    return /^ANY(?:_[A-Z]+)?$/i.test(String(name || ''));
+}
+
+/**
+ * A member of a generic `ANY` / `ANY_*` value. Any other name answers `undefined` (cannot tell),
+ * never `null`: only these three are documented, so an unknown one is not proved absent.
+ * @param {string} member Member name.
+ * @returns {Type|undefined}
+ */
+function anyMember(member) {
+    const typeStr = ANY_MEMBERS[String(member || '').toLowerCase()];
+    if (!typeStr) return undefined;
+    return parseTypeString(typeStr, {});
+}
+
+/**
  * Looks up a member on a type and returns the member's Type.
  *
  * The three possible answers are what the whole member-access check rests on, so they must not be
@@ -322,6 +350,7 @@ function deref(type) {
 function lookupMember(type, member, index) {
     const t = deref(type);
     if (!t || t.kind === 'unknown') return undefined; // can't tell — caller must not flag
+    if (t.kind === 'elementary' && isGenericAny(t.name)) return anyMember(member);
     if (t.kind === 'elementary' || t.kind === 'string' || t.kind === 'array' || t.kind === 'enum') {
         // Enums are accessed as Enum.Member; members live on the node.
         if (t.kind === 'enum') {
@@ -724,6 +753,7 @@ module.exports = {
     isRelatedAssignable,
     parentNames,
     findNode,
+    isEnumNode,
     findMethodOwnerInChain,
     pickVar,
     AMBIGUOUS,

@@ -124,6 +124,7 @@ function createLibraryRegistry() {
         namespaceListCache: new Map(),
         typeSystemTypes: new Map(),
         typeSystemNamespaces: new Map(),
+        typeSystemEnumValues: new Set(),
         browserCacheNamespaceTypes: new Map(),
         browserCacheNamespaceMembers: new Map(),
         nestedNamespaceSymbols: new Map()
@@ -1401,6 +1402,9 @@ function indexTypeSystem(rootDir, index, listing) {
             if (!reg.typeSystemTypes.has(key)) {
                 reg.typeSystemTypes.set(key, type);
                 if (type.kind !== 'opaque') stats.structured++;
+                if (type.kind === 'enum') {
+                    for (const v of type.members) reg.typeSystemEnumValues.add(v.name.toLowerCase());
+                }
                 if (type.namespace) {
                     const nsKey = type.namespace.toLowerCase();
                     if (!reg.typeSystemNamespaces.has(nsKey)) reg.typeSystemNamespaces.set(nsKey, []);
@@ -1474,6 +1478,20 @@ function attributeTmcType(attrs, name, index) {
 function getLibraryType(name, index) {
     if (!name) return undefined;
     return libRegistryFor(index).typeSystemTypes.get(String(name).toLowerCase());
+}
+
+/**
+ * Whether a name is a value of some enum the `.tmc` describes. The `.tmc` does not say whether a
+ * library enum is `qualified_only`, so a value used without its type prefix cannot be proved wrong:
+ * the undeclared-identifier check (features/diagnostics.js) stays silent on every such name. Never
+ * a resolution: the value's type stays unknown.
+ * @param {string} name Identifier, any casing.
+ * @param {Object} [index] The project's symbol index. Omit for the default registry.
+ * @returns {boolean}
+ */
+function isTypeSystemEnumValue(name, index) {
+    if (!name) return false;
+    return libRegistryFor(index).typeSystemEnumValues.has(String(name).toLowerCase());
 }
 
 /**
@@ -2154,6 +2172,7 @@ function clearLibrarySymbols(index) {
     reg.namespaceListCache.clear();
     reg.typeSystemTypes.clear();
     reg.typeSystemNamespaces.clear();
+    reg.typeSystemEnumValues.clear();
     reg.browserCacheNamespaceTypes.clear();
     reg.browserCacheNamespaceMembers.clear();
     reg.nestedNamespaceSymbols.clear();
@@ -2212,6 +2231,7 @@ module.exports = {
     tmcMemberType,
     namespaceForLibraryTitle,
     getLibraryType,
+    isTypeSystemEnumValue,
     getTypeSystemNamespaceTypes,
     getBrowserCacheNamespaceTypes,
     isBrowserCacheMemberName,
