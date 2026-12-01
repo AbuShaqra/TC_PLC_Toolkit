@@ -20,7 +20,7 @@
  *   helper that uses TwinCAT's own ADS DLL (src/online/helperClient.js). Remote routers, direct mode
  *   and every other failure keep the TCP path and its error.
  *
- * Library defects worked around here (docs/r15-ads-decision.md section 2):
+ * Library defects worked around here:
  *   - #189: a notification whose value fails to parse (64-bit values) throws inside the library's own
  *     error handler, an unhandled rejection. Subscriptions therefore go through `subscribeRaw`, whose
  *     parse step only copies the bytes and cannot fail; the bytes are converted here, inside a

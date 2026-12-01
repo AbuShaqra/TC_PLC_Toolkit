@@ -365,7 +365,7 @@ Newest first; details are in each PR.
   - **R15 ADS online monitoring** — [PR #41](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/41), squash `fbf2bdd`
     into `dev` 2026-11-16 21:09 UTC (started 2026-11-13 13:20 UTC). Go Online, inline values in both panes, a PLC Watch
     view, confirmed and logged writes (off by default); user decisions D1–D9 in
-    [docs/r15-ads-decision.md](docs/r15-ads-decision.md). When the local router refuses (4026 user-mode runtime), Go
+    DEVELOPMENT.md, "Online monitoring (roadmap R15)". When the local router refuses (4026 user-mode runtime), Go
     Online falls back to a PowerShell helper over Beckhoff's installed TwinCAT.Ads.dll. *Local runtime* targets the
     user-mode runtime's own NetId. Confirmed on the user's PC: Go Online through the helper, inline values, PLC Watch,
     writes, the user-mode NetId, Build and Activate on the first try, boot project with autostart, no helper left after closing.

@@ -234,7 +234,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   (items 4-10) through it; (3) *Local runtime*: now phase 3a below; (4) close VS Code while online: no
   `powershell.exe` left (Task Manager).
 - **R15 ADS online monitoring: phase 1 merged into `claude/focused-ptolemy-m6acaz`** (built 2026-11-13 on `r15-ads`,
-  based on `c9ace3f`; no PR yet). Decisions D1-D9: `docs/r15-ads-decision.md` §5.
+  based on `c9ace3f`; no PR yet). Decisions D1-D9: DEVELOPMENT.md "Online monitoring (roadmap R15)".
   Design and file map: DEVELOPMENT.md "Online monitoring (roadmap R15)". `ads-client` **2.2.0 pinned** (pure JS; loads on
   Node 16.13 and 22; licences of it and its 5 deps in THIRD-PARTY-NOTICES, all six licence files listed by `vsce ls`).
   Harnesses `test_ads_*.js` run against an in-memory PLC (`test/_fakeAds.js`); **nothing has touched a real PLC or router.**

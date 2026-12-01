@@ -2334,7 +2334,29 @@ automating the trial-licence dialog.
 
 ### Online monitoring (roadmap R15)
 
-Decisions D1-D9 (user, 2026-11-13) are recorded in `docs/r15-ads-decision.md` section 5. The shape:
+Decisions D1-D9 (user, 2026-11-13; the original decision record was deleted 2026-12-01, it is in the git history at
+`2eec1e7` as `docs/r15-ads-decision.md`):
+- **D1** `ads-client` pinned to exactly 2.2.0 (MIT; its dependencies are MIT except `long`, Apache-2.0); all licence
+  texts ship in the VSIX. **D2** writes plus a "forces active" indicator; nothing is called Force. **D3** the local
+  router first; direct mode only as an explicit setting, never a silent fallback. **D4** if the 4026 user-mode runtime
+  fails, ship with a clear error and the documented workarounds. **D5** writes off by default, enabled per session,
+  each one confirmed and logged, blocked on a code mismatch or unsaved edits. **D6** phase 1 includes the Watch view.
+  **D7/D9** routes stay in XAE (the extension never creates routes or stores credentials); remote development later.
+  **D8** inline poll 500 ms, watch notifications 200 ms on change, total well below Beckhoff's 550.
+- **Library defects worked around** (`src/online/adsClient.js`): ads-client issue #189 — a notification whose 64-bit
+  value fails to parse throws inside the library's error handler (an unhandled rejection); issue #172 — subscriptions
+  reported lost after a quick re-drop of the connection (unverified).
+- **The 4026 user-mode runtime** (default from 4026.21 on Windows 10 20H2+/11 with Hyper-V or VBS on): ads-client's
+  local-router port registration is reported broken there (its issue #196). The kernel-mode switch (`tcpkg config set
+  -n xarMode -v KM`, Hyper-V and Memory Integrity off) comes from the library's README only and is not confirmed by
+  Beckhoff, so `src/online/connectErrors.js` states it with that uncertainty. Which socket error the user-mode router
+  produces is not recorded, so every local-router connect failure carries the user-mode explanation. Phase 2 (user,
+  2026-11-16) added the PowerShell helper over TwinCAT's own ADS DLL for that case.
+- **Other risks noted at the time:** the local-router handshake is outside Beckhoff's published spec; a direct
+  connection from a PC running XAE can drop XAE's connection (one ADS TCP connection per client IP); plain ADS on TCP
+  48898 is unencrypted, so writes stay opt-in and confirmed.
+
+The shape:
 
 ```
 webview (media/editor.js)                    extension host                                 PLC
