@@ -44,8 +44,56 @@ const OBJECT_EXT = { FB: '.TcPOU', PRG: '.TcPOU', FUN: '.TcPOU', ITF: '.TcIO', G
 /** A valid IEC identifier (object and member names). */
 const IDENTIFIER_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
+/** Names Windows reserves for devices, with or without an extension (`CON`, `CON.TcPOU`). */
+const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+
+/**
+ * Why `name` cannot be a physical folder (or file) name in a TwinCAT project, or null when it can.
+ * TwinCAT projects live on Windows, so Windows' rules apply on every platform: no empty name, no
+ * `.` / `..`, no trailing dot or space, none of `<>:"/\|?*` or control characters, no device name.
+ * @param {string} name
+ * @returns {string|null}
+ */
+function folderNameProblem(name) {
+    const n = String(name == null ? '' : name);
+    if (!n.trim()) return 'Folder name cannot be empty';
+    if (n === '.' || n === '..') return `"${n}" is not a folder name`;
+    if (/[<>:"/\\|?*]/.test(n) || Array.from(n).some(ch => ch.charCodeAt(0) < 32)) return 'Folder name contains invalid characters (< > : " / \\ | ? * or control characters)';
+    if (/[. ]$/.test(n)) return 'Folder name cannot end with a dot or a space';
+    if (WINDOWS_RESERVED_RE.test(n)) return `"${n}" is a name Windows reserves for a device`;
+    return null;
+}
+
+/**
+ * Why `name` cannot be an object or member name, or null when it can: an IEC identifier, and for an
+ * object (which becomes a file name) not a Windows device name.
+ * @param {string} name
+ * @param {boolean} [isFileName] True when the name becomes a file name.
+ * @returns {string|null}
+ */
+function identifierProblem(name, isFileName) {
+    if (!IDENTIFIER_RE.test(name || '')) return `"${name}" is not a valid identifier`;
+    if (isFileName && WINDOWS_RESERVED_RE.test(name)) return `"${name}" is a name Windows reserves for a device`;
+    return null;
+}
+
 /** A new `{uuid}` as TwinCAT writes them. */
 const newUuid = () => `{${crypto.randomUUID()}}`;
+
+/**
+ * Returns `next`, or throws a `no-anchor` CoreError when an edit that must change the XML did not
+ * (the xmlParser edits return their input when they find no place to edit): a silent no-op must not
+ * be reported as success.
+ * @param {string} next The edited XML.
+ * @param {string} prev The XML before the edit.
+ * @param {string} file
+ * @param {string} what What could not be done, for the message.
+ * @returns {string}
+ */
+function mustChange(next, prev, file, what) {
+    if (next === prev) throw new CoreError('no-anchor', `Nothing was changed in "${path.basename(file)}": ${what}.`, file);
+    return next;
+}
 
 /**
  * The text of a new object file: the extension's long-standing templates (LF line endings, no BOM).
@@ -145,7 +193,8 @@ async function commit(edit, plcproj, warnings) {
  * @throws {CoreError} `bad-name`, `exists`, or the failed step's code (nothing changed).
  */
 async function createObject(io, { dir, kind, name, uuid }) {
-    if (!IDENTIFIER_RE.test(name || '')) throw new CoreError('bad-name', `"${name}" is not a valid identifier.`);
+    const nameProblem = identifierProblem(name, true);
+    if (nameProblem) throw new CoreError('bad-name', `${nameProblem}.`);
     if (!OBJECT_EXT[kind]) throw new CoreError('bad-kind', `Unknown object kind "${kind}".`);
     const fileName = name + OBJECT_EXT[kind];
     const file = path.join(dir, fileName);
@@ -180,7 +229,8 @@ async function addObjectFile(io, { file, text }) {
  * @returns {Promise<StructureResult & { dir: string }>}
  */
 async function createFolder(io, { parentDir, name }) {
-    if (!name || !name.trim() || /[\\/:*?"<>|]/.test(name)) throw new CoreError('bad-name', `"${name}" is not a valid folder name.`);
+    const problem = folderNameProblem(name);
+    if (problem) throw new CoreError('bad-name', `${problem}.`);
     const dir = path.join(parentDir, name);
     const edit = createStructureEdit(io);
     const warnings = [];
@@ -199,14 +249,18 @@ async function createFolder(io, { parentDir, name }) {
  */
 async function deletePath(io, { target, isFolder }) {
     const edit = createStructureEdit(io);
-    const plcproj = await stageUnregister(io, edit, isFolder ? target : path.dirname(target), target, isFolder);
+    // From the parent, also for a folder: a folder holding its own .plcproj is still an entry of the
+    // project around it, and that project's entry is the one to remove (the nested one goes with it).
+    const plcproj = await stageUnregister(io, edit, path.dirname(target), target, isFolder);
     edit.stageRemove(target, true);
     return commit(edit, plcproj, []);
 }
 
 /**
- * Lists the TwinCAT object files and folders of a directory tree, as they will be registered: the
- * directory itself, then each entry (sub-directories recursively).
+ * Lists the TwinCAT object files and folders of a directory tree, as they will be registered in the
+ * project around it: the directory itself, then each entry (sub-directories recursively). A directory
+ * that holds its own `.plcproj` is listed but not descended into: its contents belong to that nested
+ * project, whose project-relative paths a move does not change.
  * @param {CoreIo} io
  * @param {string} dir
  * @returns {Promise<Array<{rel: string[], isFolder: boolean}>>} Paths relative to `dir` as segments.
@@ -215,7 +269,9 @@ async function listTree(io, dir) {
     /** @type {Array<{rel: string[], isFolder: boolean}>} */
     const out = [{ rel: [], isFolder: true }];
     const walk = async (abs, rel) => {
-        for (const entry of await io.readDir(abs)) {
+        const entries = await io.readDir(abs);
+        if (entries.some(e => !e.isDirectory && e.name.toLowerCase().endsWith('.plcproj'))) return;
+        for (const entry of entries) {
             const childRel = rel.concat(entry.name);
             if (entry.isDirectory) {
                 out.push({ rel: childRel, isFolder: true });
@@ -290,16 +346,19 @@ function propertyRefusal(xml) {
  * @returns {Promise<StructureResult>}
  */
 async function createMember(io, { file, type, name, folderPath = '', newFolder }) {
-    if (!IDENTIFIER_RE.test(name || '')) throw new CoreError('bad-name', `"${name}" is not a valid identifier.`);
+    const nameProblem = identifierProblem(name, false);
+    if (nameProblem) throw new CoreError('bad-name', `${nameProblem}.`);
     const isItf = path.extname(file).toLowerCase() === '.tcio';
     return editObjectXml(io, file, (xml) => {
         let out = xml;
         let target = folderPath;
         if (newFolder) {
-            out = insertFolderIntoXml(out, newFolder.parentPath, newFolder.name, newUuid());
+            out = mustChange(insertFolderIntoXml(out, newFolder.parentPath, newFolder.name, newUuid()), out, file,
+                `no place for the virtual folder "${newFolder.name}" was found`);
             target = newFolder.parentPath ? `${newFolder.parentPath}${newFolder.name}\\` : `${newFolder.name}\\`;
         }
-        return insertComponentIntoXml(out, { fsPath: file }, isItf, name, type, target);
+        return mustChange(insertComponentIntoXml(out, { fsPath: file }, isItf, name, type, target), out, file,
+            `no place for the ${type.toLowerCase()} "${name}" was found`);
     });
 }
 
@@ -313,10 +372,12 @@ async function addAccessor(io, { file, componentId, accessorType }) {
     const isItf = path.extname(file).toLowerCase() === '.tcio';
     return editObjectXml(io, file, (xml) => {
         const parsed = parseTwinCatXml(xml);
-        if (!parsed) return xml;
-        const prop = parsed.components.find(c => c.id === componentId);
-        if (!prop || prop.type !== 'Property' || !prop.xmlContext.subName) return xml;
-        return insertPropertyAccessorIntoXml(xml, prop.xmlContext.subName, accessorType, isItf);
+        const prop = parsed && parsed.components.find(c => c.id === componentId);
+        if (!prop || prop.type !== 'Property' || !prop.xmlContext.subName) {
+            throw new CoreError('not-found', `The property was not found in "${path.basename(file)}".`, file);
+        }
+        return mustChange(insertPropertyAccessorIntoXml(xml, prop.xmlContext.subName, accessorType, isItf), xml, file,
+            `the ${accessorType} accessor of "${prop.xmlContext.subName}" could not be added (it may exist already)`);
     });
 }
 
@@ -329,13 +390,13 @@ async function addAccessor(io, { file, componentId, accessorType }) {
 async function deleteMember(io, { file, componentId }) {
     return editObjectXml(io, file, (xml) => {
         const parsed = parseTwinCatXml(xml);
-        if (!parsed) return xml;
-        const comp = parsed.components.find(c => c.id === componentId);
-        if (!comp) return xml;
+        const comp = parsed && parsed.components.find(c => c.id === componentId);
+        if (!comp) throw new CoreError('not-found', `The member was not found in "${path.basename(file)}".`, file);
         const componentType = comp.xmlContext.subType || comp.type;
         const componentName = comp.xmlContext.subName || comp.name;
-        if (!componentType || !componentName) return xml;
-        return deleteComponentFromXml(xml, parsed.rootName, componentType, componentName, comp.xmlContext.accessorType);
+        if (!componentType || !componentName) throw new CoreError('not-found', `The member was not found in "${path.basename(file)}".`, file);
+        return mustChange(deleteComponentFromXml(xml, parsed.rootName, componentType, componentName, comp.xmlContext.accessorType), xml, file,
+            `"${componentName}" could not be removed`);
     });
 }
 
@@ -347,7 +408,8 @@ async function deleteMember(io, { file, componentId }) {
  */
 async function createVirtualFolder(io, { file, parentPath = '', name }) {
     if (!name || !name.trim() || /[\\/]/.test(name)) throw new CoreError('bad-name', `"${name}" is not a valid folder name.`);
-    return editObjectXml(io, file, (xml) => insertFolderIntoXml(xml, parentPath, name, newUuid()));
+    return editObjectXml(io, file, (xml) => mustChange(insertFolderIntoXml(xml, parentPath, name, newUuid()), xml, file,
+        `no place for the virtual folder "${name}" was found`));
 }
 
 /**
@@ -371,12 +433,13 @@ async function deleteVirtualFolder(io, { file, folderPath }) {
                 }
             }
         });
-        return deleteFolderTagFromXml(out, folderPath);
+        return mustChange(deleteFolderTagFromXml(out, folderPath), xml, file, `the virtual folder "${folderPath}" was not found`);
     });
 }
 
 /**
- * Moves a member into a virtual folder of its own object (`''` = the object's root).
+ * Moves a member into a virtual folder of its own object (`''` = the object's root). A member that is
+ * already there is a no-op.
  * @param {CoreIo} io
  * @param {{ file: string, componentType: string, componentName: string, folderPath: string }} args
  * @returns {Promise<StructureResult>}
@@ -386,8 +449,8 @@ async function setMemberFolder(io, { file, componentType, componentName, folderP
 }
 
 module.exports = {
-    OBJECT_EXT,
-    IDENTIFIER_RE,
+    folderNameProblem,
+    identifierProblem,
     objectTemplate,
     createObject,
     addObjectFile,

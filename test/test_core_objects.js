@@ -267,6 +267,59 @@ function faultyIo(faults) {
         assert(!r.ok && r.reason === 'changed-on-disk' && read(PLCPROJ).endsWith('changed'), 'apply: a file changed since staging is refused, not clobbered');
     }
 
+    // ── Review findings (PR #55) ────────────────────────────────────────────────────────────────
+    // 1: a directory holding its own .plcproj is moved as a folder of the outer project; its files
+    // stay in the nested project only. 9: deleting it removes the outer project's <Folder> entry.
+    fresh();
+    {
+        const vendor = path.join(POUS, 'Vendor Lib');
+        fs.mkdirSync(path.join(vendor, 'Sub'), { recursive: true });
+        const nestedText = '<?xml version="1.0" encoding="utf-8"?>\r\n<Project>\r\n  <ItemGroup>\r\n    <Compile Include="FB_V.TcPOU">\r\n      <SubType>Code</SubType>\r\n    </Compile>\r\n  </ItemGroup>\r\n</Project>\r\n';
+        fs.writeFileSync(path.join(vendor, 'Vendor.plcproj'), nestedText);
+        fs.writeFileSync(path.join(vendor, 'FB_V.TcPOU'), objects.objectTemplate('FB', 'FB_V'));
+        fs.writeFileSync(path.join(vendor, 'Sub', 'FB_W.TcPOU'), objects.objectTemplate('FB', 'FB_W'));
+        fs.writeFileSync(PLCPROJ, BOM + PLCPROJ_TEXT.replace('    <Folder Include="My POUs" />', '    <Folder Include="My POUs" />\r\n    <Folder Include="My POUs\\Vendor Lib" />'));
+        await objects.movePath(io, { source: vendor, targetDir: PROJ_DIR, isDirectory: true });
+        const moved = path.join(PROJ_DIR, 'Vendor Lib');
+        assert(includes('Folder').includes('Vendor Lib') && !includes('Folder').includes('My POUs\\Vendor Lib'), 'move nested project: the outer <Folder> follows the move');
+        assert(!includes('Compile').some(c => /FB_V|FB_W/.test(c)) && !includes('Folder').some(f => /Vendor Lib\\Sub/.test(f)),
+            "move nested project: none of the nested project's files or folders land in the outer project");
+        assert(read(path.join(moved, 'Vendor.plcproj')) === nestedText, 'move nested project: the nested .plcproj is untouched');
+        await objects.deletePath(io, { target: moved, isFolder: true });
+        assert(!fs.existsSync(moved) && !includes('Folder').some(f => /Vendor/.test(f)), 'delete nested project folder: the outer <Folder> entry is removed');
+    }
+
+    // 2: folder and object names Windows refuses.
+    fresh();
+    for (const bad of ['', '.', '..', 'Name.', 'Name ', 'a|b', 'a:b', 'tab\there', 'CON', 'lpt1.txt']) {
+        await rejects(() => objects.createFolder(io, { parentDir: POUS, name: bad }), 'bad-name', `createFolder ${JSON.stringify(bad)}: refused`);
+    }
+    assert(read(PLCPROJ) === BOM + PLCPROJ_TEXT && fs.readdirSync(POUS).join() === 'FB_Motor.TcPOU', 'refused folder names: nothing created or registered');
+    await rejects(() => objects.createObject(io, { dir: POUS, kind: 'FB', name: 'CON' }), 'bad-name', 'createObject "CON": a device name refused');
+
+    // 3: a dangling symlink out of the root, and a NUL character.
+    fs.symlinkSync(path.join(TMP, 'not-there', 'x'), path.join(ROOT, 'dangling'));
+    await rejects(async () => project.confineToRoot(ROOT, 'dangling'), 'outside-root', 'confineToRoot: a dangling symlink pointing out refused');
+    await rejects(async () => project.confineToRoot(ROOT, 'dangling/deeper/file'), 'outside-root', 'confineToRoot: a path through a dangling symlink refused');
+    await rejects(async () => project.confineToRoot(ROOT, 'a\u0000b'), 'bad-path', 'confineToRoot: a NUL character refused');
+    fs.symlinkSync('inside-target', path.join(ROOT, 'dangling-in'));
+    assert(project.confineToRoot(ROOT, 'dangling-in') === path.join(ROOT, 'dangling-in'), 'confineToRoot: a dangling symlink pointing inside accepted');
+
+    // 9b: a member edit that finds no place to edit is an error, not a silent success.
+    fresh();
+    {
+        await rejects(() => objects.addAccessor(io, { file: MOTOR, componentId: 'prop_P_Value', accessorType: 'Get' }), 'no-anchor', 'addAccessor: an existing accessor is an error');
+        await rejects(() => objects.addAccessor(io, { file: MOTOR, componentId: 'prop_Nope', accessorType: 'Set' }), 'not-found', 'addAccessor: an unknown property is an error');
+        await rejects(() => objects.deleteMember(io, { file: MOTOR, componentId: 'method_Nope' }), 'not-found', 'deleteMember: an unknown member is an error');
+        await rejects(() => objects.deleteVirtualFolder(io, { file: MOTOR, folderPath: 'Nope\\' }), 'no-anchor', 'deleteVirtualFolder: an unknown folder is an error');
+        const broken = path.join(POUS, 'Broken.TcPOU');
+        fs.writeFileSync(broken, MOTOR_TEXT.replace('  </POU>\r\n', ''));
+        await rejects(() => objects.createMember(io, { file: broken, type: 'Method', name: 'M_X' }), 'no-anchor', 'createMember: no </POU> to insert before is an error');
+        assert(read(MOTOR) === BOM + MOTOR_TEXT, '9b: the refused edits wrote nothing');
+        await objects.setMemberFolder(io, { file: MOTOR, componentType: 'Property', componentName: 'P_Value', folderPath: '' });
+        assert(read(MOTOR) === BOM + MOTOR_TEXT, 'setMemberFolder: a member already there is a no-op, not an error');
+    }
+
     fs.rmSync(TMP, { recursive: true, force: true });
     console.log(errors === 0 ? '\nAll core checks passed.' : `\n${errors} core check(s) FAILED.`);
     process.exit(errors === 0 ? 0 : 1);

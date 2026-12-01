@@ -63,7 +63,22 @@ function renamePlcProjEntries(text, oldRel, newRel, isFolder) {
 const normRel = (p) => String(p).replace(/\//g, '\\').replace(/\\+$/, '');
 
 /**
- * Whether the `.plcproj` already has an entry of `tag` for `rel` (decoded, case-insensitive).
+ * The text with every XML comment overwritten by `#` (same length, so indices still match the
+ * original): a commented-out entry is neither an existing entry, an anchor, nor something to remove.
+ * @param {string} text
+ * @returns {string}
+ */
+const blankComments = (text) => String(text).replace(/<!--[\s\S]*?-->/g, (c) => '#'.repeat(c.length));
+
+/** The decoded `Include` value in an element's attribute text, or null. */
+function includeOf(attrs) {
+    const m = /(?:^|\s)Include\s*=\s*"([^"]*)"/.exec(attrs);
+    return m ? decodeXmlAttribute(m[1]) : null;
+}
+
+/**
+ * Whether the `.plcproj` already has an entry of `tag` for `rel` (decoded, case-insensitive; any
+ * other attributes allowed; commented-out entries do not count).
  * @param {string} text
  * @param {'Compile'|'Folder'} tag
  * @param {string} rel
@@ -71,10 +86,12 @@ const normRel = (p) => String(p).replace(/\//g, '\\').replace(/\\+$/, '');
  */
 function hasEntry(text, tag, rel) {
     const lower = normRel(rel).toLowerCase();
-    const re = new RegExp(`<${tag}\\s+Include="([^"]*)"`, 'g');
+    const re = new RegExp(`<${tag}((?:\\s+[\\w:.-]+\\s*=\\s*"[^"]*")*)\\s*/?>`, 'g');
+    const body = blankComments(text);
     let m;
-    while ((m = re.exec(text))) {
-        if (decodeXmlAttribute(m[1]).toLowerCase() === lower) return true;
+    while ((m = re.exec(body))) {
+        const value = includeOf(m[1]);
+        if (value !== null && value.toLowerCase() === lower) return true;
     }
     return false;
 }
@@ -100,8 +117,9 @@ function registerPlcProjEntry(text, rel, isFolder) {
     const encoded = encodeXmlAttribute(projPath);
     if (isFolder) {
         if (hasEntry(text, 'Folder', projPath)) return { text, changed: false, reason: 'exists' };
-        const folderMatch = text.match(/<Folder Include="[^"]*"\s*\/>/);
-        const closeIdx = folderMatch ? text.indexOf('</ItemGroup>', folderMatch.index) : -1;
+        const body = blankComments(text);
+        const folderMatch = body.match(/<Folder Include="[^"]*"\s*\/>/);
+        const closeIdx = folderMatch ? body.indexOf('</ItemGroup>', folderMatch.index) : -1;
         if (closeIdx === -1) return addInNewItemGroup(text, [`<Folder Include="${encoded}" />`]);
         const lines = text.substring(0, closeIdx).split('\n');
         const indentMatch = lines[lines.length - 1].match(/^(\s*)/);
@@ -110,8 +128,9 @@ function registerPlcProjEntry(text, rel, isFolder) {
         return { text: out, changed: true };
     }
     if (hasEntry(text, 'Compile', projPath)) return { text, changed: false, reason: 'exists' };
-    const compileMatch = text.match(/<Compile Include="[^"]*">/);
-    const closeIdx = compileMatch ? text.indexOf('</ItemGroup>', compileMatch.index) : -1;
+    const body = blankComments(text);
+    const compileMatch = body.match(/<Compile Include="[^"]*">/);
+    const closeIdx = compileMatch ? body.indexOf('</ItemGroup>', compileMatch.index) : -1;
     if (closeIdx === -1) {
         return addInNewItemGroup(text, [`<Compile Include="${encoded}">`, '  <SubType>Code</SubType>', '</Compile>']);
     }
@@ -134,7 +153,8 @@ function registerPlcProjEntry(text, rel, isFolder) {
  */
 function addInNewItemGroup(text, entryLines) {
     const eol = text.includes('\r\n') ? '\r\n' : '\n';
-    const lastClose = text.lastIndexOf('</ItemGroup>');
+    const body = blankComments(text);
+    const lastClose = body.lastIndexOf('</ItemGroup>');
     if (lastClose !== -1) {
         const lineStart = text.lastIndexOf('\n', lastClose) + 1;
         const groupIndent = /^[ \t]*$/.test(text.slice(lineStart, lastClose)) ? text.slice(lineStart, lastClose) : '  ';
@@ -142,7 +162,7 @@ function addInNewItemGroup(text, entryLines) {
         const at = lastClose + '</ItemGroup>'.length;
         return { text: text.slice(0, at) + eol + block + text.slice(at), changed: true };
     }
-    const projectClose = text.lastIndexOf('</Project>');
+    const projectClose = body.lastIndexOf('</Project>');
     if (projectClose === -1) throw new Error('the file has no ItemGroup and no </Project>: it is not a .plcproj');
     const lineStart = text.lastIndexOf('\n', projectClose) + 1;
     const before = text.slice(lineStart, projectClose);
@@ -163,7 +183,8 @@ function groupBlock(indent, entryLines, eol) {
  * folder loses its own `<Folder>` and every `<Folder>` / `<Compile>` below it (`rel\…`). Each entry
  * goes with the whitespace before it, so the lines around it stay as they were. Matching is on the
  * decoded path, case-insensitively (TwinCAT is Windows-only), so an entry TwinCAT wrote in another
- * case is not left behind pointing at a file that is gone.
+ * case is not left behind pointing at a file that is gone. An entry with other attributes (a
+ * `Condition`) is removed too; a commented-out one is left alone.
  * @param {string} text The `.plcproj` text.
  * @param {string} rel Project-relative path of the deleted file or folder.
  * @param {boolean} isFolder True for a folder.
@@ -173,17 +194,23 @@ function unregisterPlcProjEntries(text, rel, isFolder) {
     const lower = normRel(rel).toLowerCase();
     if (!lower) return { text, count: 0 };
     const below = (value) => value.toLowerCase().startsWith(lower + '\\');
-    let count = 0;
-    const ENTRY_RE = /\s*<(Folder|Compile)\s+Include="([^"]*)"(?:\s*\/>|>[^]*?<\/\1>)/g;
-    const out = String(text).replace(ENTRY_RE, (whole, tag, raw) => {
-        const value = decodeXmlAttribute(raw);
+    const source = String(text);
+    const body = blankComments(source);
+    const ENTRY_RE = /\s*<(Folder|Compile)((?:\s+[\w:.-]+\s*=\s*"[^"]*")*)\s*(?:\/>|>[\s\S]*?<\/\1\s*>)/g;
+    /** @type {Array<[number, number]>} */
+    const spans = [];
+    let m;
+    while ((m = ENTRY_RE.exec(body))) {
+        const value = includeOf(m[2]);
+        if (value === null) continue;
         const own = value.toLowerCase() === lower;
-        const hit = isFolder ? ((tag === 'Folder' && own) || below(value)) : (tag === 'Compile' && own);
-        if (!hit) return whole;
-        count++;
-        return '';
-    });
-    return { text: out, count };
+        const hit = isFolder ? ((m[1] === 'Folder' && own) || below(value)) : (m[1] === 'Compile' && own);
+        if (hit) spans.push([m.index, ENTRY_RE.lastIndex]);
+    }
+    let out = '';
+    let at = 0;
+    for (const [start, end] of spans) { out += source.slice(at, start); at = end; }
+    return { text: out + source.slice(at), count: spans.length };
 }
 
 module.exports = { renamePlcProjEntries, registerPlcProjEntry, unregisterPlcProjEntries, hasPlcProjEntry: hasEntry };

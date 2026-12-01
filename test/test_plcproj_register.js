@@ -146,6 +146,29 @@ const PROJ = [
     assert(unregisterPlcProjEntries(selfClosing, 'My POUs\\Sub', true).count === 2, 'unregister folder: a self-closing <Compile /> below it is removed too');
 }
 
+// ── Other attributes and comments (review of PR #55) ───────────────────────────────────────────
+{
+    const withCondition = PROJ.replace('<Compile Include="GVLs\\GVL_Main.TcGVL">', '<Compile Include="GVLs\\GVL_Main.TcGVL" Condition="\'$(Cfg)\' == \'A\'">');
+    assert(hasPlcProjEntry(withCondition, 'Compile', 'GVLs\\GVL_Main.TcGVL'), 'an entry with a Condition counts as existing');
+    const r = unregisterPlcProjEntries(withCondition, 'GVLs\\GVL_Main.TcGVL', false);
+    assert(r.count === 1 && !r.text.includes('GVL_Main') && !wellFormedProblem(r.text), 'an entry with a Condition is removed');
+    const attrFirst = PROJ.replace('<Folder Include="GVLs" />', '<Folder Condition="true" Include="GVLs" />');
+    assert(unregisterPlcProjEntries(attrFirst, 'GVLs', true).count === 2, 'an entry whose Include is not the first attribute is removed');
+}
+{
+    const commented = PROJ.replace('  </ItemGroup>\r\n  <ItemGroup>', '    <!-- <Compile Include="Old\\FB_Old.TcPOU"><SubType>Code</SubType></Compile> -->\r\n  </ItemGroup>\r\n  <ItemGroup>');
+    assert(!hasPlcProjEntry(commented, 'Compile', 'Old\\FB_Old.TcPOU'), 'a commented-out entry does not count as existing');
+    const reg = registerPlcProjEntry(commented, 'Old\\FB_Old.TcPOU', false);
+    assert(reg.changed && entries(reg.text.replace(/<!--[\s\S]*?-->/g, ''), 'Compile').includes('Old\\FB_Old.TcPOU'), 'registering next to a commented-out copy adds a live entry');
+    const un = unregisterPlcProjEntries(commented, 'Old', true);
+    assert(un.count === 0 && un.text === commented, 'unregister leaves a commented-out entry alone');
+    const onlyCommented = '<Project>\n  <!-- <ItemGroup><Folder Include="X" /></ItemGroup> -->\n</Project>\n';
+    const r2 = registerPlcProjEntry(onlyCommented, 'Y', true);
+    assert(r2.text === '<Project>\n  <!-- <ItemGroup><Folder Include="X" /></ItemGroup> -->\n  <ItemGroup>\n    <Folder Include="Y" />\n  </ItemGroup>\n</Project>\n',
+        'an anchor inside a comment is not used: a new ItemGroup before </Project>');
+    assert(r2.text.includes('<!-- <ItemGroup><Folder Include="X" /></ItemGroup> -->'), 'the comment itself is untouched');
+}
+
 // ── Round trip on the committed samples ─────────────────────────────────────────────────────────
 for (const rel of ['sample/TcToolkitSample/TcToolkitSample_PLC/TcToolkitSample_PLC.plcproj',
     'sample/TcToolkitSample2/TcToolkitSample2/TcToolkitSample2_PLC/TcToolkitSample2_PLC.plcproj']) {

@@ -102,13 +102,9 @@ function registerObjectCommands(context, { treeProvider }) {
                 ignoreFocusOut: true,
                 prompt: 'Enter Folder Name',
                 placeHolder: 'e.g. MyFolder',
-                validateInput: val => {
-                    if (!val || val.trim().length === 0) return 'Folder name cannot be empty';
-                    if (val.includes('/') || val.includes('\\') || val.includes(':') || val.includes('*') || val.includes('?') || val.includes('"') || val.includes('<') || val.includes('>') || val.includes('|')) {
-                        return 'Folder name contains invalid characters';
-                    }
-                    return null;
-                }
+                // The core's rule (Windows' file-name rules: no `.`/`..`, no trailing dot or space, no
+                // reserved characters or device names), so the prompt refuses what the edit would.
+                validateInput: val => core.folderNameProblem(val)
             });
             if (!folderName) return;
 
@@ -428,7 +424,7 @@ function registerObjectCommands(context, { treeProvider }) {
             validateInput: val => {
                 if (!val || val.trim().length === 0) return `${fileType} name cannot be empty`;
                 if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(val)) return 'Invalid identifier';
-                return null;
+                return core.identifierProblem(val, true);
             }
         });
         if (!name) return;
@@ -474,8 +470,8 @@ async function applyXmlEdit(fileUri, xmlModifier) {
     await core.editObjectXml(io, fileUri.fsPath, xmlModifier);
 }
 
-// applyXmlEdit is exported for the drag & drop controller (extension.js injects it), so every
-// structural XML edit — menu command or drop — goes through the one byte-preserving write path.
+// applyXmlEdit is exported for paste and rename (extension.js injects it), so their XML edits go
+// through the same core write path as the menu commands and drops.
 // readXmlText/writeXmlText are the same path split in two, for the rename transaction: it has to
 // read and write at separate moments (stage, then apply) without giving up that single writer.
 module.exports = { registerObjectCommands, applyXmlEdit, readXmlText, writeXmlText };

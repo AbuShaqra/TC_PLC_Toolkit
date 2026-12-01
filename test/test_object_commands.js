@@ -395,6 +395,23 @@ const project = (compileAdd = [], compileDel = [], folderAdd = [], folderDel = [
     await run('twincat.deletePhysicalItem', node(GVL_PATH, 'gvlFile'));
     assert(!/gvl_main/i.test(plcproj()), 'delete: an entry in another letter case is removed too');
 
+    // Review of PR #55. 2: the folder prompt refuses what Windows refuses (the stub throws on a rejected answer).
+    for (const bad of ['..', 'Name.', 'CON']) {
+        fresh();
+        stub.answers.input.push(bad);
+        let refused = '';
+        try { await run('twincat.createPhysicalFolder', node(PROJ_DIR, 'directory')); } catch (err) { refused = err.message; }
+        assert(/rejected/.test(refused) && plcproj() === BOM + PLCPROJ, `create folder ${JSON.stringify(bad)}: the prompt refuses it, nothing changes`);
+    }
+    // 9b: an edit that finds nothing to change is shown as an error.
+    fresh();
+    await run('twincat.addGetAccessor', node(MOTOR, 'property', { componentId: idOf('Property', 'P_Speed') }));
+    assert(stub.calls.errors.some(m => /Failed to add Get accessor/.test(m) && /Nothing was changed/.test(m)), 'add an existing Get accessor: an error, not a silent success');
+    fresh();
+    stub.answers.warning.push('Yes');
+    await run('twincat.deleteComponent', node(MOTOR, 'component', { componentId: 'method_NoSuch', label: 'NoSuch' }));
+    assert(stub.calls.errors.some(m => /Failed to delete "NoSuch"/.test(m)), 'delete a member that is gone: an error');
+
     assert(refreshes > 0, 'the tree is refreshed after edits');
     fs.rmSync(TMP, { recursive: true, force: true });
     console.log(errors === 0 ? '\nAll object-command checks passed.' : `\n${errors} object-command check(s) FAILED.`);

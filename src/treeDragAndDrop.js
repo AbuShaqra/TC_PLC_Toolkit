@@ -14,9 +14,8 @@
 const vscode = require('vscode');
 const path = require('path');
 const { describeDragged, planDrop } = require('./dndRules');
-const { setComponentFolderPathInXml } = require('./xmlParser');
 const { createVscodeIo, showStructureWarnings } = require('./plcProjHelper');
-const { movePath } = require('./core/objects');
+const { movePath, setMemberFolder } = require('./core/objects');
 
 // VS Code only routes tree-internal drags whose mime is `application/vnd.code.tree.<viewId>`
 // (lower-cased). Listing just this one mime on both sides makes the reorg internal-only:
@@ -37,12 +36,9 @@ class TwinCatDragAndDropController {
      * @param {Object} deps Injected collaborators owned by extension.js.
      * @param {any} deps.treeProvider The Objects tree data provider (refreshed after edits —
      * the workspace watcher's onDidChange does not refresh the objects tree by itself).
-     * @param {(fileUri: vscode.Uri, xmlModifier: (xml: string) => string) => Promise<void>} deps.applyXmlEdit
-     * The byte-preserving XML editor from objectCommands.js.
      */
-    constructor({ treeProvider, applyXmlEdit }) {
+    constructor({ treeProvider }) {
         this.treeProvider = treeProvider;
-        this.applyXmlEdit = applyXmlEdit;
         this.dropMimeTypes = [TREE_MIME];
         this.dragMimeTypes = [TREE_MIME];
     }
@@ -92,8 +88,10 @@ class TwinCatDragAndDropController {
             const label = plan.action === 'move' ? path.basename(plan.sourceFsPath) : plan.componentName;
             try {
                 if (plan.action === 'setFolderPath') {
-                    await this.applyXmlEdit(/** @type {vscode.Uri} */ (plan.fileUri), (xml) =>
-                        setComponentFolderPathInXml(xml, plan.componentType, plan.componentName, plan.newFolderPath));
+                    await setMemberFolder(createVscodeIo(), {
+                        file: plan.fileUri.fsPath, componentType: plan.componentType,
+                        componentName: plan.componentName, folderPath: plan.newFolderPath
+                    });
                     this.treeProvider.refresh();
                 } else {
                     await this._executeMove(plan);

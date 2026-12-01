@@ -39,7 +39,9 @@ async function readDocumentText(fileUri) {
 }
 
 /**
- * Replaces a file's whole text through a WorkspaceEdit and saves it. Unchanged text is a no-op.
+ * Replaces a file's whole text through a WorkspaceEdit and saves it. Unchanged text is a no-op. A
+ * failed save throws its own error after putting the document's text back (the document stays
+ * marked dirty: see below).
  * A rejected edit THROWS: applyEdit resolving false means the write silently did not happen, and a
  * caller that believes a file changed when it did not is exactly the failure this must not hide.
  * @param {vscode.Uri} fileUri
@@ -56,11 +58,19 @@ async function writeDocumentText(fileUri, newText) {
     try {
         if ((await document.save()) === false) saveError = new Error(`"${path.basename(fileUri.fsPath)}" could not be saved`);
     } catch (err) {
-        saveError = err;
+        saveError = err instanceof Error ? err : new Error(String(err));
     }
     if (saveError) {
         // Put the document's text back, so a failed save leaves no unsaved half of the edit behind.
-        await updateDocument(document, before);
+        // The save error is the one reported; a failed restore is added to it, never put in its place.
+        // VS Code still marks the document dirty after the restore (its text equals the file on disk,
+        // so saving it later writes nothing new). Reverting it would need the document to be the active
+        // editor (workbench.action.files.revert), which a .plcproj usually is not, so it is left so.
+        try {
+            if (!(await updateDocument(document, before))) throw new Error('the edit was not applied');
+        } catch (restoreErr) {
+            saveError.message += ` (and the unsaved change to "${path.basename(fileUri.fsPath)}" could not be undone: ${restoreErr.message})`;
+        }
         throw saveError;
     }
 }
