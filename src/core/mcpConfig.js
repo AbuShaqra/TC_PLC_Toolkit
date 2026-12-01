@@ -17,6 +17,11 @@
  * The launcher is written by the extension (same text every time, rewritten only when it differs). It
  * is self-contained on purpose — it cannot require anything from an install it has not found yet.
  *
+ * Trust: the launcher runs the JavaScript under `installPath`, so whoever can write this folder decides
+ * what every connected agent runs. `~/.tc-toolkit` is the user's to protect, like the client configs.
+ * `TC_TOOLKIT_MCP_DIR` moves the whole folder — config.json, the unsaved-edit state and the XAE locks
+ * — so a server started with it pointed elsewhere has none of those protections.
+ *
  * Deliberately free of `vscode`: the extension's publisher (src/commands/mcpCommands.js) and the
  * server both use it, and the harnesses run it under plain Node.
  */
@@ -116,9 +121,12 @@ function describeConfigOrigin(config) {
 }
 
 /**
- * The launcher's text. It finds `config.json` beside itself, checks the recorded install still holds
- * the server and that this Node is new enough, and runs the server in this process with the launcher's
- * own arguments. Every failure is one clear stderr message and exit code 1.
+ * The launcher's text. It finds `config.json` beside itself, checks that this Node is new enough and
+ * that the recorded install still holds the server, and runs the server in this process with the
+ * launcher's own arguments. When the recorded install is gone (an update replaced its versioned
+ * folder), it uses the newest copy of the same extension (the recorded folder's `publisher.name-`
+ * prefix) in `$VSCODE_EXTENSIONS`, `~/.vscode`, `~/.vscode-insiders`, `~/.cursor` or `~/.vscode-server`
+ * `/extensions`, with a one-line stderr note. Every failure is one clear stderr message and exit 1.
  * @returns {string}
  */
 function launcherSource() {
@@ -147,11 +155,44 @@ try {
 if (!config || config.version !== ${CONFIG_VERSION} || typeof config.installPath !== 'string' || !config.installPath) {
     fail(configFile + ' is not a TC Toolkit config of format ${CONFIG_VERSION}. Start VS Code with the TC Toolkit extension once to rewrite it, then restart this MCP server.');
 }
-const server = path.join(config.installPath, ${SERVER_REL.map(s => `'${s}'`).join(', ')});
+const serverOf = (dir) => path.join(dir, ${SERVER_REL.map(s => `'${s}'`).join(', ')});
+// The newest installed copy of the same extension (same publisher.name folder prefix as the recorded
+// install), in the editors' usual extension folders: an update replaced the recorded folder.
+const newestInstall = () => {
+    const m = /^(.*-)(\\d+)\\.(\\d+)\\.(\\d+)(?:-[^\\\\/]*)?$/.exec(path.basename(config.installPath));
+    if (!m) return null;
+    const prefix = m[1];
+    const home = require('os').homedir();
+    const roots = [process.env.VSCODE_EXTENSIONS, path.join(home, '.vscode', 'extensions'), path.join(home, '.vscode-insiders', 'extensions'),
+        path.join(home, '.cursor', 'extensions'), path.join(home, '.vscode-server', 'extensions')].filter(Boolean);
+    let best = null;
+    for (const root of roots) {
+        let names = [];
+        try { names = fs.readdirSync(root); } catch (e) { continue; }
+        for (const name of names) {
+            if (!name.startsWith(prefix)) continue;
+            const v = /^(\\d+)\\.(\\d+)\\.(\\d+)(?:-[^\\\\/]*)?$/.exec(name.slice(prefix.length));
+            if (!v) continue;
+            const dir = path.join(root, name);
+            if (!fs.existsSync(serverOf(dir))) continue;
+            const key = [Number(v[1]), Number(v[2]), Number(v[3])];
+            if (!best || (key[0] - best.key[0] || key[1] - best.key[1] || key[2] - best.key[2]) > 0) best = { dir, key };
+        }
+    }
+    return best ? best.dir : null;
+};
+let server = serverOf(config.installPath);
 if (!fs.existsSync(server)) {
-    fail('the TC Toolkit install recorded in ' + configFile + ' is gone: ' + config.installPath
-        + ' (version ' + (config.extensionVersion || '?') + ') holds no MCP server. The extension was probably updated or removed. '
-        + 'Start VS Code with the TC Toolkit extension once (open a TwinCAT project folder): it records its current install. Then restart this MCP server.');
+    const found = newestInstall();
+    if (!found) {
+        fail('the TC Toolkit install recorded in ' + configFile + ' is gone: ' + config.installPath
+            + ' (version ' + (config.extensionVersion || '?') + ') holds no MCP server, and no other copy was found in the usual extension folders. '
+            + 'The extension was probably updated or removed. Start VS Code with the TC Toolkit extension once (open a TwinCAT project folder): '
+            + 'it records its current install. Then restart this MCP server.');
+    }
+    process.stderr.write('[tc-toolkit] the recorded install ' + config.installPath + ' is gone; using ' + found
+        + ' (start VS Code with TC Toolkit once to record it).\\n');
+    server = serverOf(found);
 }
 require(server).run(process.argv.slice(2));
 `;

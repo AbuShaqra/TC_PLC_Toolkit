@@ -14,12 +14,19 @@
  *   3. the setting's default, the same one package.json contributes (an empty compiler path means the
  *      bundled compiler; an empty Node path means discovery).
  *
- * **The XAE gate is the exception.** `tcToolkit.mcp.allowXaeBuild` is read from `config.json` alone
- * whenever one exists — a missing or unreadable value there is off — and the environment is ignored for
- * it: an agent that can edit a project-level client config (`.mcp.json`) can set the server's
- * environment, but not the user's VS Code settings (the extension reads the gate from the user scope
- * only). Only without any `config.json` (no VS Code window with this TC Toolkit has started on this
- * machine) does the environment decide, as in phase 4.
+ * **The XAE gate is the exception.** Once a `config.json` file exists — in ANY state: valid, broken
+ * JSON, another format, no install — `tcToolkit.mcp.allowXaeBuild` is on only when a valid config
+ * holds the JSON value `true` (not a string such as "yes"); everything else is off, and the
+ * environment is ignored for it: an agent that can edit a project-level client config (`.mcp.json`)
+ * can set the server's environment, but not the user's VS Code settings (the extension reads the gate
+ * from the user scope only). Only with no `config.json` file at all (no VS Code window with this TC
+ * Toolkit has started on this machine) does the environment decide, as in phase 4.
+ *
+ * Limits of that protection: `TC_TOOLKIT_MCP_DIR` (an environment variable, so also settable from a
+ * `.mcp.json`) moves the whole shared folder — config.json, but also the unsaved-edit state and the XAE
+ * locks — so pointing it at an empty folder turns those protections off too; and whoever can write
+ * `~/.tc-toolkit/mcp` controls the JavaScript the launcher runs (`installPath`). That folder is the
+ * user's to protect, like the client configs themselves.
  *
  * VS Code's settings files are never read here: the server runs without VS Code, and reading them
  * would guess at profiles, workspaces and remote hosts. The `source` strings are the only thing results
@@ -37,6 +44,7 @@
  * can set one can set the other.
  */
 
+'use strict';
 
 const path = require('path');
 const { readXaeBuildSettings, XAE_BUILD_DEFAULTS } = require('../xaeBuildSettings');
@@ -129,29 +137,38 @@ function parseValue(key, spec, raw, label, isAbsolute) {
 /**
  * Reads every setting.
  * @param {Object<string, string|undefined>} [env] The process environment (tests pass their own).
- * @param {{isAbsolute?: (p: string) => boolean, config?: import('../core/mcpConfig').McpConfig|null, configProblem?: string}} [opts]
- *   The absolute-path test (default this platform's; tests pass `path.win32.isAbsolute`), and the
- *   launcher's `config.json` (`core/mcpConfig.readMcpConfig`; absent or null: none) with why it could
- *   not be used, if so.
+ * @param {{isAbsolute?: (p: string) => boolean, config?: import('../core/mcpConfig').McpConfig|null, configProblem?: string,
+ *   configPresent?: boolean}} [opts] The absolute-path test (default this platform's; tests pass
+ *   `path.win32.isAbsolute`), the launcher's `config.json` (`core/mcpConfig.readMcpConfig`; absent or
+ *   null: none usable) with why it could not be used, and whether a config.json FILE exists at all
+ *   (default: when `config` or `configProblem` is given) — which alone closes the XAE gate to the environment.
  * @returns {{get: (key: string) => any, value: (key: string) => SettingValue, sourceLine: (keys: string[]) => string,
  *   problems: (keys: string[]) => string[], xaeBuild: () => import('../xaeBuildSettings').XaeBuildSettings, origin: string}}
  */
 function readServerSettings(env = process.env, opts = {}) {
     const isAbsolute = opts.isAbsolute || path.isAbsolute;
     const config = opts.config || null;
+    const present = opts.configPresent === undefined ? !!(config || opts.configProblem) : !!opts.configPresent;
     const fromConfig = config && config.settings && typeof config.settings === 'object' ? config.settings : null;
     /** @type {Map<string, SettingValue>} */
     const values = new Map();
     for (const [key, spec] of Object.entries(SETTINGS)) {
-        if (fromConfig && Object.prototype.hasOwnProperty.call(fromConfig, key)) {
-            values.set(key, parseValue(key, spec, fromConfig[key], 'VS Code (config.json)', isAbsolute));
+        const name = envName(key);
+        if (key === ALLOW_XAE_BUILD && present) {
+            // Once a config.json file exists, the gate is VS Code's alone: on only for a valid config's JSON true.
+            const ignored = env[name] !== undefined && env[name] !== '' ? `; environment ${name} ignored` : '';
+            const has = !!fromConfig && Object.prototype.hasOwnProperty.call(fromConfig, key);
+            const raw = has ? /** @type {any} */ (fromConfig)[key] : undefined;
+            if (raw === true || raw === false) {
+                values.set(key, { value: raw, source: `VS Code (config.json)${ignored}`, fromDefault: false });
+            } else {
+                const why = !config ? 'config.json cannot be used' : (has ? `config.json holds ${JSON.stringify(raw)}, not true or false` : 'config.json holds no value');
+                values.set(key, { value: false, source: `default (${why}${ignored})`, fromDefault: true });
+            }
             continue;
         }
-        const name = envName(key);
-        if (key === ALLOW_XAE_BUILD && config) {
-            // The gate comes from VS Code alone once there is a config.json; the environment cannot open it.
-            const ignored = env[name] !== undefined && env[name] !== '' ? `; environment ${name} ignored` : '';
-            values.set(key, { value: false, source: `default (config.json holds no value${ignored})`, fromDefault: true });
+        if (fromConfig && Object.prototype.hasOwnProperty.call(fromConfig, key)) {
+            values.set(key, parseValue(key, spec, fromConfig[key], 'VS Code (config.json)', isAbsolute));
             continue;
         }
         const raw = env[name];
@@ -160,11 +177,6 @@ function readServerSettings(env = process.env, opts = {}) {
             continue;
         }
         values.set(key, parseValue(key, spec, raw, `environment ${name}`, isAbsolute));
-    }
-    if (config && fromConfig && Object.prototype.hasOwnProperty.call(fromConfig, ALLOW_XAE_BUILD)) {
-        const name = envName(ALLOW_XAE_BUILD);
-        const v = values.get(ALLOW_XAE_BUILD);
-        if (v && env[name] !== undefined && env[name] !== '') v.source += `; environment ${name} ignored`;
     }
     const origin = config
         ? `TC Toolkit's config.json, written by ${describeConfigOrigin(config)}`

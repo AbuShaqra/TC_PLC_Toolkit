@@ -43,7 +43,6 @@ for (const method of ['log', 'info', 'debug']) {
 }
 
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { serveMcp, RpcError, RPC } = require('./protocol');
 const { startLspClient } = require('./lspClient');
@@ -54,7 +53,7 @@ const { createSetupTools } = require('./setupTools');
 const { mcpDir, readMcpConfig } = require('../core/mcpConfig');
 const { readServerSettings } = require('./settings');
 const resources = require('./resources');
-const { createProjectCache, isImplicitProjectRoot } = require('./scope');
+const { createProjectCache, isImplicitProjectRoot, isCreationRoot } = require('./scope');
 const { CoreError } = require('../core/errors');
 const { fsPathToFileUri, fileUriToFsPath } = require('../fileUri');
 
@@ -111,17 +110,6 @@ function settingsInstruction() {
     const { config, problem } = readMcpConfig(mcpDir());
     return `Settings for compile and xae_build: from ${readServerSettings(process.env, { config, configProblem: problem }).origin}; `
         + 'each compile and xae_build result names the values it used.';
-}
-
-/**
- * Whether create_project may write in a folder nobody named (the working directory with no project
- * yet): never the home directory or a filesystem root.
- * @param {string} dir
- * @returns {boolean}
- */
-function isCreationRoot(dir) {
-    const abs = path.resolve(dir);
-    return abs !== path.parse(abs).root && abs !== path.resolve(os.homedir());
 }
 
 /**
@@ -292,12 +280,13 @@ function main(options) {
     };
     const toolEnv = { root, projects, lsp: lspSerial, track };
     const setupEnv = Object.assign({}, toolEnv, {
-        // create_project may run before any PLC project exists: the folder it may write in.
+        // create_project may run before any PLC project exists: the folder it may write in, and whether
+        // anyone named it (a working directory nobody named needs an explicit `location`).
         creationRoot: async () => {
-            if (explicitRoot) return explicitRoot;
+            if (explicitRoot) return { root: explicitRoot, named: true };
             const r = await decideRoot();
-            if (r) return r;
-            return isCreationRoot(process.cwd()) ? process.cwd() : null;
+            if (r) return { root: r, named: true };
+            return isCreationRoot(process.cwd()) ? { root: process.cwd(), named: false } : null;
         },
         // A new project under the root: forget an empty root decision and the discovery.
         projectsChanged: () => {

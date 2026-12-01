@@ -13,7 +13,8 @@
  * None of them overwrites anything. The guide that already exists is not touched: the tool returns
  * the template text for the agent to merge. A build-script file that exists is skipped and named.
  * Every path is confined to the root; `create_project` may also run before any project exists, in the
- * folder the server was started in (`creationRoot`, never the home directory or a filesystem root).
+ * folder the server was started in (`creationRoot`, never the home directory or a filesystem root) —
+ * then only with an explicit `location`, since nobody named that folder.
  */
 
 'use strict';
@@ -36,7 +37,7 @@ const DEFAULT_SCRIPT_FOLDER = 'Scripts';
 
 /**
  * @typedef {import('./tools').ToolEnv & {
- *   creationRoot?: () => Promise<string|null>,
+ *   creationRoot?: () => Promise<{root: string, named: boolean}|null>,
  *   projectsChanged?: () => void,
  *   extensionRoot?: string
  * }} SetupEnv The read tools' env, plus the folder `create_project` may write in when no project
@@ -66,9 +67,9 @@ function createSetupTools(env) {
     const extensionRoot = env.extensionRoot || EXTENSION_ROOT;
     const templatesRoot = path.join(extensionRoot, 'resources', 'templates');
     const guideTemplate = path.join(extensionRoot, 'templates', 'twincat-project-CLAUDE.md');
-    /** @returns {Promise<string>} */
+    /** @returns {Promise<{root: string, named: boolean}>} */
     const writableRoot = async () => {
-        const r = env.creationRoot ? await env.creationRoot() : await env.root();
+        const r = env.creationRoot ? await env.creationRoot() : { root: await env.root(), named: true };
         if (!r) {
             throw new CoreError('no-root', 'No folder to create the project in. Start the server with --root <dir>, or in the folder the project should go in '
                 + '(not the home directory or a filesystem root).');
@@ -87,13 +88,18 @@ function createSetupTools(env) {
                 properties: {
                     name: { type: 'string', description: 'Solution name: letters, digits and underscores, starting with a letter.' },
                     version: { type: 'string', enum: TEMPLATE_VERSIONS.map(v => v.id), description: `TwinCAT version. Default: ${TEMPLATE_VERSIONS[0].id}.` },
-                    location: { type: 'string', description: 'Folder (inside the root) the solution folder is made in. Default: the root.' }
+                    location: { type: 'string', description: 'Folder (inside the root) the solution folder is made in. Default: the root; required when the server has no project root (ask the user where).' }
                 },
                 required: ['name'],
                 additionalProperties: false
             },
             run: async (args) => {
-                const root = await writableRoot();
+                const where = await writableRoot();
+                const root = where.root;
+                if (!where.named && !(typeof args.location === 'string' && args.location.trim() !== '')) {
+                    throw new CoreError('needs-location', `This server has no project root (no --root, no MCP root, no project in its working directory ${root}). `
+                        + 'Pass `location` (a folder inside the working directory, "." for the working directory itself) once the user has said where the project goes. Nothing was created.');
+                }
                 const name = typeof args.name === 'string' ? args.name.trim() : '';
                 if (!name) throw new CoreError('bad-argument', '`name` is required.');
                 const version = typeof args.version === 'string' && args.version ? args.version : TEMPLATE_VERSIONS[0].id;

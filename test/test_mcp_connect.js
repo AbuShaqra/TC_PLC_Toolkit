@@ -30,10 +30,11 @@ const {
 const { stateDir } = require('../src/core/unsavedEdits');
 const { acquireXaeLock, lockHolder, lockFile, lockDir } = require('../src/core/xaeLock');
 const { readServerSettings, configKeys, ALLOW_XAE_BUILD } = require('../src/mcp/settings');
-const { CLIENTS, clientConfigPath, serverEntry, mergeJsonConfig, mergeTomlConfig, mergeClientConfig, ENTRY_NAME } = require('../src/mcp/clientConfig');
+const { CLIENTS, clientConfigPath, serverEntry, mergeJsonConfig, mergeTomlConfig, mergeClientConfig, chooseLaunch, ENTRY_NAME } = require('../src/mcp/clientConfig');
+const { writeUserFileAtomic } = require('../src/core/fsio');
 const { createBuildTools } = require('../src/mcp/buildTools');
 const { createSetupTools, BUILD_FILES } = require('../src/mcp/setupTools');
-const { createProjectCache } = require('../src/mcp/scope');
+const { createProjectCache, isCreationRoot } = require('../src/mcp/scope');
 const { createFakeXaeSpawn } = require('./_fakeXaeDriver');
 
 let errors = 0;
@@ -259,15 +260,48 @@ function runLauncher(args, env, messages = []) {
     assert(takeover.ok, 'LOCK: an expired lock is taken over');
     // A holder whose lock was taken over must not remove the new one.
     const old = JSON.parse(fs.readFileSync(lockFile(locks, sln), 'utf8'));
-    fs.writeFileSync(lockFile(locks, sln), JSON.stringify(Object.assign({}, old, { started: old.started + 1 })));
+    const other = JSON.stringify(Object.assign({}, old, { token: 'someone-else' }));
+    fs.writeFileSync(lockFile(locks, sln), other);
     /** @type {any} */ (takeover).release();
-    assert(fs.existsSync(lockFile(locks, sln)), 'LOCK: release removes only its own lock');
+    assert(fs.readFileSync(lockFile(locks, sln), 'utf8') === other, 'LOCK: release removes only its own lock');
     fs.rmSync(lockFile(locks, sln));
     const beat = acquireXaeLock(locks, { slnPath: sln, owner: 'mcp' }, { heartbeatMs: 20 });
     const t0b = JSON.parse(fs.readFileSync(lockFile(locks, sln), 'utf8')).heartbeat;
     await new Promise(r => setTimeout(r, 80));
     assert(JSON.parse(fs.readFileSync(lockFile(locks, sln), 'utf8')).heartbeat > t0b, 'LOCK: the holder refreshes its heartbeat');
+    // A holder whose lock was replaced must not write its heartbeat over the new one.
+    const replaced = JSON.stringify(Object.assign({}, JSON.parse(fs.readFileSync(lockFile(locks, sln), 'utf8')), { token: 'new-holder', heartbeat: Date.now() }));
+    fs.writeFileSync(lockFile(locks, sln), replaced);
+    await new Promise(r => setTimeout(r, 80));
+    assert(fs.readFileSync(lockFile(locks, sln), 'utf8') === replaced, 'LOCK: the heartbeat never overwrites a lock that is no longer its own');
     /** @type {any} */ (beat).release();
+    assert(fs.readFileSync(lockFile(locks, sln), 'utf8') === replaced, 'LOCK: nor does its release remove it');
+    fs.rmSync(lockFile(locks, sln));
+    assert(fs.readdirSync(locks).every(n => !/\.tmp$|\.guard$/.test(n)), 'LOCK: no temporary file or guard is left behind');
+
+    // Many processes at once, with and without a stale lock in the way: exactly one holder per round.
+    {
+        const worker = path.join(__dirname, '_lockWorker.js');
+        const rounds = [];
+        for (let i = 0; i < 12; i++) {
+            const rd = path.join(tmp, 'race', `r${i}`);
+            fs.mkdirSync(rd, { recursive: true });
+            const rsln = path.join(tmp, 'race', 'Sol.sln');
+            if (i % 2 === 1) fs.writeFileSync(lockFile(rd, rsln), JSON.stringify({ version: 1, pid: 2 ** 22 + 4321, owner: 'mcp', slnPath: rsln, started: 0, heartbeat: Date.now() }));
+            const at = Date.now() + 500;
+            const outs = await Promise.all(Array.from({ length: 8 }, () => new Promise((resolve) => {
+                const c = spawn(process.execPath, [worker, rd, rsln, String(at), '300'], { stdio: ['ignore', 'pipe', 'inherit'] });
+                let o = '';
+                c.stdout.on('data', (d) => { o += d; });
+                c.on('close', () => resolve(o.trim()));
+            })));
+            // A process that started late may win after the first winner released: that is fine. Two at once is not.
+            const spans = outs.filter(x => x.startsWith('WON')).map(x => x.split(' ').slice(1).map(Number)).sort((a, b) => a[0] - b[0]);
+            const overlap = spans.some((sp, k) => k > 0 && sp[0] < spans[k - 1][1]);
+            rounds.push(overlap ? 'X' : String(spans.length));
+        }
+        assert(rounds.every(w => w !== 'X' && w !== '0'), `LOCK RACE: 8 processes, 12 rounds (half over a stale lock): never two holders at once, always a winner (winners per round: ${rounds.join(',')})`);
+    }
 
     // ── xae_build: the config.json gate and the shared lock ─────────────────────────────────────
     if (fs.existsSync(path.join(SAMPLE, 'TcToolkitSample'))) {
@@ -293,10 +327,23 @@ function runLauncher(args, env, messages = []) {
         writeMcpConfig(bdir, baseConfig({ settings: { [ALLOW_XAE_BUILD]: true } }));
         const slnPath = path.join(broot, 'TcToolkitSample', 'TcToolkitSample.sln');
         const vs = acquireXaeLock(path.join(bdir, 'xae-locks'), { slnPath, owner: 'vscode', what: '/p/plant' });
-        r = await tryRun(xae({}));
-        assert(r.err && r.err.code === 'busy' && /started by VS Code \(the window on \/p\/plant\)/.test(r.err.message) && fake.calls.length === 0,
-            'XAE: while VS Code builds the solution, xae_build is refused and names the window');
+        let asked = 0;
+        const askingCtx = Object.assign({}, ctx, { clientCapabilities: { elicitation: {} }, request: async () => { asked++; return { action: 'accept', content: {} }; } });
+        r = await (async () => { try { return { text: await xae({}).run({ project: 'TcToolkitSample_PLC' }, askingCtx) }; } catch (e) { return { err: e }; } })();
+        assert(r.err && r.err.code === 'busy' && /started by VS Code \(the window on \/p\/plant\)/.test(r.err.message) && fake.calls.length === 0 && asked === 0,
+            'XAE: while VS Code builds the solution, xae_build is refused up front (the user is not even asked) and names the window');
         /** @type {any} */ (vs).release();
+        // VS Code starts its build while the user is being asked: the lock taken after the yes refuses it.
+        /** @type {any} */
+        let late = null;
+        const lateCtx = Object.assign({}, ctx, {
+            clientCapabilities: { elicitation: {} },
+            request: async () => { late = acquireXaeLock(path.join(bdir, 'xae-locks'), { slnPath, owner: 'vscode', what: '/p/late' }); return { action: 'accept', content: {} }; }
+        });
+        r = await (async () => { try { return { text: await xae({}).run({ project: 'TcToolkitSample_PLC' }, lateCtx) }; } catch (e) { return { err: e }; } })();
+        assert(late && late.ok && r.err && r.err.code === 'busy' && /\/p\/late/.test(r.err.message) && fake.calls.length === 0,
+            'XAE: a VS Code build that took the lock while the user was being asked still stops xae_build before anything starts');
+        late.release();
         r = await tryRun(xae({}));
         assert(r.text && fake.calls.length === 1 && /tcToolkit\.mcp\.allowXaeBuild = true \[VS Code \(config\.json\)\]/.test(r.text)
             && /config\.json, written by the VS Code window on \/projects\/plant/.test(r.text) && !fs.existsSync(lockFile(path.join(bdir, 'xae-locks'), slnPath)),
@@ -310,9 +357,22 @@ function runLauncher(args, env, messages = []) {
     fs.mkdirSync(sroot);
     let changed = 0;
     const setup = Object.fromEntries(createSetupTools({
-        root: async () => sroot, creationRoot: async () => sroot, projects: async () => ({ projects: [] }), lsp: async () => { throw new Error('not used'); },
+        root: async () => sroot, creationRoot: async () => ({ root: sroot, named: true }), projects: async () => ({ projects: [] }), lsp: async () => { throw new Error('not used'); },
         projectsChanged: () => { changed++; }
     }).map(x => [x.name, x]));
+    assert(!isCreationRoot(os.homedir()) && !isCreationRoot(path.parse(tmp).root) && isCreationRoot(sroot),
+        'SETUP: a working directory nobody named may hold a new project, but never the home folder or a filesystem root');
+    {
+        const unnamed = createSetupTools({ root: async () => sroot, creationRoot: async () => ({ root: sroot, named: false }), projects: async () => ({ projects: [] }),
+            lsp: async () => { throw new Error('not used'); } }).find(x => x.name === 'create_project');
+        let e = null;
+        try { await unnamed.run({ name: 'Nowhere' }, /** @type {any} */ ({})); } catch (err) { e = err; }
+        assert(e && e.code === 'needs-location' && !fs.existsSync(path.join(sroot, 'Nowhere')),
+            'SETUP: with no project root (only a working directory nobody named), create_project needs an explicit location');
+        const named = await unnamed.run({ name: 'Here', location: '.' }, /** @type {any} */ ({}));
+        assert(/Created the solution Here\/Here\.sln/.test(named) && fs.existsSync(path.join(sroot, 'Here', 'Here.sln')), 'SETUP: …and with one, it creates the project');
+        fs.rmSync(path.join(sroot, 'Here'), { recursive: true });
+    }
     const call = async (name, args) => { try { return { text: await setup[name].run(args, /** @type {any} */ ({})) }; } catch (e) { return { err: e }; } };
     let s = await call('create_project', { name: 'Line 1' });
     assert(s.err && s.err.code === 'refused' && fs.readdirSync(sroot).length === 0, 'SETUP: an invalid project name is refused, nothing created');
@@ -349,6 +409,138 @@ function runLauncher(args, env, messages = []) {
     assert(s.text && /4 file\(s\) written, 0 skipped/.test(s.text) && fs.existsSync(path.join(sroot, 'tools', 'build', 'build_plc_project.ps1')), 'SETUP: into another folder, created');
     s = await call('install_build_script', { folder: path.join(tmp, 'outside') });
     assert(s.err && s.err.code === 'outside-root', 'SETUP: install_build_script stays inside the root');
+
+    // ── review round 1 (PR #60) ─────────────────────────────────────────────────────────────────
+    // Connect's writes keep a user file what it is: its mode, and a symbolic link stays a link.
+    if (process.platform !== 'win32') {
+        const ud = path.join(tmp, 'user files');
+        fs.mkdirSync(ud);
+        const secret = path.join(ud, '.claude.json');
+        fs.writeFileSync(secret, '{"oauth":"x"}', { mode: 0o600 });
+        fs.chmodSync(secret, 0o600);
+        writeUserFileAtomic(secret, '{"oauth":"x","mcpServers":{}}');
+        assert((fs.statSync(secret).mode & 0o777) === 0o600 && /mcpServers/.test(fs.readFileSync(secret, 'utf8')), 'WRITE: a 0600 config stays 0600');
+        const dot = path.join(ud, 'dotfiles', 'mcp.json');
+        fs.mkdirSync(path.dirname(dot));
+        fs.writeFileSync(dot, '{}', { mode: 0o640 });
+        fs.chmodSync(dot, 0o640);
+        const link = path.join(ud, 'mcp.json');
+        fs.symlinkSync(dot, link);
+        writeUserFileAtomic(link, '{"mcpServers":{}}');
+        assert(fs.lstatSync(link).isSymbolicLink() && fs.readFileSync(dot, 'utf8') === '{"mcpServers":{}}' && (fs.statSync(dot).mode & 0o777) === 0o640,
+            'WRITE: a symlinked config stays a link; its target is updated and keeps its mode');
+        const fresh = path.join(ud, 'new.json');
+        writeUserFileAtomic(fresh, '{}');
+        assert((fs.statSync(fresh).mode & 0o777) === 0o600, 'WRITE: a new client config is created 0600');
+        assert(fs.readdirSync(ud).every(n => !n.endsWith('.tmp')) && fs.readdirSync(path.dirname(dot)).every(n => !n.endsWith('.tmp')), 'WRITE: no temporary file left');
+    } else {
+        console.log('[SKIP] file modes and symbolic links (POSIX checks)');
+    }
+
+    // The gate: once a config.json file exists in any state, only a valid config's JSON true opens it.
+    {
+        const gd = path.join(tmp, 'gate dir');
+        const gate = (text) => {
+            fs.mkdirSync(gd, { recursive: true });
+            fs.writeFileSync(configPath(gd), text);
+            const { config, problem } = readMcpConfig(gd);
+            return readServerSettings({ TC_TOOLKIT_MCP_ALLOW_XAE_BUILD: '1' }, { config, configProblem: problem }).value(ALLOW_XAE_BUILD);
+        };
+        const good = (v) => JSON.stringify(Object.assign({ version: 1 }, baseConfig({ settings: { [ALLOW_XAE_BUILD]: v } })));
+        for (const [label, text] of [['broken JSON', '{ "version": 1, '], ['another format', JSON.stringify({ version: 2, installPath: REPO, settings: { [ALLOW_XAE_BUILD]: true } })],
+            ['no installPath', JSON.stringify({ version: 1, settings: { [ALLOW_XAE_BUILD]: true } })], ['the string "yes"', good('yes')], ['the string "true"', good('true')], ['1', good(1)]]) {
+            const v = gate(text);
+            assert(v.value === false && /ignored/.test(v.source), `GATE: a config.json with ${label} keeps the gate off, the environment's 1 ignored (${v.source})`);
+        }
+        assert(gate(good(true)).value === true, 'GATE: a valid config.json holding JSON true opens it');
+    }
+
+    // Connect keeps what the user put in the tc-toolkit entry; only command, args and ELECTRON_RUN_AS_NODE are ours.
+    {
+        const userJson = JSON.stringify({ mcpServers: { [ENTRY_NAME]: { command: 'node', args: ['/old'], env: { TC_TOOLKIT_COMPILER_PATH: '/my/c.cjs', ELECTRON_RUN_AS_NODE: '1' }, disabled: false, timeout: 9 } } }, null, 2);
+        const mj = mergeJsonConfig(userJson, entry);
+        const ej = mj.ok ? JSON.parse(mj.text).mcpServers[ENTRY_NAME] : {};
+        assert(mj.ok && mj.status === 'updated' && ej.command === 'node' && ej.args[0] === launcherPath(dir) && ej.env.TC_TOOLKIT_COMPILER_PATH === '/my/c.cjs'
+            && !('ELECTRON_RUN_AS_NODE' in ej.env) && ej.disabled === false && ej.timeout === 9,
+            'CONNECT: an update keeps the entry\'s own env variables and keys, and drops only an ELECTRON_RUN_AS_NODE no longer wanted');
+        const mj2 = mergeJsonConfig(mj.ok ? mj.text : '', { command: '/vsc/code', args: ['/l.js'], env: { ELECTRON_RUN_AS_NODE: '1' } });
+        assert(mj2.ok && JSON.parse(mj2.text).mcpServers[ENTRY_NAME].env.TC_TOOLKIT_COMPILER_PATH === '/my/c.cjs' && JSON.parse(mj2.text).mcpServers[ENTRY_NAME].env.ELECTRON_RUN_AS_NODE === '1',
+            'CONNECT: …and adds ELECTRON_RUN_AS_NODE beside them when VS Code\'s runtime is the command');
+        const userToml = '[mcp_servers.tc-toolkit]\ncommand = "node"\nargs = ["/old"]\nstartup_timeout_sec = 60\nenabled = true\ncwd = "/w"\nenv_vars = ["A"]\n\n[mcp_servers.tc-toolkit.env]\nTC_TOOLKIT_COMPILER_PATH = "/x"\n\n[profiles.fast]\nmodel = "o3"\n';
+        const mt = mergeTomlConfig(userToml, { command: '/vsc/code', args: ['/l.js'], env: { ELECTRON_RUN_AS_NODE: '1' } });
+        assert(mt.ok && mt.status === 'updated' && /command = "\/vsc\/code"\nargs = \["\/l\.js"\]\nstartup_timeout_sec = 60\nenabled = true\ncwd = "\/w"\nenv_vars = \["A"\]/.test(mt.text)
+            && /\[mcp_servers\.tc-toolkit\.env\]\nELECTRON_RUN_AS_NODE = "1"\nTC_TOOLKIT_COMPILER_PATH = "\/x"\n\n\[profiles\.fast\]/.test(mt.text),
+            'CONNECT: TOML: an update sets command, args and ELECTRON_RUN_AS_NODE and keeps every other line of the entry\'s tables');
+        const back = mergeTomlConfig(mt.ok ? mt.text : '', entry);
+        assert(back.ok && !/ELECTRON_RUN_AS_NODE/.test(back.text) && /TC_TOOLKIT_COMPILER_PATH = "\/x"/.test(back.text) && /startup_timeout_sec = 60/.test(back.text)
+            && mergeTomlConfig(back.ok ? back.text : '', entry).status === 'unchanged', 'CONNECT: TOML: back to node: only ELECTRON_RUN_AS_NODE goes; idempotent after');
+        const inlineEnv = mergeTomlConfig('[mcp_servers.tc-toolkit]\ncommand = "node"\nargs = ["/old"]\nenv = { "A" = "1" }\n', entry);
+        assert(inlineEnv.ok && /env = \{ "A" = "1" \}/.test(inlineEnv.text), 'CONNECT: TOML: an inline env the change does not touch is kept');
+        assert(!mergeTomlConfig('[mcp_servers.tc-toolkit]\ncommand = "node"\nenv = { "A" = "1" }\n', { command: '/c', args: [], env: { ELECTRON_RUN_AS_NODE: '1' } }).ok,
+            'CONNECT: TOML: an inline env the change would touch is refused');
+        // Shapes a line-based merge would corrupt are refused (or stepped over), never rewritten wrongly.
+        const triple = mergeTomlConfig('instructions = """\nfoo\n[mcp_servers.tc-toolkit]\nbar\n"""\n\n[mcp_servers.other]\ncommand = "x"\n', entry);
+        assert(!triple.ok && /multi-line string/.test(triple.problem), 'CONNECT: TOML: a multi-line string anywhere is refused');
+        assert(!mergeTomlConfig("x = '''\n[a]\n'''\n", entry).ok, 'CONNECT: TOML: a multi-line literal string too');
+        const nested = mergeTomlConfig('[mcp_servers.tc-toolkit]\ncommand = "node"\nargs = [\n  ["nested"]\n]\n\n[mcp_servers.after]\ncommand = "y"\n', entry);
+        assert(!nested.ok && /multi-line value/.test(nested.problem), 'CONNECT: TOML: a multi-line value inside the entry is refused');
+        const elsewhere = 'paths = [\n  ["[mcp_servers.tc-toolkit]"],\n  "x",\n]\n[mcp_servers.other]\ncommand = "x"\n';
+        const ew = mergeTomlConfig(elsewhere, entry);
+        assert(ew.ok && ew.status === 'added' && ew.text.startsWith(elsewhere) && (ew.text.match(/^\[mcp_servers\.tc-toolkit\]$/mg) || []).length === 1,
+            'CONNECT: TOML: a multi-line array elsewhere (even one holding a table-like line) is stepped over; the entry is appended');
+    }
+
+    // The launch command: never a desktop app's config from a remote window, never VS Code's server runtime, a note on versioned paths.
+    {
+        const base = { launcher: '/h/.tc-toolkit/mcp/launch.js', minMajor: 18, execPath: '/usr/share/code/code' };
+        assert('problem' in chooseLaunch(Object.assign({}, base, { node: { path: '/usr/bin/node', major: 22 }, clientId: 'cursor', remoteName: 'ssh-remote' })),
+            'LAUNCH: in a remote window a desktop client (Cursor) is refused: its config would land on the remote machine');
+        const rn = chooseLaunch(Object.assign({}, base, { node: { path: '/home/u/.vscode-server/bin/abc/node', major: 22 }, clientId: 'codex', remoteName: 'wsl', execPath: '/home/u/.vscode-server/bin/abc/node' }));
+        assert('problem' in rn && /Install Node there/.test(/** @type {any} */ (rn).problem), 'LAUNCH: remote, only VS Code\'s server node: refused (it changes with every update)');
+        const rok = chooseLaunch(Object.assign({}, base, { node: { path: '/usr/bin/node', major: 22 }, clientId: 'codex', remoteName: 'wsl' }));
+        assert('launch' in rok && rok.launch.command === 'node', 'LAUNCH: remote with a real node on PATH: bare node for a terminal client');
+        const nvm = chooseLaunch(Object.assign({}, base, { node: { path: '/home/u/.nvm/versions/node/v22.1.0/bin/node', major: 22 }, clientId: 'claude-desktop' }));
+        assert('launch' in nvm && nvm.launch.command === '/home/u/.nvm/versions/node/v22.1.0/bin/node' && /changes when that Node is upgraded/.test(nvm.note || ''),
+            'LAUNCH: a desktop client gets node\'s absolute path, with a note when it is a version-manager path');
+        const oldNode = chooseLaunch(Object.assign({}, base, { node: { path: '/usr/bin/node', major: 16 }, clientId: 'codex' }));
+        assert('launch' in oldNode && oldNode.launch.command === base.execPath && oldNode.launch.env.ELECTRON_RUN_AS_NODE === '1' && !oldNode.note,
+            'LAUNCH: no Node 18+: VS Code\'s own runtime as Node');
+    }
+
+    // The launcher: a Node too old is refused; a recorded install that is gone falls back to the newest installed copy.
+    {
+        installLauncher(dir);
+        writeMcpConfig(dir, baseConfig());
+        const pre = path.join(tmp, 'old-node.js');
+        fs.writeFileSync(pre, "Object.defineProperty(process, 'versions', { value: Object.assign({}, process.versions, { node: '16.20.0' }) });\n");
+        const runIt = (args, extraEnv) => new Promise((resolve) => {
+            const c = spawn(process.execPath, args, { env: Object.assign({}, process.env, extraEnv), stdio: ['pipe', 'pipe', 'pipe'] });
+            let out = '';
+            let err = '';
+            c.stdout.on('data', (d) => { out += d; });
+            c.stderr.on('data', (d) => { err += d; });
+            c.on('exit', (code) => resolve({ code, out, err }));
+            c.stdin.end();
+        });
+        const tooOld = await runIt(['-r', pre, launcherPath(dir)], { TC_TOOLKIT_MCP_DIR: dir });
+        assert(tooOld.code === 1 && /Node 16\.20\.0; the TC Toolkit MCP server needs Node 18 or newer/.test(tooOld.err), 'LAUNCHER: a Node older than 18 is refused with a clear message');
+
+        const home = path.join(tmp, 'fake home');
+        const exts = path.join(home, '.vscode', 'extensions');
+        const mk = (name, withServer) => {
+            const d = path.join(exts, name);
+            fs.mkdirSync(path.join(d, 'src', 'mcp'), { recursive: true });
+            if (withServer) fs.writeFileSync(path.join(d, 'src', 'mcp', 'server.js'), `exports.run = () => { process.stdout.write('RAN ${name}\\n'); };\n`);
+        };
+        mk('pub.twincat-plc-toolkit-0.12.0', true);
+        mk('pub.twincat-plc-toolkit-0.13.2-win32-x64', true);
+        mk('pub.twincat-plc-toolkit-0.20.0', false);
+        mk('other.thing-9.9.9', true);
+        writeMcpConfig(dir, baseConfig({ installPath: path.join(exts, 'pub.twincat-plc-toolkit-0.11.1'), extensionVersion: '0.11.1' }));
+        const fb = await runIt([launcherPath(dir)], { TC_TOOLKIT_MCP_DIR: dir, HOME: home, USERPROFILE: home, VSCODE_EXTENSIONS: '' });
+        assert(fb.code === 0 && /RAN pub\.twincat-plc-toolkit-0\.13\.2-win32-x64/.test(fb.out) && /is gone; using .*0\.13\.2/.test(fb.err) && fb.err.trim().split('\n').length === 1,
+            `LAUNCHER: the recorded install gone: the newest installed copy with a server is used, said in one stderr line (${fb.err.trim()})`);
+    }
 
     fs.rmSync(tmp, { recursive: true, force: true });
     if (errors) {

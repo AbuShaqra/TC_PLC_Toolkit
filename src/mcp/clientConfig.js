@@ -108,8 +108,74 @@ function serverEntry(id, launch, folder) {
  * @typedef {{ok: true, text: string, status: 'added'|'updated'|'unchanged'} | {ok: false, problem: string}} MergeResult
  */
 
+/** Desktop apps: they may not see a shell's PATH (node's absolute path), and they run on the user's own machine. */
+const DESKTOP_CLIENTS = new Set(['cursor', 'windsurf', 'claude-desktop']);
+/** Paths that change when their tool is upgraded (version managers, VS Code's server). */
+const VERSIONED_PATH = /[\\/](?:\.nvm|nvm|\.volta|volta|fnm|\.fnm|\.vscode-server|\.vscode-server-insiders|\.cursor-server|\.windsurf-server|n[\\/]versions)[\\/]/i;
+
 /**
- * Merges the entry into a JSON config's `mcpServers`.
+ * How a client starts the server, or why it cannot be given an entry from this window.
+ * @param {{node: {path: string, major: number}|null, clientId: string, remoteName?: string, execPath: string,
+ *   launcher: string, minMajor: number}} o `node`: the `node` found on PATH; `remoteName`: VS Code's
+ *   `env.remoteName` (set in a remote window: WSL, SSH, dev container); `execPath`: this extension host's executable.
+ * @returns {{launch: LaunchSpec, note?: string} | {problem: string}}
+ */
+function chooseLaunch(o) {
+    const desktop = DESKTOP_CLIENTS.has(o.clientId);
+    if (o.remoteName && desktop) {
+        return { problem: `this window runs on a remote machine (${o.remoteName}); a desktop app's config written here would land on that machine, `
+            + 'not where the app runs. Run Connect AI Agent from a local window.' };
+    }
+    const node = o.node && o.node.major >= o.minMajor && !(o.remoteName && /[\\/]\.vscode-server/i.test(o.node.path)) ? o.node : null;
+    if (node) {
+        const command = desktop ? node.path : 'node';
+        const note = desktop && VERSIONED_PATH.test(node.path)
+            ? `the entry names ${node.path}, a path that changes when that Node is upgraded; run Connect AI Agent again after an upgrade.` : undefined;
+        return note ? { launch: { command, args: [o.launcher] }, note } : { launch: { command, args: [o.launcher] } };
+    }
+    if (o.remoteName) {
+        return { problem: `no Node ${o.minMajor}+ on PATH on the remote machine (${o.remoteName}), and VS Code's own server runtime there changes `
+            + 'with every VS Code update. Install Node there, then run Connect AI Agent again.' };
+    }
+    const launch = { command: o.execPath, args: [o.launcher], env: { ELECTRON_RUN_AS_NODE: '1' } };
+    return VERSIONED_PATH.test(o.execPath)
+        ? { launch, note: `the entry runs VS Code's own runtime at ${o.execPath}, which changes with VS Code updates; install Node ${o.minMajor}+ or run Connect AI Agent again after an update.` }
+        : { launch };
+}
+
+/** The one variable of the entry's environment TC Toolkit owns (VS Code's runtime run as Node). */
+const OWN_ENV = 'ELECTRON_RUN_AS_NODE';
+
+/**
+ * An existing entry updated with the new one: only `command`, `args` and `env.ELECTRON_RUN_AS_NODE`
+ * are TC Toolkit's; every other key the user put there (`env` variables, `disabled`, `timeout`, …) is
+ * kept. `type` is added only when the entry has none.
+ * @param {any} before
+ * @param {{command: string, args: string[], env?: Object<string, string>, type?: string}} entry
+ * @returns {{ok: true, value: Object} | {ok: false, problem: string}}
+ */
+function updateEntry(before, entry) {
+    if (!before || typeof before !== 'object' || Array.isArray(before)) return { ok: true, value: entry };
+    const out = Object.assign({}, before);
+    if (entry.type && out.type === undefined) out.type = entry.type;
+    out.command = entry.command;
+    out.args = entry.args.slice();
+    const want = entry.env && entry.env[OWN_ENV];
+    if (before.env !== undefined && (!before.env || typeof before.env !== 'object' || Array.isArray(before.env))) {
+        if (want) return { ok: false, problem: `its "${ENTRY_NAME}" entry has an "env" that is not an object` };
+        return { ok: true, value: out };
+    }
+    const env = Object.assign({}, before.env || {});
+    if (want) env[OWN_ENV] = want;
+    else delete env[OWN_ENV];
+    if (Object.keys(env).length > 0) out.env = env;
+    else delete out.env;
+    return { ok: true, value: out };
+}
+
+/**
+ * Merges the entry into a JSON config's `mcpServers`: added, or an existing `tc-toolkit` entry
+ * updated by {@link updateEntry}.
  * @param {string|null} text The file's text, or null when it does not exist.
  * @param {Object} entry {@link serverEntry}.
  * @returns {MergeResult}
@@ -129,9 +195,12 @@ function mergeJsonConfig(text, entry) {
         return { ok: false, problem: '"mcpServers" in it is not an object' };
     }
     const before = data.mcpServers && data.mcpServers[ENTRY_NAME];
-    if (before && JSON.stringify(before) === JSON.stringify(entry)) return { ok: true, status: 'unchanged', text };
+    const next = updateEntry(before, /** @type {any} */ (entry));
+    if (!next.ok) return { ok: false, problem: /** @type {{problem: string}} */ (next).problem };
+    const value = /** @type {{value: Object}} */ (next).value;
+    if (before && JSON.stringify(before) === JSON.stringify(value)) return { ok: true, status: 'unchanged', text };
     if (!data.mcpServers) data.mcpServers = {};
-    data.mcpServers[ENTRY_NAME] = entry;
+    data.mcpServers[ENTRY_NAME] = value;
     const indentMatch = /\n([ \t]+)\S/.exec(body);
     const indent = indentMatch ? indentMatch[1] : 2;
     const eol = /\r\n/.test(body) ? '\r\n' : '\n';
@@ -153,6 +222,64 @@ function tomlHeader(line) {
 }
 
 /**
+ * The bracket depth change of one line of TOML outside strings and comments (`"…"` with escapes,
+ * `'…'` literal; a `#` outside a string ends the line).
+ * @param {string} line
+ * @returns {number}
+ */
+function bracketDelta(line) {
+    let d = 0;
+    for (let i = 0; i < line.length; i++) {
+        const c = line[i];
+        if (c === '#') break;
+        if (c === '"') { i++; while (i < line.length && line[i] !== '"') { if (line[i] === '\\') i++; i++; } continue; }
+        if (c === "'") { i++; while (i < line.length && line[i] !== "'") i++; continue; }
+        if (c === '[' || c === '{') d++;
+        else if (c === ']' || c === '}') d--;
+    }
+    return d;
+}
+
+/**
+ * @typedef {Object} TomlLine
+ * @property {string|null} header The table a header line opens (only outside a multi-line value).
+ * @property {string|null} key A key-value line's key, quotes removed (only outside a multi-line value).
+ * @property {boolean} multiline The line starts a value that runs on to later lines, or continues one.
+ */
+
+/**
+ * Classifies every line, so a line inside a multi-line array or inline table is never read as a
+ * header or a key.
+ * @param {string[]} lines
+ * @returns {TomlLine[]}
+ */
+function classifyToml(lines) {
+    /** @type {TomlLine[]} */
+    const out = [];
+    let depth = 0;
+    for (const line of lines) {
+        if (depth > 0) {
+            depth += bracketDelta(line);
+            out.push({ header: null, key: null, multiline: true });
+            continue;
+        }
+        const h = tomlHeader(line);
+        if (h !== null) { out.push({ header: h, key: null, multiline: false }); continue; }
+        const m = /^\s*((?:"[^"]*"|'[^']*'|[A-Za-z0-9_-]+)(?:\s*\.\s*(?:"[^"]*"|'[^']*'|[A-Za-z0-9_-]+))*)\s*=(.*)$/.exec(line);
+        if (!m) { out.push({ header: null, key: null, multiline: false }); continue; }
+        const key = m[1].split('.').map(x => x.trim().replace(/^"(.*)"$/, '$1').replace(/^'(.*)'$/, '$1')).join('.');
+        depth = Math.max(0, bracketDelta(m[2]));
+        out.push({ header: null, key, multiline: depth > 0 });
+    }
+    return out;
+}
+
+/** @param {{command: string}} e @returns {string} */
+const tomlCommand = (e) => `command = ${JSON.stringify(e.command)}`;
+/** @param {{args: string[]}} e @returns {string} */
+const tomlArgs = (e) => `args = [${e.args.map(a => JSON.stringify(a)).join(', ')}]`;
+
+/**
  * The TOML block of the entry.
  * @param {{command: string, args: string[], env?: Object<string, string>}} entry
  * @param {string} eol
@@ -160,7 +287,7 @@ function tomlHeader(line) {
  */
 function tomlBlock(entry, eol) {
     // JSON's string escapes are valid TOML basic-string escapes.
-    const lines = [`[mcp_servers.${ENTRY_NAME}]`, `command = ${JSON.stringify(entry.command)}`, `args = [${entry.args.map(a => JSON.stringify(a)).join(', ')}]`];
+    const lines = [`[mcp_servers.${ENTRY_NAME}]`, tomlCommand(entry), tomlArgs(entry)];
     if (entry.env && Object.keys(entry.env).length > 0) {
         lines.push(`[mcp_servers.${ENTRY_NAME}.env]`);
         for (const [k, v] of Object.entries(entry.env)) lines.push(`${/^[A-Za-z0-9_-]+$/.test(k) ? k : JSON.stringify(k)} = ${JSON.stringify(v)}`);
@@ -169,54 +296,107 @@ function tomlBlock(entry, eol) {
 }
 
 /**
- * Merges the entry into a Codex `config.toml`: the `[mcp_servers.tc-toolkit]` table (and its
- * sub-tables) replaced in place, or appended. Not a TOML parser: it refuses the shapes it cannot
- * replace safely (the entry as an inline table or a dotted key, `mcp_servers` as an inline table).
+ * Merges the entry into a Codex `config.toml`. A new `[mcp_servers.tc-toolkit]` table is appended;
+ * in an existing one only `command`, `args` and `ELECTRON_RUN_AS_NODE` (in its `.env` sub-table) are
+ * set, every other line kept. Not a full TOML parser, so it refuses what it cannot change safely: a
+ * file holding a multi-line string (triple quotes), a multi-line value inside the entry's tables, the
+ * entry as an inline table or dotted key, `mcp_servers` as an inline table or dotted key, an inline
+ * `env` the change would touch. Multi-line arrays elsewhere are stepped over (their lines are never
+ * taken for headers).
  * @param {string|null} text
  * @param {{command: string, args: string[], env?: Object<string, string>}} entry
  * @returns {MergeResult}
  */
 function mergeTomlConfig(text, entry) {
     if (text === null || text.trim() === '') return { ok: true, status: 'added', text: tomlBlock(entry, '\n') };
+    if (/"""|'''/.test(text)) return { ok: false, problem: 'it holds a multi-line string, which this merge cannot read safely' };
     const eol = /\r\n/.test(text) ? '\r\n' : '\n';
     const lines = text.split(/\r?\n/);
-    const own = (/** @type {string} */ h) => h === `mcp_servers.${ENTRY_NAME}` || h.startsWith(`mcp_servers.${ENTRY_NAME}.`);
+    const info = classifyToml(lines);
+    const main = `mcp_servers.${ENTRY_NAME}`;
+    const envTable = `${main}.env`;
+    const own = (/** @type {string} */ h) => h === main || h.startsWith(`${main}.`);
     let table = '';
     let start = -1;
     let end = -1;
     for (let i = 0; i < lines.length; i++) {
-        const h = tomlHeader(lines[i]);
-        if (h !== null) {
-            table = h;
-            if (own(h)) {
+        const { header, key } = info[i];
+        if (header !== null) {
+            table = header;
+            if (own(header)) {
                 if (start === -1) start = i;
-                else if (end !== -1 && end < i) return { ok: false, problem: `its [mcp_servers.${ENTRY_NAME}] tables are not together` };
+                else if (end !== -1 && end < i) return { ok: false, problem: `its [${main}] tables are not together` };
             } else if (start !== -1 && end === -1) {
                 end = i;
             }
             continue;
         }
-        const line = lines[i].replace(/^\s+/, '');
-        if (/^mcp_servers\s*[.=]/.test(line) && table === '') return { ok: false, problem: 'it sets mcp_servers as an inline table or dotted key' };
-        if (table === 'mcp_servers' && new RegExp(`^["']?${ENTRY_NAME}["']?\\s*[.=]`).test(line)) {
-            return { ok: false, problem: `it defines ${ENTRY_NAME} inside [mcp_servers] as an inline table` };
+        if (key === null) continue;
+        if (table === '' && (key === 'mcp_servers' || key.startsWith('mcp_servers.'))) return { ok: false, problem: 'it sets mcp_servers as an inline table or dotted key' };
+        if (table === 'mcp_servers' && (key === ENTRY_NAME || key.startsWith(`${ENTRY_NAME}.`))) {
+            return { ok: false, problem: `it defines ${ENTRY_NAME} inside [mcp_servers] as an inline table or dotted key` };
         }
     }
-    const block = tomlBlock(entry, eol);
     if (start === -1) {
         const sep = /\r?\n$/.test(text) ? '' : eol;
         const gap = /(\r?\n){2}$/.test(text) ? '' : eol;
-        return { ok: true, status: 'added', text: text + sep + gap + block };
+        return { ok: true, status: 'added', text: text + sep + gap + tomlBlock(entry, eol) };
     }
     if (end === -1) end = lines.length;
-    // Keep the blank lines that separated the block from the next table.
-    let last = end;
-    while (last > start && lines[last - 1].trim() === '') last--;
-    const current = lines.slice(start, last).join(eol) + eol;
-    if (current === block) return { ok: true, status: 'unchanged', text };
-    const head = lines.slice(0, start).join(eol);
-    const tail = lines.slice(last).join(eol);
-    return { ok: true, status: 'updated', text: (head ? head + eol : '') + block + tail };
+    if (info[start].header !== main) return { ok: false, problem: `its [${main}] tables do not start with [${main}]` };
+    for (let i = start; i < end; i++) {
+        if (info[i].multiline) return { ok: false, problem: `its [${main}] tables hold a multi-line value, which this merge cannot change safely` };
+    }
+    // The entry's tables as line ranges (header line → the next header or `end`).
+    /** @type {Map<string, {from: number, to: number}>} */
+    const sections = new Map();
+    for (let i = start; i < end; i++) {
+        if (info[i].header === null) continue;
+        let to = i + 1;
+        while (to < end && info[to].header === null) to++;
+        sections.set(/** @type {string} */ (info[i].header), { from: i, to });
+    }
+    const mainSec = /** @type {{from: number, to: number}} */ (sections.get(main));
+    const envSec = sections.get(envTable);
+    const want = entry.env && entry.env[OWN_ENV];
+    let commandAt = -1;
+    let argsAt = -1;
+    let inlineEnv = -1;
+    for (let i = mainSec.from + 1; i < mainSec.to; i++) {
+        const k = info[i].key;
+        if (k === 'command') commandAt = i;
+        else if (k === 'args') argsAt = i;
+        else if (k === 'env' || (k !== null && k.startsWith('env.'))) inlineEnv = i;
+    }
+    if (inlineEnv !== -1 && (want || lines[inlineEnv].includes(OWN_ENV) || envSec)) {
+        return { ok: false, problem: `its [${main}] table sets env inline, which this merge cannot change safely` };
+    }
+    /** @type {Array<string|null>} */
+    const out = lines.slice();
+    /** @type {Array<{after: number, text: string[]}>} */
+    const inserts = [];
+    if (commandAt !== -1) out[commandAt] = tomlCommand(entry);
+    if (argsAt !== -1) out[argsAt] = tomlArgs(entry);
+    const missing = [];
+    if (commandAt === -1) missing.push(tomlCommand(entry));
+    if (argsAt === -1) missing.push(tomlArgs(entry));
+    if (missing.length > 0) inserts.push({ after: mainSec.from, text: missing });
+    const ownLine = want ? `${OWN_ENV} = ${JSON.stringify(want)}` : null;
+    if (envSec) {
+        let ownAt = -1;
+        for (let i = envSec.from + 1; i < envSec.to; i++) if (info[i].key === OWN_ENV) ownAt = i;
+        if (ownAt !== -1) out[ownAt] = ownLine;
+        else if (ownLine) inserts.push({ after: envSec.from, text: [ownLine] });
+    } else if (ownLine) {
+        let last = end;
+        while (last > start && lines[last - 1].trim() === '') last--;
+        inserts.push({ after: last - 1, text: [`[${envTable}]`, ownLine] });
+    }
+    inserts.sort((a, b) => b.after - a.after);
+    for (const ins of inserts) out.splice(ins.after + 1, 0, ...ins.text);
+    const result = out.filter(l => l !== null).join(eol);
+    if (result === text) return { ok: true, status: 'unchanged', text };
+    return { ok: true, status: 'updated', text: result };
 }
 
 /**
@@ -244,4 +424,4 @@ function entrySnippet(id, entry) {
     return JSON.stringify({ mcpServers: { [ENTRY_NAME]: entry } }, null, 2);
 }
 
-module.exports = { ENTRY_NAME, CLIENTS, clientConfigPath, serverEntry, mergeJsonConfig, mergeTomlConfig, mergeClientConfig, entrySnippet, tomlHeader };
+module.exports = { ENTRY_NAME, CLIENTS, DESKTOP_CLIENTS, chooseLaunch, clientConfigPath, serverEntry, mergeJsonConfig, mergeTomlConfig, mergeClientConfig, entrySnippet, tomlHeader };

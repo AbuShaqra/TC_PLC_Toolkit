@@ -28,15 +28,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { mcpDir, writeMcpConfig, installLauncher, launcherPath, serverEntryOf, settingsForConfig, MIN_SERVER_NODE_MAJOR } = require('../core/mcpConfig');
-const { writeFileAtomic } = require('../core/fsio');
+const { writeUserFileAtomic } = require('../core/fsio');
 const { configKeys, ALLOW_XAE_BUILD } = require('../mcp/settings');
-const { CLIENTS, clientConfigPath, serverEntry, mergeClientConfig, entrySnippet, ENTRY_NAME } = require('../mcp/clientConfig');
+const { CLIENTS, clientConfigPath, serverEntry, mergeClientConfig, entrySnippet, chooseLaunch, ENTRY_NAME } = require('../mcp/clientConfig');
 
 /** The provider id, as package.json's `mcpServerDefinitionProviders` declares it. */
 const PROVIDER_ID = 'tc-toolkit';
 const OUTPUT_CHANNEL_NAME = 'TC Toolkit AI Agents';
-/** Clients that are desktop apps: they may not see a shell's PATH, so they get node's absolute path. */
-const GUI_CLIENTS = new Set(['cursor', 'windsurf', 'claude-desktop']);
 
 /**
  * The window as messages name it: its workspace folders.
@@ -116,19 +114,6 @@ function registerMcpCommands(context, deps = {}) {
         vscode.workspace.onDidChangeWorkspaceFolders(() => publish())
     );
 
-    /**
-     * How a client starts the server: `node` when one new enough is on PATH (bare for terminal clients,
-     * absolute for desktop apps), else VS Code's own runtime as Node.
-     * @param {{path: string, major: number}|null} node
-     * @param {string} clientId
-     * @returns {import('../mcp/clientConfig').LaunchSpec}
-     */
-    const launchFor = (node, clientId) => {
-        const launcher = launcherPath(dir);
-        if (node && node.major >= MIN_SERVER_NODE_MAJOR) return { command: GUI_CLIENTS.has(clientId) ? node.path : 'node', args: [launcher] };
-        return { command: process.execPath, args: [launcher], env: { ELECTRON_RUN_AS_NODE: '1' } };
-    };
-
     context.subscriptions.push(vscode.commands.registerCommand('twincat.mcp.connect', async () => {
         publish();
         const where = { home: os.homedir(), platform: process.platform, env: process.env };
@@ -154,22 +139,26 @@ function registerMcpCommands(context, deps = {}) {
         }
 
         const node = await probeNode(execFile);
-        /** @type {Array<{id: string, label: string, file: string, entry: Object, status?: string, problem?: string}>} */
+        /** @type {Array<{id: string, label: string, file: string, entry: Object, status?: string, problem?: string, note?: string, noSnippet?: boolean}>} */
         const plans = [];
         for (const p of picked) {
             const file = clientConfigPath(p.id, Object.assign({ folder }, where));
-            const entry = serverEntry(p.id, launchFor(node, p.id), folder);
+            const how = chooseLaunch({
+                node, clientId: p.id, remoteName: vscode.env.remoteName, execPath: process.execPath, launcher: launcherPath(dir), minMajor: MIN_SERVER_NODE_MAJOR
+            });
+            if (!('launch' in how)) { plans.push({ id: p.id, label: p.label, file, entry: {}, problem: how.problem, noSnippet: true }); continue; }
+            const entry = serverEntry(p.id, how.launch, folder);
             let merged;
             try { merged = mergeClientConfig(p.id, readOrNull(file), entry); } catch (e) {
                 merged = { ok: false, problem: `cannot be read (${e && e.message ? e.message : e})` };
             }
-            plans.push(Object.assign({ id: p.id, label: p.label, file, entry }, merged.ok ? { status: merged.status } : { problem: merged.problem }));
+            plans.push(Object.assign({ id: p.id, label: p.label, file, entry, note: how.note }, merged.ok ? { status: merged.status } : { problem: merged.problem }));
         }
         const toWrite = plans.filter(p => p.status === 'added' || p.status === 'updated');
         const ch = channel();
         ch.appendLine(`[${new Date().toISOString()}] Connect AI Agent (launcher ${launcherPath(dir)}; settings from this window: ${windowName()})`);
         if (toWrite.length > 0) {
-            const lines = toWrite.map(p => `${p.label}: ${p.status === 'added' ? 'add' : 'replace'} the "${ENTRY_NAME}" entry in ${p.file}`);
+            const lines = toWrite.map(p => `${p.label}: ${p.status === 'added' ? 'add' : 'update'} the "${ENTRY_NAME}" entry in ${p.file}`);
             const go = await vscode.window.showWarningMessage(
                 `Write the TC Toolkit MCP server entry? Other servers in these files are not changed.\n\n${lines.join('\n')}`, { modal: true }, 'Write');
             if (go !== 'Write') { ch.appendLine('  Cancelled; nothing was written.'); return { ok: false, reason: 'cancelled' }; }
@@ -177,6 +166,11 @@ function registerMcpCommands(context, deps = {}) {
         /** @type {string[]} */
         const done = [];
         for (const p of plans) {
+            if (p.problem && p.noSnippet) {
+                ch.appendLine(`  ${p.label}: NOT written: ${p.problem}`);
+                vscode.window.showErrorMessage(`${p.label}: not connected: ${p.problem}`);
+                continue;
+            }
             if (p.problem) {
                 ch.appendLine(`  ${p.label}: NOT written. ${p.file} ${p.problem}; it was left as it is. Add this entry by hand:`);
                 ch.appendLine(entrySnippet(p.id, p.entry).split('\n').map(l => `    ${l}`).join('\n'));
@@ -191,10 +185,12 @@ function registerMcpCommands(context, deps = {}) {
                 if (!again.ok) throw new Error(/** @type {{problem: string}} */ (again).problem);
                 if (again.status !== 'unchanged') {
                     fs.mkdirSync(path.dirname(p.file), { recursive: true });
-                    writeFileAtomic(p.file, again.text);
+                    writeUserFileAtomic(p.file, again.text);
                 }
                 ch.appendLine(`  ${p.label}: ${again.status === 'added' ? 'added' : 'updated'} "${ENTRY_NAME}" in ${p.file}:`);
                 ch.appendLine(JSON.stringify(p.entry, null, 2).split('\n').map(l => `    ${l}`).join('\n'));
+                if (again.status === 'updated') ch.appendLine('    (only command, args and ELECTRON_RUN_AS_NODE were set; the entry\'s other keys were kept)');
+                if (p.note) ch.appendLine(`    Note: ${p.note}`);
                 done.push(p.file);
             } catch (e) {
                 ch.appendLine(`  ${p.label}: could not write ${p.file} (${e && e.message ? e.message : e}).`);

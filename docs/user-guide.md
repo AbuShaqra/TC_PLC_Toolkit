@@ -585,9 +585,13 @@ TC Toolkit ships an MCP server that lets a coding agent — Claude Code, Cursor,
 Codex, or VS Code's own agent mode — read, check and change PLC objects **through the toolkit's own
 engine** instead of hand-editing the XML. Run **TC Toolkit: Connect AI Agent…**, pick one or more clients,
 and confirm: TC Toolkit adds a `tc-toolkit` entry to each client's MCP configuration (other servers there are
-left alone), lists what it wrote in the *TC Toolkit AI Agents* output channel, and offers to open the file.
-Restart the client to load it. A configuration file TC Toolkit cannot read (for example one with comments)
-is not touched: the entry is offered for you to paste instead.
+left alone; if a `tc-toolkit` entry is already there, only its command and arguments are updated and
+anything you added to it is kept), lists what it wrote in the *TC Toolkit AI Agents* output channel, and
+offers to open the file. The file keeps its permissions, and a configuration that is a symbolic link stays
+one. Restart the client to load it. A configuration file TC Toolkit cannot read safely (for example JSON
+with comments) is not touched: the entry is offered for you to paste instead. From a remote window (WSL,
+SSH, a dev container) the desktop apps cannot be connected — their configuration would end up on the
+remote machine — so run the command from a local window for them.
 
 | Client | File written |
 |--------|--------------|
@@ -603,12 +607,15 @@ supports MCP server providers.
 
 The entries point at `~/.tc-toolkit/mcp/launch.js`, which TC Toolkit writes together with a `config.json`
 each time it starts and whenever you change a `tcToolkit.*` setting. The launcher starts the server of the
-TC Toolkit version you have installed now, so an update needs no new entry. If it reports that the recorded
-install is gone (after an update or uninstall), start VS Code with TC Toolkit once and restart the client.
+TC Toolkit version you have installed now, so an update needs no new entry: when the recorded version has
+been replaced by an update, it uses the newest installed copy and says so. If it finds none, start VS Code
+with TC Toolkit once and restart the client. Treat `~/.tc-toolkit` like your agents' own configuration files:
+whatever install `config.json` names is the program every connected agent runs.
 
 What the agent can do: list projects and objects, read and replace declarations and implementations, create
 objects, members and folders, delete them (permanently — recovery is through version control), run the
-language checks and the bundled compiler's check, create a new project from the templates, and add the
+language checks and the bundled compiler's check, create a new project from the templates (in a folder you
+name, when the agent was not started in a project), and add the
 project guide (`CLAUDE.md` / `AGENTS.md`) and the build script (`Scripts/`) to your project — never
 overwriting a file. It never writes a file you have unsaved edits in: each VS Code window lists those files
 in `~/.tc-toolkit/mcp/unsaved-edits/`, and the server refuses them and tells the agent to ask you to save or
@@ -624,7 +631,10 @@ and told who is building.
 changed a setting), through `config.json`; every compile and build result names that window. A setting you
 never set in VS Code can still come from the server's environment (a variable named after it, such as
 `TC_TOOLKIT_COMPILER_NODE_PATH`, set in the client's server entry) — except the XAE permission, which only
-VS Code's user setting can give once `config.json` exists.
+VS Code's user setting can give once `config.json` exists (if that file is damaged, XAE builds stay off).
+Note that an agent whose server entry sets `TC_TOOLKIT_MCP_DIR` uses another folder than
+`~/.tc-toolkit/mcp`: it then sees neither your settings, nor the unsaved-edit list, nor a running XAE build —
+only set that variable for testing.
 
 ---
 
