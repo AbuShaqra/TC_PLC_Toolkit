@@ -73,6 +73,9 @@ The probe for each item was in the triage table (session scratchpad `s17-triage.
   rotates as WORD; negative untyped ROL/ROR inputs unchanged; a constant shift in arithmetic into an LREAL is still 32-bit.
 - Found by the #236 review (also on development): `ADR(r)` in a body, of a global REFERENCE TO, takes the reference
   object's address instead of its target's (wrong value).
+- Found by the #237 review (also on development): a dereferenced pointer to a STRUCT read by field (`ps^.r + li`
+  gives 7, should be 7.5) and a STRUCT member that is a pointer (`sp.q^ + li`, 7 instead of 7.25) still compute in
+  the integer type; #237 types only a pointer variable declared inline. Pointers in initial values not tested.
 - Found by S17 batch B's matrix (also on development, the plain variable fails the same way): FOR with a TIME, DATE,
   STRING or LTIME end value; SQRT of an integer; SEL/MUX/LIMIT of STRINGs into an LREAL; `lt := s`; `t AND 16#F0`;
   ABS of a BOOL; BOOL + TIME; SEL/MUX of TIME with LTIME; an INT in-out bound to another type; an in-out bound to
