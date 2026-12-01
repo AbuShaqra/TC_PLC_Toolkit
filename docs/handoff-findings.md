@@ -92,7 +92,7 @@ accurate rather than short — prune a finding only when the code it describes i
   `.claude/memory/benign-browser-notices-are-error-events.md`.
 
 ## Deepening roadmap rulings (P1–P6, P8 shipped; P9 no-go; P7 parked)
-Plans: `docs/superpowers/plans/2026-08-22-deepening-roadmap.md` and one doc per phase.
+Plans: the deepening roadmap and one doc per phase (finished; deleted, in git history at `c021eaa`).
 - **P1** `componentId.js` owns the id grammar. Trap: parse-then-remint of the ambiguous grammar is NOT identity —
   `treeDataProvider` keeps concatenative accessor lookup ON PURPOSE (pinned).
 - **P2** `signatureRecordsFor` made the parse-cache clone rule structural (see "Indexing cost" below).
@@ -147,7 +147,7 @@ Plans: `docs/superpowers/plans/2026-08-22-deepening-roadmap.md` and one doc per 
   reveals through component→file→project→solution. Pure solution/reveal tests, 64/64 FULL, and the
   installed dev-host pass two solutions + three PLC projects (two under LineA).
 - **Project-scoped indexing SHIPPED** (user report 2026-08-06; plan in
-  `docs/superpowers/plans/2026-08-06-project-scoped-index.md`). A folder holding several PLC projects used to
+  the project-scoped-index plan, in git history at `c021eaa`). A folder holding several PLC projects used to
   collide: the symbol index was one flat name-keyed map for the whole workspace, so **38 object files produced 19
   index entries**, correct code drew a false diagnostic, and Find References returned hits from the wrong project.
   Now **one index per `.plcproj`** — `src/lsp/projectMap.js` owns ownership, `src/lsp/workspaceScan.js` builds and

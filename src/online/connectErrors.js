@@ -14,8 +14,8 @@
  * names both: the router refused the TCP connection, and what the fallback ran into.
  * A reset (ECONNRESET) is told apart from a refusal (ECONNREFUSED): a reset means a router DID answer
  * at 48898 and dropped the connection, which "No ADS router answered" used to misstate.
- * The workaround text below states only what docs/r15-ads-decision.md section 6 records, with its
- * uncertainty: the kernel-mode switch is from the library's README, not confirmed by Beckhoff.
+ * The workaround text below keeps its uncertainty: the kernel-mode switch is from the library's README,
+ * not confirmed by Beckhoff.
  */
 
 'use strict';
@@ -111,8 +111,8 @@ function describeConnectError(err, o) {
             hint: USER_MODE_HINT, raw };
     }
     // Any other failure of the connect step to the LOCAL router (it closed or ended the socket, or did
-    // not answer): section 6 of docs/r15-ads-decision.md does not record which of these the 4026
-    // user-mode runtime produces, so every one of them carries the user-mode explanation.
+    // not answer): which of these the 4026 user-mode runtime produces is not known, so every one of
+    // them carries the user-mode explanation.
     if (o.mode !== 'direct' && isLoopback(o.routerAddress) && /Connecting to .* failed/i.test(raw)) {
         return { kind: 'router-rejected', message: `The ADS router at ${router} closed the connection or did not answer.`,
             hint: 'Online monitoring goes through the TwinCAT router on this PC: check that TwinCAT (XAE or XAR) is running. ' + USER_MODE_HINT, raw };
