@@ -499,18 +499,6 @@ function findComponentBlock(xmlText, context, blockType) {
 }
 
 /**
- * Whether a component's Declaration, or its ST Implementation, exists in the file (with or without
- * a CDATA payload) — whether replaceComponentCdata has somewhere to write.
- * @param {string} xmlText The entire XML file content.
- * @param {Object} context Context metadata of the component.
- * @param {string} blockType 'Declaration' or 'Implementation'.
- * @returns {boolean}
- */
-function hasComponentBlock(xmlText, context, blockType) {
-    return !!findComponentBlock(xmlText, context, blockType);
-}
-
-/**
  * Where a component's Declaration or ST Implementation text sits in the file: the offsets of the
  * CDATA payload. Read-only counterpart of replaceComponentCdata (same target), used to turn a
  * pane position into a position in the XML document.
@@ -1365,7 +1353,6 @@ module.exports = {
     parseTwinCatXml,
     replaceComponentCdata,
     componentCdataSpan,
-    hasComponentBlock,
     getFoldersDetailedFromXml,
     insertFolderIntoXml,
     insertComponentIntoXml,

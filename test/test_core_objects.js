@@ -220,6 +220,12 @@ function faultyIo(faults) {
         await rejects(async () => objects.insertMemberXml(xml, MOTOR, { type: 'Method', name: 'fb_motor' }), 'bad-name', 'insertMemberXml: a member named like its own object refused');
         await rejects(async () => objects.insertMemberXml(xml, MOTOR, { type: 'Method', name: 'END_IF' }), 'bad-name', 'insertMemberXml: a keyword refused');
         assert(/keyword/.test(objects.identifierProblem('Int', true) || '') && objects.identifierProblem('FB_Int', true) === null, 'identifierProblem: elementary type names refused, other names not');
+        for (const ok of ['GVL', 'Get', 'Set', 'Action', 'Method', 'Bit', 'Any', 'Property', 'Execute']) {
+            assert(objects.identifierProblem(ok, true) === null, `identifierProblem: "${ok}" is accepted (TwinCAT allows it; GVL is its default list name)`);
+        }
+        for (const bad of ['END_IF', 'INT', 'TIME', 'ANY_NUM', 'VAR_GLOBAL', 'wstring']) {
+            assert(/keyword/.test(objects.identifierProblem(bad, true) || ''), `identifierProblem: "${bad}" is refused (reserved word or type)`);
+        }
         assert(!!objects.virtualFolderNameProblem('a\u0001b') && !!objects.folderNameProblem('a\uFFFEb') && objects.xmlCharProblem('a\uD83D\uDE00b') === null
             && !!objects.xmlCharProblem('a\uD83Db'), 'XML-forbidden characters refused in folder names; a surrogate pair is fine, a lone one is not');
     }

@@ -162,10 +162,11 @@ const editOf = (id, content) => ({ [`${id}_ST`]: { context: comp(ORIGINAL, id).x
         currentDoc = doc;
         const toPanel = [];
         let onMessage = null;
+        let onDispose = () => undefined;
         const panel = {
             active: true, visible: true,
             onDidChangeViewState: () => ({ dispose() {} }),
-            onDidDispose: () => ({ dispose() {} }),
+            onDidDispose: (fn) => { onDispose = fn; return { dispose() {} }; },
             webview: {
                 options: {}, html: '', cspSource: 'vscode-webview://x', asWebviewUri: (x) => x,
                 postMessage: (m) => { toPanel.push(m); return Promise.resolve(true); },
@@ -173,7 +174,7 @@ const editOf = (id, content) => ({ [`${id}_ST`]: { context: comp(ORIGINAL, id).x
             }
         };
         provider.resolveCustomTextEditor(doc, panel, { isCancellationRequested: false });
-        return { toPanel, send: (m) => onMessage(m) };
+        return { toPanel, send: (m) => onMessage(m), dispose: () => onDispose() };
     };
 
     const doc = makeDoc(ORIGINAL);
@@ -218,7 +219,7 @@ const editOf = (id, content) => ({ [`${id}_ST`]: { context: comp(ORIGINAL, id).x
     doc.setText(withImpl(doc.text, 'method_Cyclic', 'AGENT EDIT 2;\r\n'));
     await settle();
     const discarded = ed.toPanel.filter(m => m.type === 'pendingState').pop();
-    assert(calls.warnings[1] && calls.warnings[1].modal && discarded && discarded.conflict === false && JSON.stringify(discarded.edits) === '{}'
+    assert(calls.warnings[1] && calls.warnings[1].modal && discarded && discarded.conflict === false && JSON.stringify(discarded.edits) === '{}' && discarded.replace === true
         && provider.pendingEditsStore.uris().length === 0, 'Discard asks (modal), then drops the edits and tells the webview');
 
     // ── opened on a conflict: VS Code was closed while an agent wrote the file ──
@@ -333,6 +334,58 @@ const editOf = (id, content) => ({ [`${id}_ST`]: { context: comp(ORIGINAL, id).x
         doc5.setText(withImpl(doc5.text, 'method_Reset', 'x := 1;\r\n'));
         const upd = ed5.toPanel.find(m => m.type === 'update');
         assert(upd && upd.conflict === false && typeof upd.version === 'number' && upd.version > v5, 'an outside update with no conflict tells the webview so, with a new version');
+    }
+
+    // ── PR #58 recheck: the host's own save is not an outside change; edits are handled in order ──
+    {
+        // A keystroke typed before the webview saw the update of its own save still carries the old version.
+        calls.warnings.length = 0;
+        docListeners.length = 0; // earlier editors of the same file stop listening
+        const doc6 = makeDoc(ORIGINAL);
+        const ed6 = openEditor(doc6);
+        await ed6.send({ type: 'ready' });
+        const v6 = ed6.toPanel.find(m => m.type === 'init').version;
+        const first = editOf('method_Cyclic', 'USER 1;');
+        await ed6.send({ type: 'updatePendingEdits', pendingEdits: first, version: v6 });
+        await ed6.send({ type: 'save', edits: Object.values(first) });
+        ed6.toPanel.length = 0;
+        await ed6.send({ type: 'updatePendingEdits', pendingEdits: editOf('method_Cyclic', 'USER 12;'), version: v6 });
+        await settle();
+        assert(/USER 1;/.test(doc6.text) && calls.warnings.length === 0 && !ed6.toPanel.some(m => m.type === 'pendingState')
+            && provider.pendingEditsStore.conflict(U, doc6.text) === null && /USER 12/.test(JSON.stringify(provider.pendingEditsStore.get(U, doc6.text))),
+            'a keystroke carrying the version from before the user\'s own save is no conflict');
+        await provider.pendingEditsStore.delete(U);
+
+        // A keystroke that arrives while a save is still running is handled after it, and kept.
+        docListeners.length = 0; // earlier editors of the same file stop listening
+        const doc7 = makeDoc(ORIGINAL);
+        const ed7 = openEditor(doc7);
+        await ed7.send({ type: 'ready' });
+        const v7 = ed7.toPanel.find(m => m.type === 'init').version;
+        const one = editOf('method_Cyclic', 'USER 1;');
+        await ed7.send({ type: 'updatePendingEdits', pendingEdits: one, version: v7 });
+        const saving = ed7.send({ type: 'save', edits: Object.values(one) });
+        const typing = ed7.send({ type: 'updatePendingEdits', pendingEdits: editOf('method_Reset', 'USER R;'), version: v7 });
+        await Promise.all([saving, typing]);
+        await settle();
+        assert(/USER 1;/.test(doc7.text) && /USER R/.test(JSON.stringify(provider.pendingEditsStore.get(U, doc7.text))) && calls.warnings.length === 0,
+            'a keystroke during a save is kept pending (not folded in, not deleted)');
+        await provider.pendingEditsStore.delete(U);
+
+        // A pane with no element behind it (an action has no declaration) is not an orphan: no conflict, no modal.
+        docListeners.length = 0; // earlier editors of the same file stop listening
+        const doc8 = makeDoc(ORIGINAL);
+        const ed8 = openEditor(doc8);
+        await ed8.send({ type: 'ready' });
+        const v8 = ed8.toPanel.find(m => m.type === 'init').version;
+        const noBlock = { action_Act_Home_Declaration: { context: comp(ORIGINAL, 'action_Act_Home').xmlContext, blockType: 'Declaration', content: 'VAR END_VAR' } };
+        await ed8.send({ type: 'updatePendingEdits', pendingEdits: noBlock, version: v8 });
+        assert(provider.pendingEditsStore.conflict(U, doc8.text) === null, 'an edit of a pane with no element behind it is not a conflict');
+        await ed8.send({ type: 'save', edits: Object.values(noBlock) });
+        assert(calls.warnings.length === 0 && provider.pendingEditsStore.uris().length === 0, 'and a save neither asks nor keeps it');
+
+        ed8.dispose();
+        assert(!provider.postedTexts.has(U), 'closing the editor forgets the texts it was shown');
     }
 
     if (errors > 0) { console.error(`\n${errors} failure(s)`); process.exit(1); }

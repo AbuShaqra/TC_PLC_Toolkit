@@ -24,7 +24,6 @@ const { createStructureEdit, throwIfFailed } = require('./structureEdit');
 const { findOwningPlcProj, plcProjRelative } = require('./project');
 const { registerPlcProjEntry, unregisterPlcProjEntries } = require('../plcProjText');
 const { TWINCAT_WATCH_EXTS } = require('../twincatWorkspace');
-const { STANDARD_KEYWORDS, STANDARD_TYPES } = require('../lsp/builtins');
 const {
     parseTwinCatXml,
     insertFolderIntoXml,
@@ -45,6 +44,37 @@ const OBJECT_EXT = { FB: '.TcPOU', PRG: '.TcPOU', FUN: '.TcPOU', ITF: '.TcIO', G
 
 /** A valid IEC identifier (object and member names). */
 const IDENTIFIER_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
+
+/**
+ * Names an object or member cannot have: IEC 61131-3 reserved words (keywords), the elementary type
+ * names and the generic ANY_* types. Deliberately NOT the language server's completion lists: those
+ * also hold words TwinCAT accepts as names (GVL — its default name for a new list —, Get, Set, Action,
+ * Method, Bit, Any). Compared in upper case.
+ */
+const RESERVED_NAMES = new Set([
+    // control flow
+    'IF', 'THEN', 'ELSIF', 'ELSE', 'END_IF', 'CASE', 'OF', 'END_CASE', 'FOR', 'TO', 'BY', 'DO', 'END_FOR',
+    'WHILE', 'END_WHILE', 'REPEAT', 'UNTIL', 'END_REPEAT', 'RETURN', 'EXIT', 'CONTINUE', 'JMP',
+    // literals and operators written as words
+    'TRUE', 'FALSE', 'NULL', 'AND', 'OR', 'XOR', 'NOT', 'MOD', 'AND_THEN', 'OR_ELSE',
+    // declarations
+    'VAR', 'END_VAR', 'VAR_INPUT', 'VAR_OUTPUT', 'VAR_IN_OUT', 'VAR_GLOBAL', 'VAR_TEMP', 'VAR_STAT',
+    'VAR_EXTERNAL', 'VAR_INST', 'VAR_CONFIG', 'VAR_ACCESS', 'CONSTANT', 'RETAIN', 'NON_RETAIN', 'PERSISTENT', 'AT',
+    'PROGRAM', 'END_PROGRAM', 'FUNCTION_BLOCK', 'END_FUNCTION_BLOCK', 'FUNCTION', 'END_FUNCTION',
+    'INTERFACE', 'END_INTERFACE', 'IMPLEMENTS', 'EXTENDS', 'END_METHOD', 'END_PROPERTY', 'END_ACTION',
+    'END_GET', 'END_SET', 'TYPE', 'END_TYPE', 'STRUCT', 'END_STRUCT', 'UNION', 'END_UNION',
+    'ARRAY', 'POINTER', 'REFERENCE', 'REF_TO', 'THIS', 'SUPER',
+    'ABSTRACT', 'FINAL', 'PUBLIC', 'PRIVATE', 'PROTECTED', 'INTERNAL', 'OVERRIDE',
+    'CONFIGURATION', 'END_CONFIGURATION', 'END_RESOURCE', 'END_STEP', 'END_TRANSITION', 'INITIAL_STEP',
+    'READ_ONLY', 'READ_WRITE',
+    // elementary types
+    'BOOL', 'BYTE', 'WORD', 'DWORD', 'LWORD', 'SINT', 'INT', 'DINT', 'LINT', 'USINT', 'UINT', 'UDINT', 'ULINT',
+    'REAL', 'LREAL', 'TIME', 'LTIME', 'DATE', 'LDATE', 'TIME_OF_DAY', 'TOD', 'LTOD', 'DATE_AND_TIME', 'DT', 'LDT',
+    'STRING', 'WSTRING', 'CHAR', 'WCHAR',
+    // generic types
+    'ANY_DERIVED', 'ANY_ELEMENTARY', 'ANY_MAGNITUDE', 'ANY_NUM', 'ANY_REAL', 'ANY_INT', 'ANY_SIGNED',
+    'ANY_UNSIGNED', 'ANY_BIT', 'ANY_STRING', 'ANY_CHAR', 'ANY_DATE', 'ANY_DURATION'
+]);
 
 /** Names Windows reserves for devices, with or without an extension (`CON`, `CON.TcPOU`). */
 const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
@@ -97,7 +127,7 @@ function folderNameProblem(name) {
 function identifierProblem(name, isFileName) {
     if (!IDENTIFIER_RE.test(name || '')) return `"${name}" is not a valid identifier`;
     const upper = String(name).toUpperCase();
-    if (STANDARD_KEYWORDS.has(upper) || STANDARD_TYPES.has(upper)) return `"${name}" is a keyword or an elementary type name of the language`;
+    if (RESERVED_NAMES.has(upper)) return `"${name}" is a reserved word or an elementary type name of the language (a keyword)`;
     if (isFileName && WINDOWS_RESERVED_RE.test(name)) return `"${name}" is a name Windows reserves for a device`;
     return null;
 }
@@ -604,6 +634,7 @@ async function setMemberFolder(io, { file, componentType, componentName, folderP
 }
 
 module.exports = {
+    RESERVED_NAMES,
     xmlCharProblem,
     folderNameProblem,
     identifierProblem,

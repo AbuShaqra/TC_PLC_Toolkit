@@ -197,6 +197,29 @@ async function writeToolChecks() {
     const same = await w.call('write_object', { expected_version: await ver(), path: STATION, component: 'method_Cyclic', implementation: newImpl });
     assert(!same.isError && /^No change/.test(same.text) && fs.readFileSync(stationAbs, 'utf8') === after, 'writing the same text again changes nothing');
 
+    // ---- in process: a change between the version check and the edit's own read is refused too ----
+    {
+        const { createWriteTools } = require('../src/mcp/writeTools');
+        const inProc = createWriteTools({ root: async () => wroot, projects: async () => ({ projects: [] }), lsp: async () => { throw new Error('no language server here'); },
+            unsavedDir: () => path.join(tmp, 'no state') });
+        const writeTool = inProc.find(t => t.name === 'write_object');
+        const realRead = fs.readFileSync;
+        const v0 = await ver();
+        const stationNow = fs.readFileSync(stationAbs, 'utf8');
+        let reads = 0;
+        fs.readFileSync = function (file, ...rest) {
+            if (path.resolve(String(file)) === stationAbs && ++reads === 2) fs.writeFileSync(stationAbs, stationNow.replace('METHOD Cyclic', 'METHOD Cyclic (* someone else *)'));
+            return realRead.call(this, file, ...rest);
+        };
+        let refused = null;
+        try {
+            await writeTool.run({ path: STATION, component: 'method_Cyclic', implementation: 'x := 1;', expected_version: v0 }, { cancelled: () => false });
+        } catch (e) { refused = e; } finally { fs.readFileSync = realRead; }
+        assert(refused && refused.code === 'changed-on-disk' && /someone else/.test(fs.readFileSync(stationAbs, 'utf8')) && !/x := 1;/.test(fs.readFileSync(stationAbs, 'utf8')),
+            'a change after the version check but before the edit reads the file is refused, the other change kept');
+        fs.writeFileSync(stationAbs, stationNow);
+    }
+
     // ---- unsaved edits in a live window are refused; a dead or silent window is ignored ----
     const now = Date.now();
     writeWindowState(unsavedDir, { pid: process.pid, heartbeat: now, window: 'C:\\Work\\Line 1', files: [{ path: stationAbs, reason: 'pending' }] });

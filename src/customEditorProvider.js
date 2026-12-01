@@ -133,6 +133,9 @@ function reportGenerateResult(successCount, failCount, warnings, where, firstErr
     }
 }
 
+/** Webview messages that touch the document or its pending edits: handled one at a time, in order. */
+const SERIAL_MESSAGES = new Set(['ready', 'updatePendingEdits', 'edit', 'sync-pending', 'save']);
+
 /** The scheme of the read-only documents a pending-edit Compare shows (R16, phase 3). */
 const CONFLICT_SCHEME = 'tc-toolkit-conflict';
 
@@ -407,12 +410,16 @@ class TwinCatCustomEditorProvider {
      * Records the text a webview is about to be shown and returns its version (sent with the message).
      * @param {string} uriStr
      * @param {string} text
+     * @param {boolean} [ownWrite] The text comes from the host's own write of the webview's edits.
      * @returns {number}
      */
-    stampText(uriStr, text) {
+    stampText(uriStr, text, ownWrite = false) {
         let slot = this.postedTexts.get(uriStr);
         if (!slot) { slot = { next: 1, texts: new Map() }; this.postedTexts.set(uriStr, slot); }
         const version = slot.next++;
+        // The host's own write (a save, a sync, an Auto Sync edit) is not an outside change: an edit typed
+        // on an earlier text is an edit of this one, so every earlier version now means this text.
+        if (ownWrite) for (const v of slot.texts.keys()) slot.texts.set(v, text);
         slot.texts.set(version, text);
         for (const v of slot.texts.keys()) if (v < version - 16) slot.texts.delete(v);
         return version;
@@ -613,7 +620,7 @@ class TwinCatCustomEditorProvider {
                 const parsed = parseTwinCatXml(text);
                 if (parsed) {
                     /** @type {Object} */
-                    const update = { type: 'update', data: parsed, isSelfEdit: isEditingFromWebview, version: this.stampText(uriStr, text) };
+                    const update = { type: 'update', data: parsed, isSelfEdit: isEditingFromWebview, version: this.stampText(uriStr, text, isEditingFromWebview) };
                     // Not a conflict (any more): the webview drops its conflict mark.
                     if (!isEditingFromWebview) update.conflict = false;
                     webviewPanel.webview.postMessage(update);
@@ -623,6 +630,7 @@ class TwinCatCustomEditorProvider {
 
         webviewPanel.onDidDispose(() => {
             this.activePanels.delete(uriStr);
+            this.postedTexts.delete(uriStr);
             if (this.lastActivePanelUri === uriStr) this.lastActivePanelUri = null;
             changeDocumentSubscription.dispose();
             changeViewStateSubscription.dispose();
@@ -630,7 +638,7 @@ class TwinCatCustomEditorProvider {
         });
 
         // Handle messages from the webview
-        webviewPanel.webview.onDidReceiveMessage(async message => {
+        const handleMessage = async message => {
             switch (message.type) {
                 case 'ready': {
                     // Send initial document state to the webview
@@ -1045,6 +1053,16 @@ class TwinCatCustomEditorProvider {
                     vscode.window.showErrorMessage(`Webview Error: ${message.message}`);
                     break;
             }
+        };
+        // The messages that read or write the document and its pending edits run one at a time, in the
+        // order they came (R16 phase 3): a keystroke that arrives while a save awaits must not be folded
+        // into, or deleted by, that save. Language requests still run at once.
+        let editQueue = Promise.resolve();
+        webviewPanel.webview.onDidReceiveMessage((message) => {
+            if (!message || !SERIAL_MESSAGES.has(message.type)) return handleMessage(message);
+            const run = editQueue.then(() => handleMessage(message));
+            editQueue = run.catch((err) => console.error(err));
+            return run;
         });
     }
 

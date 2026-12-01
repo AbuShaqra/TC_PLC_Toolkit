@@ -49,7 +49,7 @@
  */
 
 const crypto = require('crypto');
-const { componentCdataSpan, hasComponentBlock, parseTwinCatXml } = require('./xmlParser');
+const { componentCdataSpan, parseTwinCatXml } = require('./xmlParser');
 
 /** The single `workspaceState` key holding every URI's entry. */
 const STORAGE_KEY = 'twincat.pendingEdits';
@@ -96,7 +96,9 @@ const sameBlock = (a, b) => !!(a && b && a.context && b.context && a.blockType =
 
 /**
  * The records of `edits` that have no place in `text`: no component with exactly their member type,
- * name and accessor (the triple the editor matches on), or no such block in it.
+ * name and accessor (the triple the editor matches on). A record whose component is there but whose
+ * pane has no element behind it (a transition's declaration pane) is NOT an orphan: nothing can ever
+ * be written there, as before phase 3, and counting it would make every save ask.
  * @param {string} text BOM-less document text.
  * @param {Object} edits Keyed records.
  * @returns {Object} The orphaned records, keyed as in `edits` (`{}` for none).
@@ -109,8 +111,7 @@ function orphanedEdits(text, edits) {
         const ctx = record && record.context;
         const match = ctx && components.some(c => (c.xmlContext.subType || null) === (ctx.subType || null)
             && (c.xmlContext.subName || null) === (ctx.subName || null) && (c.xmlContext.accessorType || null) === (ctx.accessorType || null));
-        const block = match && hasComponentBlock(text, ctx, record.blockType === 'Declaration' ? 'Declaration' : 'Implementation');
-        if (!block) out[key] = record;
+        if (!match) out[key] = record;
     }
     return out;
 }

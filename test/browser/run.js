@@ -969,6 +969,23 @@ function assert(cond, msg) {
         assert(pending.discarded.status === 'Synced' && pending.discarded.decl === pending.discarded.original,
             `discarded: the pane shows the file again (${pending.discarded.status})`);
 
+        // 7d. A Manual Sync edit goes to the host with the version of the text the panes were built from.
+        const sentVersion = await page.evaluate(async () => {
+            const data = window.__harness.fixture.init.data;
+            window.postMessage({ type: 'setSyncMode', isAutoSync: false }, '*');
+            window.postMessage({ type: 'pendingState', data, edits: {}, conflict: false, replace: true, version: 4242 }, '*');
+            await new Promise(r => setTimeout(r, 200));
+            const e = monaco.editor.getEditors().find(x => x.getModel() && /FUNCTION_BLOCK/.test(x.getModel().getLineContent(1)));
+            e.executeEdits('harness', [{ range: new monaco.Range(1, 1, 1, 1), text: '(* typed *)' }]);
+            await new Promise(r => setTimeout(r, 300));
+            const sent = window.__harness.sent.filter(m => m.type === 'updatePendingEdits').pop();
+            window.postMessage({ type: 'pendingState', data, edits: {}, conflict: false, replace: true }, '*');
+            window.postMessage({ type: 'setSyncMode', isAutoSync: true }, '*');
+            await new Promise(r => setTimeout(r, 200));
+            return sent ? sent.version : null;
+        });
+        assert(sentVersion === 4242, `a pending edit is sent with the version of the text it was made on (${sentVersion})`);
+
         // 8. Nothing may have thrown along the way — "Model not found" is the failure this whole
         //    design exists to make unreachable, and it surfaces as a console error.
         assert(consoleErrors.length === 0,
