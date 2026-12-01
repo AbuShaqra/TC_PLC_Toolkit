@@ -22,7 +22,8 @@ const {
     renameRootObjectInXml,
     regenerateObjectIdsInXml
 } = require('../xmlParser');
-const { registerInPlcProj } = require('../plcProjHelper');
+const { createVscodeIo, showStructureWarnings } = require('../plcProjHelper');
+const { addObjectFile } = require('../core/objects');
 
 /** contextValues classified as file paste targets; planPaste applies the member-target gates. */
 const FILE_CONTEXT_VALUES = new Set([
@@ -250,10 +251,15 @@ function registerClipboardCommands(context, { treeView, treeProvider, applyXmlEd
             // regenerate them itself.
             const xml = Buffer.from(bytes).toString('utf8');
             const rewritten = regenerateObjectIdsInXml(renameRootObjectInXml(xml, newName));
-            await vscode.workspace.fs.writeFile(newUri, Buffer.from(rewritten, 'utf8'));
             // The workspace watcher indexes the new file, but it does NOT touch the .plcproj —
-            // registration is this command's job, same as file creation in objectCommands.js.
-            await registerInPlcProj(newUri, false);
+            // registration is this command's job, same as file creation in objectCommands.js. One
+            // staged core edit: the copy and its <Compile> entry land together or not at all.
+            try {
+                showStructureWarnings(await addObjectFile(createVscodeIo(), { file: newUri.fsPath, text: rewritten }));
+            } catch (err) {
+                vscode.window.showErrorMessage(`Failed to paste "${path.basename(newUri.fsPath)}": ${err.message}`);
+                return;
+            }
         }
         treeProvider.refresh();
     }

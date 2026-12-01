@@ -18,7 +18,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const BOM = '﻿';
+const BOM = '\uFEFF';
 
 /**
  * Builds a fresh stub. Each harness installs it with Module._load before requiring the code under test.
@@ -27,6 +27,8 @@ const BOM = '﻿';
 function createFsVscodeStub({ workspaceRoot }) {
     const calls = { errors: [], warnings: [], infos: [], deletes: [], applyEdits: 0, saves: [] };
     const answers = { input: [], warning: [], quickPick: [] };
+    /** Injected failures: paths whose save throws (an unwritable file; the container runs as root). */
+    const faults = { failSave: new Set() };
     const handlers = new Map();
     /** Open documents by absolute path: one shared object per file, as in VS Code. */
     const docs = new Map();
@@ -77,6 +79,7 @@ function createFsVscodeStub({ workspaceRoot }) {
             /** @param {string} text */
             _set: (text) => { state.text = text; state.dirty = true; },
             save: async () => {
+                if (faults.failSave.has(p)) throw new Error(`EACCES: permission denied, open '${p}'`);
                 fs.writeFileSync(p, (state.bom ? BOM : '') + state.text, 'utf8');
                 state.dirty = false;
                 calls.saves.push(p);
@@ -162,7 +165,7 @@ function createFsVscodeStub({ workspaceRoot }) {
     };
     /** Forgets every open document (a harness calls it when it rewrites the fixture). */
     const reset = () => docs.clear();
-    return { vscode, calls, answers, handlers, uri, reset };
+    return { vscode, calls, answers, handlers, uri, reset, faults };
 }
 
 module.exports = { createFsVscodeStub, BOM };

@@ -15,7 +15,8 @@ const vscode = require('vscode');
 const path = require('path');
 const { describeDragged, planDrop } = require('./dndRules');
 const { setComponentFolderPathInXml } = require('./xmlParser');
-const { registerInPlcProj, registerTreeInPlcProj, unregisterFromPlcProj } = require('./plcProjHelper');
+const { createVscodeIo, showStructureWarnings } = require('./plcProjHelper');
+const { movePath } = require('./core/objects');
 
 // VS Code only routes tree-internal drags whose mime is `application/vnd.code.tree.<viewId>`
 // (lower-cased). Listing just this one mime on both sides makes the reorg internal-only:
@@ -131,41 +132,25 @@ class TwinCatDragAndDropController {
     }
 
     /**
-     * Moves a file or directory into its planned target directory, then re-syncs the .plcproj.
+     * Moves a file or directory into its planned target directory and re-syncs the .plcproj, as one
+     * staged edit in the core (src/core/objects.js movePath): the rename and both `.plcproj` changes
+     * land together or not at all. An occupied destination is refused before anything moves.
      * @param {{ action: 'move', sourceFsPath: string, targetDirFsPath: string, isDirectory: boolean }} plan
      */
     async _executeMove(plan) {
-        const oldUri = vscode.Uri.file(plan.sourceFsPath);
-        const newUri = vscode.Uri.file(path.join(plan.targetDirFsPath, path.basename(plan.sourceFsPath)));
-
-        // Refuse to clobber: stat resolves exactly when something already sits at the destination.
-        let destinationTaken = true;
+        let result;
         try {
-            await vscode.workspace.fs.stat(newUri);
+            result = await movePath(createVscodeIo(), {
+                source: plan.sourceFsPath, targetDir: plan.targetDirFsPath, isDirectory: plan.isDirectory
+            });
         } catch (err) {
-            destinationTaken = false;
+            if (err && err.code === 'exists') {
+                vscode.window.showErrorMessage(err.message);
+                return;
+            }
+            throw err;
         }
-        if (destinationTaken) {
-            vscode.window.showErrorMessage(
-                `Cannot move "${path.basename(plan.sourceFsPath)}": "${newUri.fsPath}" already exists.`);
-            return;
-        }
-
-        // Rename through a WorkspaceEdit (not fs.rename) so open editors follow the file.
-        const edit = new vscode.WorkspaceEdit();
-        edit.renameFile(oldUri, newUri);
-        const applied = await vscode.workspace.applyEdit(edit);
-        if (!applied) throw new Error('the filesystem rename was not applied');
-
-        // .plcproj sync AFTER the rename: unregister only computes relative paths from the old
-        // uri (findPlcProjFile tolerates the now-missing directory and walks up), and the tree
-        // walk in registerTreeInPlcProj needs the moved contents on disk at their new location.
-        await unregisterFromPlcProj(oldUri, plan.isDirectory);
-        if (plan.isDirectory) {
-            await registerTreeInPlcProj(newUri);
-        } else {
-            await registerInPlcProj(newUri, false);
-        }
+        showStructureWarnings(result);
         this.treeProvider.refresh();
     }
 }

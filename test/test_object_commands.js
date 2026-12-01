@@ -159,6 +159,8 @@ function fresh() {
     stub.answers.quickPick.length = 0;
     stub.calls.errors.length = 0;
     stub.calls.deletes.length = 0;
+    stub.calls.warnings.length = 0;
+    stub.faults.failSave.clear();
 }
 const read = (p) => fs.readFileSync(p, 'utf8');
 const plcproj = () => read(PLCPROJ_PATH);
@@ -348,6 +350,50 @@ const project = (compileAdd = [], compileDel = [], folderAdd = [], folderDel = [
     fresh();
     await drop([node(MOTOR, 'component', { componentId: idOf('Action', 'A_Reset') })], node(MOTOR, 'pouVirtualFolder', { folderPath: 'Internal\\' }));
     assertText(motorText(), BOM + xml.setComponentFolderPathInXml(motorDoc, 'Action', 'A_Reset', 'Internal\\'), 'drag member into a virtual folder: FolderPath set');
+
+    // ── Failures are shown and leave nothing half-done (user decision 2026-12-01) ─────────────
+    fresh();
+    stub.faults.failSave.add(PLCPROJ_PATH);
+    stub.answers.input.push('FB_Rolled');
+    await run('twincat.createFileFB', node(path.join(PROJ_DIR, 'My POUs'), 'directory'));
+    assert(!fs.existsSync(path.join(PROJ_DIR, 'My POUs', 'FB_Rolled.TcPOU')), 'unwritable .plcproj: the created file is rolled back');
+    assert(stub.calls.errors.some(m => m.includes('Test PLC.plcproj') && m.includes('EACCES') && /Nothing was changed/.test(m)),
+        'unwritable .plcproj: an error names the .plcproj and the cause');
+    assertText(plcproj(), BOM + PLCPROJ, 'unwritable .plcproj: .plcproj untouched');
+
+    fresh();
+    stub.faults.failSave.add(PLCPROJ_PATH);
+    stub.answers.warning.push('Yes');
+    await run('twincat.deletePhysicalItem', node(GVL_PATH, 'gvlFile'));
+    assert(fs.existsSync(GVL_PATH) && stub.calls.deletes.length === 0, 'unwritable .plcproj: a delete removes nothing');
+    assert(stub.calls.errors.some(m => m.includes('Test PLC.plcproj')), 'unwritable .plcproj: the delete error names the .plcproj');
+
+    fresh();
+    stub.faults.failSave.add(PLCPROJ_PATH);
+    await drop([node(GVL_PATH, 'gvlFile')], node(path.join(PROJ_DIR, 'My POUs'), 'directory'));
+    assert(fs.existsSync(GVL_PATH) && !fs.existsSync(path.join(PROJ_DIR, 'My POUs', 'GVL_Main.TcGVL')), 'unwritable .plcproj: a drag moves the file back');
+    assert(stub.calls.errors.some(m => m.includes('Test PLC.plcproj')), 'unwritable .plcproj: the drag error names the .plcproj');
+
+    // No .plcproj above the folder: created, with a warning (legitimate in some workspaces).
+    fresh();
+    fs.mkdirSync(path.join(WS, 'Loose Files'));
+    stub.answers.input.push('FB_Loose');
+    await run('twincat.createFileFB', node(path.join(WS, 'Loose Files'), 'directory'));
+    assert(fs.existsSync(path.join(WS, 'Loose Files', 'FB_Loose.TcPOU')), 'no .plcproj: the object is still created');
+    assert(stub.calls.warnings.some(m => /No \.plcproj/.test(m) && m.includes('FB_Loose.TcPOU')), 'no .plcproj: a warning says it is not registered');
+
+    // A folder name with an ampersand stays valid XML in the .plcproj.
+    fresh();
+    stub.answers.input.push('Motion & Drives');
+    await run('twincat.createPhysicalFolder', node(PROJ_DIR, 'directory'));
+    assertProject(project([], [], ['Motion & Drives']), 'folder "Motion & Drives": registered, the .plcproj stays well-formed');
+
+    // An entry TwinCAT wrote in another case is still removed with the file.
+    fresh();
+    fs.writeFileSync(PLCPROJ_PATH, BOM + PLCPROJ.replace('GVLs\\GVL_Main.TcGVL', 'gvls\\gvl_main.TcGVL'));
+    stub.answers.warning.push('Yes');
+    await run('twincat.deletePhysicalItem', node(GVL_PATH, 'gvlFile'));
+    assert(!/gvl_main/i.test(plcproj()), 'delete: an entry in another letter case is removed too');
 
     assert(refreshes > 0, 'the tree is refreshed after edits');
     fs.rmSync(TMP, { recursive: true, force: true });
