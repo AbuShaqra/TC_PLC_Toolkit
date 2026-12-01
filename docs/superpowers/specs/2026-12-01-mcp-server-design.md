@@ -41,7 +41,9 @@ under `templates/`*.
 
 ## Anti-goals (failures even if it "works")
 
-- Any write that changes bytes outside the intended CDATA block or inserted/removed element.
+- Any write to a `.Tc*` object file that changes bytes outside the intended CDATA block or inserted/removed
+  element. (A `.plcproj` need not stay byte-identical when entries are registered or removed; it must stay
+  well-formed and work in TwinCAT — user, 2026-12-01.)
 - A tool that reports success while the `.plcproj` is out of sync with the files on disk.
 - A server write that silently overwrites unsaved edits the user has open in the TC Toolkit editor.
 - A write outside the project the server was started for.
