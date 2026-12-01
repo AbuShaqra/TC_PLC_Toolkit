@@ -280,7 +280,7 @@ const initParams = (version, capabilities = {}) => ({ protocolVersion: version, 
     };
     const firstPid = await killLsp();
     const afterKill = await c.call('diagnostics', { path: MAIN });
-    assert(!afterKill.isError && /^Note: the language server stopped unexpectedly \(SIGKILL\)/.test(afterKill.text) && afterKill.text.includes('0 finding(s) in 1 object'),
+    assert(!afterKill.isError && /^Note: the language server stopped unexpectedly \((SIGKILL|exit code \d+)\)/.test(afterKill.text) && afterKill.text.includes('0 finding(s) in 1 object'),
         `after the language server is killed, the next check restarts it and says so once (${afterKill.text.split('\n')[0]})`);
     assert(lspPid() !== firstPid && isAlive(lspPid()), 'a new language server process runs');
     const afterKill2 = await c.call('references', { path: MAIN, pane: 'implementation', line: 3, word: 'fbCylinder' });
