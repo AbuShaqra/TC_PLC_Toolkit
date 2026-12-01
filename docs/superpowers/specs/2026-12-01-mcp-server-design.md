@@ -1,7 +1,15 @@
 # TC Toolkit MCP server — design
 
 **Status:** approved by the user (2026-12-01) with the review amendments folded in below; roadmap item R16.
-Nothing is built yet.
+**Built**, phases 1–6 (PRs #54–#60, then the phase 6 docs). This file records the design as
+approved; where the build settled a detail differently, the code and DEVELOPMENT.md "The MCP server" win.
+Settled in the build: `xae_build` is left out of `tools/list` off Windows *and* refused if called there;
+it has no XAE Shell pre-check or substitution and a stall keeps waiting until the timeout; `compile` and
+`xae_build` name files with unsaved edits rather than refusing; the gate `tcToolkit.mcp.allowXaeBuild` is
+`scope: application` and taken from `config.json` alone once that file exists; Claude Desktop's entry gets
+`--root`, since that client has no project folder; when the recorded install is gone, the launcher first
+looks for a copy of the same or a newer version before it exits non-zero. User documentation:
+`docs/user-guide.md`, "AI agents (MCP server)".
 
 ## Intent
 

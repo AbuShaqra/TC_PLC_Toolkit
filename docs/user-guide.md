@@ -18,9 +18,12 @@ projects. The [README](../README.md) gives the short overview, install steps and
 - [Build and activate through XAE](#build-and-activate-through-xae)
 - [Online monitoring](#online-monitoring-live-values-write-plc-watch), including the
   [TwinCAT 3.1.4026 user-mode runtime](#twincat-314026-user-mode-runtime)
+- [For AI coding assistants](#for-ai-coding-assistants)
+- [AI agents (MCP server)](#ai-agents-mcp-server): [connect](#connect-an-agent),
+  [what an agent can do](#what-an-agent-can-do) and [cannot do](#what-an-agent-cannot-do),
+  [safety](#safety), [remote windows](#remote-windows), [troubleshooting](#troubleshooting-the-connection)
 - [Settings](#settings)
 - [How library symbols are resolved](#how-library-symbols-are-resolved)
-- [For AI coding assistants](#for-ai-coding-assistants), including [connecting an agent](#connect-an-ai-agent-mcp-server)
 - [Known limitations](#known-limitations)
 
 ## Two-pane editor
@@ -578,64 +581,204 @@ that matches the project's saved TwinCAT version, and reports pass/fail as an ex
 double-click `.bat` wrapper, a full argument reference in `build_plc_project.md`, and COM-free unit tests
 for the version logic. There is no unit-test framework for Structured Text, so a compile *is* the test.
 
+With the [MCP server](#ai-agents-mcp-server) connected, an agent can put both into your project itself
+(its `install_agent_guide` and `install_build_script` tools); the server also offers the agent the same
+guide as a resource.
 
-### Connect an AI agent (MCP server)
+---
 
-TC Toolkit ships an MCP server that lets a coding agent — Claude Code, Cursor, Windsurf, Claude Desktop,
-Codex, or VS Code's own agent mode — read, check and change PLC objects **through the toolkit's own
-engine** instead of hand-editing the XML. Run **TC Toolkit: Connect AI Agent…**, pick one or more clients,
-and confirm: TC Toolkit adds a `tc-toolkit` entry to each client's MCP configuration (other servers there are
-left alone; if a `tc-toolkit` entry is already there, only its command and arguments are updated and
-anything you added to it is kept), lists what it wrote in the *TC Toolkit AI Agents* output channel, and
-offers to open the file. The file keeps its permissions, and a configuration that is a symbolic link stays
-one. Restart the client to load it. A configuration file TC Toolkit cannot read safely (for example JSON
-with comments) is not touched: the entry is offered for you to paste instead. From a remote window (WSL,
-SSH, a dev container) the desktop apps cannot be connected — their configuration would end up on the
-remote machine — so run the command from a local window for them.
+## AI agents (MCP server)
 
-| Client | File written |
-|--------|--------------|
-| Claude Code (user) | `~/.claude.json` |
-| Claude Code (this project) | `.mcp.json` in the workspace folder |
-| Cursor | `~/.cursor/mcp.json` |
-| Windsurf | `~/.codeium/windsurf/mcp_config.json` |
-| Claude Desktop | `claude_desktop_config.json` in Claude's app-data folder (the entry names the workspace folder) |
-| Codex | `~/.codex/config.toml` |
+TC Toolkit ships an MCP server, `tc-toolkit`, that lets a coding agent — Claude Code, Cursor, Windsurf,
+Claude Desktop, Codex, or VS Code's own agent mode (Copilot) — read, check and change PLC objects
+**through the toolkit's own engine** instead of hand-editing the XML. Every change goes through the same
+code as the editor and the PLC Objects explorer: only the edited CDATA block changes, GUIDs and `LineIds`
+stay as TwinCAT wrote them, and a created or deleted object is registered in, or removed from, the
+`.plcproj` in the same step. The server runs on your machine, offline; it is started by the agent's client,
+whether or not VS Code is open.
 
-In VS Code's own agent mode (Copilot) the server is offered automatically, where your VS Code version
-supports MCP server providers.
+### Connect an agent
 
-The entries point at `~/.tc-toolkit/mcp/launch.js`, which TC Toolkit writes together with a `config.json`
-each time it starts and whenever you change a `tcToolkit.*` setting. The launcher starts the server of the
-TC Toolkit version you have installed now, so an update needs no new entry: when the recorded version has
-been replaced by an update, it uses the newest copy of the same or a newer version from the same editor and
-says so (another editor's copy only with a warning; never an older version). If it finds none, start VS Code
-with TC Toolkit once and restart the client. Treat `~/.tc-toolkit` like your agents' own configuration files:
-whatever install `config.json` names is the program every connected agent runs.
+Run **TC Toolkit: Connect AI Agent…** (Command Palette), pick one or more clients, and confirm the dialog
+that lists each file and whether the entry is added or updated. TC Toolkit adds a `tc-toolkit` entry to
+each client's MCP configuration and leaves the other servers there alone; if a `tc-toolkit` entry is
+already there, only its command and arguments are updated and anything you added to it is kept. What it
+wrote is listed in the **TC Toolkit AI Agents** output channel (*Show Details*), and *Open File* opens the
+file. **Restart the client** (or its MCP servers) to load the entry.
 
-What the agent can do: list projects and objects, read and replace declarations and implementations, create
-objects, members and folders, delete them (permanently — recovery is through version control), run the
-language checks and the bundled compiler's check, create a new project from the templates (in a folder you
-name, when the agent was not started in a project), and add the
-project guide (`CLAUDE.md` / `AGENTS.md`) and the build script (`Scripts/`) to your project — never
-overwriting a file. It never writes a file you have unsaved edits in: each VS Code window lists those files
-in `~/.tc-toolkit/mcp/unsaved-edits/`, and the server refuses them and tells the agent to ask you to save or
-discard first.
+| Client | File written | Which folder the server works on |
+|--------|--------------|----------------------------------|
+| Claude Code (user) | `~/.claude.json` | the folder Claude Code runs in |
+| Claude Code (this project) | `.mcp.json` in the workspace folder | the folder Claude Code runs in |
+| Cursor | `~/.cursor/mcp.json` | the folder Cursor opened |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` | the folder Windsurf names to it |
+| Claude Desktop | `claude_desktop_config.json` in Claude's app-data folder | the workspace folder you pick (the entry names it) |
+| Codex | `~/.codex/config.toml` (or under `CODEX_HOME`) | the folder Codex runs in |
 
-**XAE builds by an agent** are off unless you turn on `tcToolkit.mcp.allowXaeBuild` in your **user**
-settings (a workspace's settings cannot turn it on). Even then the build runs only on Windows with TwinCAT
-XAE, never activates, and — where the agent's client can ask — asks you to confirm each run. An agent's
-build and a *Build through XAE* from VS Code never run on the same solution at once: the second is refused
-and told who is building.
+- **Copilot (VS Code's agent mode)** needs no entry: where your VS Code supports MCP server providers
+  (1.101 or newer), the server is offered as **TC Toolkit** for the first workspace folder.
+- The file keeps its permissions, a configuration that is a symbolic link stays one, and a new file is
+  readable by you only. A file TC Toolkit cannot read safely (JSON with comments, for example, or a Codex
+  TOML shape it cannot change line by line) is not touched: the message offers **Copy Entry** so you can
+  paste it yourself.
+- *Claude Code (this project)* and *Claude Desktop* need an open workspace folder. Note that a project
+  `.mcp.json` names paths on your machine.
+- The server works on one **project root**: the folder named in the entry (`--root`), else the folder the
+  client runs in, else the first folder the client names to it — but only when a TwinCAT project is found
+  there, never your home folder or a drive root. With none, every tool says so (see
+  [Troubleshooting](#troubleshooting-the-connection)). Nothing outside the root is read or written: an
+  object a `.plcproj` names outside it is left out, and the tool says how many were.
 
-**Settings the server uses.** The server reads the settings of the last VS Code window that started (or
-changed a setting), through `config.json`; every compile and build result names that window. A setting you
-never set in VS Code can still come from the server's environment (a variable named after it, such as
-`TC_TOOLKIT_COMPILER_NODE_PATH`, set in the client's server entry) — except the XAE permission, which only
-VS Code's user setting can give once `config.json` exists (if that file is damaged, XAE builds stay off).
-Note that an agent whose server entry sets `TC_TOOLKIT_MCP_DIR` uses another folder than
-`~/.tc-toolkit/mcp`: it then sees neither your settings, nor the unsaved-edit list, nor a running XAE build —
-only set that variable for testing.
+The entries all start `~/.tc-toolkit/mcp/launch.js`, a small launcher that TC Toolkit writes together with
+`config.json` each time it starts and whenever you change a `tcToolkit.*` setting. The launcher starts the
+server of the TC Toolkit version you have installed **now**, so an update needs no new entry (see
+[what `~/.tc-toolkit` holds](#what-tc-toolkit-holds-and-protecting-it)).
+
+### What an agent can do
+
+The server tells the agent its rules when it connects, and serves the project guide (the TwinCAT file
+formats, the edit rules and the Structured Text facts that most often trip tools up) and the build guide as
+resources. Its tools:
+
+| Group | Tools | What they do |
+|-------|-------|--------------|
+| Read and navigate | `list_projects`, `list_objects`, `read_object`, `find_symbol`, `references`, `hover` | List the PLC projects and their object trees; read a component's declaration and implementation with the editor's pane line numbers; find where a project symbol is declared and every use of it. |
+| Check | `diagnostics`, `compile` | The language checks the editor shows (advisory), and the bundled compiler's full language check of a project — the same check as **Build Project**, without C++ or g++. Both check the files **as saved on disk**. |
+| Write | `write_object`, `create_object`, `create_member`, `create_folder`, `delete` | Replace a declaration or implementation; create function blocks, programs, functions, interfaces, GVLs and structures, methods, properties (Get and/or Set) and actions, physical and virtual folders; delete any of them. |
+| Build | `xae_build` | Build the solution in the XAE Shell, headless — **off unless you allow it** (below). |
+| Set up | `create_project`, `install_agent_guide`, `install_build_script` | Create a new solution with one PLC project from the same templates as *Create New Project*; copy the project guide into your project as `CLAUDE.md` or `AGENTS.md`, and the headless build script into `Scripts/`. None of them overwrites a file. |
+
+Clients that show MCP prompts also get two: **review-plc-change** (checks, then compile, then a summary)
+and **add-function-block** (a guided create).
+
+A write is refused, with the reason, when the file changed since the agent read it (`write_object` needs
+the version `read_object` printed), when a name is not a valid identifier or is a keyword or elementary
+type name, when an object or member of that name exists, and when the code could not be stored in the
+file. Each write says what it changed, and `write_object` returns the file's language checks.
+
+### What an agent cannot do
+
+- **Rename.** A rename is never a find-and-replace — it reaches visualizations, task configurations and
+  other projects — and the server has no rename tool yet. Rename in VS Code (PLC Objects → *Rename*), or
+  tell the agent to leave it to you.
+- **Activate a configuration, go online, write values or start/stop a PLC.** The agent never touches a
+  running machine; `xae_build` only builds.
+- **Generate C++ or build with g++** — `compile` is the language check only.
+- **Edit anything but Structured Text objects**: no visualizations, task configurations, `.tsproj` or
+  I/O, no library references, and no implementation in a language other than Structured Text. The
+  `.plcproj` changes only as a side effect of a create or delete.
+- **Move or copy objects** — create and delete only.
+
+### Safety
+
+**Your unsaved edits are never overwritten.** Each VS Code window lists the files you have unsaved
+changes or unsynced pending edits in (in `~/.tc-toolkit/mcp/unsaved-edits/`, at once and every 30 seconds),
+and every write tool refuses a listed file — or a folder holding one — names the window, and tells the
+agent to ask you to save or discard first. A closed window's list goes with it; a crashed window's stops
+counting once its process is gone (within two minutes at the latest). `diagnostics`, `compile` and
+`xae_build` check the files as saved on disk; `compile` and `xae_build` name the files whose unsaved edits
+they did not see.
+
+**When a file changes on disk under your pending edits** (another program, a `git checkout`, or an agent
+the list does not reach — see [remote windows](#remote-windows)), the editor keeps your edits and tells
+you: *"… changed on disk since your unsaved edits were made. Your edits are kept; nothing was
+overwritten."* Choose **Keep My Edits** (they stay pending over the new text; a save writes them over the
+blocks they touch and keeps the other changes on disk), **Compare** (a diff of the file on disk against
+the file with your edits), or **Discard My Edits** (asked once more). Saving while the conflict is open
+asks first (**Save My Edits** / **Compare**). An edit whose method, property or action is gone from the file
+is never dropped silently: Compare shows its text, and it stays until you discard it. A file open with no
+unsaved edits simply shows the new text.
+
+**Deletes are permanent.** The agent's `delete` removes files and folders outright, not to the trash (the
+PLC Objects explorer's *Delete* still uses the trash). Recovery is through version control, so keep the
+project in Git (or another VCS) and commit before letting an agent restructure it. `delete` never removes a
+`.plcproj`, a folder holding one, or the project root.
+
+**Rename is not available** (see above): an agent that renames by editing text breaks references the
+toolkit's rename would have followed.
+
+**XAE builds by an agent are off by default.** Turn on `tcToolkit.mcp.allowXaeBuild` in your **user**
+settings to allow them (*Settings → AI Agents*); a workspace's settings cannot turn it on, and neither can
+the agent's own server configuration once TC Toolkit has written `config.json`. Even when it is on:
+
+- the build runs only on Windows with TwinCAT XAE (elsewhere `xae_build` is not offered), builds the whole
+  solution, and never activates;
+- where the agent's client can ask you (MCP elicitation), each build is confirmed by you; where it cannot,
+  the setting alone decides — a tool description cannot make an agent wait for you;
+- an agent's build and a *Build* or *Build and Activate through XAE* from VS Code never run on the same
+  solution at once: the second is refused and told who is building (`An XAE build of … is already running,
+  started by …`);
+- the configuration and platform default to `tcToolkit.xaeBuild.configuration` and `.platform`, and
+  `tcToolkit.xaeBuild.timeoutMinutes` ends a run that takes too long. It does not check or substitute
+  the XAE Shell version first (if the project's shell is missing, the build fails and says what is
+  installed), and since nobody can answer the headless stall offer, a stalled build waits for the timeout.
+
+#### What `~/.tc-toolkit` holds, and protecting it
+
+`~/.tc-toolkit/mcp/` holds:
+
+- `launch.js` — the launcher every client entry runs;
+- `config.json` — which TC Toolkit install to run, its version, the window that wrote it, the
+  `tcToolkit.*` settings you set that the server uses (compiler, XAE build, the XAE gate from your user
+  settings only), and the diagnostics switches;
+- `unsaved-edits/` — one file per open VS Code window listing its unsaved files;
+- `xae-locks/` — one file per solution while an XAE build runs.
+
+Treat the folder like your agents' own configuration files: whatever install `config.json` names is the
+program every connected agent runs, and the unsaved-edit list and the locks are what keep an agent off your
+work. Keep it writable by you only, and do not sync or share it between machines. When the recorded install
+has been replaced by an update, the launcher uses the newest copy of the same or a newer version from the
+same editor and says so; another editor's copy only with a warning; never an older version.
+
+The same goes for the clients' configuration files: **an agent that can edit its own MCP entry (for example a
+project `.mcp.json`) can change how the server is started.** An entry that sets the `TC_TOOLKIT_MCP_DIR`
+environment variable points the server at another folder than `~/.tc-toolkit/mcp`, where it sees neither
+your settings, nor the unsaved-edit list, nor a running XAE build — and with no `config.json` there, the
+environment decides the XAE permission. That variable is for testing only; review changes to these files as
+you would any other change the agent makes.
+
+### Settings the server uses
+
+The server reads the settings of the last VS Code window that started or changed a setting, through
+`config.json`; every `compile` and `xae_build` result lists each setting it used, its value and where it came
+from. A setting you never set in VS Code can come from the server's environment instead — a variable named
+after it, such as `TC_TOOLKIT_COMPILER_NODE_PATH` for `tcToolkit.compiler.nodePath`, set in the client's
+entry — except the XAE permission, which only VS Code's user setting can give once `config.json` exists (if
+that file is damaged, XAE builds stay off). `compile` needs Node.js 22 or newer, found as for *Build
+Project*; the server itself needs Node.js 18 or newer (else VS Code's own runtime is used).
+
+### Remote windows
+
+In a remote window (WSL, SSH, a dev container) the extension runs on the remote machine, with its own home
+folder:
+
+- Connect refuses the desktop clients (Cursor, Windsurf, Claude Desktop) there — their configuration would
+  land on the remote machine. Run the command from a local window for them.
+- The **unsaved-edit protection does not reach a server on your own machine**: it cannot see the remote
+  window's list. A server started inside the same remote (an agent run in its terminal, or Copilot) does.
+  Save before letting a local agent write to a remote project.
+
+### Troubleshooting the connection
+
+The launcher and the server write their messages to the client's MCP log (stderr), each starting
+`[tc-toolkit]`:
+
+| Message | What to do |
+|---------|------------|
+| `cannot read …/config.json …` | TC Toolkit has not run on this machine yet: start VS Code with TC Toolkit once (open a TwinCAT project folder), then restart the client's MCP server. |
+| `… is not a TC Toolkit config of format …` | Same: starting VS Code with TC Toolkit rewrites it. |
+| `the TC Toolkit install recorded in … is gone … no copy of the same or a newer version was found` | TC Toolkit was uninstalled or downgraded. Start VS Code with TC Toolkit once, then restart the server. |
+| `… is gone …; using … from the same extensions folder.` | Only a note: an update replaced the recorded install. Starting VS Code once records the new one. |
+| `WARNING: … USING ANOTHER EDITOR'S COPY: …` | The server runs from another editor's TC Toolkit. Start the editor you use with TC Toolkit once. |
+| `this runtime is Node …; the TC Toolkit MCP server needs Node 18 or newer` | Run **Connect AI Agent…** again (it picks a usable runtime), or point the entry at a newer `node`. |
+| A tool answers `No project root. Start the server with --root <dir> …` | The client's folder holds no TwinCAT project within reach. Start the client in the project folder, or add `--root <folder>` to the entry's arguments. |
+| A write answers `… (unsaved changes, in the VS Code window of …)` | Save or discard your edits in that window, then let the agent try again. |
+| `xae_build` answers `XAE builds are off …` | Expected: turn on `tcToolkit.mcp.allowXaeBuild` in your user settings if you want agents to build. |
+| Copilot does not list **TC Toolkit** | Your VS Code is older than 1.101 (it has no MCP server providers). |
+
+After changing the entry, restart the client's MCP server. A compiler or XAE build setting changed in VS Code
+reaches the server at its next `compile` or `xae_build`; a changed `tcToolkit.diagnostics.*` switch, when the
+server next starts.
 
 ---
 
@@ -741,7 +884,10 @@ symbols. That causes no false error — unknown simply stays unflagged.
   References** panel instead.
 - **Build and activate through XAE** does not do remote targets, building a single PLC project of a
   multi-project solution, or writing routes (see [its section](#build-and-activate-through-xae)).
-- The MCP server's **unsaved-edit protection does not reach a remote window** (WSL, SSH or a dev container):
+- Through the **MCP server** an agent cannot rename, activate, go online, generate C++ or edit anything but
+  Structured Text objects, and its deletes are permanent (see [what an agent cannot do](#what-an-agent-cannot-do)).
+- The MCP server's **unsaved-edit protection does not reach a remote window** (WSL, SSH or a dev container;
+  see [Remote windows](#remote-windows)):
   the extension then runs on the remote machine, with its own home folder and process ids, so a server on
   your own machine cannot see its list. Save before letting an agent write there.
 - **Online monitoring** cannot force, and its code check cannot see a change inside a POU that was

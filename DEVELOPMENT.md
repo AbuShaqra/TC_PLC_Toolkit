@@ -955,7 +955,7 @@ src/
                         the log lines, whether TC Toolkit's own check should stand in),
                         runCompileFallback, targetListLines, projectTcBuild. The pure protocol and texts
                         stay in src/xaeBuild.js
-  mcp/                  The MCP server `tc-toolkit` (R16; phases 2–5: read, write, compile, build and setup tools). Its own process, started by
+  mcp/                  The MCP server `tc-toolkit` (R16: read, write, compile, build and setup tools). Its own process, started by
                         an MCP client through the launcher (`~/.tc-toolkit/mcp/launch.js`, which calls
                         `run`) or directly: `node src/mcp/server.js [--root <dir>]`. No vscode, no dependency
     server.js           Entry point: arguments, the project root (--root; else cwd or the first MCP root
@@ -2777,7 +2777,10 @@ build-guide / object-tree resources, the `review-plc-change` and `add-function-b
 tools `list_projects`, `list_objects`, `read_object`, `diagnostics`, `find_symbol`, `references`, `hover`
 (phase 2) and the write tools `write_object`, `create_object`, `create_member`, `create_folder`, `delete`
 (phase 3), `compile` and `xae_build` (phase 4), and `create_project`, `install_agent_guide`,
-`install_build_script` (phase 5). Clients start it through the launcher; see "Connecting" below.
+`install_build_script` (phase 5). Clients start it through the launcher; see "Connecting" below. The
+user-facing account (connecting, what an agent can and cannot do, safety, troubleshooting the launcher's
+messages) is `docs/user-guide.md` "AI agents (MCP server)"; keep the two in step when a tool, a refusal or
+a launcher message changes.
 
 - **Protocol** (`protocol.js`) is hand-written, not the SDK: newline-delimited JSON-RPC, protocol versions
   `2025-06-18` (offered) and `2024-11-05`. `2025-03-26` is not negotiated: it is the one version that
@@ -2824,8 +2827,8 @@ tools `list_projects`, `list_objects`, `read_object`, `diagnostics`, `find_symbo
   machine sees neither, so it is not protected; a server started inside the same remote sees it.
 - **The editor after an outside write.** VS Code reloads a clean document and the webview gets `update`.
   Manual Sync edits are kept: on edits whose blocks are untouched the entry is rebased; under an edited
-  block the host posts `pendingState` (conflict) and offers Keep My Edits / Compare / Discard, and a save in
-  conflict asks first (`customEditorProvider`, `pendingEditsStore`). An edit whose member was renamed
+  block the host posts `pendingState` (conflict) and offers Keep My Edits / Compare / Discard My Edits, and a save in
+  conflict asks first (Save My Edits / Compare) (`customEditorProvider`, `pendingEditsStore`). An edit whose member was renamed
   (case included) or deleted is orphaned: Compare opens its text as its own document, and Keep and Save
   keep it pending (`afterSave`) — only Discard drops it. Every text the host shows a webview carries a
   `version`; the webview sends it back with `updatePendingEdits`, so a new entry is captured against the
@@ -2952,6 +2955,12 @@ tools `list_projects`, `list_objects`, `read_object`, `diagnostics`, `find_symbo
   `templates/twincat-project-CLAUDE.md` as `CLAUDE.md` / `AGENTS.md` (`wx`); an existing file is not touched
   and the guide is returned for merging. `install_build_script` copies the four `templates/` build files
   into `Scripts/` (or `folder`) with `COPYFILE_EXCL`, skipping and naming files that exist.
+- **Tests.** `test/test_mcp_server.js` (the server over stdio on a copy of `sample/`: protocol, every
+  tool, confinement, write safety, compile and the fake-driver `xae_build`), `test/test_mcp_connect.js`
+  (config.json, settings precedence, the launcher, Connect's merge, the XAE lock, the setup tools),
+  `test/test_unsaved_edits_state.js`, `test/test_pending_conflict.js` (the editor's side), and the core
+  harnesses `test/test_core_*.js`. A real XAE run through `xae_build`, Connect against each real client,
+  Copilot's provider and the editor's reload and conflict UI are hand checks (HANDOFF.md lists those owed).
 - **Limits.** The language server's hover is pragma-only, so `hover` on an identifier answers with its
   definition and declaration line; definitions skip library symbols, so `find_symbol` / `hover` say a name
   not in the project may be a library symbol. `find_symbol` reads the files (objects, members, GVL
