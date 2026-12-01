@@ -38,6 +38,9 @@ const { createProjectCache, isCreationRoot } = require('../src/mcp/scope');
 const { createFakeXaeSpawn } = require('./_fakeXaeDriver');
 
 let errors = 0;
+/** The launcher refuses Node < 18 by design; its live runs are skipped on such a runtime (CI's Node 16 leg). */
+const NODE_OK = Number(process.versions.node.split('.')[0]) >= 18;
+
 function assert(cond, msg) {
     if (cond) console.log(`[PASS] ${msg}`);
     else { console.error(`[FAIL] ${msg}`); errors++; }
@@ -154,6 +157,7 @@ function runLauncher(args, env, messages = []) {
     assert(l1.changed && !l2.changed && fs.readFileSync(l1.path, 'utf8') === launcherSource(), 'LAUNCHER: written once, rewritten only when it differs');
     assert(!/\d+\.\d+\.\d+/.test(launcherSource().replace(/Node \d+/g, '')) && !launcherSource().includes(REPO),
         'LAUNCHER: it names no install and no version: it reads them from config.json');
+    if (NODE_OK) {
     const emptyRoot = path.join(tmp, 'new plant');
     fs.mkdirSync(emptyRoot);
     writeMcpConfig(dir, baseConfig());
@@ -184,6 +188,7 @@ function runLauncher(args, env, messages = []) {
     fs.rmSync(configPath(dir));
     const none = await runLauncher([], { TC_TOOLKIT_MCP_DIR: dir });
     assert(none.code === 1 && /cannot read .*config\.json/.test(none.err), 'LAUNCHER: no config.json: exit 1 and a message saying VS Code writes it');
+    } else console.log('[SKIP] LAUNCHER runs: this Node is older than 18, which the launcher refuses by design');
 
     // ── the Connect config writer ───────────────────────────────────────────────────────────────
     const launch = { command: 'node', args: [launcherPath(dir)] };
@@ -525,6 +530,7 @@ function runLauncher(args, env, messages = []) {
         const tooOld = await runIt(['-r', pre, launcherPath(dir)], { TC_TOOLKIT_MCP_DIR: dir });
         assert(tooOld.code === 1 && /Node 16\.20\.0; the TC Toolkit MCP server needs Node 18 or newer/.test(tooOld.err), 'LAUNCHER: a Node older than 18 is refused with a clear message');
 
+        if (NODE_OK) {
         const home = path.join(tmp, 'fake home');
         const exts = path.join(home, '.vscode', 'extensions');
         const cursorExts = path.join(home, '.cursor', 'extensions');
@@ -559,6 +565,7 @@ function runLauncher(args, env, messages = []) {
         fb = await runIt([launcherPath(dir)], launchEnv);
         assert(fb.code === 1 && /no copy of the same or a newer version was found \(only an older one, .*0\.1[0-3]/.test(fb.err) && !/RAN/.test(fb.out),
             'LAUNCHER: only older copies: refused (exit 1), naming the older one it did not use');
+        } else console.log('[SKIP] LAUNCHER fallback runs: this Node is older than 18, which the launcher refuses by design');
     }
 
     // The lock's stale takeover removes only the very entry it judged stale: another writer that
