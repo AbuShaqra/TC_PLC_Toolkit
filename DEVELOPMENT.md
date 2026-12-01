@@ -2703,7 +2703,7 @@ There are no write, compile or build tools yet, and no launcher or Connect comma
 - **Protocol** (`protocol.js`) is hand-written, not the SDK: newline-delimited JSON-RPC, protocol versions
   `2025-06-18` (offered) and `2024-11-05`. `2025-03-26` is not negotiated: it is the one version that
   requires receiving JSON-RPC batches, and the server refuses batches (-32600). A request id must be a
-  string or an integer (`null` included, anything else is -32600, never a notification); ids are keyed by
+  string or an integer; anything else, `null` included, is -32600 (an `id: null` is not a notification); ids are keyed by
   type and value, so `77` and `"77"` are two requests. Only `ping` is served before `initialize`, and
   `initialize` is accepted once; a request between the `initialize` response and
   `notifications/initialized` is served (lenient). stdout is protocol only — `server.js` redirects
