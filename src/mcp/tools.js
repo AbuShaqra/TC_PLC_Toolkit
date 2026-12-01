@@ -24,7 +24,7 @@ const { fsPathToFileUri, fileUriToFsPath } = require('../fileUri');
 const { createObjectsTreeModel, ENTRY_TYPE } = require('../objectsTreeModel');
 const { normalizeProjectPath } = require('../lsp/projectMap');
 const {
-    assembleSt, localToAbsolute, absoluteToLocal, createStResolver, mapDefinition,
+    assembleSt, localToAbsolute, createStResolver, mapDefinition,
     mapDiagnosticsToLocal, listExternalReferences
 } = require('../livePath');
 const { displayPath, resolveObjectFile, discoverProjects, selectProjects } = require('./scope');
@@ -179,7 +179,7 @@ const FS_HOST = {
     uriForPath: (p) => ({ fsPath: p, toString: () => fsPathToFileUri(p) }),
     joinPath: (base, name) => FS_HOST.uriForPath(path.join(base.fsPath, name)),
     readDirectory: async (dir) => fs.readdirSync(dir.fsPath, { withFileTypes: true })
-        .map(e => [e.name, e.isDirectory() ? ENTRY_TYPE.Directory : e.isFile() ? ENTRY_TYPE.File : 0]),
+        .map(e => /** @type {[string, number]} */ ([e.name, e.isDirectory() ? ENTRY_TYPE.Directory : e.isFile() ? ENTRY_TYPE.File : 0])),
     readFileText: async (file) => readTextFile(file.fsPath).text,
     readDocumentText: async (file) => readTextFile(file.fsPath).text
 };
@@ -197,33 +197,34 @@ async function projectTreeText(root, project, cancelled = () => false) {
     const compiled = new Set(project.objectFiles.map(normalizeProjectPath));
     const out = [`${project.name}  (${displayPath(root, project.plcprojPath)})`];
     const kindOf = (node) => (node.tooltip ? String(node.tooltip).split(' — ')[0] : node.kind);
+    /** The rows under `parent`; a directory with no PLC content under it (vendor archives) yields none. */
     const walk = async (parent, depth) => {
-        if (cancelled()) return;
+        const rows = [];
+        if (cancelled()) return rows;
         const children = await model.childrenOf(parent);
         for (const node of children) {
             if (/^generated/.test(node.contextValue)) continue;
             const pad = '  '.repeat(depth);
             if (node.kind === 'directory') {
-                out.push(`${pad}${node.label}/`);
-                await walk(node, depth + 1);
+                const below = await walk(node, depth + 1);
+                if (below.length > 0) rows.push(`${pad}${node.label}/`, ...below);
             } else if (node.kind === 'file') {
                 const rel = displayPath(root, node.resourceUri.fsPath);
                 const mark = compiled.has(normalizeProjectPath(node.resourceUri.fsPath)) || /\.st$/i.test(rel) ? '' : '  [not in .plcproj]';
-                out.push(`${pad}${node.label}  [${kindOf(node)}]  ${rel}${mark}`);
-                if (node.collapsible !== 'none') await walk(node, depth + 1);
+                rows.push(`${pad}${node.label}  [${kindOf(node)}]  ${rel}${mark}`);
+                if (node.collapsible !== 'none') rows.push(...await walk(node, depth + 1));
             } else if (node.kind === 'virtualFolder') {
-                out.push(`${pad}${node.label}/  [virtual folder]`);
-                await walk(node, depth + 1);
+                rows.push(`${pad}${node.label}/  [virtual folder]`, ...await walk(node, depth + 1));
             } else if (node.kind === 'component') {
-                out.push(`${pad}${node.label}  [${kindOf(node)}]  id=${node.componentId}`);
-                if (node.children) await walk(node, depth + 1);
+                rows.push(`${pad}${node.label}  [${kindOf(node)}]  id=${node.componentId}`);
+                if (node.children) rows.push(...await walk(node, depth + 1));
             }
         }
+        return rows;
     };
-    await walk({ kind: 'directory', resourceUri: FS_HOST.uriForPath(project.dir), children: null }, 1);
+    out.push(...await walk(/** @type {any} */ ({ kind: 'directory', resourceUri: FS_HOST.uriForPath(project.dir), children: null }), 1));
     return out.join('\n');
 }
-
 // ---------------------------------------------------------------------------------------------------
 // find_symbol's lookup (project objects, their members, global variables)
 // ---------------------------------------------------------------------------------------------------
@@ -443,7 +444,8 @@ function createTools(env) {
                 const abs = resolveObjectFile(root, args.path);
                 const { parsed } = readObject(abs);
                 const comps = args.component ? [pickComponent(parsed.components, args.component)] : parsed.components;
-                const out = [`File: ${displayPath(root, abs)}  (${parsed.rootType} ${parsed.rootName})`];
+                const rootComp = parsed.components.find(c => c.id === 'root');
+                const out = [`File: ${displayPath(root, abs)}  (${kindLabel(parsed.rootType, rootComp ? rootComp.declaration : '')} ${parsed.rootName})`];
                 for (const c of comps) {
                     out.push('', `=== ${c.id}  (${c.type} ${c.name})${c.folderPath ? `  folder: ${c.folderPath}` : ''} ===`);
                     for (const pane of ['decl', 'impl']) {

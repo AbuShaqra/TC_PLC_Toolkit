@@ -18,6 +18,7 @@ const TEMPLATES = path.join(__dirname, '..', '..', 'templates');
 const GUIDE_FILE = path.join(TEMPLATES, 'twincat-project-CLAUDE.md');
 const BUILD_GUIDE_FILE = path.join(TEMPLATES, 'build_plc_project.md');
 
+/** @type {{guide: string, build: string, objects: string}} */
 const URI = Object.freeze({
     guide: 'tc-toolkit://guide/project',
     build: 'tc-toolkit://guide/build',

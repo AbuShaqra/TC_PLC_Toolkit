@@ -50,7 +50,7 @@ function startLspClient({ root, log, archiveCacheDir, serverPath = LSP_SERVER })
         pending.clear();
     };
 
-    child.on('message', (msg) => {
+    child.on('message', (/** @type {any} */ msg) => {
         if (!msg || typeof msg !== 'object') return;
         if (typeof msg.method === 'string') {
             // A request from the server (client/registerCapability, workspace/configuration): answer null.

@@ -25,7 +25,6 @@
 
 // stdout is the protocol stream: nothing else may write to it, whatever a loaded module does.
 for (const method of ['log', 'info', 'debug']) {
-    // eslint-disable-next-line no-console
     console[method] = (...a) => process.stderr.write(a.map(String).join(' ') + '\n');
 }
 
