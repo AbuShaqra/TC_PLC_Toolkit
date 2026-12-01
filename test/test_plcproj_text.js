@@ -179,6 +179,12 @@ for (const file of samples) {
     r = renamePlcProjEntries(text, 'POUs\\Sub', 'POUs\\Lib', true);
     assert(r.count === 2 && r.text.includes('<Folder Label="x" Include="POUs\\Lib" />') && r.text.includes('<Compile   Include = "POUs\\Lib\\FB_B.TcPOU" />'),
         'a directory rename finds Include after another attribute and with spaces around "="');
+    const single = ['<Project>', '  <ItemGroup>',
+        '    <Compile Include="A\\F.TcPOU" Condition=\'x\'>', '      <SubType>Code</SubType>', '    </Compile>',
+        '  </ItemGroup>', '</Project>'].join(CRLF);
+    r = renamePlcProjEntries(single, 'A', 'B & C', true);
+    assert(r.count === 1 && r.text.includes('Include="B &amp; C\\F.TcPOU" Condition=\'x\''),
+        'an entry with a single-quoted attribute after Include is still renamed');
 }
 
 console.log(errors === 0 ? '\nAll .plcproj rename-text checks passed.' : `\n${errors} failure(s)`);

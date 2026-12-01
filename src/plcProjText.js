@@ -36,7 +36,7 @@ function includeOf(attrs) {
  * A project item that names a file or folder of the project (not a library reference): the element
  * name and its attribute text, `Include` in any position among the attributes.
  */
-const ITEM_OPEN_RE = /<(Compile|Folder|None|Content)((?:\s+[\w:.-]+\s*=\s*"[^"]*")*)\s*\/?>/g;
+const ITEM_OPEN_RE = /<(Compile|Folder|None|Content)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*\/?>/g;
 
 /**
  * Encodes a decoded path for an XML attribute value. Only what must be escaped is.
@@ -101,7 +101,7 @@ function renamePlcProjEntries(text, oldRel, newRel, isFolder) {
  */
 function hasEntry(text, tag, rel) {
     const lower = normRel(rel).toLowerCase();
-    const re = new RegExp(`<${tag}((?:\\s+[\\w:.-]+\\s*=\\s*"[^"]*")*)\\s*/?>`, 'g');
+    const re = new RegExp(`<${tag}((?:\\s+[\\w:.-]+\\s*=\\s*(?:"[^"]*"|'[^']*'))*)\\s*/?>`, 'g');
     const body = blankComments(text);
     let m;
     while ((m = re.exec(body))) {
@@ -211,7 +211,7 @@ function unregisterPlcProjEntries(text, rel, isFolder) {
     const below = (value) => value.toLowerCase().startsWith(lower + '\\');
     const source = String(text);
     const body = blankComments(source);
-    const ENTRY_RE = /\s*<(Folder|Compile)((?:\s+[\w:.-]+\s*=\s*"[^"]*")*)\s*(?:\/>|>[\s\S]*?<\/\1\s*>)/g;
+    const ENTRY_RE = /\s*<(Folder|Compile)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(?:\/>|>[\s\S]*?<\/\1\s*>)/g;
     /** @type {Array<[number, number]>} */
     const spans = [];
     let m;
