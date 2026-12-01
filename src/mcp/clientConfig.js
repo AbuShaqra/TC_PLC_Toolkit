@@ -385,7 +385,13 @@ function mergeTomlConfig(text, entry) {
     if (envSec) {
         let ownAt = -1;
         for (let i = envSec.from + 1; i < envSec.to; i++) if (info[i].key === OWN_ENV) ownAt = i;
-        if (ownAt !== -1) out[ownAt] = ownLine;
+        const others = [];
+        for (let i = envSec.from + 1; i < envSec.to; i++) if (i !== ownAt && lines[i].trim() !== '') others.push(i);
+        if (ownAt !== -1 && !ownLine && others.length === 0) {
+            // ELECTRON_RUN_AS_NODE was all the table held: the table goes too (with the blank lines before it).
+            for (let i = envSec.from; i <= ownAt; i++) out[i] = null;
+            for (let i = envSec.from - 1; i > start && lines[i].trim() === ''; i--) out[i] = null;
+        } else if (ownAt !== -1) out[ownAt] = ownLine;
         else if (ownLine) inserts.push({ after: envSec.from, text: [ownLine] });
     } else if (ownLine) {
         let last = end;

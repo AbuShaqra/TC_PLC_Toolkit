@@ -527,19 +527,84 @@ function runLauncher(args, env, messages = []) {
 
         const home = path.join(tmp, 'fake home');
         const exts = path.join(home, '.vscode', 'extensions');
-        const mk = (name, withServer) => {
-            const d = path.join(exts, name);
+        const cursorExts = path.join(home, '.cursor', 'extensions');
+        const mk = (root, name, withServer) => {
+            const d = path.join(root, name);
             fs.mkdirSync(path.join(d, 'src', 'mcp'), { recursive: true });
             if (withServer) fs.writeFileSync(path.join(d, 'src', 'mcp', 'server.js'), `exports.run = () => { process.stdout.write('RAN ${name}\\n'); };\n`);
+            return d;
         };
-        mk('pub.twincat-plc-toolkit-0.12.0', true);
-        mk('pub.twincat-plc-toolkit-0.13.2-win32-x64', true);
-        mk('pub.twincat-plc-toolkit-0.20.0', false);
-        mk('other.thing-9.9.9', true);
+        mk(exts, 'pub.twincat-plc-toolkit-0.10.0', true);
+        mk(exts, 'pub.twincat-plc-toolkit-0.12.0', true);
+        mk(exts, 'pub.twincat-plc-toolkit-0.13.2-win32-x64', true);
+        mk(exts, 'pub.twincat-plc-toolkit-0.20.0', false);
+        mk(exts, 'pub.twincat-plc-toolkit-extra-9.9.9', true);
+        mk(exts, 'otherpub.twincat-plc-toolkit-9.9.9', true);
+        mk(exts, 'xyz.twincat-plc-toolkit-9.9.9', true);
+        mk(exts, 'other.thing-9.9.9', true);
+        const cursorNewer = mk(cursorExts, 'pub.twincat-plc-toolkit-0.14.0', true);
+        const launchEnv = { TC_TOOLKIT_MCP_DIR: dir, HOME: home, USERPROFILE: home, VSCODE_EXTENSIONS: '' };
         writeMcpConfig(dir, baseConfig({ installPath: path.join(exts, 'pub.twincat-plc-toolkit-0.11.1'), extensionVersion: '0.11.1' }));
-        const fb = await runIt([launcherPath(dir)], { TC_TOOLKIT_MCP_DIR: dir, HOME: home, USERPROFILE: home, VSCODE_EXTENSIONS: '' });
-        assert(fb.code === 0 && /RAN pub\.twincat-plc-toolkit-0\.13\.2-win32-x64/.test(fb.out) && /is gone; using .*0\.13\.2/.test(fb.err) && fb.err.trim().split('\n').length === 1,
-            `LAUNCHER: the recorded install gone: the newest installed copy with a server is used, said in one stderr line (${fb.err.trim()})`);
+        let fb = await runIt([launcherPath(dir)], launchEnv);
+        assert(fb.code === 0 && /RAN pub\.twincat-plc-toolkit-0\.13\.2-win32-x64/.test(fb.out) && /is gone: .*; using .*0\.13\.2.* from the same extensions folder/.test(fb.err)
+            && fb.err.trim().split('\n').length === 1,
+            `LAUNCHER: the recorded install gone: the newest copy with a server in the same editor's folder is used (not another editor's newer one, not another extension sharing the name's start), said in one line (${fb.err.trim()})`);
+        // Only older copies in its own folder: another editor's same-or-newer copy, with a loud warning.
+        writeMcpConfig(dir, baseConfig({ installPath: path.join(exts, 'pub.twincat-plc-toolkit-0.13.5'), extensionVersion: '0.13.5' }));
+        fb = await runIt([launcherPath(dir)], launchEnv);
+        assert(fb.code === 0 && /RAN pub\.twincat-plc-toolkit-0\.14\.0/.test(fb.out) && /WARNING: .*USING ANOTHER EDITOR'S COPY: .*\.cursor.*0\.14\.0/.test(fb.err),
+            `LAUNCHER: no same-or-newer copy in its own folder: another editor's is used, with a WARNING naming it (${fb.err.trim().slice(0, 120)}…)`);
+        // Only older copies anywhere: refused, never downgraded.
+        fs.rmSync(cursorNewer, { recursive: true });
+        fb = await runIt([launcherPath(dir)], launchEnv);
+        assert(fb.code === 1 && /no copy of the same or a newer version was found \(only an older one, .*0\.1[0-3]/.test(fb.err) && !/RAN/.test(fb.out),
+            'LAUNCHER: only older copies: refused (exit 1), naming the older one it did not use');
+    }
+
+    // The lock's stale takeover removes only the very entry it judged stale: another writer that
+    // replaces the lock between the read and the removal keeps its lock.
+    {
+        const tl = path.join(tmp, 'takeover locks');
+        const tsln = path.join(tmp, 'T', 'T.sln');
+        fs.mkdirSync(tl, { recursive: true });
+        fs.writeFileSync(lockFile(tl, tsln), JSON.stringify({ version: 1, pid: 2 ** 22 + 99, owner: 'mcp', slnPath: tsln, what: '', started: 1, token: 'dead', heartbeat: Date.now() }));
+        const live = JSON.stringify({ version: 1, pid: process.pid, owner: 'vscode', slnPath: tsln, what: '/p/new', started: Date.now(), token: 'newcomer', heartbeat: Date.now() });
+        const r = acquireXaeLock(tl, { slnPath: tsln, owner: 'mcp' }, { beforeRemoveStale: (f) => { fs.writeFileSync(f, live); } });
+        assert(!r.ok && /** @type {any} */ (r).holder.token === 'newcomer' && fs.readFileSync(lockFile(tl, tsln), 'utf8') === live,
+            'LOCK: a lock written between the stale read and the removal is not removed; the acquire is refused naming it');
+        fs.rmSync(lockFile(tl, tsln));
+        // A guard left by a dead process, and an old-format empty one, are broken (moved away, then removed).
+        const g = `${lockFile(tl, tsln)}.guard`;
+        fs.writeFileSync(lockFile(tl, tsln), JSON.stringify({ version: 1, pid: 2 ** 22 + 99, owner: 'mcp', slnPath: tsln, started: 1, token: 'dead', heartbeat: 1 }));
+        fs.mkdirSync(g);
+        fs.writeFileSync(path.join(g, 'owner'), `${2 ** 22 + 98} x ${Date.now()}`);
+        const r2 = acquireXaeLock(tl, { slnPath: tsln, owner: 'mcp' });
+        assert(r2.ok && fs.readdirSync(tl).every(n => !/\.guard|\.old$|\.new$|\.tmp$/.test(n)), 'LOCK: a guard whose owner process is gone is broken, nothing left behind');
+        /** @type {any} */ (r2).release();
+        fs.writeFileSync(lockFile(tl, tsln), JSON.stringify({ version: 1, pid: 2 ** 22 + 99, owner: 'mcp', slnPath: tsln, started: 1, token: 'dead', heartbeat: 1 }));
+        fs.mkdirSync(g);
+        const longAgo = new Date(Date.now() - 20000);
+        fs.utimesSync(g, longAgo, longAgo);
+        const r3 = acquireXaeLock(tl, { slnPath: tsln, owner: 'mcp' });
+        assert(r3.ok, 'LOCK: an old-format (empty) guard older than its limit is broken');
+        /** @type {any} */ (r3).release();
+        // A live guard: the extension host's short wait is kept (it blocks the host's thread).
+        fs.writeFileSync(lockFile(tl, tsln), JSON.stringify({ version: 1, pid: 2 ** 22 + 99, owner: 'mcp', slnPath: tsln, started: 1, token: 'dead', heartbeat: 1 }));
+        fs.mkdirSync(g);
+        fs.writeFileSync(path.join(g, 'owner'), `${process.pid} live ${Date.now()}`);
+        const tStart = Date.now();
+        const r4 = acquireXaeLock(tl, { slnPath: tsln, owner: 'vscode' }, { guardWaitMs: 40 });
+        const took = Date.now() - tStart;
+        assert(!r4.ok && took < 200 && fs.existsSync(path.join(g, 'owner')), `LOCK: a held guard makes a short-wait acquire give up within its budget (${took} ms), the guard left alone`);
+        fs.rmSync(g, { recursive: true });
+    }
+
+    // Switching ELECTRON_RUN_AS_NODE off leaves no empty env table behind.
+    {
+        const on = mergeTomlConfig('model = "x"\n', { command: '/c', args: ['/l.js'], env: { ELECTRON_RUN_AS_NODE: '1' } });
+        const off = mergeTomlConfig((on.ok ? on.text : '') + '\n[profiles.p]\nm = 1\n', entry);
+        assert(off.ok && !/tc-toolkit\.env/.test(off.text) && /args = \[[^\]]*\]\n\n\[profiles\.p\]/.test(off.text),
+            'CONNECT: TOML: an env table that held only ELECTRON_RUN_AS_NODE is removed with it');
     }
 
     fs.rmSync(tmp, { recursive: true, force: true });

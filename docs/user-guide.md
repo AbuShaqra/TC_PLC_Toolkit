@@ -608,7 +608,8 @@ supports MCP server providers.
 The entries point at `~/.tc-toolkit/mcp/launch.js`, which TC Toolkit writes together with a `config.json`
 each time it starts and whenever you change a `tcToolkit.*` setting. The launcher starts the server of the
 TC Toolkit version you have installed now, so an update needs no new entry: when the recorded version has
-been replaced by an update, it uses the newest installed copy and says so. If it finds none, start VS Code
+been replaced by an update, it uses the newest copy of the same or a newer version from the same editor and
+says so (another editor's copy only with a warning; never an older version). If it finds none, start VS Code
 with TC Toolkit once and restart the client. Treat `~/.tc-toolkit` like your agents' own configuration files:
 whatever install `config.json` names is the program every connected agent runs.
 

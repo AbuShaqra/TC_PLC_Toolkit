@@ -124,9 +124,11 @@ function describeConfigOrigin(config) {
  * The launcher's text. It finds `config.json` beside itself, checks that this Node is new enough and
  * that the recorded install still holds the server, and runs the server in this process with the
  * launcher's own arguments. When the recorded install is gone (an update replaced its versioned
- * folder), it uses the newest copy of the same extension (the recorded folder's `publisher.name-`
- * prefix) in `$VSCODE_EXTENSIONS`, `~/.vscode`, `~/.vscode-insiders`, `~/.cursor` or `~/.vscode-server`
- * `/extensions`, with a one-line stderr note. Every failure is one clear stderr message and exit 1.
+ * folder), it uses a copy of the same extension (the recorded folder's `publisher.name-` prefix) of
+ * the same or a newer version — never an older one: the newest in the recorded install's own
+ * extensions folder, with a one-line stderr note; failing that, the newest in `$VSCODE_EXTENSIONS`,
+ * `~/.vscode`, `~/.vscode-insiders`, `~/.cursor` or `~/.vscode-server` `/extensions` (another editor's
+ * copy), with a loud WARNING naming it. Every failure is one clear stderr message and exit 1.
  * @returns {string}
  */
 function launcherSource() {
@@ -156,16 +158,21 @@ if (!config || config.version !== ${CONFIG_VERSION} || typeof config.installPath
     fail(configFile + ' is not a TC Toolkit config of format ${CONFIG_VERSION}. Start VS Code with the TC Toolkit extension once to rewrite it, then restart this MCP server.');
 }
 const serverOf = (dir) => path.join(dir, ${SERVER_REL.map(s => `'${s}'`).join(', ')});
-// The newest installed copy of the same extension (same publisher.name folder prefix as the recorded
-// install), in the editors' usual extension folders: an update replaced the recorded folder.
-const newestInstall = () => {
+// A copy of the same extension (same publisher.name folder prefix as the recorded install) that an
+// update put in place of the recorded folder: never an older version; the recorded editor's own
+// extensions folder first, another editor's only with a loud note.
+const findReplacement = () => {
     const m = /^(.*-)(\\d+)\\.(\\d+)\\.(\\d+)(?:-[^\\\\/]*)?$/.exec(path.basename(config.installPath));
     if (!m) return null;
     const prefix = m[1];
+    const recorded = [Number(m[2]), Number(m[3]), Number(m[4])];
+    const cmp = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+    const own = path.dirname(config.installPath);
     const home = require('os').homedir();
-    const roots = [process.env.VSCODE_EXTENSIONS, path.join(home, '.vscode', 'extensions'), path.join(home, '.vscode-insiders', 'extensions'),
+    const roots = [own, process.env.VSCODE_EXTENSIONS, path.join(home, '.vscode', 'extensions'), path.join(home, '.vscode-insiders', 'extensions'),
         path.join(home, '.cursor', 'extensions'), path.join(home, '.vscode-server', 'extensions')].filter(Boolean);
     let best = null;
+    let older = null;
     for (const root of roots) {
         let names = [];
         try { names = fs.readdirSync(root); } catch (e) { continue; }
@@ -176,23 +183,30 @@ const newestInstall = () => {
             const dir = path.join(root, name);
             if (!fs.existsSync(serverOf(dir))) continue;
             const key = [Number(v[1]), Number(v[2]), Number(v[3])];
-            if (!best || (key[0] - best.key[0] || key[1] - best.key[1] || key[2] - best.key[2]) > 0) best = { dir, key };
+            if (cmp(key, recorded) < 0) { older = older || dir; continue; }
+            const sameEditor = path.resolve(root) === path.resolve(own);
+            // The recorded editor's folder wins over any other; within one kind, the newest.
+            if (!best || (sameEditor && !best.sameEditor) || (sameEditor === best.sameEditor && cmp(key, best.key) > 0)) best = { dir, key, sameEditor };
         }
     }
-    return best ? best.dir : null;
+    return { best, older };
 };
 let server = serverOf(config.installPath);
 if (!fs.existsSync(server)) {
-    const found = newestInstall();
-    if (!found) {
-        fail('the TC Toolkit install recorded in ' + configFile + ' is gone: ' + config.installPath
-            + ' (version ' + (config.extensionVersion || '?') + ') holds no MCP server, and no other copy was found in the usual extension folders. '
-            + 'The extension was probably updated or removed. Start VS Code with the TC Toolkit extension once (open a TwinCAT project folder): '
-            + 'it records its current install. Then restart this MCP server.');
+    const found = findReplacement();
+    const gone = 'the TC Toolkit install recorded in ' + configFile + ' is gone: ' + config.installPath + ' (version ' + (config.extensionVersion || '?') + ')';
+    const fix = 'Start VS Code with the TC Toolkit extension once (open a TwinCAT project folder): it records its current install. Then restart this MCP server.';
+    if (!found || !found.best) {
+        fail(gone + ' holds no MCP server, and no copy of the same or a newer version was found'
+            + (found && found.older ? ' (only an older one, ' + found.older + ', which is not used)' : '') + '. ' + fix);
     }
-    process.stderr.write('[tc-toolkit] the recorded install ' + config.installPath + ' is gone; using ' + found
-        + ' (start VS Code with TC Toolkit once to record it).\\n');
-    server = serverOf(found);
+    if (found.best.sameEditor) {
+        process.stderr.write('[tc-toolkit] ' + gone + '; using ' + found.best.dir + ' from the same extensions folder.\\n');
+    } else {
+        process.stderr.write('[tc-toolkit] WARNING: ' + gone + ', and its extensions folder has no newer copy. USING ANOTHER EDITOR\\'S COPY: '
+            + found.best.dir + '. ' + fix + '\\n');
+    }
+    server = serverOf(found.best.dir);
 }
 require(server).run(process.argv.slice(2));
 `;

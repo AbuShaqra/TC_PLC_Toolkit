@@ -304,6 +304,8 @@ function registerXaeBuildCommands(context, deps) {
         return runCoreDriver(o, driverEnv, ++cancelSeq);
     }
 
+    /** The most a lock step may block the extension host waiting for the lock's guard. */
+    const EXTENSION_GUARD_WAIT_MS = 40;
     /** The shared XAE lock folder (`core/xaeLock`; tests point it elsewhere). */
     const lockDirOf = () => deps.lockDir || xaeLockDir();
     /**
@@ -698,7 +700,9 @@ function registerXaeBuildCommands(context, deps) {
                 (activate ? '; the window is shown during activation in either case.' : '.'));
             setRunning(true);
             // Held for the driver run only: the questions before it may wait on the user for long.
-            const lock = acquireXaeLock(lockDirOf(), { slnPath, owner: 'vscode', what: (vscode.workspace.workspaceFolders || []).map(f => f.uri.fsPath).join(', ') });
+            // The guard wait blocks this (the extension host's) thread: a few tens of ms at most.
+            const lock = acquireXaeLock(lockDirOf(), { slnPath, owner: 'vscode', what: (vscode.workspace.workspaceFolders || []).map(f => f.uri.fsPath).join(', ') },
+                { guardWaitMs: EXTENSION_GUARD_WAIT_MS });
             if (!lock.ok) {
                 const text = lockedText(slnPath, /** @type {{holder: import('../core/xaeLock').XaeLockEntry}} */ (lock).holder);
                 ch.appendLine(`${stamp()} ${title}: ${text}`);
