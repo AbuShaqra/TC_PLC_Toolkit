@@ -125,6 +125,30 @@ function assert(cond, msg) {
     pub.changed();
     assert(!fs.existsSync(file), 'and nothing is written after dispose()');
 
+    // ---- the heartbeat runs on its own timer, and an old write is refreshed by the next event ----
+    {
+        let t = 5000;
+        const hbFile = u.windowStateFile(dir, 4545);
+        const timed = createUnsavedEditsPublisher({ dir, pid: 4545, window: () => 'w', collect: () => [{ path: fb, reason: 'pending' }], now: () => t, heartbeatMs: 40 });
+        timed.changed();
+        const firstBeat = JSON.parse(fs.readFileSync(hbFile, 'utf8')).heartbeat;
+        t = 9000;
+        await new Promise((res) => setTimeout(res, 150));
+        assert(firstBeat === 5000 && JSON.parse(fs.readFileSync(hbFile, 'utf8')).heartbeat === 9000, 'the heartbeat timer rewrites a listed set without any event');
+        timed.dispose();
+        let t2 = 0;
+        const evented = createUnsavedEditsPublisher({ dir, pid: 4646, window: () => 'w', collect: () => [{ path: fb, reason: 'pending' }], now: () => t2, heartbeatMs: 1000000 });
+        const evFile = u.windowStateFile(dir, 4646);
+        evented.changed();
+        t2 = 999999;
+        evented.changed();
+        assert(JSON.parse(fs.readFileSync(evFile, 'utf8')).heartbeat === 0, 'an unchanged set within the heartbeat period is not rewritten');
+        t2 = 1000000;
+        evented.changed();
+        assert(JSON.parse(fs.readFileSync(evFile, 'utf8')).heartbeat === 1000000, 'an unchanged set is rewritten by an event once its last write is a heartbeat old');
+        evented.dispose();
+    }
+
     // ---- end to end: what the publisher writes, the reader finds ----
     const live = createUnsavedEditsPublisher({ dir, window: () => 'live window', collect: () => [{ path: sub, reason: 'dirty' }] });
     live.changed();

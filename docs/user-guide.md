@@ -48,6 +48,15 @@ The editor tab's title bar has buttons for **Build through XAE**, **Build and Ac
 The same buttons sit in the **PLC Objects** view's title bar while the workspace has a PLC project, and as
 tiles on the start page, so they are at hand with no file open.
 
+**When a file changes on disk under your unsaved edits** (Auto Sync off; changed by another tool, a git
+checkout or a coding agent), your edits are kept, never dropped or overwritten. If the change left the parts
+you edited alone, they simply stay pending on the new file. If it touched them, the status reads *Changed on
+Disk: Unsaved Changes Kept* and a notification offers **Keep My Edits** (they stay pending on the new file;
+saving writes them over the parts they touch), **Compare** (the file on disk next to the file with your
+edits) and **Discard My Edits**. An edit whose method, property or action was renamed or deleted has no place
+to go: Compare shows its text on its own, and it stays until you discard it. Saving while the file is in this
+state asks first.
+
 ## TC Toolkit sidebar and start page
 
 The extension has its own icon in the Activity Bar. It opens the **TC Toolkit** sidebar, which holds three
@@ -570,6 +579,11 @@ double-click `.bat` wrapper, a full argument reference in `build_plc_project.md`
 for the version logic. There is no unit-test framework for Structured Text, so a compile *is* the test.
 
 
+The toolkit's MCP server (in development, roadmap R16) lets a coding agent change PLC objects through the
+toolkit's own engine. It never writes a file you have unsaved edits in: each VS Code window lists those files
+in `~/.tc-toolkit/mcp/unsaved-edits/`, and the server refuses them and tells the agent to ask you to save or
+discard first.
+
 ---
 
 ## Settings
@@ -673,5 +687,8 @@ symbols. That causes no false error — unknown simply stays unflagged.
   References** panel instead.
 - **Build and activate through XAE** does not do remote targets, building a single PLC project of a
   multi-project solution, or writing routes (see [its section](#build-and-activate-through-xae)).
+- The MCP server's **unsaved-edit protection does not reach a remote window** (WSL, SSH or a dev container):
+  the extension then runs on the remote machine, with its own home folder and process ids, so a server on
+  your own machine cannot see its list. Save before letting an agent write there.
 - **Online monitoring** cannot force, and its code check cannot see a change inside a POU that was
   built but not downloaded (see [the code check](#online-monitoring-live-values-write-plc-watch)).

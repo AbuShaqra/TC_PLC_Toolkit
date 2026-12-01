@@ -24,6 +24,7 @@ const { createStructureEdit, throwIfFailed } = require('./structureEdit');
 const { findOwningPlcProj, plcProjRelative } = require('./project');
 const { registerPlcProjEntry, unregisterPlcProjEntries } = require('../plcProjText');
 const { TWINCAT_WATCH_EXTS } = require('../twincatWorkspace');
+const { STANDARD_KEYWORDS, STANDARD_TYPES } = require('../lsp/builtins');
 const {
     parseTwinCatXml,
     insertFolderIntoXml,
@@ -49,6 +50,26 @@ const IDENTIFIER_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 
 /**
+ * Characters XML 1.0 does not allow anywhere in a document (`Char` production): C0 controls other
+ * than tab, LF and CR, U+FFFE / U+FFFF, and a lone surrogate. Written into an object file, any of them
+ * makes TwinCAT refuse the file.
+ */
+// eslint-disable-next-line no-control-regex -- matching the control characters XML forbids is the point
+const XML_FORBIDDEN_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+/**
+ * Why `text` cannot be stored in an XML file, or null when it can.
+ * @param {string} text
+ * @returns {string|null}
+ */
+function xmlCharProblem(text) {
+    const m = XML_FORBIDDEN_RE.exec(String(text == null ? '' : text));
+    if (!m) return null;
+    const code = m[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, '0');
+    return `it contains the character U+${code}, which an XML file cannot hold`;
+}
+
+/**
  * Why `name` cannot be a physical folder (or file) name in a TwinCAT project, or null when it can.
  * TwinCAT projects live on Windows, so Windows' rules apply on every platform: no empty name, no
  * `.` / `..`, no trailing dot or space, none of `<>:"/\|?*` or control characters, no device name.
@@ -59,21 +80,24 @@ function folderNameProblem(name) {
     const n = String(name == null ? '' : name);
     if (!n.trim()) return 'Folder name cannot be empty';
     if (n === '.' || n === '..') return `"${n}" is not a folder name`;
-    if (/[<>:"/\\|?*]/.test(n) || Array.from(n).some(ch => ch.charCodeAt(0) < 32)) return 'Folder name contains invalid characters (< > : " / \\ | ? * or control characters)';
+    if (/[<>:"/\\|?*]/.test(n) || Array.from(n).some(ch => ch.charCodeAt(0) < 32) || xmlCharProblem(n)) return 'Folder name contains invalid characters (< > : " / \\ | ? * or control characters)';
     if (/[. ]$/.test(n)) return 'Folder name cannot end with a dot or a space';
     if (WINDOWS_RESERVED_RE.test(n)) return `"${n}" is a name Windows reserves for a device`;
     return null;
 }
 
 /**
- * Why `name` cannot be an object or member name, or null when it can: an IEC identifier, and for an
- * object (which becomes a file name) not a Windows device name.
+ * Why `name` cannot be an object or member name, or null when it can: an IEC identifier that is not a
+ * keyword or an elementary type name, and for an object (which becomes a file name) not a Windows
+ * device name.
  * @param {string} name
  * @param {boolean} [isFileName] True when the name becomes a file name.
  * @returns {string|null}
  */
 function identifierProblem(name, isFileName) {
     if (!IDENTIFIER_RE.test(name || '')) return `"${name}" is not a valid identifier`;
+    const upper = String(name).toUpperCase();
+    if (STANDARD_KEYWORDS.has(upper) || STANDARD_TYPES.has(upper)) return `"${name}" is a keyword or an elementary type name of the language`;
     if (isFileName && WINDOWS_RESERVED_RE.test(name)) return `"${name}" is a name Windows reserves for a device`;
     return null;
 }
@@ -87,6 +111,8 @@ function identifierProblem(name, isFileName) {
 function virtualFolderNameProblem(name) {
     if (!name || String(name).trim().length === 0) return 'Folder name cannot be empty';
     if (/[\\/]/.test(name)) return 'Folder name cannot contain slashes';
+    const chars = xmlCharProblem(name);
+    if (chars) return `Folder name cannot be stored: ${chars}`;
     return null;
 }
 
@@ -439,6 +465,10 @@ function insertMemberXml(xml, file, { type, name, folderPath = '', newFolder, ac
         throw new CoreError('bad-argument', 'A property keeps its Get accessor, its Set accessor, or both.');
     }
     const isItf = path.extname(file).toLowerCase() === '.tcio';
+    const owner = parseTwinCatXml(xml);
+    if (owner && owner.rootName && owner.rootName.toLowerCase() === String(name).toLowerCase()) {
+        throw new CoreError('bad-name', `A member cannot have the name of its own object ("${owner.rootName}").`, file);
+    }
     refuseExistingMember(xml, name, file);
     let out = xml;
     let target = folderPath;
@@ -574,6 +604,7 @@ async function setMemberFolder(io, { file, componentType, componentName, folderP
 }
 
 module.exports = {
+    xmlCharProblem,
     folderNameProblem,
     identifierProblem,
     virtualFolderNameProblem,

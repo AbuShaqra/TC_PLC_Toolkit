@@ -13,8 +13,8 @@
  * Pinned, host:
  *   - an outside change that leaves the edited blocks alone is an ordinary `update` (the edits stay);
  *   - one under the edited blocks posts `pendingState` (conflict, the edits kept) and warns once with
- *     Apply / Compare / Discard: Compare opens a diff of the disk text and the text with the edits,
- *     Apply re-captures them on the new text, Discard (after a modal) drops them;
+ *     Keep / Compare / Discard: Compare opens a diff of the disk text and the text with the edits,
+ *     Keep re-captures them on the new text, Discard (after a modal) drops them;
  *   - an editor opened on a conflict (VS Code was closed while an agent wrote) shows the edits, marked;
  *   - a save in conflict asks first: no answer restores the edits in the webview and writes nothing;
  *     Save My Edits folds them over the blocks they touch and keeps the other changes on disk.
@@ -43,7 +43,7 @@ if (!fs.existsSync(SAMPLE_FB)) {
 const ORIGINAL = fs.readFileSync(SAMPLE_FB, 'utf8').replace(/^\uFEFF/, '');
 
 // ── a small `vscode` stub ───────────────────────────────────────────────────────────────────────────
-const calls = { warnings: [], executed: [], contentProviders: new Map() };
+const calls = { warnings: [], executed: [], contentProviders: new Map(), shown: [] };
 const answers = [];
 const docListeners = [];
 const uri = (p) => ({ fsPath: p, scheme: 'file', path: p, query: '', toString: () => 'file://' + p.split(path.sep).join('/') });
@@ -64,6 +64,7 @@ const vscodeStub = {
         textDocuments: [],
         onDidChangeTextDocument: (fn) => { docListeners.push(fn); return { dispose() {} }; },
         registerTextDocumentContentProvider: (scheme, p) => { calls.contentProviders.set(scheme, p); return { dispose() {} }; },
+        openTextDocument: async (u) => ({ uri: u, text: calls.contentProviders.get(u.scheme).provideTextDocumentContent(u) }),
         applyEdit: async (edit) => {
             for (const op of edit.ops) currentDoc.setText(op.text);
             return true;
@@ -77,7 +78,8 @@ const vscodeStub = {
             return answers.shift();
         },
         showErrorMessage: async () => undefined,
-        showInformationMessage: async () => undefined
+        showInformationMessage: async () => undefined,
+        showTextDocument: async (d) => { calls.shown.push(d); return d; }
     },
     commands: { executeCommand: async (id, ...args) => { calls.executed.push({ id, args }); return undefined; } }
 };
@@ -192,15 +194,15 @@ const editOf = (id, content) => ({ [`${id}_ST`]: { context: comp(ORIGINAL, id).x
         'and the edits are rebased onto the new text');
 
     ed.toPanel.length = 0;
-    answers.push('Compare', 'Apply My Edits');
+    answers.push('Compare', 'Keep My Edits');
     doc.setText(withImpl(doc.text, 'method_Cyclic', 'AGENT EDIT;\r\n'));
     await settle();
     const ps = ed.toPanel.find(m => m.type === 'pendingState');
     assert(ps && ps.conflict === true && JSON.stringify(ps.edits) === JSON.stringify(edits) && !ed.toPanel.some(m => m.type === 'update'),
         'an outside change under the edited block: pendingState with the edits kept, marked as a conflict');
     const warn = calls.warnings[0];
-    assert(warn && !warn.modal && /changed on disk/.test(warn.m) && JSON.stringify(warn.buttons) === JSON.stringify(['Apply My Edits', 'Compare', 'Discard My Edits']),
-        'the user is warned once, offered Apply / Compare / Discard');
+    assert(warn && !warn.modal && /changed on disk/.test(warn.m) && JSON.stringify(warn.buttons) === JSON.stringify(['Keep My Edits', 'Compare', 'Discard My Edits']),
+        'the user is warned once, offered Keep / Compare / Discard');
     const diff = calls.executed.find(c => c.id === 'vscode.diff');
     const cp = calls.contentProviders.get('tc-toolkit-conflict');
     assert(diff && cp && /AGENT EDIT/.test(cp.provideTextDocumentContent(diff.args[0])) && /USER EDIT/.test(cp.provideTextDocumentContent(diff.args[1]))
@@ -208,7 +210,7 @@ const editOf = (id, content) => ({ [`${id}_ST`]: { context: comp(ORIGINAL, id).x
     assert(calls.warnings.length === 2, 'after Compare the choice is offered again');
     const applied = ed.toPanel.filter(m => m.type === 'pendingState').pop();
     assert(applied && applied.conflict === false && JSON.stringify(applied.edits) === JSON.stringify(edits) && provider.pendingEditsStore.conflict(U, doc.text) === null,
-        'Apply re-captures the edits on the new text: no conflict any more, the edits still pending');
+        'Keep re-captures the edits on the new text: no conflict any more, the edits still pending');
 
     calls.warnings.length = 0;
     ed.toPanel.length = 0;
@@ -250,6 +252,88 @@ const editOf = (id, content) => ({ [`${id}_ST`]: { context: comp(ORIGINAL, id).x
     await ed2.send({ type: 'save', edits: records });
     assert(doc2.saved === 1 && /USER EDIT;/.test(comp(doc2.text, 'method_Cyclic').implementation) && /bAgentOther/.test(comp(doc2.text, 'method_Reset').implementation)
         && provider.pendingEditsStore.uris().length === 0, 'Save My Edits writes the edits over their block and keeps the other change on disk');
+
+    // ── review of PR #58: orphaned edits, the switch to Auto Sync, versions, the conflict mark ──
+    {
+        const { orphanedEdits } = require('../src/pendingEditsStore');
+        const renamed = (t, to) => t.replace('<Method Name="Cyclic"', `<Method Name="${to}"`);
+        for (const [label, next] of [['renamed', renamed(ORIGINAL, 'Cyclic2')], ['renamed in case only', renamed(ORIGINAL, 'CYCLIC')],
+            ['deleted', ORIGINAL.replace(/<Method Name="Cyclic"[\s\S]*?<\/Method>\s*/, '')]]) {
+            const st = createPendingEditsStore(memento());
+            await st.set('u', edits, ORIGINAL);
+            assert(st.conflict('u', next) !== null && Object.keys(orphanedEdits(next, edits)).length === 1, `an edit whose method was ${label} is an orphan, and a conflict`);
+            await st.rebase('u', next);
+            assert(st.conflict('u', next) !== null, `  keeping the edits leaves the orphan marked (${label})`);
+            const kept = await st.afterSave('u', next, Object.values(edits));
+            assert(Object.keys(kept).length === 1 && st.conflict('u', next) !== null && /USER EDIT/.test(JSON.stringify(st.peek('u', next).stale ? st.conflict('u', next) : {})),
+                `  a save keeps the orphan pending instead of dropping it (${label})`);
+        }
+        const st2 = createPendingEditsStore(memento());
+        await st2.set('u', edits, ORIGINAL);
+        assert(Object.keys(await st2.afterSave('u', ORIGINAL, Object.values(edits))).length === 0 && st2.uris().length === 0, 'a save with no orphan clears the entry');
+
+        // The host: a rename under the edit, Compare shows the orphan's text, Keep and a save keep it.
+        const doc3 = makeDoc(ORIGINAL);
+        const ed3 = openEditor(doc3);
+        await ed3.send({ type: 'ready' });
+        await ed3.send({ type: 'updatePendingEdits', pendingEdits: edits, version: ed3.toPanel.find(m => m.type === 'init').version });
+        calls.warnings.length = 0;
+        calls.shown.length = 0;
+        answers.push('Compare', 'Keep My Edits');
+        doc3.setText(renamed(doc3.text, 'Cyclic2'));
+        await settle();
+        assert(calls.warnings[0] && /no longer in the file/.test(calls.warnings[0].m), 'the warning says an edit belongs to a member no longer in the file');
+        assert(calls.shown.length === 1 && /USER EDIT/.test(calls.shown[0].text) && /\.st$/.test(calls.shown[0].uri.path), 'Compare also opens the orphaned edit\'s text on its own');
+        const kept3 = ed3.toPanel.filter(m => m.type === 'pendingState').pop();
+        assert(kept3 && kept3.conflict === true && /USER EDIT/.test(JSON.stringify(kept3.edits)), 'Keep leaves the orphan pending and still marked');
+        calls.warnings.length = 0;
+        answers.push('Save My Edits', undefined);
+        await ed3.send({ type: 'save', edits: Object.values(edits) });
+        await settle();
+        assert(/no longer in the file/.test(calls.warnings[0].m) && provider.pendingEditsStore.conflict(U, doc3.text) !== null
+            && /USER EDIT/.test(JSON.stringify(provider.pendingEditsStore.conflict(U, doc3.text))), 'Save My Edits keeps the orphan pending (only Discard drops it)');
+        const afterSave3 = ed3.toPanel.filter(m => m.type === 'pendingState').pop();
+        assert(afterSave3 && afterSave3.conflict === true && /USER EDIT/.test(JSON.stringify(afterSave3.edits)), 'and the webview gets it back, marked');
+        await provider.pendingEditsStore.delete(U);
+
+        // The switch to Auto Sync (sync-pending) asks like a save.
+        const doc4 = makeDoc(ORIGINAL);
+        const ed4 = openEditor(doc4);
+        await ed4.send({ type: 'ready' });
+        const v4 = ed4.toPanel.find(m => m.type === 'init').version;
+        await ed4.send({ type: 'updatePendingEdits', pendingEdits: edits, version: v4 });
+        answers.push(undefined);
+        doc4.setText(withImpl(doc4.text, 'method_Cyclic', 'AGENT;\r\n'));
+        await settle();
+        calls.warnings.length = 0;
+        ed4.toPanel.length = 0;
+        answers.push(undefined);
+        const before4 = doc4.text;
+        await ed4.send({ type: 'sync-pending', edits: Object.values(edits) });
+        assert(calls.warnings[0] && calls.warnings[0].modal && doc4.text === before4 && ed4.toPanel.some(m => m.type === 'pendingState' && m.conflict === true),
+            'the switch to Auto Sync in conflict asks first; no answer writes nothing and gives the edits back');
+        await provider.pendingEditsStore.delete(U);
+
+        // An edit made on text the host has already replaced is compared with the text the user saw.
+        const doc5 = makeDoc(ORIGINAL);
+        const ed5 = openEditor(doc5);
+        await ed5.send({ type: 'ready' });
+        const v5 = ed5.toPanel.find(m => m.type === 'init').version;
+        doc5.setText(withImpl(doc5.text, 'method_Cyclic', 'AGENT FIRST;\r\n'));
+        await settle();
+        calls.warnings.length = 0;
+        ed5.toPanel.length = 0;
+        answers.push(undefined);
+        await ed5.send({ type: 'updatePendingEdits', pendingEdits: edits, version: v5 });
+        await settle();
+        assert(provider.pendingEditsStore.conflict(U, doc5.text) !== null && ed5.toPanel.some(m => m.type === 'pendingState' && m.conflict === true) && calls.warnings.length === 1,
+            'a first edit typed before an outside change reached the webview is a conflict, not silently current');
+        await provider.pendingEditsStore.delete(U);
+        ed5.toPanel.length = 0;
+        doc5.setText(withImpl(doc5.text, 'method_Reset', 'x := 1;\r\n'));
+        const upd = ed5.toPanel.find(m => m.type === 'update');
+        assert(upd && upd.conflict === false && typeof upd.version === 'number' && upd.version > v5, 'an outside update with no conflict tells the webview so, with a new version');
+    }
 
     if (errors > 0) { console.error(`\n${errors} failure(s)`); process.exit(1); }
     console.log('\nAll pending-edit conflict checks passed.');

@@ -32,6 +32,11 @@
  *     these edits were made") and offer to apply, compare or discard. A `set` while in conflict keeps
  *     the conflict (the new edits, still against the old base) until `rebase` (apply) or `delete`
  *     (discard) resolves it. An entry from before `base` existed is a conflict on any change.
+ *   - an edit whose component is gone from the file (deleted, or renamed — a change of case included,
+ *     since the editor matches members by exact name) is ORPHANED: it has no block to go into and no
+ *     pane to show it. An entry holding one is a conflict whatever else changed, and orphans are never
+ *     dropped by keeping or saving the others (`afterSave` keeps them); only a discard removes them.
+ *     The editor shows their text in Compare.
  * Before phase 3 a mismatch dropped the entry, so an agent's write made while VS Code was closed
  * silently lost the user's unsaved work on the next open.
  *
@@ -44,7 +49,7 @@
  */
 
 const crypto = require('crypto');
-const { componentCdataSpan } = require('./xmlParser');
+const { componentCdataSpan, hasComponentBlock, parseTwinCatXml } = require('./xmlParser');
 
 /** The single `workspaceState` key holding every URI's entry. */
 const STORAGE_KEY = 'twincat.pendingEdits';
@@ -81,23 +86,53 @@ function blockText(text, record) {
     return span ? text.slice(span.start, span.end) : null;
 }
 
+/** The key a record gets when it comes without one (a save's record list). */
+const recordKey = (r) => `${(r.context && r.context.subType) || 'root'}_${(r.context && r.context.subName) || ''}_${(r.context && r.context.accessorType) || ''}_${r.blockType}`;
+
+/** Whether two records target the same block. */
+const sameBlock = (a, b) => !!(a && b && a.context && b.context && a.blockType === b.blockType
+    && (a.context.subType || null) === (b.context.subType || null) && (a.context.subName || null) === (b.context.subName || null)
+    && (a.context.accessorType || null) === (b.context.accessorType || null));
+
+/**
+ * The records of `edits` that have no place in `text`: no component with exactly their member type,
+ * name and accessor (the triple the editor matches on), or no such block in it.
+ * @param {string} text BOM-less document text.
+ * @param {Object} edits Keyed records.
+ * @returns {Object} The orphaned records, keyed as in `edits` (`{}` for none).
+ */
+function orphanedEdits(text, edits) {
+    const parsed = parseTwinCatXml(String(text || '').replace(/^\uFEFF/, ''));
+    const components = parsed ? parsed.components : [];
+    const out = {};
+    for (const [key, record] of Object.entries(edits || {})) {
+        const ctx = record && record.context;
+        const match = ctx && components.some(c => (c.xmlContext.subType || null) === (ctx.subType || null)
+            && (c.xmlContext.subName || null) === (ctx.subName || null) && (c.xmlContext.accessorType || null) === (ctx.accessorType || null));
+        const block = match && hasComponentBlock(text, ctx, record.blockType === 'Declaration' ? 'Declaration' : 'Implementation');
+        if (!block) out[key] = record;
+    }
+    return out;
+}
+
 /**
  * How an entry stands against the document's current text.
  *   - `fresh`: captured against this very text;
  *   - `rebasable`: the text changed, but every block the edits touch reads the same in both (and
  *     still exists), so the edits apply to the new text exactly as they did to the old;
- *   - `conflict`: a block the edits touch changed or vanished, or the entry has no `base` to compare.
+ *   - `conflict`: a block the edits touch changed, an edit is orphaned ({@link orphanedEdits}), or the
+ *     entry has no `base` to compare.
  * @param {PendingEditsEntry} entry
  * @param {string} docText
  * @returns {'fresh'|'rebasable'|'conflict'}
  */
 function classify(entry, docText) {
     const text = typeof docText === 'string' ? docText.replace(/^\uFEFF/, '') : '';
+    if (Object.keys(orphanedEdits(text, entry.edits)).length > 0) return 'conflict';
     if (entry.fingerprint === fingerprintOf(text)) return 'fresh';
     if (typeof entry.base !== 'string') return 'conflict';
     for (const record of Object.values(entry.edits || {})) {
-        const now = blockText(text, record);
-        if (now === null || now !== blockText(entry.base, record)) return 'conflict';
+        if (blockText(text, record) !== blockText(entry.base, record)) return 'conflict';
     }
     return 'rebasable';
 }
@@ -225,10 +260,11 @@ function createPendingEditsStore(memento, options = {}) {
         },
 
         /**
-         * Stores a document's pending edits against its current text. An empty edits object is a
-         * delete — nothing pending is the absence of an entry, not an empty one. While the stored
-         * entry is in conflict with `docText`, the new edits keep the old base: typing on does not
-         * resolve a conflict, only `rebase` or `delete` does.
+         * Stores a document's pending edits. An empty edits object is a delete — nothing pending is
+         * the absence of an entry, not an empty one. A new entry is captured against `docText` (the
+         * text the webview showed when the edits were made); an existing one keeps its base, so typing
+         * on never moves it — a conflict stays one until `rebase` or `delete`, and an edit made before
+         * the host saw an outside change is still compared against the text it was made on.
          * @param {string} uriStr Document URI string.
          * @param {Object} edits The webview's `snapshot()` object.
          * @param {string} docText The document text the edits were captured against.
@@ -238,13 +274,45 @@ function createPendingEditsStore(memento, options = {}) {
             if (!edits || typeof edits !== 'object' || Object.keys(edits).length === 0) {
                 return put(uriStr, null);
             }
-            const found = lookup(uriStr, docText);
-            if (found && found.state === 'conflict') {
-                const kept = { fingerprint: found.entry.fingerprint, edits };
-                if (typeof found.entry.base === 'string') kept.base = found.entry.base;
+            const entry = readAll()[uriStr];
+            if (entry && entry.edits && Object.keys(entry.edits).length > 0) {
+                const kept = { fingerprint: entry.fingerprint, edits };
+                if (typeof entry.base === 'string') kept.base = entry.base;
                 return put(uriStr, kept);
             }
             return put(uriStr, entryFor(edits, docText));
+        },
+
+        /**
+         * The orphaned edits of a document's entry ({@link orphanedEdits}), `{}` for none.
+         * @param {string} uriStr
+         * @param {string} docText
+         * @returns {Object}
+         */
+        orphans(uriStr, docText) {
+            const entry = readAll()[uriStr];
+            return entry && entry.edits ? orphanedEdits(docText, entry.edits) : {};
+        },
+
+        /**
+         * After a save folded `records` into the document: the entry goes, except for orphaned
+         * edits, which are kept (captured against the saved text) — a save never drops an edit it
+         * could not write.
+         * @param {string} uriStr
+         * @param {string} docText The saved text.
+         * @param {Array<Object>} [records] The records the save folded (the webview's list).
+         * @returns {Promise<Object>} The orphans kept (`{}` for none).
+         */
+        async afterSave(uriStr, docText, records) {
+            const entry = readAll()[uriStr];
+            const keyed = Object.assign({}, entry && entry.edits ? entry.edits : {});
+            for (const r of records || []) {
+                const key = Object.keys(keyed).find(k => sameBlock(keyed[k], r)) || recordKey(r);
+                keyed[key] = r;
+            }
+            const orphans = orphanedEdits(docText, keyed);
+            await put(uriStr, Object.keys(orphans).length ? entryFor(orphans, docText) : null);
+            return orphans;
         },
 
         /**
@@ -283,4 +351,4 @@ function createPendingEditsStore(memento, options = {}) {
     };
 }
 
-module.exports = { createPendingEditsStore, fingerprintOf, classify, STORAGE_KEY };
+module.exports = { createPendingEditsStore, fingerprintOf, classify, orphanedEdits, STORAGE_KEY };

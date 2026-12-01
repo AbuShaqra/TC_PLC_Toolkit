@@ -658,6 +658,9 @@
     // The host said the file changed on disk under blocks the pending edits touch (R16, phase 3): the
     // edits stay, the status says so, and the host offers to apply, compare or discard them.
     let pendingConflict = false;
+    // The version of the document text the panes were last built from (the host's `version`): sent
+    // with each pending-edit update so the host compares the edits with the text the user saw.
+    let docVersion = null;
 
     function updateStatusText() {
         const status = pendingEditsCore.statusFor(editsStore.count(), pendingConflict);
@@ -733,7 +736,8 @@
             updateStatusText();
             vscode.postMessage({
                 type: 'updatePendingEdits',
-                pendingEdits: editsStore.snapshot()
+                pendingEdits: editsStore.snapshot(),
+                version: docVersion
             });
         }
     }
@@ -2124,6 +2128,7 @@
                 editsStore = pendingEditsCore.createStore(message.cachedEdits);
                 pendingEditsCore.applyCachedEdits(components, message.cachedEdits);
                 pendingConflict = message.pendingConflict === true;
+                if (typeof message.version === 'number') docVersion = message.version;
 
                 populateDropdown();
                 const selectId = message.selectId || 'root';
@@ -2187,6 +2192,8 @@
             }
             case 'update': {
                 components = message.data.components;
+                if (typeof message.version === 'number') docVersion = message.version;
+                if (message.conflict === false) pendingConflict = false;
                 // The file changed under pending Manual Sync edits the host could rebase (they touch
                 // other blocks): the panes keep showing them over the new text.
                 if (!message.isSelfEdit && editsStore.count() > 0) pendingEditsCore.applyCachedEdits(components, editsStore.snapshot());
@@ -2218,7 +2225,9 @@
                 // disk under them), a save refused while in conflict (the edits come back), or the
                 // conflict resolved (applied: same edits, no conflict; discarded: none).
                 components = message.data.components;
-                const edits = Object.assign({}, message.edits || {});
+                if (typeof message.version === 'number') docVersion = message.version;
+                // Edits typed here that the host has not seen yet stay on top, unless this is a discard.
+                const edits = Object.assign({}, message.edits || {}, message.replace ? {} : editsStore.snapshot());
                 editsStore = pendingEditsCore.createStore(edits);
                 pendingEditsCore.applyCachedEdits(components, edits);
                 pendingConflict = message.conflict === true;

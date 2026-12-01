@@ -945,13 +945,27 @@ function assert(cond, msg) {
             window.postMessage({ type: 'pendingState', data, edits, conflict: false }, '*');
             await new Promise(r => setTimeout(r, 200));
             const applied = { status: status() };
+            // An outside change elsewhere (an ordinary update): the kept edit stays in the pane, the mark goes.
+            window.postMessage({ type: 'pendingState', data, edits, conflict: true }, '*');
+            await new Promise(r => setTimeout(r, 100));
+            window.postMessage({ type: 'update', data: JSON.parse(JSON.stringify(data)), isSelfEdit: false, conflict: false, version: 99 }, '*');
+            await new Promise(r => setTimeout(r, 200));
+            const updated = { status: status(), decl: declText() };
+            // A host state without the edit does not drop what the webview holds (an unsent keystroke)...
             window.postMessage({ type: 'pendingState', data, edits: {}, conflict: false }, '*');
             await new Promise(r => setTimeout(r, 200));
-            return { conflict, applied, discarded: { status: status(), decl: declText(), original: rootComp.declaration } };
+            const merged = { status: status(), decl: declText() };
+            // ...a discard (replace) does.
+            window.postMessage({ type: 'pendingState', data, edits: {}, conflict: false, replace: true }, '*');
+            await new Promise(r => setTimeout(r, 200));
+            return { conflict, applied, updated, merged, discarded: { status: status(), decl: declText(), original: rootComp.declaration } };
         });
         assert(/Changed on Disk/.test(pending.conflict.status) && /^MY EDIT/.test(pending.conflict.decl || ''),
             `pendingState with a conflict: the pane shows the kept edit, the status says the file changed (${pending.conflict.status})`);
         assert(pending.applied.status === 'Unsaved Changes (1)', `applied: an ordinary pending edit again (${pending.applied.status})`);
+        assert(pending.updated.status === 'Unsaved Changes (1)' && /^MY EDIT/.test(pending.updated.decl || ''),
+            `an ordinary update keeps the pending edit in the pane and clears the conflict mark (${pending.updated.status})`);
+        assert(pending.merged.status === 'Unsaved Changes (1)' && /^MY EDIT/.test(pending.merged.decl || ''), `a host state without the edit keeps the webview's own (${pending.merged.status})`);
         assert(pending.discarded.status === 'Synced' && pending.discarded.decl === pending.discarded.original,
             `discarded: the pane shows the file again (${pending.discarded.status})`);
 

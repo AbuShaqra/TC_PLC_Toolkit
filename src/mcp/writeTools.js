@@ -86,6 +86,8 @@ function refuseUnsaved(root, dir, targets) {
 function cdataText(value, name) {
     if (typeof value !== 'string') throw new CoreError('bad-argument', `\`${name}\` must be text.`);
     if (value.includes(']]>')) throw new CoreError('bad-content', `\`${name}\` contains "]]>", which cannot be stored in a PLC object; rewrite that code.`);
+    const chars = core.xmlCharProblem(value);
+    if (chars) throw new CoreError('bad-content', `\`${name}\` cannot be stored: ${chars}. Remove it.`);
     return value;
 }
 
@@ -103,8 +105,14 @@ function eolFor(fileText, oldBlock) {
 /** @param {string} text @param {'\r\n'|'\n'} eol */
 const withEol = (text, eol) => text.replace(/\r\n|\r|\n/g, eol);
 
-/** Comments and pragmas blanked, so a header check reads code only. */
-const codeOnly = (text) => String(text || '').replace(/\(\*[\s\S]*?\*\)|\/\/[^\n]*|\{[^}]*\}/g, ' ');
+/**
+ * Comments, pragmas and string literals blanked (left to right, so a quote inside a comment and a
+ * comment marker inside a string are both read right), so a header check reads code only.
+ */
+const codeOnly = (text) => String(text || '').replace(/\(\*[\s\S]*?\*\)|\/\/[^\n]*|\{[^}]*\}|'(?:\$[\s\S]|[^'$\n])*'|"(?:\$[\s\S]|[^"$\n])*"/g, ' ');
+
+/** The keywords that start a declaration of their own (one per pane). */
+const HEADER_RE = /\b(FUNCTION_BLOCK|PROGRAM|FUNCTION|INTERFACE|TYPE|METHOD|PROPERTY)\b/gi;
 
 /**
  * Why a declaration does not fit the object or member it is written to, or null.
@@ -121,6 +129,8 @@ function headerProblem(keyword, name, decl) {
     }
     const m = /\b(FUNCTION_BLOCK|PROGRAM|FUNCTION|INTERFACE|TYPE|METHOD|PROPERTY)\b((?:\s+(?:PUBLIC|PRIVATE|PROTECTED|INTERNAL|ABSTRACT|FINAL))*)\s+([A-Za-z_]\w*)/i.exec(code);
     if (!m) return `it must start with "${keyword} ${name}"`;
+    const headers = code.match(HEADER_RE) || [];
+    if (headers.length > 1) return `it declares more than one ${keyword === 'TYPE' ? 'type' : 'POU or member'} ("${headers.slice(0, 2).join('", "')}"); one declaration per object or member`;
     if (m[1].toUpperCase() !== keyword) return `it declares a ${m[1].toUpperCase()}, but this is a ${keyword}`;
     if (m[3].toLowerCase() !== name.toLowerCase()) return `it names "${m[3]}", but this ${keyword} is "${name}" (rename is not available here)`;
     return null;
@@ -171,6 +181,26 @@ function requireProjectFolder(root, plcproj, dir) {
 }
 
 /**
+ * Refuses a path that goes through a symbolic link: the `.plcproj` names files by their real path, so
+ * a structure change made through a link would register or unregister the wrong entry.
+ * @param {string} root
+ * @param {string} abs A path inside the root (confined).
+ */
+function refuseLinks(root, abs) {
+    let real;
+    try { real = fs.realpathSync.native(abs); } catch (_) { return; }
+    let rootReal = root;
+    try { rootReal = fs.realpathSync.native(root); } catch (_) { /* as given */ }
+    const rel = path.relative(rootReal, real);
+    const spelled = path.relative(path.resolve(root), path.resolve(abs));
+    const norm = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+    if (norm(rel) !== norm(spelled)) {
+        throw new CoreError('bad-path', `"${displayPath(root, abs)}" goes through a symbolic link (it is "${rel.split(path.sep).join('/')}"); `
+            + 'give the real path. Nothing was changed.', abs);
+    }
+}
+
+/**
  * A directory argument: inside the root, and an existing directory.
  * @param {string} root
  * @param {unknown} candidate
@@ -179,6 +209,7 @@ function requireProjectFolder(root, plcproj, dir) {
 function existingDir(root, candidate) {
     const abs = resolveInRoot(root, candidate);
     if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) throw new CoreError('not-found', `"${candidate}" is not an existing folder.`, abs);
+    refuseLinks(root, abs);
     return abs;
 }
 
@@ -317,6 +348,10 @@ function createWriteTools(env) {
                 };
                 let changedPanes = [];
                 const result = await core.editObjectXml(io, abs, (xml) => {
+                    // The text the edit really works on: a change between the check above and this read is refused too.
+                    if (fileVersion(xml) !== String(args.expected_version)) {
+                        throw new CoreError('changed-on-disk', `"${displayPath(root, abs)}" changed while it was being written. Read it again with read_object. Nothing was changed.`, abs);
+                    }
                     const p = parseTwinCatXml(xml);
                     const c = p && p.components.find(x => x.id === comp.id);
                     if (!c) throw new CoreError('changed-on-disk', `"${displayPath(root, abs)}" changed while it was being written. Nothing was changed.`, abs);
@@ -518,7 +553,8 @@ function createWriteTools(env) {
                 const problem = core.folderNameProblem(name);
                 if (problem) throw new CoreError('bad-name', `${problem}.`);
                 const dir = path.join(parentDir, name);
-                if (fs.existsSync(dir)) throw new CoreError('exists', `"${displayPath(root, dir)}" already exists.`, dir);
+                const sibling = fs.readdirSync(parentDir).find(n => n.toLowerCase() === name.toLowerCase());
+                if (sibling) throw new CoreError('exists', `"${displayPath(root, path.join(parentDir, sibling))}" already exists (TwinCAT projects live on Windows, where names ignore case).`, dir);
                 const plcproj = await owningProject(root, parentDir, io);
                 requireProjectFolder(root, plcproj, parentDir);
                 refuseUnsaved(root, unsavedDir(), [{ path: plcproj }]);
@@ -564,6 +600,8 @@ function createWriteTools(env) {
                 }
                 const target = resolveInRoot(root, args.path);
                 if (!fs.existsSync(target)) throw new CoreError('not-found', `"${args.path}" does not exist.`, target);
+                if (fs.lstatSync(target).isSymbolicLink()) throw new CoreError('bad-path', `"${args.path}" is a symbolic link, not part of the project; nothing was deleted.`, target);
+                refuseLinks(root, target);
                 const isFolder = fs.statSync(target).isDirectory();
                 if (path.resolve(target) === path.resolve(root)) throw new CoreError('bad-target', 'The project root is never deleted.');
                 if (!isFolder && !TWINCAT_XML_EXTS.has(path.extname(target).toLowerCase())) {
@@ -575,8 +613,13 @@ function createWriteTools(env) {
                     throw new CoreError('bad-target', `"${args.path}" holds ${displayPath(root, projectFile)}: a folder with a project or solution file is not deleted here.`, projectFile);
                 }
                 const plcproj = await owningProject(root, path.dirname(target), io);
+                const plcprojText = fs.readFileSync(plcproj, 'utf8');
+                if (!hasPlcProjEntry(plcprojText, isFolder ? 'Folder' : 'Compile', plcProjRelative(plcproj, target))) {
+                    throw new CoreError('not-in-project', `"${displayPath(root, target)}" is not ${isFolder ? 'a folder' : 'an object'} of the PLC project (the .plcproj has no `
+                        + `<${isFolder ? 'Folder' : 'Compile'}> entry for it), so it is not deleted here. Nothing was changed.`, target);
+                }
                 refuseUnsaved(root, unsavedDir(), [{ path: target, isFolder }, { path: plcproj }]);
-                const entries = unregisterPlcProjEntries(fs.readFileSync(plcproj, 'utf8'), plcProjRelative(plcproj, target), isFolder).count;
+                const entries = unregisterPlcProjEntries(plcprojText, plcProjRelative(plcproj, target), isFolder).count;
                 await core.deletePath(io, { target, isFolder });
                 const lines = [PERMANENT, `Deleted ${displayPath(root, target)}${isFolder ? '/' : ''}${isFolder ? ` (${files.length} file(s): ${files.map(f => displayPath(root, f)).join(', ') || 'none'})` : ''}.`,
                     `Removed ${entries} entr${entries === 1 ? 'y' : 'ies'} from ${displayPath(root, plcproj)}.`, 'Run diagnostics on the project: code that used what was deleted now fails.'];

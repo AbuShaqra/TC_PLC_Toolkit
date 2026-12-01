@@ -173,7 +173,7 @@ async function writeToolChecks() {
     assert(stale.isError && /changed-on-disk/.test(stale.text) && fs.readFileSync(stationAbs, 'utf8') === after, 'a file changed since its version was read is refused, unchanged');
     const cdata = await w.call('write_object', { path: STATION, component: 'method_Cyclic', implementation: 's := \']]>\';' });
     assert(cdata.isError && /bad-content/.test(cdata.text), 'content holding "]]>" is refused');
-    const ver = async () => (/Version: ([0-9a-f]{12})/.exec((await w.call('read_object', { path: STATION })).text) || [])[1];
+    const ver = async (p = STATION) => (/Version: ([0-9a-f]{12})/.exec((await w.call('read_object', { path: p })).text) || [])[1];
     const noVer = await w.call('write_object', { path: STATION, component: 'method_Cyclic', implementation: 'x := 1;' });
     assert(noVer.isError && /bad-argument/.test(noVer.text) && /expected_version/.test(noVer.text) && fs.readFileSync(stationAbs, 'utf8') === after,
         'a write without expected_version is refused, unchanged');
@@ -181,6 +181,17 @@ async function writeToolChecks() {
     assert(hdr.isError && /bad-content/.test(hdr.text) && /FB_Other/.test(hdr.text), 'a declaration naming another object is refused (no rename here)');
     const noPane = await w.call('write_object', { expected_version: await ver(), path: STATION, component: 'prop_State', implementation: 'x := 1;' });
     assert(noPane.isError && /no-pane/.test(noPane.text), 'a pane the component lacks is refused');
+    for (const [label, bad] of [['a control character', 'x := 1; (* \u0001 *)'], ['U+FFFF', 'x := 1; (* \uFFFF *)'], ['a lone surrogate', 'x := 1; (* \uD800 *)']]) {
+        const r = await w.call('write_object', { expected_version: await ver(), path: STATION, component: 'method_Cyclic', implementation: bad });
+        assert(r.isError && /bad-content/.test(r.text) && fs.readFileSync(stationAbs, 'utf8') === after, `content holding ${label} is refused (XML cannot hold it)`);
+    }
+    const twoPou = await w.call('write_object', { expected_version: await ver(), path: STATION, declaration: 'FUNCTION_BLOCK FB_Station\nVAR\nEND_VAR\nFUNCTION_BLOCK FB_Second\n' });
+    assert(twoPou.isError && /more than one/.test(twoPou.text), 'a declaration holding a second POU is refused');
+    const gvlBefore = fs.readFileSync(abs(GVL_SYSTEM));
+    const inString = await w.call('write_object', { expected_version: await ver(GVL_SYSTEM), path: GVL_SYSTEM,
+        declaration: fs.readFileSync(abs(GVL_SYSTEM), 'utf8').replace(/^\uFEFF/, '').match(/<Declaration><!\[CDATA\[([\s\S]*?)\]\]>/)[1].replace(/END_VAR/, "\tsNote\t: STRING := 'TYPE here (* not a comment';\r\nEND_VAR") });
+    assert(!inString.isError, `a keyword or comment marker inside a string literal is not read as code (${inString.text.split('\n')[0].slice(0, 80)})`);
+    fs.writeFileSync(abs(GVL_SYSTEM), gvlBefore);
     const outW = await w.call('write_object', { path: '../outside/SECRET.TcPOU', implementation: 'x := 1;' });
     assert(outW.isError && /outside-root/.test(outW.text), 'write_object refuses a path out of the root');
     const same = await w.call('write_object', { expected_version: await ver(), path: STATION, component: 'method_Cyclic', implementation: newImpl });
@@ -261,6 +272,15 @@ async function writeToolChecks() {
     assert(cmBad.isError && /bad-name/.test(cmBad.text), 'a bad member name is refused');
     const cmGvl = await w.call('create_member', { path: GVL_SYSTEM, type: 'method', name: 'M' });
     assert(cmGvl.isError && /bad-target/.test(cmGvl.text), 'a GVL gets no members');
+    const cmFun = await w.call('create_member', { path: `${PLC}/POUs/F_Scale.TcPOU`, type: 'method', name: 'M' });
+    assert(cmFun.isError && /bad-target/.test(cmFun.text), 'a FUNCTION gets no members');
+    const cmItfAction = await w.call('create_member', { path: `${PLC}/POUs/Interfaces/I_Agent.TcIO`, type: 'action', name: 'A' });
+    assert(cmItfAction.isError && /no actions/.test(cmItfAction.text), 'an interface gets no actions');
+    const cmOwn = await w.call('create_member', { path: `${PLC}/POUs/FB_Agent.TcPOU`, type: 'method', name: 'fb_agent' });
+    const cmKw = await w.call('create_member', { path: `${PLC}/POUs/FB_Agent.TcPOU`, type: 'method', name: 'REAL' });
+    assert(cmOwn.isError && /bad-name/.test(cmOwn.text) && cmKw.isError && /bad-name/.test(cmKw.text), 'a member named like its own object, or like a type, is refused');
+    const cfCase = await w.call('create_folder', { path: `${PLC}/POUs`, name: 'agent work' });
+    assert(cfCase.isError && /exists/.test(cfCase.text), 'a folder named like a sibling in another case is refused');
     const cmFolder = await w.call('create_member', { path: `${PLC}/POUs/FB_Agent.TcPOU`, type: 'method', name: 'M2', folder: 'Nope' });
     assert(cmFolder.isError && /not-found/.test(cmFolder.text), 'a missing virtual folder is refused');
     const cmItf = await w.call('create_member', { path: `${PLC}/POUs/Interfaces/I_Agent.TcIO`, type: 'property', name: 'Count', accessors: 'get', declaration: 'PROPERTY Count : INT' });
@@ -281,6 +301,20 @@ async function writeToolChecks() {
     assert(dRoot.isError && /bad-target/.test(dRoot.text), 'the root is never deleted');
     const dOut = await w.call('delete', { path: '../outside/SECRET.TcPOU' });
     assert(dOut.isError && /outside-root/.test(dOut.text) && fs.existsSync(path.join(outside, 'SECRET.TcPOU')), 'delete refuses a path out of the root');
+    fs.mkdirSync(abs(`${PLC}/Docs`));
+    fs.writeFileSync(abs(`${PLC}/Docs/design.docx`), 'x');
+    const dUnreg = await w.call('delete', { path: `${PLC}/Docs` });
+    assert(dUnreg.isError && /not-in-project/.test(dUnreg.text) && fs.existsSync(abs(`${PLC}/Docs/design.docx`)), 'a folder the .plcproj does not register is not deleted');
+    fs.rmSync(abs(`${PLC}/Docs`), { recursive: true });
+    let linked = false;
+    try { fs.symlinkSync('Agent Work', abs(`${PLC}/POUs/Alias`), 'dir'); linked = true; } catch (e) { /* no symlinks here */ }
+    if (linked) {
+        const dLink = await w.call('delete', { path: `${PLC}/POUs/Alias/PRG_Agent.TcPOU` });
+        const dLinkDir = await w.call('delete', { path: `${PLC}/POUs/Alias` });
+        assert(dLink.isError && /symbolic link/.test(dLink.text) && dLinkDir.isError && /symbolic link/.test(dLinkDir.text)
+            && fs.existsSync(abs(`${PLC}/POUs/Agent Work/PRG_Agent.TcPOU`)), 'a delete through a symbolic link, or of one, is refused');
+        fs.unlinkSync(abs(`${PLC}/POUs/Alias`));
+    }
     const dFolder = await w.call('delete', { path: `${PLC}/POUs/Agent Work` });
     assert(!dFolder.isError && !fs.existsSync(abs(`${PLC}/POUs/Agent Work`)) && /PRG_Agent\.TcPOU/.test(dFolder.text) && /Removed 2 entries/.test(dFolder.text),
         `delete removes a folder with its objects and both .plcproj entries (${dFolder.text.split('\n')[1]})`);
