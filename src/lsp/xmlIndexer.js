@@ -401,6 +401,10 @@ function buildNodeFromXml(xmlText, fileUri) {
             node.variables = extractVars(rootDecl, rootStart);
         } else if (node.dutKind === 'enum') {
             node.variables = extractEnumMembers(rootDecl, rootStart);
+            // Without `{attribute 'qualified_only'}` TwinCAT accepts a value without its type prefix
+            // (`STATE_IDLE` for `E_Steps.STATE_IDLE`); the undeclared-identifier check reads this.
+            // Tested like a GVL's: a pragma anywhere in the declaration counts (the restrictive answer).
+            node.qualifiedOnly = /\{\s*attribute\s+'qualified_only'\s*\}/i.test(rootDecl);
         } else {
             node.variables = []; // alias / subrange
         }
