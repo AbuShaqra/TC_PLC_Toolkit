@@ -4,7 +4,9 @@
  * @description The TC Toolkit MCP server (`tc-toolkit`, roadmap R16): lets any MCP client (Claude Code,
  * Cursor, Copilot agent mode, …) read and check a Beckhoff TwinCAT 3 PLC project through the toolkit's
  * own engine, without VS Code: the instructions, the guide and object-tree resources, the prompts, the
- * read tools in `tools.js` and (phase 3) the write tools in `writeTools.js`.
+ * read tools in `tools.js`, (phase 3) the write tools in `writeTools.js` and (phase 4) `compile` and
+ * `xae_build` in `buildTools.js`. `xae_build` is listed on Windows only (a call elsewhere is refused);
+ * the settings the two read come from the environment (`settings.js`).
  *
  *     node src/mcp/server.js [--root <dir>]
  *
@@ -22,6 +24,11 @@
  * (`custom/reindex`), so a check never runs against a stale index. A language server that dies is
  * dropped and started again on the next request that needs it (the first restart at once, later ones
  * after a doubling wait), and the next tool result says so once.
+ *
+ * Long runs (`compile`, `xae_build`) report progress and stop their child when cancelled. When the
+ * input ends, every request still running is cancelled and the server waits for those runs to end
+ * (at most {@link SHUTDOWN_WAIT_MS}: the XAE driver's grace period and its force stop) before it exits,
+ * so no compiler, PowerShell or XAE Shell started by it is left behind.
  */
 
 'use strict';
@@ -37,6 +44,7 @@ const { serveMcp, RpcError, RPC } = require('./protocol');
 const { startLspClient } = require('./lspClient');
 const { createTools, projectTreeText } = require('./tools');
 const { createWriteTools } = require('./writeTools');
+const { createBuildTools, xaeBuildListed } = require('./buildTools');
 const resources = require('./resources');
 const { createProjectCache, isImplicitProjectRoot } = require('./scope');
 const { CoreError } = require('../core/errors');
@@ -49,6 +57,8 @@ const CRASH_WINDOW_MS = 5 * 60000;
 /** The wait before a restart after the second recent crash, doubled per further crash, capped. */
 const RESTART_BACKOFF_MS = 1000;
 const RESTART_BACKOFF_MAX_MS = 30000;
+/** How long an exit waits for the compile and build runs still in progress to stop. */
+const SHUTDOWN_WAIT_MS = 90000;
 
 /** @param {string} line */
 const log = (line) => process.stderr.write(`[tc-toolkit] ${line}\n`);
@@ -238,9 +248,17 @@ function main(options) {
         return next;
     };
 
-    const toolEnv = { root, projects, lsp: lspSerial };
-    const tools = [...createTools(toolEnv), ...createWriteTools(toolEnv)];
+    /** Compile and build runs in progress: an exit waits for them (they stop once cancelled). */
+    const runs = new Set();
+    const track = (p) => {
+        runs.add(p);
+        const done = () => runs.delete(p);
+        p.then(done, done);
+    };
+    const toolEnv = { root, projects, lsp: lspSerial, track };
+    const tools = [...createTools(toolEnv), ...createWriteTools(toolEnv), ...createBuildTools(toolEnv)];
     const toolByName = new Map(tools.map(t => [t.name, t]));
+    const listed = tools.filter(t => t.name !== 'xae_build' || xaeBuildListed());
 
     const objectTreeText = async () => {
         let r;
@@ -256,7 +274,7 @@ function main(options) {
     const registry = {
         serverInfo: { name: SERVER_NAME, version: packageVersion() },
         instructions: resources.INSTRUCTIONS,
-        listTools: () => tools.map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })),
+        listTools: () => listed.map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })),
         callTool: async (name, args, ctx) => {
             lastCtx = ctx;
             const tool = toolByName.get(name);
@@ -284,13 +302,26 @@ function main(options) {
     };
 
     let closing = false;
+    /** @type {ReturnType<typeof serveMcp>|null} */
+    let connection = null;
     const shutdown = async () => {
         if (closing) return;
         closing = true;
+        // Every request in flight is cancelled (the input's end has done so already); their runs stop.
+        if (connection) connection.cancelAll();
+        if (runs.size > 0) {
+            log(`waiting for ${runs.size} run(s) to stop`);
+            let timer;
+            await Promise.race([
+                Promise.allSettled([...runs]),
+                new Promise((resolve) => { timer = setTimeout(resolve, SHUTDOWN_WAIT_MS); })
+            ]);
+            clearTimeout(timer);
+        }
         if (lsp) { try { await lsp.stop(); } catch (e) { /* exiting anyway */ } }
         process.exit(0);
     };
-    serveMcp({ input: process.stdin, output: process.stdout, registry, log, onClose: shutdown });
+    connection = serveMcp({ input: process.stdin, output: process.stdout, registry, log, onClose: shutdown });
     process.on('SIGTERM', shutdown);
     process.on('SIGINT', shutdown);
     log(`${SERVER_NAME} ${registry.serverInfo.version} ready on stdio${explicitRoot ? ` (root ${explicitRoot})` : ''}.`);

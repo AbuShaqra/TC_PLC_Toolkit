@@ -133,7 +133,7 @@ node test/test_solution_map.js # solution → PLC-project discovery/grouping
 node test/test_tree_reveal.js # exact component → project → solution parent chains
 node test/test_objects_tree_model.js # the vscode-free Objects-tree model
 node test/test_objects_tree_ids.js   # every Objects-tree id pinned on sample/ (--write regenerates)
-node test/test_mcp_server.js  # the MCP server over stdio on a copy of sample/ (read and write tools)
+node test/test_mcp_server.js  # the MCP server over stdio on a copy of sample/ (read, write, compile and XAE build tools)
 node test/test_pending_conflict.js   # pending edits kept as a conflict after an outside write
 node src/mcp/server.js --root sample  # run the MCP server by hand (stdio; logs on stderr)
 npm run typecheck             # type-check gate: tsc --noEmit (no emit — runtime stays plain JS)
@@ -172,7 +172,8 @@ found running 2 of its 10 tests. Hence the classification below: a run states wh
 `compile-real` (`test/test_compile_real.js`, Compile Project against the REAL compiler —
 the bundled `resources/compiler/compiler.cjs`), and `cpp-real` / `gpp-real` (`test/test_cpp_real.js`,
 R13: C++ generated for both sample projects in a temp copy, then compiled with g++ against the vendored
-headers). `compile-real` and `cpp-real` need a Node >= 22, found the way the command finds
+headers), and `mcp-compile-real` (`test/test_mcp_server.js`, R16 phase 4: the MCP `compile` tool on
+the sample with the bundled compiler, its cancel and shutdown checks). `compile-real`, `mcp-compile-real` and `cpp-real` need a Node >= 22, found the way the command finds
 one; without it (CI's Node 16/20 legs) they skip. `gpp-real` also needs a g++ (`TC_TEST_GPP`, else the
 command's own detection) and skips without one. One harness reports both of its gates
 (`test/_coverage.js` `reportCoverages`; `test/run.js` accepts an array). They run in every `npm test` on
@@ -183,7 +184,7 @@ TWINCAT_COMPILER_BUNDLE=/path/to/strucpp-bundle.cjs node test/test_compile_real.
 # optional: TWINCAT_COMPILER_NODE=/path/to/node (>= 22)
 ```
 
-Never make `compile-real`, `cpp-real` or `gpp-real` required in `test/run.js` — a Node < 22 machine,
+Never make `compile-real`, `mcp-compile-real`, `cpp-real` or `gpp-real` required in `test/run.js` — a Node < 22 machine,
 or one without g++, must still run a FULL suite.
 
 `REQUIRE_FULL_SUITE=1` turns a reduced or filtered run into a hard failure after the harness reports
@@ -235,7 +236,7 @@ per-suite without aborting on the first failure. The main ones:
 | `test/test_core_xae_build.js` | `src/core/xaeBuild.js` without VS Code, on the fake driver: the argv (headless, `-Json`, a cancel file), phases as progress, a clean build's verdict and stamped log lines, the cancel file removed after the run; a failed build with no details asks for the fallback, and `runCompileFallback` (append after the first success, stop at `setup`, a throw is a failed result); cancel through the cancel file (exit 4, nothing killed, no refusal); the stall offer through `askStall` (yes → `rerunVisible`, exit 4); `-ListTargets` (no cancel file) and `targetListLines`; `projectTcBuild`. |
 | `test/test_unsaved_edits_state.js` | `src/core/unsavedEdits.js` and `src/unsavedEditsPublisher.js` (R16 phase 3): the state folder (TC_TOOLKIT_MCP_DIR); a live process's fresh entry counts, a dead process, an expired or future heartbeat, another format version and an unreadable file are ignored; findUnsaved matches a file spelled with `..` or through a symlinked folder, a folder matches files below it but not a prefix sibling; pruneDeadStates; the publisher writes nothing for an empty set, writes a new set at once, does not rewrite an unchanged one within a heartbeat period but does after it, refreshes on its own timer, removes the file when emptied and on dispose, logs a throwing collect. |
 | `test/test_pending_conflict.js` | Pending Manual Sync edits after an outside change (R16 phase 3). Store: a change to other blocks rebases, one under an edited block (or that block vanishing) is a kept conflict; `set` keeps it, `rebase`/`delete` resolve it; a pre-`base` entry is a conflict on any change; an edit whose method was renamed (also in case only) or deleted is an orphan that Keep and `afterSave` keep. Host (the real `resolveCustomTextEditor` under a stub): an ordinary `update` when the edited blocks are untouched; `pendingState` + one warning (Keep / Compare / Discard) when not — Compare diffs disk vs. the text with the edits, Keep re-captures, Discard asks then drops; an editor opened on a conflict shows it marked; a save in conflict asks, writes nothing without an answer and gives the webview its edits back, Save My Edits keeps the other changes on disk; with an orphan, Compare also opens its text, and Keep and Save My Edits keep it; the switch to Auto Sync asks like a save; an edit sent with an older `version` is compared with that text (a conflict, not silently current); an ordinary update carries `conflict: false` and a new version; a discard replaces (`replace: true`); a keystroke carrying the version from before the user's own save is no conflict; a keystroke during a save is kept pending; an edit of a pane with no element is neither a conflict nor asked about on save; closing the editor forgets its versions. That VS Code reloads a clean document on an external write is a hand check. |
-| `test/test_mcp_server.js` | The MCP server (`src/mcp/`) over real stdio on a copy of `sample/` (root folder name with a space): initialize (a supported version echoed, an unknown one answered with the newest), the server name, the instructions (never "TwinCAT" as a name), `notifications/initialized`, ping; `tools/list` is exactly the seven read and five write tools; the resources (guide with its preface, one section, the build guide, the object tree; an unknown uri is -32002) and the prompt; every tool on the sample, `diagnostics` ZERO on both sample projects; an object edited on disk is re-indexed before the next check (and restored); a relative, an absolute and a symlinked path out of the root refused as `isError` results; an unknown tool / method / bad JSON are JSON-RPC errors; a cancelled request gets no response and the server keeps answering; the language server killed with SIGKILL is restarted on the next call with a one-time notice, a second crash in a row waits (`lsp-unavailable`) while the other tools work, then starts again; objects and a GVL a `.plcproj` names outside the root are not read, printed or counted by list_projects, find_symbol, diagnostics, references, hover or the object tree, and each says how many were left out; a request before `initialize` and a second `initialize` are -32600, ids `null` / `1.5` / `true` / `{}` and a batch are -32600 with id null, `77` and `"77"` are two requests, `2024-11-05` is echoed and `2025-03-26` answered with `2024-11-05`; stdout carries only JSON-RPC; with no `--root` and no project in the working directory, the client's MCP roots are asked, and with none (or the home directory as the working directory) every tool says to pass `--root`; discovery is cached and re-walked on a `.plcproj` change or after its window; the implicit-root search stops at its depth limit; a bad `--root` exits 2. Write tools (phase 3), on a fresh copy with the unsaved-edit state in its own folder: write_object replaces one block (every other byte identical, CRLF kept), refuses a missing or stale `expected_version`, `]]>`, a declaration naming another object, a missing pane, a path out of the root, and writes nothing for the same text; a file a live window lists (pending or a dirty `.plcproj`) is refused naming the window, a folder delete over a listed file too, while a dead process's or an expired entry is ignored; create_object (FB with code, DUT, GVL, interface; folder with a space) registers and checks clean, and refuses an existing file, a same-named object elsewhere (any case), bad and Windows-reserved names, another kind's declaration, a folder out of the root or unknown to the `.plcproj`; create_folder (physical, virtual); create_member (method with code in a virtual folder, get-only property in an FB and an interface, action) and its refusals; delete of a member, a virtual folder, objects and a folder (their entries with them), never a `.plcproj`, a folder holding one or the root; content with a control character, U+FFFF or a lone surrogate, a second POU in a declaration, members on a FUNCTION, actions on an interface, a member named like its object or a type, a folder named like a sibling in another case, deleting an unregistered folder or through / of a symbolic link are refused, and a keyword or comment marker in a string literal is not read as code; in process, a change between the version check and the edit's own read is refused; after the round trip diagnostics are ZERO, the `.plcproj` has its original entries and every other file is byte-identical. |
+| `test/test_mcp_server.js` | The MCP server (`src/mcp/`) over real stdio on a copy of `sample/` (root folder name with a space): initialize (a supported version echoed, an unknown one answered with the newest), the server name, the instructions (never "TwinCAT" as a name), `notifications/initialized`, ping; `tools/list` is exactly the seven read, five write tools and `compile` (`xae_build` on Windows only); the resources (guide with its preface, one section, the build guide, the object tree; an unknown uri is -32002) and the prompt; every tool on the sample, `diagnostics` ZERO on both sample projects; an object edited on disk is re-indexed before the next check (and restored); a relative, an absolute and a symlinked path out of the root refused as `isError` results; an unknown tool / method / bad JSON are JSON-RPC errors; a cancelled request gets no response and the server keeps answering; the language server killed with SIGKILL is restarted on the next call with a one-time notice, a second crash in a row waits (`lsp-unavailable`) while the other tools work, then starts again; objects and a GVL a `.plcproj` names outside the root are not read, printed or counted by list_projects, find_symbol, diagnostics, references, hover or the object tree, and each says how many were left out; a request before `initialize` and a second `initialize` are -32600, ids `null` / `1.5` / `true` / `{}` and a batch are -32600 with id null, `77` and `"77"` are two requests, `2024-11-05` is echoed and `2025-03-26` answered with `2024-11-05`; stdout carries only JSON-RPC; with no `--root` and no project in the working directory, the client's MCP roots are asked, and with none (or the home directory as the working directory) every tool says to pass `--root`; discovery is cached and re-walked on a `.plcproj` change or after its window; the implicit-root search stops at its depth limit; a bad `--root` exits 2. Write tools (phase 3), on a fresh copy with the unsaved-edit state in its own folder: write_object replaces one block (every other byte identical, CRLF kept), refuses a missing or stale `expected_version`, `]]>`, a declaration naming another object, a missing pane, a path out of the root, and writes nothing for the same text; a file a live window lists (pending or a dirty `.plcproj`) is refused naming the window, a folder delete over a listed file too, while a dead process's or an expired entry is ignored; create_object (FB with code, DUT, GVL, interface; folder with a space) registers and checks clean, and refuses an existing file, a same-named object elsewhere (any case), bad and Windows-reserved names, another kind's declaration, a folder out of the root or unknown to the `.plcproj`; create_folder (physical, virtual); create_member (method with code in a virtual folder, get-only property in an FB and an interface, action) and its refusals; delete of a member, a virtual folder, objects and a folder (their entries with them), never a `.plcproj`, a folder holding one or the root; content with a control character, U+FFFF or a lone surrogate, a second POU in a declaration, members on a FUNCTION, actions on an interface, a member named like its object or a type, a folder named like a sibling in another case, deleting an unregistered folder or through / of a symbolic link are refused, and a keyword or comment marker in a string literal is not read as code; in process, a change between the version check and the edit's own read is refused; after the round trip diagnostics are ZERO, the `.plcproj` has its original entries and every other file is byte-identical. Compile and build tools (phase 4): `compile` with ZERO errors and warnings on both sample projects through the bundled compiler (optional gate `mcp-compile-real`, skipped without a Node >= 22), one progress notification per project, the compiler, "generated files: none" and every setting with its source named; one project by name; an unknown project and a path out of the root refused; a compiler path from `TC_TOOLKIT_COMPILER_PATH` used and named in the refusal; a cancel while the compiler runs gets no response, the compiler process is gone and the temporary folder removed (Linux `/proc` checks the process); closing the input mid-compile stops it and the server exits. `xae_build` over stdio off Windows: not listed, a call refused (`not-supported`). In process against `_fakeXaeDriver.js`: refused with the gate off (default, and an unreadable value), on another platform, out of the root, when the user declines the elicitation (nothing spawned each time); a run asks the user once (elicitation), passes the configuration, places XAE's error on file / component / pane / line with its code, lists the file the build created, names the settings and sources, reports the phases as progress, leaves no cancel file; a cancel writes the cancel file and the driver exits itself; a driver that ignores it is force-stopped after the grace period; no error details runs the compile fallback. |
 | `test/test_object_commands.js` | The PLC Objects create/delete/move commands: `objectCommands`, `plcProjHelper`'s CoreIo and the drag & drop controller under a filesystem-backed `vscode` stub (`test/_fsVscodeStub.js`: shared documents, BOM dropped on read and written back on save) on a project with spaces in folder names and BOM + CRLF files. Each create/delete/move command leaves the expected files and `.plcproj` entries (parsed, well-formed, BOM kept); each member/virtual-folder command applies exactly the xmlParser edit; an existing name is refused; an unwritable `.plcproj` (injected save failure) rolls the create/delete/move back and shows an error naming the `.plcproj`; no `.plcproj` → created with a warning; `&` in a folder name; an entry in another letter case is removed. The folder prompt refuses `..`, `Name.`, `CON`; an edit that finds nothing to change (an existing Get accessor, a member that is gone) is shown as an error. Not provable with the stub: the OS trash, an open editor following a move, the tree redraw. |
 | `test/test_plcproj_text.js` | `src/plcProjText.js`: the `.plcproj` rewrite a rename makes changes only the Include value (entry kept in place with its children, CRLF kept), case-insensitive, prefix-safe (`FB_A` vs `FB_AB`, `Sub` vs `SubX`), directory renames rewrite their nested Folder/Compile entries, library references are never touched, XML entities round-trip, and on both committed sample `.plcproj` files a rename inserts exactly the new characters and renaming back is byte-identical; `Include` after another attribute (and with spaces around `=`) is found, a commented-out entry is left alone. |
 | `test/test_rename_commands.js` | `src/commands/renameCommands.js` end to end under a stubbed `vscode` with the real by-symbol query: a file, member or directory rename is ONE WorkspaceEdit (text edits, then the move LAST; the `.plcproj` edit inside it), the sibling implementor follows and the name-alike does not, a sibling that already has the new name stops the rename before any write, a failed move restores every landed buffer, and *Undo Last Rename* runs `undo` from a text editor and restores every file byte for byte — refusing once a participating file changed. The stub's `undo` follows the rule measured in a real VS Code (only from a text editor of a file in the group). The folder rename prompt refuses what Create Folder refuses (`CON`, a trailing dot, `:`). |
@@ -932,7 +933,7 @@ src/
                         the log lines, whether TC Toolkit's own check should stand in),
                         runCompileFallback, targetListLines, projectTcBuild. The pure protocol and texts
                         stay in src/xaeBuild.js
-  mcp/                  The MCP server `tc-toolkit` (R16; phases 2–3: read and write tools). Its own process, started by
+  mcp/                  The MCP server `tc-toolkit` (R16; phases 2–4: read, write, compile and build tools). Its own process, started by
                         an MCP client: `node src/mcp/server.js [--root <dir>]`. No vscode, no dependency
     server.js           Entry point: arguments, the project root (--root; else cwd or the first MCP root
                         when a bounded search finds a .plcproj there, never home or a filesystem root;
@@ -940,11 +941,15 @@ src/
                         discovery, the language server started on first use, kept in step with the disk
                         (a changed object → custom/indexXmlDocument, a changed or removed .plcproj →
                         custom/reindex) and restarted after a crash (the first restart at once, then a
-                        doubling wait up to 30 s; the next tool result says so once).
+                        doubling wait up to 30 s; the next tool result says so once). Tracks the compile
+                        and build runs in progress: an exit (input end, SIGTERM/SIGINT) cancels every request
+                        and waits up to 90 s for them to stop. xae_build is listed on Windows only.
                         console.log/info/debug go to stderr
     protocol.js         Hand-written MCP over stdio: newline-delimited JSON-RPC, initialize (version
                         negotiation, instructions; accepted once, and only ping before it), ping,
-                        notifications/cancelled (no response), tools/*, resources/*, prompts/*; ids are
+                        notifications/cancelled (no response; the handler's ctx.onCancelled callbacks run
+                        at once, and every request is cancelled when the input ends), notifications/progress
+                        (ctx.progress, only when the request carried _meta.progressToken), tools/*, resources/*, prompts/*; ids are
                         strings or integers (else -32600), kept apart by type; batches refused; a tool
                         failure is a result with isError, JSON-RPC errors only for protocol faults
     lspClient.js        Forks src/lsp/server.js over Node IPC (as the extension's client does) and sends it
@@ -967,9 +972,19 @@ src/
                         naming another kind or object, `]]>` in content, a directory the .plcproj does
                         not register, deleting a .plcproj / a folder holding one / the root. Results say
                         what changed; writes end with the file's language checks
+    buildTools.js       compile (core/compile.compileProject per project: problems on file, component, pane,
+                        line; notes, defines, the compiler and Node used) and xae_build (core/xaeBuild
+                        runDriver + assessRun, runCompileFallback when XAE returns no details; Windows only,
+                        gated by tcToolkit.mcp.allowXaeBuild, elicitation where the client has it; build only,
+                        never activation). Both read the disk (files with unsaved edits are named), report
+                        progress, stop their child on a cancel, and name the settings and their source;
+                        xae_build lists the files the build created or changed under the solution folder
+    settings.js         The settings compile / xae_build read without VS Code: an environment variable named
+                        after the key (tcToolkit.compiler.nodePath → TC_TOOLKIT_COMPILER_NODE_PATH), else the
+                        default; each value carries its source for the results (phase 5 adds config.json)
     resources.js        The instructions, the resources (templates/twincat-project-CLAUDE.md with a served
                         preface, one resource per `##` section, templates/build_plc_project.md, the object
-                        tree) and the review-plc-change prompt
+                        tree) and the review-plc-change and add-function-block prompts
   lsp/
     server.js           LSP server (Node IPC) + custom JSON-RPC bridge requests; owns the workspace index
     projectMap.js       Which .plcproj owns which file: ownersOf() (every project that <Compile>s the
@@ -2726,7 +2741,7 @@ C++ generation and g++ build after a check stay in `compileCommands.js`.
 build-guide / object-tree resources, the `review-plc-change` and `add-function-block` prompts, the read
 tools `list_projects`, `list_objects`, `read_object`, `diagnostics`, `find_symbol`, `references`, `hover`
 (phase 2) and the write tools `write_object`, `create_object`, `create_member`, `create_folder`, `delete`
-(phase 3). There are no compile or build tools yet, and no launcher or Connect command (phases 4–5).
+(phase 3), and `compile` and `xae_build` (phase 4). There is no launcher or Connect command yet (phase 5).
 
 - **Protocol** (`protocol.js`) is hand-written, not the SDK: newline-delimited JSON-RPC, protocol versions
   `2025-06-18` (offered) and `2024-11-05`. `2025-03-26` is not negotiated: it is the one version that
@@ -2786,6 +2801,35 @@ tools `list_projects`, `list_objects`, `read_object`, `diagnostics`, `find_symbo
   ordinary `update` says `conflict: false`. A pane with no element behind it (a transition's declaration)
   is not an orphan: an edit there is never written, as before. A dirty document is VS Code's own
   "file is newer" case; the server never writes it while the window is alive.
+- **Compile and build** (`buildTools.js`, phase 4). `compile` runs `core/compile.compileProject` on each
+  selected project (default all): the files as saved on disk, the problems on file / component / pane /
+  pane line, the core's notes and the compiler defines, the compiler and Node it used, and "generated files:
+  none" (the check runs in a temporary folder `runCheck` deletes). No C++ and no g++ (spec: not in v1).
+  `xae_build` builds the selected project's solution headless through `core/xaeBuild.runDriver`, reduces it
+  with `assessRun`, and runs `runCompileFallback` over the solution's projects when XAE brought back no
+  error details (said as TC Toolkit's own check). It refuses, before anything starts: a platform other than
+  Windows (`not-supported`; it is also left out of `tools/list` there, as the spec says), the gate
+  `tcToolkit.mcp.allowXaeBuild` off (`xae-build-off`, the default), a user who declines the elicitation
+  (`declined`, only when the client declares `elicitation`). Nobody can answer the stall offer, so it
+  keeps waiting (the timeout still ends the run); there is no XAE Shell pre-check and no shell
+  substitution (the driver's `progid-not-registered` says what is installed); never activation. The result
+  lists the files the build created or changed under the solution folder (a size+mtime comparison, at most
+  20 000 files) and the last 60 log lines. A file with unsaved edits in a live window is named, not refused:
+  neither tool writes PLC files.
+- **Cancellation.** `ctx.onCancelled` is wired to the core's own cancel: the compiler is killed at once
+  (`runChild`) and `runCheck`'s temporary folder removed; the XAE driver gets its cancel file, the grace
+  period (60 s), then the force stop of PowerShell's tree and the shell the run started. The end of the
+  input or a signal cancels every request and the server waits (≤ 90 s) for the runs before it exits.
+  Progress goes out as `notifications/progress` (one per project for `compile`, one per driver phase for
+  `xae_build`) when the request carried a progress token.
+- **Settings** (`settings.js`). The server reads no VS Code settings. Phase 4's sources: an environment
+  variable of the server process named after the key (dots and camelCase → `_`, upper case:
+  `TC_TOOLKIT_COMPILER_PATH`, `TC_TOOLKIT_COMPILER_NODE_PATH`, `TC_TOOLKIT_MCP_ALLOW_XAE_BUILD`,
+  `TC_TOOLKIT_XAE_BUILD_CONFIGURATION`, …), set in the client's server entry; else the default package.json
+  contributes. A value that is not of its type falls back to the default and says why. Every compile /
+  build result ends with each key, its value and its source. `tcToolkit.mcp.allowXaeBuild` is not
+  contributed to package.json yet: until phase 5's `config.json` carries VS Code's value to the server,
+  a VS Code setting would do nothing; phase 5 puts `config.json` in front of the environment.
 - **Limits.** The language server's hover is pragma-only, so `hover` on an identifier answers with its
   definition and declaration line; definitions skip library symbols, so `find_symbol` / `hover` say a name
   not in the project may be a library symbol. `find_symbol` reads the files (objects, members, GVL

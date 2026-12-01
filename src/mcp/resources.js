@@ -38,7 +38,8 @@ const INSTRUCTIONS = [
     '- A name the checks cannot resolve is usually a library symbol, not a bug.',
     '- Rename is not available here. A rename is never a find-and-replace: it reaches visualizations, task configs and other projects.',
     '- Run diagnostics after a change. Its findings are advisory: the compiler check decides.',
-    '- Build with XAE Shell only when the user asks for one.',
+    '- Run compile (the bundled compiler\'s language check; no C++, nothing built) before you say a change is done, and fix the errors it reports.',
+    '- Build with XAE Shell (xae_build) only when the user asks for one: it is off unless the user turned on its setting, and it runs on Windows with TwinCAT XAE only. Never turn the setting on yourself.',
     '',
     `The project guide is the resource ${URI.guide} (also one resource per section, ${URI.guide}/<section>); the build guide is ${URI.build}; the object tree is ${URI.objects}.`
 ].join('\n');
@@ -126,7 +127,7 @@ const PROMPTS = [
     {
         name: 'review-plc-change',
         title: 'Review a PLC change',
-        description: 'Checks the PLC code after a change: language diagnostics on the changed objects, then a short summary.',
+        description: 'Checks the PLC code after a change: language diagnostics on the changed objects, the compiler check, then a short summary.',
         arguments: [{ name: 'path', description: 'An object file that changed (optional; default: the whole project).', required: false }]
     },
     {
@@ -161,7 +162,8 @@ function getPrompt(name, args) {
                     `Review the PLC change in ${target} with the tc-toolkit tools:`,
                     `1. Run \`diagnostics\` on ${target}.`,
                     '2. For each finding, read the code around it with `read_object` and use `hover` / `find_symbol` to check the names involved. Remember the findings are advisory: an unresolved name is usually a library symbol.',
-                    '3. Summarize: what is wrong, where (file, component, pane, line), and the fix you propose. Do not edit the XML files directly.'
+                    '3. Run `compile` on the project that holds it: the compiler check decides. Its errors are real; a diagnostics finding it does not confirm is advisory only.',
+                    '4. Summarize: what is wrong, where (file, component, pane, line), and the fix you propose. Do not edit the XML files directly.'
                 ].join('\n')
             }
         }]
@@ -190,7 +192,8 @@ function addFunctionBlockPrompt(args) {
                     `3. \`create_object\` with kind FUNCTION_BLOCK, name ${name}, in ${folder}: give the declaration (FUNCTION_BLOCK ${name}, its VAR_INPUT / VAR_OUTPUT / VAR) and the implementation in the same call.`,
                     '4. Add methods and properties with `create_member` when the design needs them (a get-only property is `accessors: get`).',
                     '5. Run `diagnostics` on the new file and fix what it finds with `write_object` (pass the version read_object printed). Its findings are advisory: an unresolved name is usually a library symbol.',
-                    '6. Summarize what you created (file, members, .plcproj entry) and anything the user must still do (call it from a program, add it to a task).'
+                    '6. Run `compile` on the project and fix every error it reports the same way.',
+                    '7. Summarize what you created (file, members, .plcproj entry) and anything the user must still do (call it from a program, add it to a task).'
                 ].join('\n')
             }
         }]

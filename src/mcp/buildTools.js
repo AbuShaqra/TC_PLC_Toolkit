@@ -1,0 +1,428 @@
+/**
+ * @file buildTools.js
+ * @description The compile and build tools of the TC Toolkit MCP server (roadmap R16, phase 4):
+ *   - `compile`: the bundled compiler's language check of one or every PLC project
+ *     (`core/compile.compileProject`). No C++ is generated and nothing is built; the check runs in a
+ *     temporary folder that is deleted afterwards.
+ *   - `xae_build`: a headless build of a project's solution through the XAE Shell
+ *     (`core/xaeBuild.runDriver` + `assessRun`, and `runCompileFallback` when XAE brings back no error
+ *     details). Windows only; gated by `tcToolkit.mcp.allowXaeBuild` (default off) and, when the client
+ *     supports MCP elicitation, by the user's yes to each run. Build only: never activation.
+ *
+ * Both read the files on disk under the root (a file with unsaved edits in a VS Code window is checked
+ * as saved, and the result says so), report progress (`notifications/progress`, when the client sent a
+ * progress token), and stop their child process when the request is cancelled or the connection
+ * closes: the compiler is killed at once and its temporary folder removed; the XAE driver gets its
+ * cancel file, a grace period, then the force stop of core/xaeBuild (never during activation, which
+ * this tool never starts). Every result names what was checked or built, the problems on file,
+ * component, pane and pane line, the files the run generated, and the settings it ran with and where
+ * each came from (`settings.js`).
+ *
+ * Nothing here re-implements the core: placement, verdicts, notes and fallback texts are core's and
+ * src/xaeBuild.js's.
+ */
+
+'use strict';
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const childProcess = require('child_process');
+const { compileProject, checkCompileSetup } = require('../core/compile');
+const { runDriver, assessRun, runCompileFallback } = require('../core/xaeBuild');
+const { FALLBACK_INTRO, compileFallbackText } = require('../xaeBuild');
+const { CoreError } = require('../core/errors');
+const { readTextFile } = require('../core/fsio');
+const { readLiveStates, findUnsaved, stateDir } = require('../core/unsavedEdits');
+const { normalizeProjectPath } = require('../lsp/projectMap');
+const { displayPath, selectProjects, outsideNotice } = require('./scope');
+const { readServerSettings, ALLOW_XAE_BUILD } = require('./settings');
+
+/** Pane ids → the words results show (as tools.js). */
+const PANE_OUT = { decl: 'declaration', impl: 'implementation' };
+
+/** The extension's root (this file is `src/mcp/buildTools.js`). */
+const EXTENSION_ROOT = path.join(__dirname, '..', '..');
+
+/** The settings each tool names in its result. */
+const COMPILE_KEYS = ['tcToolkit.compiler.path', 'tcToolkit.compiler.nodePath'];
+const XAE_KEYS = [ALLOW_XAE_BUILD, 'tcToolkit.xaeBuild.configuration', 'tcToolkit.xaeBuild.platform', 'tcToolkit.xaeBuild.showWindow',
+    'tcToolkit.xaeBuild.timeoutMinutes', 'tcToolkit.xaeBuild.stallMinutes', 'tcToolkit.adsDll.nativeDllFolder'];
+
+/** What the compile fallback's problems are called in an `xae_build` result. */
+const COMPILE_SOURCE = 'TC Toolkit compile';
+
+/** Folders the generated-files scan never enters (vendor archives, VCS and tooling folders). */
+const SCAN_SKIP_DIRS = new Set(['.git', 'node_modules', '.vscode', '_libraries']);
+/** At most this many files are compared before and after an XAE build. */
+const SCAN_MAX_FILES = 20000;
+/** At most this many generated files are listed by name. */
+const LIST_MAX = 40;
+/** At most this many lines of the XAE run log are returned. */
+const LOG_TAIL = 60;
+
+/**
+ * @typedef {import('./tools').ToolEnv & {
+ *   unsavedDir?: () => string,
+ *   platform?: string,
+ *   settingsEnv?: Object<string, string|undefined>,
+ *   spawn?: Function,
+ *   driverSpawn?: Function,
+ *   driverExecFile?: Function,
+ *   nodeDiscovery?: import('../compileCheck').NodeDiscovery,
+ *   extensionRoot?: string,
+ *   scriptPath?: string,
+ *   tmpDir?: string,
+ *   minuteMs?: number,
+ *   graceMs?: number,
+ *   stallCheckMs?: number,
+ *   track?: (run: Promise<any>) => void
+ * }} BuildEnv The read tools' env plus, for tests, the platform, the environment the settings are read
+ *   from, the child-process factories (`spawn` for the compiler, `driverSpawn` / `driverExecFile` for
+ *   the XAE driver and its taskkill) and the driver's timings; `track` is told every run in progress
+ *   (the server waits for them before it exits).
+ */
+
+/**
+ * A discovered project as core/compile takes it (its object files as a normalized-path map).
+ * @param {import('./scope').ProjectInfo} p
+ * @returns {import('../core/compile').CompileProject}
+ */
+const compileProjectOf = (p) => ({
+    dir: p.dir, plcprojPath: p.plcprojPath, objectFiles: new Map(p.objectFiles.map(f => [normalizeProjectPath(f), f]))
+});
+
+/**
+ * The note on files that have unsaved edits in a live VS Code window: the run reads the disk, so
+ * those edits are not in it. Empty when there are none.
+ * @param {string} root
+ * @param {string} dir The unsaved-edit state folder.
+ * @param {string[]} files
+ * @returns {string}
+ */
+function unsavedNote(root, dir, files) {
+    const hits = findUnsaved(readLiveStates(dir).entries, files.map(f => ({ path: f })));
+    if (hits.length === 0) return '';
+    const names = [...new Set(hits.map(h => displayPath(root, h.file)))];
+    return `Note: ${names.length} file(s) have edits in a VS Code window that are not saved (${names.slice(0, 5).join(', ')}${names.length > 5 ? ', …' : ''}); `
+        + 'this run used the files as saved on disk. Ask the user to save them if the run should include those edits.';
+}
+
+/**
+ * One problem line: `file  component  pane  line:col  severity [code]  message` (the `diagnostics` tool's shape).
+ * @param {string} root
+ * @param {{filePath: string, componentId: string, pane: 'decl'|'impl', line: number, column: number, severity: string, message: string,
+ *   code?: string|null}} d XAE's problems carry the compiler code.
+ * @returns {string}
+ */
+const problemLine = (root, d) => `  ${displayPath(root, d.filePath)}  ${d.componentId}  ${PANE_OUT[d.pane] || d.pane}  ${d.line}:${d.column}  `
+    + `${d.severity}${d.code ? ` ${d.code}` : ''}  ${d.message}`;
+
+/**
+ * Every file under `dir` with its size and modification time, for the before/after comparison of a
+ * build. Bounded: stops after {@link SCAN_MAX_FILES} files (`complete` false then).
+ * @param {string} dir
+ * @returns {{files: Map<string, string>, complete: boolean}}
+ */
+function scanFiles(dir) {
+    /** @type {Map<string, string>} */
+    const files = new Map();
+    const stack = [dir];
+    while (stack.length > 0) {
+        const d = /** @type {string} */ (stack.pop());
+        let entries;
+        try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { continue; }
+        for (const e of entries) {
+            const p = path.join(d, e.name);
+            if (e.isDirectory()) {
+                if (!SCAN_SKIP_DIRS.has(e.name.toLowerCase())) stack.push(p);
+            } else if (e.isFile()) {
+                if (files.size >= SCAN_MAX_FILES) return { files, complete: false };
+                try { const st = fs.statSync(p); files.set(p, `${st.size}:${st.mtimeMs}`); } catch (e2) { /* gone meanwhile */ }
+            }
+        }
+    }
+    return { files, complete: true };
+}
+
+/**
+ * The files a build created or changed under the solution folder, as result lines.
+ * @param {string} root
+ * @param {string} slnDir
+ * @param {{files: Map<string, string>, complete: boolean}} before
+ * @returns {string[]}
+ */
+function generatedLines(root, slnDir, before) {
+    const after = scanFiles(slnDir);
+    const created = [];
+    const changed = [];
+    for (const [f, stamp] of after.files) {
+        if (!before.files.has(f)) created.push(f);
+        else if (before.files.get(f) !== stamp) changed.push(f);
+    }
+    const lines = [`Files the build created or changed under ${displayPath(root, slnDir)}: ${created.length} created, ${changed.length} changed`
+        + `${before.complete && after.complete ? '' : ` (only the first ${SCAN_MAX_FILES} files were compared)`}.`];
+    const all = [...created.map(f => `  + ${displayPath(root, f)}`), ...changed.map(f => `  ~ ${displayPath(root, f)}`)].sort();
+    lines.push(...all.slice(0, LIST_MAX));
+    if (all.length > LIST_MAX) lines.push(`  … and ${all.length - LIST_MAX} more.`);
+    return lines;
+}
+
+/**
+ * The compile and build tools.
+ * @param {BuildEnv} env
+ * @returns {Array<{name: string, description: string, inputSchema: Object, run: (args: Object, ctx: import('./protocol').ToolContext) => Promise<string>}>}
+ */
+function createBuildTools(env) {
+    const platform = env.platform || process.platform;
+    const extensionRoot = env.extensionRoot || EXTENSION_ROOT;
+    const unsavedDir = env.unsavedDir || (() => stateDir());
+    const settingsOf = () => readServerSettings(env.settingsEnv || process.env);
+    const track = env.track || (() => undefined);
+    let seq = 0;
+
+    /**
+     * One project's compile check, cancellable through the request.
+     * @param {string} root
+     * @param {import('./scope').ProjectInfo} p
+     * @param {ReturnType<typeof readServerSettings>} settings
+     * @param {import('./protocol').ToolContext} ctx
+     * @returns {Promise<import('../core/compile').CompileProjectResult>}
+     */
+    const checkProject = (root, p, settings, ctx) => {
+        const run = compileProject({
+            project: compileProjectOf(p),
+            projectName: p.name,
+            settings: { compilerPath: String(settings.get('tcToolkit.compiler.path')), nodePath: String(settings.get('tcToolkit.compiler.nodePath')) },
+            extensionRoot,
+            roots: [root],
+            readText: async (f) => readTextFile(f).text,
+            readPlcproj: (f) => readTextFile(f).text,
+            spawn: env.spawn,
+            nodeDiscovery: env.nodeDiscovery,
+            onCancel: (cancel) => ctx.onCancelled(cancel),
+            isCancelled: ctx.cancelled,
+            definesWhere: 'the compiler-defines lines of this result'
+        });
+        track(run);
+        return run;
+    };
+
+    /**
+     * The result lines of one project's finished check.
+     * @param {string} root
+     * @param {import('./scope').ProjectInfo} p
+     * @param {import('../core/compile').CompileProjectResult} r
+     * @returns {string[]}
+     */
+    const checkLines = (root, p, r) => {
+        const lines = [`Project ${p.name} (${displayPath(root, p.plcprojPath)}, ${p.objectFiles.length} object file(s)): `
+            + `${r.errors} error(s), ${r.warnings} warning(s) in ${((r.durationMs || 0) / 1000).toFixed(1)} s.`];
+        for (const d of r.problems || []) lines.push(problemLine(root, d));
+        for (const n of r.notes || []) lines.push(`  Note: ${n}`);
+        const defs = r.defines;
+        if (defs && defs.defines.length > 0) {
+            lines.push(`  Compiler defines: ${defs.defines.map(d => (d.value === null ? d.name : `${d.name} := '${d.value}'`)).join(', ')}.`);
+        }
+        if (defs) for (const n of defs.notes) lines.push(`  Compiler-defines note: ${n}`);
+        return lines;
+    };
+
+    return [
+        {
+            name: 'compile',
+            description: 'Runs the bundled compiler\'s language check (STruC++, the TwinCAT dialect) on a PLC project, or on every project: '
+                + 'each problem placed on its file, component, pane and pane line (the numbers read_object prints). This is the check that decides '
+                + 'whether the code is correct; run it before declaring a change done. It generates no C++ and builds nothing, and it reads the files '
+                + 'as saved on disk. It is not the XAE build (see xae_build, only when the user asks for one).',
+            inputSchema: {
+                type: 'object',
+                properties: { project: { type: 'string', description: 'Project name from list_projects, or its .plcproj path. Default: every project.' } },
+                additionalProperties: false
+            },
+            run: async (args, ctx) => {
+                const root = await env.root();
+                const selected = selectProjects(root, (await env.projects()).projects, args.project);
+                if (selected.length === 0) return `No PLC project (.plcproj) under ${root}.`;
+                const settings = settingsOf();
+                const compilerSettings = { compilerPath: String(settings.get('tcToolkit.compiler.path')), nodePath: String(settings.get('tcToolkit.compiler.nodePath')) };
+                const setup = await checkCompileSetup(compilerSettings, { extensionRoot, spawn: env.spawn, nodeDiscovery: env.nodeDiscovery });
+                if (!setup.ok) {
+                    throw new CoreError('compiler-setup', `The compile check cannot run: ${setup.problems.map(x => x.message).join(' ')} ${settings.sourceLine(COMPILE_KEYS)}`);
+                }
+                const out = ['Compile check: the bundled compiler\'s language check (no C++ generated, nothing built).'];
+                let errorsTotal = 0;
+                for (let i = 0; i < selected.length; i++) {
+                    const p = selected[i];
+                    if (ctx.cancelled()) return 'Cancelled.';
+                    ctx.progress(`Checking ${p.name} (${i + 1} of ${selected.length})`);
+                    const r = await checkProject(root, p, settings, ctx);
+                    if (r.reason === 'cancelled' || ctx.cancelled()) return 'Cancelled.';
+                    if (r.reason === 'setup') {
+                        throw new CoreError('compiler-setup', `The compile check cannot run: ${r.message} ${settings.sourceLine(COMPILE_KEYS)}`);
+                    }
+                    if (r.reason === 'empty') { out.push(`Project ${p.name}: ${r.message}`); continue; }
+                    if (!r.ok) {
+                        throw new CoreError('compile-failed', `The compile check of ${p.name} did not finish (${r.reason}): ${r.message || ''} ${settings.sourceLine(COMPILE_KEYS)}`.trim());
+                    }
+                    errorsTotal += r.errors || 0;
+                    out.push(...checkLines(root, p, r));
+                }
+                const note = unsavedNote(root, unsavedDir(), selected.flatMap(p => p.objectFiles));
+                if (note) out.push(note);
+                const outside = outsideNotice(selected);
+                if (outside) out.push(outside);
+                out.push('Generated files: none. The check ran in a temporary folder that was deleted afterwards; no project file was changed.');
+                out.push(`Compiler: ${setup.compilerBundled ? 'the bundled one' : 'the override'} (${setup.compilerPath}); Node ${setup.nodeVersion}, ${setup.nodeLabel}.`);
+                out.push(settings.sourceLine(COMPILE_KEYS));
+                if (errorsTotal > 0) out.push('Fix the errors with write_object (read_object first), then run compile again.');
+                return out.join('\n');
+            }
+        },
+        {
+            name: 'xae_build',
+            description: 'Builds the solution of a PLC project in the XAE Shell, headless (Windows with TwinCAT XAE only). ONLY when the user asked '
+                + 'for an XAE build: it starts the XAE Shell, takes minutes, and is off unless the user turned on the tcToolkit.mcp.allowXaeBuild setting. '
+                + 'It never activates or downloads to a PLC. For checking code, use compile.',
+            inputSchema: {
+                type: 'object',
+                properties: {
+                    project: { type: 'string', description: 'The PLC project whose solution to build (name from list_projects, or its .plcproj path). Needed when there are several.' },
+                    configuration: { type: 'string', description: 'Solution configuration. Default: the setting tcToolkit.xaeBuild.configuration (Release).' },
+                    platform: { type: 'string', description: 'Solution platform. Default: the setting tcToolkit.xaeBuild.platform (TwinCAT RT (x64)).' }
+                },
+                additionalProperties: false
+            },
+            run: async (args, ctx) => {
+                if (platform !== 'win32') {
+                    throw new CoreError('not-supported', `An XAE build needs Windows with TwinCAT XAE installed; this server runs on ${platform}. `
+                        + 'Nothing was started. Use the compile tool for the language check.');
+                }
+                const settings = settingsOf();
+                const gate = settings.value(ALLOW_XAE_BUILD);
+                if (gate.value !== true) {
+                    throw new CoreError('xae-build-off', `XAE builds are off: ${ALLOW_XAE_BUILD} is not on [${gate.source}]. Nothing was started. `
+                        + 'Only the user turns it on (in this server\'s environment: TC_TOOLKIT_MCP_ALLOW_XAE_BUILD=1); do not change it yourself. '
+                        + 'Use the compile tool for the language check.');
+                }
+                const root = await env.root();
+                const all = (await env.projects()).projects;
+                const selected = selectProjects(root, all, args.project);
+                if (selected.length === 0) return `No PLC project (.plcproj) under ${root}.`;
+                const slns = [...new Set(selected.map(p => p.solutionPath))];
+                if (slns.length > 1) {
+                    throw new CoreError('bad-argument', `Several solutions hold these projects; name one project. Projects: ${selected.map(p => p.name).join(', ')}.`);
+                }
+                const slnPath = slns[0];
+                if (!slnPath) throw new CoreError('no-solution', `No solution (.sln) under the root names ${selected[0].name}; XAE builds a solution.`);
+                const solutionProjects = all.filter(p => p.solutionPath === slnPath);
+                const xs = settings.xaeBuild();
+                const configuration = typeof args.configuration === 'string' && args.configuration.trim() ? args.configuration.trim() : xs.configuration;
+                const pform = typeof args.platform === 'string' && args.platform.trim() ? args.platform.trim() : xs.platform;
+                const what = `${displayPath(root, slnPath)} (${configuration} | ${pform})`;
+
+                // The user's yes to this run, where the client can ask.
+                const caps = ctx.clientCapabilities || {};
+                if (/** @type {any} */ (caps).elicitation) {
+                    let answer;
+                    try {
+                        answer = await ctx.request('elicitation/create', {
+                            message: `Build ${what} in the XAE Shell (headless; it may take several minutes)?`,
+                            requestedSchema: { type: 'object', properties: {} }
+                        });
+                    } catch (e) {
+                        throw new CoreError('not-confirmed', `The user could not be asked to confirm the XAE build (${e.message}). Nothing was started.`);
+                    }
+                    if (!answer || answer.action !== 'accept') {
+                        throw new CoreError('declined', `The user did not confirm the XAE build of ${what}. Nothing was started.`);
+                    }
+                }
+                if (ctx.cancelled()) return 'Cancelled.';
+
+                const log = [];
+                const warnings = [];
+                const before = scanFiles(path.dirname(slnPath));
+                /** @type {import('../core/xaeBuild').DriverEnv} */
+                const driverEnv = {
+                    spawn: env.driverSpawn || childProcess.spawn,
+                    execFile: env.driverExecFile || childProcess.execFile,
+                    platform,
+                    scriptPath: env.scriptPath || path.join(extensionRoot, 'resources', 'xae', 'build-plc-project.ps1'),
+                    tmpDir: env.tmpDir || os.tmpdir(),
+                    minuteMs: env.minuteMs || 60000,
+                    graceMs: env.graceMs === undefined ? 60000 : env.graceMs,
+                    stallCheckMs: env.stallCheckMs || 30000,
+                    adsDllDir: () => String(settings.get('tcToolkit.adsDll.nativeDllFolder')),
+                    log: (line) => { log.push(line); process.stderr.write(`[tc-toolkit] xae: ${line}\n`); },
+                    warn: (text) => { warnings.push(text); },
+                    // Nobody can answer a dialog here: keep waiting; the timeout ends a run that never moves.
+                    askStall: async (message) => { warnings.push(`${message} Kept waiting (the run's timeout still applies).`); return false; }
+                };
+                const minuteMs = driverEnv.minuteMs;
+                ctx.progress(`Starting the XAE build of ${what}`);
+                const running = runDriver({
+                    mode: 'build', slnPath, showWindow: xs.showWindow, configuration, platform: pform,
+                    timeoutMs: xs.timeoutMinutes * minuteMs, stallMs: xs.stallMinutes * minuteMs,
+                    token: {
+                        get isCancellationRequested() { return ctx.cancelled(); },
+                        onCancellationRequested: (fn) => ctx.onCancelled(fn)
+                    },
+                    progress: { report: (v) => { if (v && v.message) ctx.progress(`XAE build: ${v.message}`); } }
+                }, driverEnv, ++seq);
+                track(running);
+                const run = await running;
+                if (ctx.cancelled()) return 'Cancelled.';
+
+                const a = assessRun(run, slnPath, {
+                    adsDllConfigured: !!settings.get('tcToolkit.adsDll.nativeDllFolder'), channelName: 'the run log in this result', stamp: () => ''
+                });
+                const out = [`XAE build of ${what}: ${a.title}${a.errorsLine ? ` ${a.errorsLine}` : ''}`];
+                if (a.exit.detail) out.push(a.exit.detail);
+                out.push(`UI mode: ${a.uiMode}`);
+                if (a.built) {
+                    const problems = [...a.placement.byFile.values()].flat();
+                    out.push(`Problems placed: ${a.placement.placed} of ${a.placement.total} (${a.placement.errors} error(s), ${a.placement.warnings} warning(s)).`);
+                    for (const d of problems) out.push(problemLine(root, d));
+                    for (const g of a.placement.general) out.push(`  ${g.severity} (not placed): ${g.description}${g.file ? ` [${g.file}${g.line ? `:${g.line}` : ''}]` : ''}`);
+                } else {
+                    out.push('The run did not reach a build result, so it says nothing about the code.');
+                }
+                if (a.runFallback && !run.rerunVisible) {
+                    // XAE brought back no error details: TC Toolkit's own check stands in, said as such.
+                    out.push(FALLBACK_INTRO);
+                    const fallbackProblems = [];
+                    const byKey = new Map(solutionProjects.map(p => [p.key, p]));
+                    const results = await runCompileFallback(solutionProjects.map(p => p.key), {
+                        displayName: (k) => (byKey.get(k) || { name: k }).name,
+                        check: async (k) => {
+                            const r = await checkProject(root, /** @type {import('./scope').ProjectInfo} */ (byKey.get(k)), settings, ctx);
+                            if (r.ok) fallbackProblems.push(...(r.problems || []));
+                            return r;
+                        }
+                    });
+                    out.push(compileFallbackText(results, COMPILE_SOURCE).text.replace(/ Its problems are in Problems as '[^']*'\./, ''));
+                    for (const d of fallbackProblems) out.push(problemLine(root, d));
+                }
+                for (const w of warnings) out.push(`Warning: ${w}`);
+                const note = unsavedNote(root, unsavedDir(), solutionProjects.flatMap(p => p.objectFiles));
+                if (note) out.push(note);
+                out.push(...generatedLines(root, path.dirname(slnPath), before));
+                out.push(settings.sourceLine(XAE_KEYS));
+                const tail = [...log, ...a.lines].map(l => l.replace(/^\s*$/, '')).filter(Boolean);
+                out.push(`Run log (${tail.length > LOG_TAIL ? `last ${LOG_TAIL} of ${tail.length} lines` : `${tail.length} line(s)`}):`);
+                out.push(...tail.slice(-LOG_TAIL).map(l => `  ${l.trim()}`));
+                return out.join('\n');
+            }
+        }
+    ];
+}
+
+/**
+ * Whether `xae_build` is listed in `tools/list`: only where it can run (Windows). A call elsewhere is
+ * still answered, with a refusal.
+ * @param {string} [platform]
+ * @returns {boolean}
+ */
+const xaeBuildListed = (platform = process.platform) => platform === 'win32';
+
+module.exports = { createBuildTools, xaeBuildListed, scanFiles, unsavedNote, EXTENSION_ROOT };
