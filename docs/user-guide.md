@@ -699,7 +699,8 @@ toolkit's rename would have followed.
 
 **XAE builds by an agent are off by default.** Turn on `tcToolkit.mcp.allowXaeBuild` in your **user**
 settings to allow them (*Settings → AI Agents*); a workspace's settings cannot turn it on, and neither can
-the agent's own server configuration once TC Toolkit has written `config.json`. Even when it is on:
+an environment variable once TC Toolkit has written `config.json` — though an agent able to edit its own
+client configuration can still get around it (see below). Even when it is on:
 
 - the build runs only on Windows with TwinCAT XAE (elsewhere `xae_build` is not offered), builds the whole
   solution, and never activates;
