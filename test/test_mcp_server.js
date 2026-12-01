@@ -25,6 +25,7 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
+const { createProjectCache, isImplicitProjectRoot, DISCOVERY_TTL_MS } = require('../src/mcp/scope');
 
 let errors = 0;
 function assert(cond, msg) {
@@ -60,10 +61,10 @@ const GVL_SYSTEM = `${PLC}/GVLs/GVL_System.TcGVL`;
 /**
  * Starts the server and returns a small client over its stdio.
  * @param {string[]} args
- * @param {{cwd?: string, onRequest?: (msg: any) => any}} [opts]
+ * @param {{cwd?: string, env?: Object, onRequest?: (msg: any) => any}} [opts]
  */
 function startClient(args, opts = {}) {
-    const child = spawn(process.execPath, [SERVER, ...args], { cwd: opts.cwd || tmp, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [SERVER, ...args], { cwd: opts.cwd || tmp, stdio: ['pipe', 'pipe', 'pipe'], env: Object.assign({}, process.env, opts.env || {}) });
     let stderr = '';
     child.stderr.on('data', (d) => { stderr += d; });
     const pending = new Map();
@@ -88,14 +89,14 @@ function startClient(args, opts = {}) {
                 child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }) + '\n');
                 continue;
             }
-            const waiter = pending.get(msg.id);
+            const waiter = pending.get(`${typeof msg.id}:${msg.id}`);
             if (waiter) { pending.delete(msg.id); waiter(msg); }
         }
     });
     const writeRaw = (text) => child.stdin.write(text);
     const send = (method, params, id = nextId++) => new Promise((resolve, reject) => {
-        const timer = setTimeout(() => { pending.delete(id); reject(new Error(`timed out: ${method}`)); }, 120000);
-        pending.set(id, (m) => { clearTimeout(timer); resolve(m); });
+        const timer = setTimeout(() => { pending.delete(`${typeof id}:${id}`); reject(new Error(`timed out: ${method}`)); }, 120000);
+        pending.set(`${typeof id}:${id}`, (m) => { clearTimeout(timer); resolve(m); });
         writeRaw(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
     });
     const notify = (method, params) => writeRaw(JSON.stringify({ jsonrpc: '2.0', method, params }) + '\n');
@@ -263,6 +264,74 @@ const initParams = (version, capabilities = {}) => ({ protocolVersion: version, 
     assert(afterCancel.result && another.text.startsWith('0 finding(s)'), 'the server keeps answering after a cancellation');
     assert(!c.received.some(m => m.id === cancelId), 'a cancelled request gets no response');
 
+    // ---- a crashed language server is restarted, once at once, then after a wait ----
+    const lspPid = () => {
+        const all = [...c.stderr().matchAll(/language server started \(pid (\d+)\)/g)];
+        return all.length ? Number(all[all.length - 1][1]) : 0;
+    };
+    const isAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return false; } };
+    const killLsp = async () => {
+        const pid = lspPid();
+        process.kill(pid, 'SIGKILL');
+        for (let i = 0; i < 100 && isAlive(pid); i++) await new Promise((res) => setTimeout(res, 50));
+        // The server sees the exit through its child handle; give that event a moment.
+        await new Promise((res) => setTimeout(res, 200));
+        return pid;
+    };
+    const firstPid = await killLsp();
+    const afterKill = await c.call('diagnostics', { path: MAIN });
+    assert(!afterKill.isError && /^Note: the language server stopped unexpectedly \(SIGKILL\)/.test(afterKill.text) && afterKill.text.includes('0 finding(s) in 1 object'),
+        `after the language server is killed, the next check restarts it and says so once (${afterKill.text.split('\n')[0]})`);
+    assert(lspPid() !== firstPid && isAlive(lspPid()), 'a new language server process runs');
+    const afterKill2 = await c.call('references', { path: MAIN, pane: 'implementation', line: 3, word: 'fbCylinder' });
+    assert(!afterKill2.isError && !/^Note:/.test(afterKill2.text) && afterKill2.text.includes('4 reference(s)'), 'the notice is given once; references work again');
+    await killLsp();
+    const backoff = await c.call('hover', { path: MAIN, pane: 'implementation', line: 3, word: 'fbCylinder' });
+    assert(backoff.isError && /lsp-unavailable/.test(backoff.text), `a second crash in a row waits before the next start (${backoff.text.split('\n').slice(-1)[0].slice(0, 80)})`);
+    const roStill = await c.call('read_object', { path: MAIN });
+    assert(!roStill.isError, 'tools that need no language server keep working meanwhile');
+    await new Promise((res) => setTimeout(res, 1200));
+    const afterWait = await c.call('hover', { path: MAIN, pane: 'implementation', line: 3, word: 'fbCylinder' });
+    assert(!afterWait.isError && afterWait.text.includes('GVL_System.TcGVL'), 'after the wait the language server starts again');
+
+    // ---- files a .plcproj names outside the root are never read, printed or counted ----
+    const plcDir = path.join(root, ...PLC.split('/'));
+    const mainXml = fs.readFileSync(path.join(plcDir, 'POUs', 'MAIN.TcPOU'), 'utf8');
+    fs.writeFileSync(path.join(outside, 'PRG_Secret.TcPOU'), mainXml.replace(/MAIN/g, 'PRG_Secret').replace('<ST><![CDATA[', '<ST><![CDATA[(* TOPSECRET_TOKEN *) '));
+    const gvlXml = fs.readFileSync(path.join(plcDir, 'GVLs', 'GVL_Hmi.TcGVL'), 'utf8')
+        .replace(/GVL_Hmi/g, 'GVL_Secret').replace(/VAR_GLOBAL[\s\S]*?END_VAR/, 'VAR_GLOBAL\n\tnSecretVar : INT; // TOPSECRET_TOKEN\nEND_VAR');
+    fs.writeFileSync(path.join(outside, 'GVL_Secret.TcGVL'), gvlXml);
+    fs.writeFileSync(path.join(plcDir, 'POUs', 'PRG_UsesSecret.TcPOU'), mainXml.replace(/MAIN/g, 'PRG_UsesSecret')
+        .replace(/<ST><!\[CDATA\[[\s\S]*?\]\]><\/ST>/, '<ST><![CDATA[GVL_Secret.nSecretVar := 1;\n]]></ST>'));
+    const plcprojFile = path.join(plcDir, 'TcToolkitSample_PLC.plcproj');
+    const plcprojOrig = fs.readFileSync(plcprojFile, 'utf8');
+    const relOut = (f) => path.relative(plcDir, path.join(outside, f)).split(path.sep).join('\\');
+    fs.writeFileSync(plcprojFile, plcprojOrig.replace('<ItemGroup>', '<ItemGroup>\r\n'
+        + `    <Compile Include="${relOut('PRG_Secret.TcPOU')}">\r\n      <SubType>Code</SubType>\r\n    </Compile>\r\n`
+        + `    <Compile Include="${relOut('GVL_Secret.TcGVL')}">\r\n      <SubType>Code</SubType>\r\n    </Compile>\r\n`
+        + '    <Compile Include="POUs\\PRG_UsesSecret.TcPOU">\r\n      <SubType>Code</SubType>\r\n    </Compile>'));
+    const leaks = (t) => /TOPSECRET_TOKEN|PRG_Secret\.TcPOU|GVL_Secret\.TcGVL|outside/.test(t.replace(/outside the (project )?root/g, ''));
+    const oLp = await c.call('list_projects');
+    assert(/objects compiled: 20 \(\+2 outside the root, not served\)/.test(oLp.text) && /2 file\(s\) the \.plcproj names outside the project root are not served/.test(oLp.text),
+        'list_projects counts only the objects inside the root, and says how many outside it are not served');
+    const oFind = await c.call('find_symbol', { name: 'PRG_Secret' });
+    assert(/not declared in the project/.test(oFind.text) && /not served/.test(oFind.text) && !leaks(oFind.text), 'find_symbol does not read an object outside the root');
+    const oFindVar = await c.call('find_symbol', { name: 'nSecretVar' });
+    assert(/not declared in the project/.test(oFindVar.text) && !leaks(oFindVar.text), 'find_symbol does not read a GVL outside the root');
+    const oDiag = await c.call('diagnostics', { project: 'TcToolkitSample_PLC' });
+    assert(/^0 finding\(s\) in 20 object file\(s\)/.test(oDiag.text) && /not served/.test(oDiag.text) && !leaks(oDiag.text),
+        `diagnostics checks only the objects inside the root (${oDiag.text.split('\n')[0]})`);
+    const oRefs = await c.call('references', { path: MAIN, pane: 'implementation', line: 3, word: 'fbCylinder' });
+    assert(oRefs.text.includes('4 reference(s)') && /reference\(s\) in 1 file\(s\) outside the project root are not served/.test(oRefs.text) && !leaks(oRefs.text),
+        'references leaves out, and counts, the uses in a file outside the root');
+    const oHover = await c.call('hover', { path: `${PLC}/POUs/PRG_UsesSecret.TcPOU`, pane: 'implementation', line: 1, word: 'nSecretVar' });
+    assert(/declared in a file outside the project root, which is not served/.test(oHover.text) && !leaks(oHover.text),
+        `hover does not print a declaration outside the root (${oHover.text.slice(0, 90)})`);
+    const oTree = await c.send('resources/read', { uri: 'tc-toolkit://project/objects' });
+    assert(!leaks(oTree.result.contents[0].text), 'the object tree does not list files outside the root');
+    fs.writeFileSync(plcprojFile, plcprojOrig);
+    fs.rmSync(path.join(plcDir, 'POUs', 'PRG_UsesSecret.TcPOU'));
+
     // ---- stdout carries protocol only ----
     assert(c.badLines.length === 0, `every stdout line is a JSON-RPC message (${c.badLines.length} other)`);
     assert(/project root:/.test(c.stderr()), 'logs go to stderr');
@@ -288,6 +357,75 @@ const initParams = (version, capabilities = {}) => ({ protocolVersion: version, 
     const esc6 = await c2.call('read_object', { path: path.join(emptyCwd, 'x.TcPOU') });
     assert(esc6.isError && /outside-root/.test(esc6.text), 'and paths are confined to that root');
     await c2.close();
+
+    // ---- protocol edges: ids, initialize once, versions, batches ----
+    const c3 = startClient(['--root', root]);
+    const pre = await c3.send('tools/list');
+    assert(pre.error && pre.error.code === -32600 && /initialize/.test(pre.error.message), 'a request before initialize is refused (-32600)');
+    const prePing = await c3.send('ping');
+    assert(prePing.result, 'ping is answered before initialize');
+    const init3 = await c3.send('initialize', initParams('2024-11-05'));
+    assert(init3.result.protocolVersion === '2024-11-05', '2024-11-05 is echoed');
+    const again = await c3.send('initialize', initParams('2024-11-05'));
+    assert(again.error && again.error.code === -32600, 'a second initialize is refused');
+    c3.notify('notifications/initialized');
+    const before = c3.received.length;
+    c3.writeRaw(JSON.stringify([{ jsonrpc: '2.0', id: 'b1', method: 'ping' }, { jsonrpc: '2.0', id: 'b2', method: 'ping' }]) + '\n');
+    for (const id of [null, 1.5, true, {}]) c3.writeRaw(JSON.stringify({ jsonrpc: '2.0', id, method: 'ping' }) + '\n');
+    await c3.send('ping');
+    const fresh = c3.received.slice(before);
+    assert(fresh.filter(m => m.id === null && m.error && m.error.code === -32600).length === 5, 'a batch and the ids null, 1.5, true and {} each get -32600 with id null');
+    assert(!fresh.some(m => m.id === 'b1' || m.id === 'b2'), 'no member of a batch is answered');
+    const z = await c3.send('ping', undefined, 0);
+    const emptyStr = await c3.send('ping', undefined, '');
+    assert(z.result && emptyStr.result, 'the ids 0 and "" are valid');
+    c3.writeRaw(JSON.stringify({ jsonrpc: '2.0', id: 77, method: 'tools/call', params: { name: 'list_projects', arguments: {} } }) + '\n'
+        + JSON.stringify({ jsonrpc: '2.0', id: '77', method: 'tools/call', params: { name: 'diagnostics', arguments: {} } }) + '\n'
+        + JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: '77' } }) + '\n');
+    await c3.call('diagnostics', { path: MAIN });
+    await new Promise((res) => setTimeout(res, 500));
+    assert(c3.received.some(m => m.id === 77 && m.result) && !c3.received.some(m => m.id === '77'),
+        'the ids 77 and "77" are two requests: cancelling "77" leaves 77 answered');
+    await c3.close();
+    const c4 = startClient(['--root', root]);
+    const init4 = await c4.send('initialize', initParams('2025-03-26'));
+    assert(init4.result.protocolVersion === '2025-06-18', '2025-03-26 (the batching version) is not negotiated: 2025-06-18 is offered');
+    await c4.close();
+
+    // ---- no root: never walk a directory the user did not name ----
+    const c5 = startClient([], { cwd: emptyCwd });
+    await c5.send('initialize', initParams('2025-06-18'));
+    c5.notify('notifications/initialized');
+    const noRoot = await c5.call('list_projects');
+    assert(noRoot.isError && /no-root/.test(noRoot.text) && /--root/.test(noRoot.text), 'no --root, no project in the working directory and no MCP roots: tools say to pass --root');
+    const noRootTree = await c5.send('resources/read', { uri: 'tc-toolkit://project/objects' });
+    assert(/--root/.test(noRootTree.result.contents[0].text), 'and the object tree resource says the same');
+    await c5.close();
+    const c6 = startClient([], { cwd: root, env: { HOME: root, USERPROFILE: root } });
+    await c6.send('initialize', initParams('2025-06-18'));
+    c6.notify('notifications/initialized');
+    const homeRoot = await c6.call('list_projects');
+    assert(homeRoot.isError && /no-root/.test(homeRoot.text), 'the home directory is never an implicit root, even when it holds a project');
+    await c6.close();
+
+    // ---- discovery is cached and bounded (in process) ----
+    let clock = 1000;
+    const cache = createProjectCache(root, { now: () => clock });
+    const d1 = cache.get();
+    assert(cache.get() === d1, 'a second discovery within the window and with no .plcproj change is the cached one');
+    const t = new Date(Date.now() + 20000);
+    fs.utimesSync(plcprojFile, t, t);
+    const d2 = cache.get();
+    assert(d2 !== d1 && d2.projects.length === 2, 'a changed .plcproj makes the next call walk again');
+    clock += DISCOVERY_TTL_MS + 1;
+    assert(cache.get() !== d2, 'after the window the root is walked again (new projects are found)');
+    const deep = path.join(tmp, 'deep');
+    let cur = deep;
+    for (let i = 0; i < 8; i++) cur = path.join(cur, `d${i}`);
+    fs.mkdirSync(cur, { recursive: true });
+    fs.writeFileSync(path.join(cur, 'X.plcproj'), '<Project/>');
+    assert(!isImplicitProjectRoot(deep), 'the implicit-root search stops at its depth limit');
+    assert(isImplicitProjectRoot(root), 'and finds a project within it');
 
     const bad = spawn(process.execPath, [SERVER, '--root', path.join(tmp, 'no-such-dir')], { stdio: ['pipe', 'pipe', 'pipe'] });
     const badCode = await new Promise((res) => bad.on('exit', res));

@@ -555,8 +555,9 @@ function createTools(env) {
                 /** The unit the position came from, when the query was a position. */
                 let active = { uri: 'tc-toolkit:none', unit: { stText: '', lineMap: {} } };
                 if (args.name) {
-                    const hits = findSymbols(selectProjects(root, (await env.projects()).projects, args.project), String(args.name), ctx.cancelled);
-                    if (hits.length === 0) return `"${args.name}" is not declared in the project; no references to list.`;
+                    const selected = selectProjects(root, (await env.projects()).projects, args.project);
+                    const hits = findSymbols(selected, String(args.name), ctx.cancelled);
+                    if (hits.length === 0) return withNotice([`"${args.name}" is not declared in the project; no references to list.`], outsideNotice(selected));
                     if (hits.length > 1) {
                         return [`"${args.name}" is ambiguous; ask again with a position or a qualified name:`,
                             ...hits.map(h => `- ${h.kind} ${h.name}: ${locationText(root, fsPathToFileUri(h.file), h.componentId, h.pane, h.line, h.column)}`)].join('\n');
