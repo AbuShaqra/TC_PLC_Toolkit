@@ -27,8 +27,9 @@
   that always starts the TC Toolkit version you have installed, so an update needs no new entry.
 - **VS Code's own agent mode (Copilot)** is offered the server automatically (VS Code 1.101 or newer).
 - **Setting `tcToolkit.mcp.allowXaeBuild`** (*Settings → AI Agents*): lets agents build through XAE. **Off by
-  default and read from your user settings only** — a workspace's settings, or the agent's own server
-  configuration, cannot turn it on. Where the agent's client can ask, each build is confirmed by you.
+  default and read from your user settings only** — a workspace's settings cannot turn it on, nor can an
+  environment variable once VS Code has written TC Toolkit's config (an agent that can edit its own client
+  configuration can still get around it; see the user guide). Where the agent's client can ask, each build is confirmed by you.
 - **One XAE build per solution, whoever starts it**: a *Build* or *Build and Activate through XAE* from VS
   Code and an agent's build of the same solution never run at once; the second is refused and told who is
   building.
