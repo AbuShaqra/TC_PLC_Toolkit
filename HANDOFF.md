@@ -313,7 +313,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 
 ## Start here (next session)
 - **MCP server, R16: design APPROVED 2026-12-01** (spec on dev via #52; review amendments folded in): `docs/superpowers/specs/2026-12-01-mcp-server-design.md`
-  (approach A; writes refused on unsaved edits; deletes permanent; stale-state rule; pending edits kept as conflicts; `tcToolkit.mcp.allowXaeBuild` gate). On the roadmap as R16, planned after R11. Next: phase 1 (core extraction) and 1b (diagnostics false alarms).
+  (approach A; writes refused on unsaved edits; deletes permanent; stale-state rule; pending edits kept as conflicts; `tcToolkit.mcp.allowXaeBuild` gate). On the roadmap as R16, planned after R11. Phase 1b (false alarms; TC_EVENTS silenced, not resolved) in a PR into dev; phase 1 (core extraction, local branch `r16-core`) running.
 - **R3.1 spike findings are DONE** (2026-11-09): `docs/r3.1-strucpp-spike.md` (deleted; git history `c021eaa`). Headline: 27 parse errors as
   converted; 1 converter cause (methods/properties emitted after the POU body — the compiler wants them first) +
   9 compiler gaps; with scratch workarounds 0 errors under twincat3, 6 under iec (REFERENCE TO, REF=). No

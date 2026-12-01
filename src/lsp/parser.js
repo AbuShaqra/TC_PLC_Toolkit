@@ -749,6 +749,11 @@ function parseAndIndexDocument(code, fileUri, index = workspaceSymbolIndex) {
         pouNode.variables = [];
         pouNode.qualifiedOnly = /\{\s*attribute\s+'qualified_only'\s*\}/i.test(code);
     }
+    // An enum DUT's unit is not re-parsed here (no TYPE branch below), so its node keeps the XML
+    // indexer's members; only `qualifiedOnly` follows this text, so an unsaved pragma edit counts.
+    if (pouNode && String(pouNode.type).toUpperCase() === 'DUT' && pouNode.dutKind === 'enum') {
+        pouNode.qualifiedOnly = /\{\s*attribute\s+'qualified_only'\s*\}/i.test(code);
+    }
     let currentMethod = null;
     let currentProperty = null;
 

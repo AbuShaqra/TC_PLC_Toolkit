@@ -70,6 +70,15 @@ const STANDARD_FUNCTIONS = new Set([
     'LogicalToPhysicalAddress', 'TestAndSet'
 ]);
 
+// Globals TwinCAT generates for every PLC project and declares in no source file: the Event
+// Logger's event classes and their events (`TC_EVENTS.MyEventClass.MyEvent`,
+// `TC_EVENT_CLASSES.MyEventClass`). Their structure would come from the project's type system, whose
+// shape for them is not confirmed, so they are declared with an UNKNOWN type: never flagged, and
+// nothing reached through them is flagged either.
+const IMPLICIT_GLOBALS = new Set([
+    'TC_EVENTS', 'TC_EVENT_CLASSES'
+]);
+
 /**
  * Returns true if the identifier is a standard type-conversion function,
  * e.g. INT_TO_BYTE, REAL_TO_DINT, TO_STRING, WORD_TO_BOOL, TIME_TO_DINT.
@@ -85,7 +94,8 @@ function isConversionFunction(name) {
 }
 
 /**
- * Returns true if the identifier is any known built-in (keyword, type, function, FB, or conversion).
+ * Returns true if the identifier is any known built-in (keyword, type, function, FB, implicit
+ * global, or conversion).
  * @param {string} name Identifier text.
  * @returns {boolean}
  */
@@ -95,6 +105,7 @@ function isBuiltin(name) {
     return STANDARD_KEYWORDS.has(upper)
         || STANDARD_TYPES.has(upper)
         || STANDARD_FUNCTIONS.has(upper)
+        || IMPLICIT_GLOBALS.has(upper)
         || isConversionFunction(name);
 }
 
@@ -102,6 +113,7 @@ module.exports = {
     STANDARD_TYPES,
     STANDARD_KEYWORDS,
     STANDARD_FUNCTIONS,
+    IMPLICIT_GLOBALS,
     isConversionFunction,
     isBuiltin
 };
