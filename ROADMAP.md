@@ -360,6 +360,10 @@ Shipped work lives in git history and the [releases](https://github.com/AbuShaqr
 Newest first; details are in each PR.
 
 **Toolkit**
+- **Docs cleanup** (user, 2026-12-01) — [PR #50](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/50) into `dev`
+  (`013c3b6`), then [PR #51](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/51) to `main` (`a514d71`), 2026-12-01: finished
+  plans deleted (deepening roadmap, R3.1 spike, S2 fork plan), the R15 decision record folded into DEVELOPMENT.md;
+  docs only, no release.
 - **v0.11.0 released 2026-11-16 23:10 UTC** ([release](https://github.com/AbuShaqra/TC_PLC_Toolkit/releases/tag/v0.11.0);
   dev → main PR #42, `ce688ea`; user: release it, 1.0.0 later) — everything since 0.10.1, with a `CHANGELOG.md`:
   - **R15 ADS online monitoring** — [PR #41](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/41), squash `fbf2bdd`
