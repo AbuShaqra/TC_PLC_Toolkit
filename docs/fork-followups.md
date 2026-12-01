@@ -68,6 +68,9 @@ The probe for each item was in the triage table (session scratchpad `s17-triage.
   after the call while the FUNCTION form reads it before; a subrange compared with TIME/DATE/TOD/DT passes and fails
   g++; a POINTER TO a STRING alias compared with 0 fails g++; an in-out inside a PROPERTY GET fails g++; a STRING(N)
   alias with a local constant N fails g++.
+- Found by S17 batch E (also on development): a global FB instance named like a runtime function (`ge`, emitted as
+  `GE_`) with an FB_init fails g++ (the start-up call names `GE`). Left by #235: ROL/ROR nested inside arithmetic still
+  rotates as WORD; negative untyped ROL/ROR inputs unchanged; a constant shift in arithmetic into an LREAL is still 32-bit.
 - Found by the #234 review (also on development): `ROL(1, 31)` into DWORD gives 32768; a qualified `LN.NEG` bound is
   "not a constant"; a struct initialiser `(r := x)` on a REFERENCE field aborts; `c2 : Cnt` in a derived FB whose base
   has a member `Cnt` fails g++; a positional call to a FUNCTION whose VAR_OUTPUT ARRAY[*] comes before its inputs
