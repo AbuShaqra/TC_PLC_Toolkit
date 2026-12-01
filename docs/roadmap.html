@@ -145,10 +145,10 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       <div class="eyebrow">VS Code extension · twincat-plc-toolkit</div>
       <h1>TC Toolkit Roadmap</h1>
       <div class="meta">
-        <span>Updated <b>2026-11-30</b></span>
+        <span>Updated <b>2026-12-01</b></span>
         <span>Release <b>v0.11.1</b></span>
         <span>Re-measured <b>Nov 11</b></span>
-        <span>Next <b>fork S17 (paused) · R11 uploads</b></span>
+        <span>Next <b>fork S17 (in progress) · R11 uploads</b></span>
         <span>Publish date <b>Nov 17</b></span>
         <span>Lanes <b>2</b> (toolkit · STruC++ fork)</span>
       </div>
@@ -632,14 +632,14 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
 
     <details class="card" id="s17">
       <summary>
-        <div class="card-top"><span>#17</span><span class="id">S17</span><span class="pill progress">Paused</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-top"><span>#17</span><span class="id">S17</span><span class="pill progress">In progress</span><span class="chev" aria-hidden="true">›</span></div>
         <div class="card-title">S16's follow-ups</div>
         <div class="card-foot"><span>~40 items → ~2–3 d</span><span>Nov 29 – Dec 2</span></div>
       </summary>
       <div class="body">
         <div class="block wide"><h4>Scope</h4><p>What S16's reviews found and left: about 40 items, all already broken on development, none a regression. Listed in <code>docs/fork-followups.md</code> ("S16", G's open list). Added Nov 29 at your request.</p></div>
         <div class="block wide"><h4>Order</h4><p>Silent wrong values first, then forms that pass the check and fail g++, then checks, messages and library gaps (a METHOD named like its FB, library interfaces reached twice, qualified calls of name-keeping library functions). Triaged Nov 29: 43 already fixed, 26 open and 5 new, in batches A (values), B (fails g++), C (checks and messages) and D (unsupported forms). Your calls (Nov 29): a library ADD/LIMIT stays as today, a library constant wins over a FUNCTION of its name in bounds, pointer arithmetic leaving its object is a documented limit.</p></div>
-        <div class="block wide"><h4>Paused Nov 30 (your call)</h4><p>Merged Nov 30: A and part of B as fork <a href="https://github.com/AbuShaqra/STruCpp/pull/233">#233</a>, C as <a href="https://github.com/AbuShaqra/STruCpp/pull/234">#234</a>. Left: typing <code>p^</code> (in progress, <code>fix/s17-typed-deref</code>), a METHOD named like its FB, D, <code>ROL</code>/<code>ROR</code> in the target's width (your call Nov 30), and the gaps the reviews found.</p></div>
+        <div class="block wide"><h4>Resumed Dec 1</h4><p>Running: typing <code>p^</code>, the remaining wrong values (incl. <code>ROL</code>/<code>ROR</code> width), and g++ failures and checks. Merged Nov 30: A and part of B as fork <a href="https://github.com/AbuShaqra/STruCpp/pull/233">#233</a>, C as <a href="https://github.com/AbuShaqra/STruCpp/pull/234">#234</a>. Left: typing <code>p^</code> (in progress, <code>fix/s17-typed-deref</code>), a METHOD named like its FB, D, <code>ROL</code>/<code>ROR</code> in the target's width (your call Nov 30), and the gaps the reviews found.</p></div>
       </div>
     </details>
 
