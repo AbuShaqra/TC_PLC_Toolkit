@@ -161,5 +161,25 @@ for (const file of samples) {
     assert(renamePlcProjEntries(r.text, newRel, oldRel, false).text === text, `${path.basename(file)}: and renaming back is byte-identical`);
 }
 
+// ── Include in any attribute position; commented-out entries left alone (as register/unregister) ──
+{
+    const text = [
+        '<Project>', '  <ItemGroup>',
+        '    <Compile Condition="\'$(X)\'==\'1\'" Include="POUs\\FB_A.TcPOU">', '      <SubType>Code</SubType>', '    </Compile>',
+        '    <!-- <Compile Include="POUs\\FB_A.TcPOU" /> -->',
+        '    <Folder Label="x" Include="POUs\\Sub" />',
+        '    <Compile   Include = "POUs\\Sub\\FB_B.TcPOU" />',
+        '  </ItemGroup>', '</Project>'
+    ].join(CRLF);
+    let r = renamePlcProjEntries(text, 'POUs\\FB_A.TcPOU', 'POUs\\FB_Z.TcPOU', false);
+    assert(r.count === 1 && r.text.includes('Condition="\'$(X)\'==\'1\'" Include="POUs\\FB_Z.TcPOU"') && r.text.includes('<!-- <Compile Include="POUs\\FB_A.TcPOU" /> -->'),
+        'Include after another attribute is renamed; the commented-out entry is not');
+    const d = diffSpans(text, r.text);
+    assert(d.oldPart === 'A' && d.newPart === 'Z', `only the value changes (old "${d.oldPart}", new "${d.newPart}")`);
+    r = renamePlcProjEntries(text, 'POUs\\Sub', 'POUs\\Lib', true);
+    assert(r.count === 2 && r.text.includes('<Folder Label="x" Include="POUs\\Lib" />') && r.text.includes('<Compile   Include = "POUs\\Lib\\FB_B.TcPOU" />'),
+        'a directory rename finds Include after another attribute and with spaces around "="');
+}
+
 console.log(errors === 0 ? '\nAll .plcproj rename-text checks passed.' : `\n${errors} failure(s)`);
 process.exit(errors > 0 ? 1 : 0);

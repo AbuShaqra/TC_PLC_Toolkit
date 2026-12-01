@@ -405,6 +405,17 @@ async function main() {
     await run('twincat.undoLastRename');
     assert(sameDisk(snapshotDisk(), before6), 'undo restored the directory and the .plcproj');
 
+    // ── 7. The folder prompt uses the create rule (Windows' file-name rules) ──
+    console.log('\n--- directory rename: names Create Folder refuses ---');
+    for (const bad of ['CON', 'Code.', 'a:b']) {
+        reset();
+        const before7 = snapshotDisk();
+        state.inputs.push(bad);
+        await run('twincat.renameObject', { contextValue: 'directory', resourceUri: mkUri(P('POUs')) });
+        assert(!!state.lastValidation && state.applyEdits.length === 0 && sameDisk(snapshotDisk(), before7),
+            `${JSON.stringify(bad)} is refused by the prompt (${state.lastValidation})`);
+    }
+
     fs.rmSync(ROOT, { recursive: true, force: true });
     console.log(errors === 0 ? '\nAll rename-command checks passed.' : `\n${errors} failure(s)`);
     process.exit(errors > 0 ? 1 : 0);

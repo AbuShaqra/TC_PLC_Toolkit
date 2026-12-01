@@ -15,50 +15,6 @@
 
 const { decodeXmlAttribute } = require('./twincatWorkspace');
 
-/** Project items that name a file or folder of the project (not library references). */
-const ITEM_INCLUDE_RE = /(<(?:Compile|Folder|None|Content)\s+Include=")([^"]*)(")/g;
-
-/**
- * Encodes a decoded path for an XML attribute value. Only what must be escaped is.
- * @param {string} value
- * @returns {string}
- */
-function encodeXmlAttribute(value) {
-    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-/**
- * Rewrites the `.plcproj` entries of a renamed file or directory. Paths are project-relative with
- * backslashes, as TwinCAT writes them, and compared case-insensitively (TwinCAT is Windows-only). A
- * file matches only its own entry; a directory matches its own `<Folder>` entry and every entry below
- * it (`old\…`), and keeps each one's tail as written. Entries are edited in place: their position,
- * their children and every byte outside the attribute value are unchanged.
- * @param {string} text The `.plcproj` text.
- * @param {string} oldRel Project-relative path before the rename (`POUs\FB_A.TcPOU`, `POUs\Sub`).
- * @param {string} newRel Project-relative path after it.
- * @param {boolean} isFolder True for a directory rename.
- * @returns {{text: string, count: number}} The rewritten text and how many entries changed.
- */
-function renamePlcProjEntries(text, oldRel, newRel, isFolder) {
-    const norm = (p) => String(p).replace(/\//g, '\\').replace(/\\+$/, '');
-    const oldPath = norm(oldRel);
-    const newPath = norm(newRel);
-    const oldLower = oldPath.toLowerCase();
-    if (!oldPath || oldPath === newPath) return { text, count: 0 };
-    let count = 0;
-    const out = String(text).replace(ITEM_INCLUDE_RE, (whole, open, raw, close) => {
-        const value = decodeXmlAttribute(raw);
-        const lower = value.toLowerCase();
-        let next = null;
-        if (lower === oldLower) next = newPath;
-        else if (isFolder && lower.startsWith(oldLower + '\\')) next = newPath + value.slice(oldPath.length);
-        if (next === null) return whole;
-        count++;
-        return open + encodeXmlAttribute(next) + close;
-    });
-    return { text: out, count };
-}
-
 /** Normalizes a project-relative path: backslashes, no trailing separator. */
 const normRel = (p) => String(p).replace(/\//g, '\\').replace(/\\+$/, '');
 
@@ -74,6 +30,65 @@ const blankComments = (text) => String(text).replace(/<!--[\s\S]*?-->/g, (c) => 
 function includeOf(attrs) {
     const m = /(?:^|\s)Include\s*=\s*"([^"]*)"/.exec(attrs);
     return m ? decodeXmlAttribute(m[1]) : null;
+}
+
+/**
+ * A project item that names a file or folder of the project (not a library reference): the element
+ * name and its attribute text, `Include` in any position among the attributes.
+ */
+const ITEM_OPEN_RE = /<(Compile|Folder|None|Content)((?:\s+[\w:.-]+\s*=\s*"[^"]*")*)\s*\/?>/g;
+
+/**
+ * Encodes a decoded path for an XML attribute value. Only what must be escaped is.
+ * @param {string} value
+ * @returns {string}
+ */
+function encodeXmlAttribute(value) {
+    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/**
+ * Rewrites the `.plcproj` entries of a renamed file or directory. Paths are project-relative with
+ * backslashes, as TwinCAT writes them, and compared case-insensitively (TwinCAT is Windows-only). A
+ * file matches only its own entry; a directory matches its own `<Folder>` entry and every entry below
+ * it (`old\…`), and keeps each one's tail as written. Entries are edited in place: their position,
+ * their children and every byte outside the attribute value are unchanged. `Include` is found in any
+ * attribute position (after a `Condition`, say), and a commented-out entry is left as it is, as
+ * register / unregister do.
+ * @param {string} text The `.plcproj` text.
+ * @param {string} oldRel Project-relative path before the rename (`POUs\FB_A.TcPOU`, `POUs\Sub`).
+ * @param {string} newRel Project-relative path after it.
+ * @param {boolean} isFolder True for a directory rename.
+ * @returns {{text: string, count: number}} The rewritten text and how many entries changed.
+ */
+function renamePlcProjEntries(text, oldRel, newRel, isFolder) {
+    const oldPath = normRel(oldRel);
+    const newPath = normRel(newRel);
+    const oldLower = oldPath.toLowerCase();
+    const source = String(text);
+    if (!oldPath || oldPath === newPath) return { text: source, count: 0 };
+    const body = blankComments(source);
+    /** @type {Array<{start: number, end: number, value: string}>} */
+    const edits = [];
+    const re = new RegExp(ITEM_OPEN_RE.source, 'g');
+    let m;
+    while ((m = re.exec(body))) {
+        const attr = /(^|\s)Include\s*=\s*"([^"]*)"/.exec(m[2]);
+        if (!attr) continue;
+        const value = decodeXmlAttribute(attr[2]);
+        const lower = value.toLowerCase();
+        let next = null;
+        if (lower === oldLower) next = newPath;
+        else if (isFolder && lower.startsWith(oldLower + '\\')) next = newPath + value.slice(oldPath.length);
+        if (next === null) continue;
+        // The value's span in the source: the element name, the attributes before it, `Include="`.
+        const valueStart = m.index + 1 + m[1].length + attr.index + attr[0].length - attr[2].length - 1;
+        edits.push({ start: valueStart, end: valueStart + attr[2].length, value: encodeXmlAttribute(next) });
+    }
+    let out = '';
+    let at = 0;
+    for (const e of edits) { out += source.slice(at, e.start) + e.value; at = e.end; }
+    return { text: out + source.slice(at), count: edits.length };
 }
 
 /**

@@ -31,7 +31,8 @@ const {
     insertPropertyAccessorIntoXml,
     deleteComponentFromXml,
     deleteFolderTagFromXml,
-    setComponentFolderPathInXml
+    setComponentFolderPathInXml,
+    getFoldersDetailedFromXml
 } = require('../xmlParser');
 
 /** @typedef {import('./structureEdit').CoreIo} CoreIo */
@@ -75,6 +76,70 @@ function identifierProblem(name, isFileName) {
     if (!IDENTIFIER_RE.test(name || '')) return `"${name}" is not a valid identifier`;
     if (isFileName && WINDOWS_RESERVED_RE.test(name)) return `"${name}" is a name Windows reserves for a device`;
     return null;
+}
+
+/**
+ * Why `name` cannot be a virtual folder name (a `<Folder Name>` inside an object), or null when it
+ * can: not empty, and no slash (the folder path separator is a backslash).
+ * @param {string} name
+ * @returns {string|null}
+ */
+function virtualFolderNameProblem(name) {
+    if (!name || String(name).trim().length === 0) return 'Folder name cannot be empty';
+    if (/[\\/]/.test(name)) return 'Folder name cannot contain slashes';
+    return null;
+}
+
+/** Member kinds that share one name space in an object: no two may have the same name. */
+const MEMBER_TYPES = new Set(['Method', 'Property', 'Action', 'Transition']);
+
+/**
+ * The member of an object that already has `name` (case-insensitive, as IEC names are), or null.
+ * Methods, properties, actions and transitions share one name space: ST has no method overloads,
+ * and a property cannot share its name with a method.
+ * @param {string} xml The object's XML.
+ * @param {string} name
+ * @returns {{type: string, name: string}|null}
+ */
+function existingMember(xml, name) {
+    const parsed = parseTwinCatXml(xml);
+    if (!parsed) return null;
+    const lower = String(name).toLowerCase();
+    for (const c of parsed.components) {
+        if (c.id === 'root' || !c.xmlContext) continue;
+        const type = c.xmlContext.subType || c.type;
+        const subName = c.xmlContext.subName;
+        if (subName && MEMBER_TYPES.has(type) && subName.toLowerCase() === lower) return { type, name: subName };
+    }
+    return null;
+}
+
+/**
+ * Throws an `exists` CoreError when the object already has a member named `name`.
+ * @param {string} xml
+ * @param {string} name
+ * @param {string} file
+ */
+function refuseExistingMember(xml, name, file) {
+    const taken = existingMember(xml, name);
+    if (taken) {
+        throw new CoreError('exists', `"${path.basename(file)}" already has a ${taken.type.toLowerCase()} named "${taken.name}".`, file);
+    }
+}
+
+/**
+ * Throws an `exists` CoreError when the object already has the virtual folder `parentPath` + `name`
+ * (case-insensitive, as TwinCAT compares them).
+ * @param {string} xml
+ * @param {string} parentPath `A\B\`, or '' for the object's root.
+ * @param {string} name
+ * @param {string} file
+ */
+function refuseExistingFolder(xml, parentPath, name, file) {
+    const wanted = `${parentPath || ''}${name}\\`.toLowerCase();
+    if (getFoldersDetailedFromXml(xml).some(f => f.path.toLowerCase() === wanted)) {
+        throw new CoreError('exists', `"${path.basename(file)}" already has a virtual folder "${name}"${parentPath ? ` in "${parentPath.replace(/\\+$/, '')}"` : ''}.`, file);
+    }
 }
 
 /** A new `{uuid}` as TwinCAT writes them. */
@@ -208,12 +273,14 @@ async function createObject(io, { dir, kind, name, uuid }) {
 
 /**
  * Writes a new object file with the given content and registers it (a paste: the content is a copy
- * of another object with new Ids).
+ * of another object with new Ids). The file's name (without extension) follows the create rules.
  * @param {CoreIo} io
  * @param {{ file: string, text: string }} args
  * @returns {Promise<StructureResult>}
  */
 async function addObjectFile(io, { file, text }) {
+    const nameProblem = identifierProblem(path.basename(file, path.extname(file)), true);
+    if (nameProblem) throw new CoreError('bad-name', `${nameProblem}.`);
     if (await io.exists(file)) throw new CoreError('exists', `File "${path.basename(file)}" already exists.`, file);
     const edit = createStructureEdit(io);
     const warnings = [];
@@ -344,15 +411,23 @@ function propertyRefusal(xml) {
  *           newFolder?: { parentPath: string, name: string } }} args `folderPath` is the existing
  *   virtual folder (`A\B\`); with `newFolder`, the member goes into that new folder instead.
  * @returns {Promise<StructureResult>}
+ * @throws {CoreError} `bad-name`; `exists` when the object already has a member of that name (or the
+ *   new folder), nothing changed.
  */
 async function createMember(io, { file, type, name, folderPath = '', newFolder }) {
     const nameProblem = identifierProblem(name, false);
     if (nameProblem) throw new CoreError('bad-name', `${nameProblem}.`);
     const isItf = path.extname(file).toLowerCase() === '.tcio';
+    if (newFolder) {
+        const folderProblem = virtualFolderNameProblem(newFolder.name);
+        if (folderProblem) throw new CoreError('bad-name', `${folderProblem}.`);
+    }
     return editObjectXml(io, file, (xml) => {
+        refuseExistingMember(xml, name, file);
         let out = xml;
         let target = folderPath;
         if (newFolder) {
+            refuseExistingFolder(xml, newFolder.parentPath, newFolder.name, file);
             out = mustChange(insertFolderIntoXml(out, newFolder.parentPath, newFolder.name, newUuid()), out, file,
                 `no place for the virtual folder "${newFolder.name}" was found`);
             target = newFolder.parentPath ? `${newFolder.parentPath}${newFolder.name}\\` : `${newFolder.name}\\`;
@@ -405,11 +480,16 @@ async function deleteMember(io, { file, componentId }) {
  * @param {CoreIo} io
  * @param {{ file: string, parentPath?: string, name: string }} args
  * @returns {Promise<StructureResult>}
+ * @throws {CoreError} `bad-name`; `exists` when that folder is already there.
  */
 async function createVirtualFolder(io, { file, parentPath = '', name }) {
-    if (!name || !name.trim() || /[\\/]/.test(name)) throw new CoreError('bad-name', `"${name}" is not a valid folder name.`);
-    return editObjectXml(io, file, (xml) => mustChange(insertFolderIntoXml(xml, parentPath, name, newUuid()), xml, file,
-        `no place for the virtual folder "${name}" was found`));
+    const problem = virtualFolderNameProblem(name);
+    if (problem) throw new CoreError('bad-name', `${problem}.`);
+    return editObjectXml(io, file, (xml) => {
+        refuseExistingFolder(xml, parentPath, name, file);
+        return mustChange(insertFolderIntoXml(xml, parentPath, name, newUuid()), xml, file,
+            `no place for the virtual folder "${name}" was found`);
+    });
 }
 
 /**
@@ -451,6 +531,9 @@ async function setMemberFolder(io, { file, componentType, componentName, folderP
 module.exports = {
     folderNameProblem,
     identifierProblem,
+    virtualFolderNameProblem,
+    existingMember,
+    mustChange,
     objectTemplate,
     createObject,
     addObjectFile,
