@@ -36,17 +36,68 @@ const {
 } = require('../xmlParser');
 
 /** @typedef {import('./structureEdit').CoreIo} CoreIo */
-/** @typedef {'FB'|'PRG'|'FUN'|'ITF'|'GVL'} ObjectKind */
+/** @typedef {'FB'|'PRG'|'FUN'|'ITF'|'GVL'|'DUT'} ObjectKind */
 /** @typedef {{ changed: string[], plcproj: string|null, warnings: string[] }} StructureResult */
 
 /** File extension per object kind. */
-const OBJECT_EXT = { FB: '.TcPOU', PRG: '.TcPOU', FUN: '.TcPOU', ITF: '.TcIO', GVL: '.TcGVL' };
+const OBJECT_EXT = { FB: '.TcPOU', PRG: '.TcPOU', FUN: '.TcPOU', ITF: '.TcIO', GVL: '.TcGVL', DUT: '.TcDUT' };
 
 /** A valid IEC identifier (object and member names). */
 const IDENTIFIER_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
+/**
+ * Names an object or member cannot have: IEC 61131-3 reserved words (keywords), the elementary type
+ * names and the generic ANY_* types. Deliberately NOT the language server's completion lists: those
+ * also hold words TwinCAT accepts as names (GVL — its default name for a new list —, Get, Set, Action,
+ * Method, Bit, Any). Compared in upper case.
+ */
+const RESERVED_NAMES = new Set([
+    // control flow
+    'IF', 'THEN', 'ELSIF', 'ELSE', 'END_IF', 'CASE', 'OF', 'END_CASE', 'FOR', 'TO', 'BY', 'DO', 'END_FOR',
+    'WHILE', 'END_WHILE', 'REPEAT', 'UNTIL', 'END_REPEAT', 'RETURN', 'EXIT', 'CONTINUE', 'JMP',
+    // literals and operators written as words
+    'TRUE', 'FALSE', 'NULL', 'AND', 'OR', 'XOR', 'NOT', 'MOD', 'AND_THEN', 'OR_ELSE',
+    // declarations
+    'VAR', 'END_VAR', 'VAR_INPUT', 'VAR_OUTPUT', 'VAR_IN_OUT', 'VAR_GLOBAL', 'VAR_TEMP', 'VAR_STAT',
+    'VAR_EXTERNAL', 'VAR_INST', 'VAR_CONFIG', 'VAR_ACCESS', 'CONSTANT', 'RETAIN', 'NON_RETAIN', 'PERSISTENT', 'AT',
+    'PROGRAM', 'END_PROGRAM', 'FUNCTION_BLOCK', 'END_FUNCTION_BLOCK', 'FUNCTION', 'END_FUNCTION',
+    'INTERFACE', 'END_INTERFACE', 'IMPLEMENTS', 'EXTENDS', 'END_METHOD', 'END_PROPERTY', 'END_ACTION',
+    'END_GET', 'END_SET', 'TYPE', 'END_TYPE', 'STRUCT', 'END_STRUCT', 'UNION', 'END_UNION',
+    'ARRAY', 'POINTER', 'REFERENCE', 'REF_TO', 'THIS', 'SUPER',
+    'ABSTRACT', 'FINAL', 'PUBLIC', 'PRIVATE', 'PROTECTED', 'INTERNAL', 'OVERRIDE',
+    'CONFIGURATION', 'END_CONFIGURATION', 'END_RESOURCE', 'END_STEP', 'END_TRANSITION', 'INITIAL_STEP',
+    'READ_ONLY', 'READ_WRITE',
+    // elementary types
+    'BOOL', 'BYTE', 'WORD', 'DWORD', 'LWORD', 'SINT', 'INT', 'DINT', 'LINT', 'USINT', 'UINT', 'UDINT', 'ULINT',
+    'REAL', 'LREAL', 'TIME', 'LTIME', 'DATE', 'LDATE', 'TIME_OF_DAY', 'TOD', 'LTOD', 'DATE_AND_TIME', 'DT', 'LDT',
+    'STRING', 'WSTRING', 'CHAR', 'WCHAR',
+    // generic types
+    'ANY_DERIVED', 'ANY_ELEMENTARY', 'ANY_MAGNITUDE', 'ANY_NUM', 'ANY_REAL', 'ANY_INT', 'ANY_SIGNED',
+    'ANY_UNSIGNED', 'ANY_BIT', 'ANY_STRING', 'ANY_CHAR', 'ANY_DATE', 'ANY_DURATION'
+]);
+
 /** Names Windows reserves for devices, with or without an extension (`CON`, `CON.TcPOU`). */
 const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+
+/**
+ * Characters XML 1.0 does not allow anywhere in a document (`Char` production): C0 controls other
+ * than tab, LF and CR, U+FFFE / U+FFFF, and a lone surrogate. Written into an object file, any of them
+ * makes TwinCAT refuse the file.
+ */
+// eslint-disable-next-line no-control-regex -- matching the control characters XML forbids is the point
+const XML_FORBIDDEN_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+/**
+ * Why `text` cannot be stored in an XML file, or null when it can.
+ * @param {string} text
+ * @returns {string|null}
+ */
+function xmlCharProblem(text) {
+    const m = XML_FORBIDDEN_RE.exec(String(text == null ? '' : text));
+    if (!m) return null;
+    const code = m[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, '0');
+    return `it contains the character U+${code}, which an XML file cannot hold`;
+}
 
 /**
  * Why `name` cannot be a physical folder (or file) name in a TwinCAT project, or null when it can.
@@ -59,21 +110,24 @@ function folderNameProblem(name) {
     const n = String(name == null ? '' : name);
     if (!n.trim()) return 'Folder name cannot be empty';
     if (n === '.' || n === '..') return `"${n}" is not a folder name`;
-    if (/[<>:"/\\|?*]/.test(n) || Array.from(n).some(ch => ch.charCodeAt(0) < 32)) return 'Folder name contains invalid characters (< > : " / \\ | ? * or control characters)';
+    if (/[<>:"/\\|?*]/.test(n) || Array.from(n).some(ch => ch.charCodeAt(0) < 32) || xmlCharProblem(n)) return 'Folder name contains invalid characters (< > : " / \\ | ? * or control characters)';
     if (/[. ]$/.test(n)) return 'Folder name cannot end with a dot or a space';
     if (WINDOWS_RESERVED_RE.test(n)) return `"${n}" is a name Windows reserves for a device`;
     return null;
 }
 
 /**
- * Why `name` cannot be an object or member name, or null when it can: an IEC identifier, and for an
- * object (which becomes a file name) not a Windows device name.
+ * Why `name` cannot be an object or member name, or null when it can: an IEC identifier that is not a
+ * keyword or an elementary type name, and for an object (which becomes a file name) not a Windows
+ * device name.
  * @param {string} name
  * @param {boolean} [isFileName] True when the name becomes a file name.
  * @returns {string|null}
  */
 function identifierProblem(name, isFileName) {
     if (!IDENTIFIER_RE.test(name || '')) return `"${name}" is not a valid identifier`;
+    const upper = String(name).toUpperCase();
+    if (RESERVED_NAMES.has(upper)) return `"${name}" is a reserved word or an elementary type name of the language (a keyword)`;
     if (isFileName && WINDOWS_RESERVED_RE.test(name)) return `"${name}" is a name Windows reserves for a device`;
     return null;
 }
@@ -87,6 +141,8 @@ function identifierProblem(name, isFileName) {
 function virtualFolderNameProblem(name) {
     if (!name || String(name).trim().length === 0) return 'Folder name cannot be empty';
     if (/[\\/]/.test(name)) return 'Folder name cannot contain slashes';
+    const chars = xmlCharProblem(name);
+    if (chars) return `Folder name cannot be stored: ${chars}`;
     return null;
 }
 
@@ -162,6 +218,7 @@ function mustChange(next, prev, file, what) {
 
 /**
  * The text of a new object file: the extension's long-standing templates (LF line endings, no BOM).
+ * `DUT` (a structure; the MCP server's create_object, R16 phase 3) has no PLC Objects command yet.
  * @param {ObjectKind} kind
  * @param {string} name A valid identifier.
  * @param {string} [uuid] The object's `{uuid}`; a fresh one by default.
@@ -190,6 +247,14 @@ VAR_GLOBAL
 END_VAR
 ]]></Declaration>
   </GVL>
+</TcPlcObject>\n`;
+        case 'DUT': return `${head}  <DUT Name="${name}" Id="${uuid}">
+    <Declaration><![CDATA[TYPE ${name} :
+STRUCT
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
 </TcPlcObject>\n`;
         default: throw new CoreError('bad-kind', `Unknown object kind "${kind}".`);
     }
@@ -404,37 +469,77 @@ function propertyRefusal(xml) {
 }
 
 /**
- * Creates a method, property (with Get and Set) or action in an object, optionally in a new virtual
- * folder created in the same edit.
- * @param {CoreIo} io
- * @param {{ file: string, type: 'Method'|'Property'|'Action', name: string, folderPath?: string,
- *           newFolder?: { parentPath: string, name: string } }} args `folderPath` is the existing
- *   virtual folder (`A\B\`); with `newFolder`, the member goes into that new folder instead.
- * @returns {Promise<StructureResult>}
+ * The XML of an object with a new method, property or action inserted, optionally in a new virtual
+ * folder created in the same edit. Pure: {@link createMember} applies it as one staged edit, and the
+ * MCP server's create_member composes it with the member's first code in one edit (R16, phase 3).
+ * @param {string} xml The object's XML.
+ * @param {string} file The object file (for messages and the interface check).
+ * @param {{ type: 'Method'|'Property'|'Action', name: string, folderPath?: string,
+ *           newFolder?: { parentPath: string, name: string }, accessors?: Array<'Get'|'Set'> }} args
+ *   `folderPath` is the existing virtual folder (`A\B\`); with `newFolder`, the member goes into
+ *   that new folder instead. `accessors` (a property only): the ones to keep, default both — a
+ *   get-only or set-only property is common in object-oriented code.
+ * @returns {string}
  * @throws {CoreError} `bad-name`; `exists` when the object already has a member of that name (or the
- *   new folder), nothing changed.
+ *   new folder); `no-anchor` when there is no place to insert it.
  */
-async function createMember(io, { file, type, name, folderPath = '', newFolder }) {
+function insertMemberXml(xml, file, { type, name, folderPath = '', newFolder, accessors }) {
     const nameProblem = identifierProblem(name, false);
     if (nameProblem) throw new CoreError('bad-name', `${nameProblem}.`);
-    const isItf = path.extname(file).toLowerCase() === '.tcio';
     if (newFolder) {
         const folderProblem = virtualFolderNameProblem(newFolder.name);
         if (folderProblem) throw new CoreError('bad-name', `${folderProblem}.`);
     }
-    return editObjectXml(io, file, (xml) => {
-        refuseExistingMember(xml, name, file);
-        let out = xml;
-        let target = folderPath;
-        if (newFolder) {
-            refuseExistingFolder(xml, newFolder.parentPath, newFolder.name, file);
-            out = mustChange(insertFolderIntoXml(out, newFolder.parentPath, newFolder.name, newUuid()), out, file,
-                `no place for the virtual folder "${newFolder.name}" was found`);
-            target = newFolder.parentPath ? `${newFolder.parentPath}${newFolder.name}\\` : `${newFolder.name}\\`;
+    const keep = accessors && type === 'Property' ? accessors : ['Get', 'Set'];
+    if (type === 'Property' && (keep.length === 0 || keep.some(a => a !== 'Get' && a !== 'Set'))) {
+        throw new CoreError('bad-argument', 'A property keeps its Get accessor, its Set accessor, or both.');
+    }
+    const isItf = path.extname(file).toLowerCase() === '.tcio';
+    const owner = parseTwinCatXml(xml);
+    if (owner && owner.rootName && owner.rootName.toLowerCase() === String(name).toLowerCase()) {
+        throw new CoreError('bad-name', `A member cannot have the name of its own object ("${owner.rootName}").`, file);
+    }
+    refuseExistingMember(xml, name, file);
+    let out = xml;
+    let target = folderPath;
+    if (newFolder) {
+        refuseExistingFolder(xml, newFolder.parentPath, newFolder.name, file);
+        out = mustChange(insertFolderIntoXml(out, newFolder.parentPath, newFolder.name, newUuid()), out, file,
+            `no place for the virtual folder "${newFolder.name}" was found`);
+        target = newFolder.parentPath ? `${newFolder.parentPath}${newFolder.name}\\` : `${newFolder.name}\\`;
+    }
+    out = mustChange(insertComponentIntoXml(out, { fsPath: file }, isItf, name, type, target), out, file,
+        `no place for the ${type.toLowerCase()} "${name}" was found`);
+    if (type === 'Property') {
+        const parsed = parseTwinCatXml(out);
+        for (const accessor of ['Get', 'Set']) {
+            if (keep.includes(accessor) || !parsed) continue;
+            out = mustChange(deleteComponentFromXml(out, parsed.rootName, 'Property', name, accessor), out, file,
+                `the ${accessor} accessor of "${name}" could not be left out`);
         }
-        return mustChange(insertComponentIntoXml(out, { fsPath: file }, isItf, name, type, target), out, file,
-            `no place for the ${type.toLowerCase()} "${name}" was found`);
-    });
+    }
+    return out;
+}
+
+/**
+ * Creates a method, property (with Get and Set, or the accessors asked for) or action in an object,
+ * optionally in a new virtual folder created in the same edit.
+ * @param {CoreIo} io
+ * @param {{ file: string, type: 'Method'|'Property'|'Action', name: string, folderPath?: string,
+ *           newFolder?: { parentPath: string, name: string }, accessors?: Array<'Get'|'Set'> }} args
+ *   As {@link insertMemberXml}.
+ * @returns {Promise<StructureResult>}
+ * @throws {CoreError} `bad-name`; `exists` when the object already has a member of that name (or the
+ *   new folder), nothing changed.
+ */
+async function createMember(io, args) {
+    const nameProblem = identifierProblem(args.name, false);
+    if (nameProblem) throw new CoreError('bad-name', `${nameProblem}.`);
+    if (args.newFolder) {
+        const folderProblem = virtualFolderNameProblem(args.newFolder.name);
+        if (folderProblem) throw new CoreError('bad-name', `${folderProblem}.`);
+    }
+    return editObjectXml(io, args.file, (xml) => insertMemberXml(xml, args.file, args));
 }
 
 /**
@@ -529,12 +634,15 @@ async function setMemberFolder(io, { file, componentType, componentName, folderP
 }
 
 module.exports = {
+    RESERVED_NAMES,
+    xmlCharProblem,
     folderNameProblem,
     identifierProblem,
     virtualFolderNameProblem,
     existingMember,
     mustChange,
     objectTemplate,
+    OBJECT_EXT,
     createObject,
     addObjectFile,
     createFolder,
@@ -542,6 +650,7 @@ module.exports = {
     movePath,
     editObjectXml,
     propertyRefusal,
+    insertMemberXml,
     createMember,
     addAccessor,
     deleteMember,

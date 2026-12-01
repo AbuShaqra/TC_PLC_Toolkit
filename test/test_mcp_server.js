@@ -1,13 +1,18 @@
 /**
  * @file test_mcp_server.js
- * @description The TC Toolkit MCP server (src/mcp/server.js, roadmap R16 phase 2) as a client sees it:
+ * @description The TC Toolkit MCP server (src/mcp/server.js, roadmap R16 phases 2 and 3) as a client sees it:
  * spawned over stdio on a copy of the committed sample, spoken to in newline-delimited JSON-RPC.
  *
  * Pinned:
  *   - the handshake: `initialize` echoes a supported protocol version and offers the newest for an
  *     unknown one, names the server `tc-toolkit`, sends the instructions; `notifications/initialized`;
  *     `ping`; every stdout line is a JSON-RPC message (logs go to stderr); bad JSON is a -32700;
- *   - `tools/list` is exactly the read-only surface (no write, compile or build tool yet);
+ *   - `tools/list` is exactly the read and write surface (no compile or build tool yet);
+ *   - the write tools on a fresh copy of the sample (phase 3): every tool's success and its result,
+ *     the bytes outside the edited block identical (BOM and CRLF kept), the .plcproj in step; refusals
+ *     for unsaved edits in a live window (a dead process or an expired heartbeat ignored), a path out of
+ *     the root, bad names, an existing object or member, a file changed since it was read, content that
+ *     cannot be stored; diagnostics still ZERO after a create / write / delete round trip;
  *   - resources (the guide with its preface, a guide section, the build guide, the object tree; an
  *     unknown uri is a JSON-RPC error) and prompts;
  *   - every tool on the sample copy, and `diagnostics` reports ZERO findings on the correct sample;
@@ -26,6 +31,8 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 const { createProjectCache, isImplicitProjectRoot, DISCOVERY_TTL_MS } = require('../src/mcp/scope');
+const { parseTwinCatXml, componentCdataSpan } = require('../src/xmlParser');
+const { writeWindowState, stateDir } = require('../src/core/unsavedEdits');
 
 let errors = 0;
 function assert(cond, msg) {
@@ -113,6 +120,242 @@ function startClient(args, opts = {}) {
     return { child, send, notify, call, writeRaw, close, received, badLines, stderr: () => stderr, nextId: () => nextId++ };
 }
 
+/**
+ * The write tools (phase 3) on a fresh copy of the sample, with the unsaved-edit state in a folder of
+ * its own (TC_TOOLKIT_MCP_DIR).
+ */
+async function writeToolChecks() {
+    const wroot = path.join(tmp, 'write root');
+    fs.cpSync(SAMPLE, wroot, { recursive: true });
+    const mcpDir = path.join(tmp, 'mcp state');
+    const unsavedDir = stateDir({ TC_TOOLKIT_MCP_DIR: mcpDir });
+    const w = startClient(['--root', wroot], { env: { TC_TOOLKIT_MCP_DIR: mcpDir } });
+    await w.send('initialize', initParams('2025-06-18'));
+    w.notify('notifications/initialized');
+    const abs = (rel) => path.join(wroot, ...rel.split('/'));
+    const plcprojAbs = abs(`${PLC}/TcToolkitSample_PLC.plcproj`);
+    const snapshot = () => {
+        const m = new Map();
+        const walk = (d) => {
+            for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+                const p = path.join(d, e.name);
+                if (e.isDirectory()) walk(p); else m.set(p, fs.readFileSync(p));
+            }
+        };
+        walk(wroot);
+        return m;
+    };
+    const original = snapshot();
+    const entriesOf = (text) => [...text.matchAll(/<(Compile|Folder) Include="([^"]+)"/g)].map(m => `${m[1]}:${m[2]}`).sort().join('|');
+    const plcprojEntries0 = entriesOf(fs.readFileSync(plcprojAbs, 'utf8'));
+    const deadPid = await new Promise((res) => { const ch = spawn(process.execPath, ['-e', '']); ch.on('exit', () => res(ch.pid)); });
+
+    // ---- write_object ----
+    const stationAbs = abs(STATION);
+    const before = fs.readFileSync(stationAbs, 'utf8');
+    const ro = await w.call('read_object', { path: STATION, component: 'method_Cyclic' });
+    const version = (/Version: ([0-9a-f]{12})/.exec(ro.text) || [])[1];
+    assert(!!version, 'read_object prints the file version');
+    const ctx = parseTwinCatXml(before.replace(/^\uFEFF/, '')).components.find(x => x.id === 'method_Cyclic');
+    const oldImpl = ctx.implementation;
+    const newImpl = oldImpl.replace(/\r\n/g, '\n') + '// written by an agent\n';
+    const wo = await w.call('write_object', { path: STATION, component: 'method_Cyclic', implementation: newImpl, expected_version: version });
+    const after = fs.readFileSync(stationAbs, 'utf8');
+    assert(!wo.isError && /Wrote .*FB_Station\.TcPOU: implementation of "method_Cyclic"/.test(wo.text) && /Language checks of .*: 0 finding\(s\)/.test(wo.text),
+        `write_object writes one block and returns the file's language checks (${wo.text.split('\n')[0]})`);
+    const spanB = componentCdataSpan(before, ctx.xmlContext, 'Implementation');
+    const spanA = componentCdataSpan(after, ctx.xmlContext, 'Implementation');
+    assert(before.slice(0, spanB.start) === after.slice(0, spanA.start) && before.slice(spanB.end) === after.slice(spanA.end),
+        'every byte outside the edited CDATA block is unchanged (BOM, LineIds, other members)');
+    const written = after.slice(spanA.start, spanA.end);
+    assert(written.includes('// written by an agent\r\n') && !/[^\r]\n/.test(written), 'the new block takes the file\'s CRLF line endings');
+    const stale = await w.call('write_object', { path: STATION, component: 'method_Cyclic', implementation: 'x := 1;', expected_version: version });
+    assert(stale.isError && /changed-on-disk/.test(stale.text) && fs.readFileSync(stationAbs, 'utf8') === after, 'a file changed since its version was read is refused, unchanged');
+    const cdata = await w.call('write_object', { path: STATION, component: 'method_Cyclic', implementation: 's := \']]>\';' });
+    assert(cdata.isError && /bad-content/.test(cdata.text), 'content holding "]]>" is refused');
+    const ver = async (p = STATION) => (/Version: ([0-9a-f]{12})/.exec((await w.call('read_object', { path: p })).text) || [])[1];
+    const noVer = await w.call('write_object', { path: STATION, component: 'method_Cyclic', implementation: 'x := 1;' });
+    assert(noVer.isError && /bad-argument/.test(noVer.text) && /expected_version/.test(noVer.text) && fs.readFileSync(stationAbs, 'utf8') === after,
+        'a write without expected_version is refused, unchanged');
+    const hdr = await w.call('write_object', { expected_version: await ver(), path: STATION, declaration: 'FUNCTION_BLOCK FB_Other\nVAR\nEND_VAR\n' });
+    assert(hdr.isError && /bad-content/.test(hdr.text) && /FB_Other/.test(hdr.text), 'a declaration naming another object is refused (no rename here)');
+    const noPane = await w.call('write_object', { expected_version: await ver(), path: STATION, component: 'prop_State', implementation: 'x := 1;' });
+    assert(noPane.isError && /no-pane/.test(noPane.text), 'a pane the component lacks is refused');
+    for (const [label, bad] of [['a control character', 'x := 1; (* \u0001 *)'], ['U+FFFF', 'x := 1; (* \uFFFF *)'], ['a lone surrogate', 'x := 1; (* \uD800 *)']]) {
+        const r = await w.call('write_object', { expected_version: await ver(), path: STATION, component: 'method_Cyclic', implementation: bad });
+        assert(r.isError && /bad-content/.test(r.text) && fs.readFileSync(stationAbs, 'utf8') === after, `content holding ${label} is refused (XML cannot hold it)`);
+    }
+    const twoPou = await w.call('write_object', { expected_version: await ver(), path: STATION, declaration: 'FUNCTION_BLOCK FB_Station\nVAR\nEND_VAR\nFUNCTION_BLOCK FB_Second\n' });
+    assert(twoPou.isError && /more than one/.test(twoPou.text), 'a declaration holding a second POU is refused');
+    const gvlBefore = fs.readFileSync(abs(GVL_SYSTEM));
+    const inString = await w.call('write_object', { expected_version: await ver(GVL_SYSTEM), path: GVL_SYSTEM,
+        declaration: fs.readFileSync(abs(GVL_SYSTEM), 'utf8').replace(/^\uFEFF/, '').match(/<Declaration><!\[CDATA\[([\s\S]*?)\]\]>/)[1].replace(/END_VAR/, "\tsNote\t: STRING := 'TYPE here (* not a comment';\r\nEND_VAR") });
+    assert(!inString.isError, `a keyword or comment marker inside a string literal is not read as code (${inString.text.split('\n')[0].slice(0, 80)})`);
+    fs.writeFileSync(abs(GVL_SYSTEM), gvlBefore);
+    const outW = await w.call('write_object', { path: '../outside/SECRET.TcPOU', implementation: 'x := 1;' });
+    assert(outW.isError && /outside-root/.test(outW.text), 'write_object refuses a path out of the root');
+    const same = await w.call('write_object', { expected_version: await ver(), path: STATION, component: 'method_Cyclic', implementation: newImpl });
+    assert(!same.isError && /^No change/.test(same.text) && fs.readFileSync(stationAbs, 'utf8') === after, 'writing the same text again changes nothing');
+
+    // ---- in process: a change between the version check and the edit's own read is refused too ----
+    {
+        const { createWriteTools } = require('../src/mcp/writeTools');
+        const inProc = createWriteTools({ root: async () => wroot, projects: async () => ({ projects: [] }), lsp: async () => { throw new Error('no language server here'); },
+            unsavedDir: () => path.join(tmp, 'no state') });
+        const writeTool = inProc.find(t => t.name === 'write_object');
+        const realRead = fs.readFileSync;
+        const v0 = await ver();
+        const stationNow = fs.readFileSync(stationAbs, 'utf8');
+        let reads = 0;
+        fs.readFileSync = function (file, ...rest) {
+            if (path.resolve(String(file)) === stationAbs && ++reads === 2) fs.writeFileSync(stationAbs, stationNow.replace('METHOD Cyclic', 'METHOD Cyclic (* someone else *)'));
+            return realRead.call(this, file, ...rest);
+        };
+        let refused = null;
+        try {
+            await writeTool.run({ path: STATION, component: 'method_Cyclic', implementation: 'x := 1;', expected_version: v0 }, { cancelled: () => false });
+        } catch (e) { refused = e; } finally { fs.readFileSync = realRead; }
+        assert(refused && refused.code === 'changed-on-disk' && /someone else/.test(fs.readFileSync(stationAbs, 'utf8')) && !/x := 1;/.test(fs.readFileSync(stationAbs, 'utf8')),
+            'a change after the version check but before the edit reads the file is refused, the other change kept');
+        fs.writeFileSync(stationAbs, stationNow);
+    }
+
+    // ---- unsaved edits in a live window are refused; a dead or silent window is ignored ----
+    const now = Date.now();
+    writeWindowState(unsavedDir, { pid: process.pid, heartbeat: now, window: 'C:\\Work\\Line 1', files: [{ path: stationAbs, reason: 'pending' }] });
+    const blocked = await w.call('write_object', { expected_version: await ver(), path: STATION, component: 'method_Cyclic', implementation: 'x := 1;' });
+    assert(blocked.isError && /unsaved-edits/.test(blocked.text) && /Line 1/.test(blocked.text) && /save or discard/.test(blocked.text)
+        && fs.readFileSync(stationAbs, 'utf8') === after, 'a file a live window lists as unsaved is refused, naming the window, unchanged');
+    const blockedDel = await w.call('delete', { path: `${PLC}/POUs/Machine` });
+    assert(blockedDel.isError && /unsaved-edits/.test(blockedDel.text) && fs.existsSync(stationAbs), 'deleting a folder that holds a listed file is refused');
+    writeWindowState(unsavedDir, { pid: process.pid, heartbeat: now, window: 'w', files: [{ path: plcprojAbs, reason: 'dirty' }] });
+    const blockedCreate = await w.call('create_object', { folder: `${PLC}/POUs`, kind: 'FUNCTION_BLOCK', name: 'FB_Blocked' });
+    assert(blockedCreate.isError && /unsaved-edits/.test(blockedCreate.text) && !fs.existsSync(abs(`${PLC}/POUs/FB_Blocked.TcPOU`)),
+        'a structure change is refused while the .plcproj is dirty in a window');
+    writeWindowState(unsavedDir, { pid: process.pid, heartbeat: now - 3 * 60000, window: 'old', files: [{ path: plcprojAbs, reason: 'dirty' }, { path: stationAbs, reason: 'pending' }] });
+    writeWindowState(unsavedDir, { pid: deadPid, heartbeat: now, window: 'dead', files: [{ path: plcprojAbs, reason: 'dirty' }, { path: stationAbs, reason: 'pending' }] });
+    const staleOk = await w.call('write_object', { expected_version: await ver(), path: STATION, component: 'method_Cyclic', implementation: oldImpl });
+    assert(!staleOk.isError && fs.readFileSync(stationAbs, 'utf8') === before, `an expired heartbeat and a dead process are ignored: the write goes through (and restores the file byte for byte)`);
+    fs.rmSync(mcpDir, { recursive: true, force: true });
+
+    // ---- create_object ----
+    const decl = 'FUNCTION_BLOCK FB_Agent\nVAR_INPUT\n\tbEnable : BOOL;\nEND_VAR\nVAR_OUTPUT\n\tnCount : INT;\nEND_VAR\n';
+    const co = await w.call('create_object', { folder: `${PLC}/POUs`, kind: 'FUNCTION_BLOCK', name: 'FB_Agent', declaration: decl, implementation: 'IF bEnable THEN\n\tnCount := nCount + 1;\nEND_IF\n' });
+    const agentAbs = abs(`${PLC}/POUs/FB_Agent.TcPOU`);
+    assert(!co.isError && fs.existsSync(agentAbs) && /registered it in .*TcToolkitSample_PLC\.plcproj/.test(co.text) && /0 finding\(s\)/.test(co.text),
+        `create_object creates, registers and checks a function block (${co.text.split('\n')[0].slice(0, 100)})`);
+    assert(fs.readFileSync(plcprojAbs, 'utf8').includes('<Compile Include="POUs\\FB_Agent.TcPOU">'), 'the .plcproj compiles it');
+    const coAgain = await w.call('create_object', { folder: `${PLC}/POUs`, kind: 'FB', name: 'FB_Agent' });
+    assert(coAgain.isError && /exists/.test(coAgain.text), 'an existing object file is refused');
+    const coDup = await w.call('create_object', { folder: `${PLC}/DUTs`, kind: 'FB', name: 'fb_station' });
+    assert(coDup.isError && /exists/.test(coDup.text) && /FB_Station/.test(coDup.text) && !fs.existsSync(abs(`${PLC}/DUTs/fb_station.TcPOU`)),
+        'an object named like one elsewhere in the project (any case) is refused');
+    for (const bad of ['1st', 'CON', 'FB-X', '']) {
+        const r = await w.call('create_object', { folder: `${PLC}/POUs`, kind: 'FB', name: bad });
+        assert(r.isError && /bad-name/.test(r.text), `the name "${bad}" is refused`);
+    }
+    const coKind = await w.call('create_object', { folder: `${PLC}/POUs`, kind: 'FB', name: 'FB_Kind', declaration: 'PROGRAM FB_Kind\nVAR\nEND_VAR\n' });
+    assert(coKind.isError && /bad-content/.test(coKind.text) && !fs.existsSync(abs(`${PLC}/POUs/FB_Kind.TcPOU`)), 'a declaration of another kind is refused');
+    const coOut = await w.call('create_object', { folder: '../outside', kind: 'FB', name: 'FB_Out' });
+    assert(coOut.isError && /outside-root/.test(coOut.text), 'create_object refuses a folder out of the root');
+    fs.mkdirSync(abs(`${PLC}/Loose`));
+    const coLoose = await w.call('create_object', { folder: `${PLC}/Loose`, kind: 'FB', name: 'FB_Loose' });
+    assert(coLoose.isError && /not-a-project-folder/.test(coLoose.text), 'a directory the .plcproj does not know is refused');
+    fs.rmdirSync(abs(`${PLC}/Loose`));
+    const coDut = await w.call('create_object', { folder: `${PLC}/DUTs`, kind: 'DUT', name: 'ST_Agent', declaration: 'TYPE ST_Agent :\nSTRUCT\n\tnValue : INT;\nEND_STRUCT\nEND_TYPE\n' });
+    const coGvl = await w.call('create_object', { folder: `${PLC}/GVLs`, kind: 'GVL', name: 'GVL_Agent', declaration: '{attribute \'qualified_only\'}\nVAR_GLOBAL\n\tstAgent : ST_Agent;\n\tfbAgent : FB_Agent;\nEND_VAR\n' });
+    const coItf = await w.call('create_object', { folder: `${PLC}/POUs/Interfaces`, kind: 'INTERFACE', name: 'I_Agent' });
+    assert(!coDut.isError && !coGvl.isError && !coItf.isError && /0 finding\(s\)/.test(coGvl.text), 'a DUT, a GVL using it and an interface are created and check clean');
+
+    // ---- create_folder, create_member ----
+    const cf = await w.call('create_folder', { path: `${PLC}/POUs`, name: 'Agent Work' });
+    assert(!cf.isError && fs.statSync(abs(`${PLC}/POUs/Agent Work`)).isDirectory() && fs.readFileSync(plcprojAbs, 'utf8').includes('<Folder Include="POUs\\Agent Work" />'),
+        'create_folder makes a project folder (with a space) and registers it');
+    const cfAgain = await w.call('create_folder', { path: `${PLC}/POUs`, name: 'Agent Work' });
+    assert(cfAgain.isError && /exists/.test(cfAgain.text), 'an existing folder is refused');
+    const cfBad = await w.call('create_folder', { path: `${PLC}/POUs`, name: 'a|b' });
+    assert(cfBad.isError && /bad-name/.test(cfBad.text), 'a folder name Windows refuses is refused');
+    const coSub = await w.call('create_object', { folder: `${PLC}/POUs/Agent Work`, kind: 'PROGRAM', name: 'PRG_Agent', implementation: 'GVL_Agent.fbAgent(bEnable := TRUE);\n' });
+    assert(!coSub.isError && /0 finding\(s\)/.test(coSub.text), 'an object in the new folder, using the new GVL and FB, checks clean');
+    const vf = await w.call('create_folder', { path: `${PLC}/POUs/FB_Agent.TcPOU`, name: 'Helpers' });
+    assert(!vf.isError && /virtual folder "Helpers"/.test(vf.text), 'create_folder on an object file makes a virtual folder');
+    const cm = await w.call('create_member', { path: `${PLC}/POUs/FB_Agent.TcPOU`, type: 'method', name: 'Reset', folder: 'Helpers',
+        declaration: 'METHOD Reset : BOOL\nVAR_INPUT\nEND_VAR\n', implementation: 'nCount := 0;\nReset := TRUE;\n' });
+    assert(!cm.isError && /component\(s\) method_Reset/.test(cm.text) && /0 finding\(s\)/.test(cm.text), `create_member adds a method with its code in a virtual folder (${cm.text.split('\n')[0]})`);
+    const cp = await w.call('create_member', { path: `${PLC}/POUs/FB_Agent.TcPOU`, type: 'property', name: 'Count', accessors: 'get',
+        declaration: 'PROPERTY Count : INT', get_implementation: 'Count := nCount;\n' });
+    const agentParsed = parseTwinCatXml(fs.readFileSync(agentAbs, 'utf8'));
+    assert(!cp.isError && agentParsed.components.some(x => x.id === 'prop_Count_get') && !agentParsed.components.some(x => x.id === 'prop_Count_set') && /0 finding\(s\)/.test(cp.text),
+        'a get-only property is created with its getter');
+    const ca = await w.call('create_member', { path: `${PLC}/POUs/FB_Agent.TcPOU`, type: 'action', name: 'Act_Step', implementation: 'nCount := nCount + 2;\n' });
+    assert(!ca.isError && /action_Act_Step/.test(ca.text), 'an action is created');
+    const cmDup = await w.call('create_member', { path: `${PLC}/POUs/FB_Agent.TcPOU`, type: 'method', name: 'count' });
+    assert(cmDup.isError && /exists/.test(cmDup.text), 'a member named like an existing one (any case) is refused');
+    const cmBad = await w.call('create_member', { path: `${PLC}/POUs/FB_Agent.TcPOU`, type: 'method', name: 'Re set' });
+    assert(cmBad.isError && /bad-name/.test(cmBad.text), 'a bad member name is refused');
+    const cmGvl = await w.call('create_member', { path: GVL_SYSTEM, type: 'method', name: 'M' });
+    assert(cmGvl.isError && /bad-target/.test(cmGvl.text), 'a GVL gets no members');
+    const cmFun = await w.call('create_member', { path: `${PLC}/POUs/F_Scale.TcPOU`, type: 'method', name: 'M' });
+    assert(cmFun.isError && /bad-target/.test(cmFun.text), 'a FUNCTION gets no members');
+    const cmItfAction = await w.call('create_member', { path: `${PLC}/POUs/Interfaces/I_Agent.TcIO`, type: 'action', name: 'A' });
+    assert(cmItfAction.isError && /no actions/.test(cmItfAction.text), 'an interface gets no actions');
+    const cmOwn = await w.call('create_member', { path: `${PLC}/POUs/FB_Agent.TcPOU`, type: 'method', name: 'fb_agent' });
+    const cmKw = await w.call('create_member', { path: `${PLC}/POUs/FB_Agent.TcPOU`, type: 'method', name: 'REAL' });
+    assert(cmOwn.isError && /bad-name/.test(cmOwn.text) && cmKw.isError && /bad-name/.test(cmKw.text), 'a member named like its own object, or like a type, is refused');
+    const cfCase = await w.call('create_folder', { path: `${PLC}/POUs`, name: 'agent work' });
+    assert(cfCase.isError && /exists/.test(cfCase.text), 'a folder named like a sibling in another case is refused');
+    const cmFolder = await w.call('create_member', { path: `${PLC}/POUs/FB_Agent.TcPOU`, type: 'method', name: 'M2', folder: 'Nope' });
+    assert(cmFolder.isError && /not-found/.test(cmFolder.text), 'a missing virtual folder is refused');
+    const cmItf = await w.call('create_member', { path: `${PLC}/POUs/Interfaces/I_Agent.TcIO`, type: 'property', name: 'Count', accessors: 'get', declaration: 'PROPERTY Count : INT' });
+    assert(!cmItf.isError, 'an interface gets a get-only property');
+    const dAllW = await w.call('diagnostics', {});
+    assert(/^0 finding\(s\)/.test(dAllW.text), `diagnostics on every project after the creates: ZERO (${dAllW.text.split('\n')[0]})`);
+
+    // ---- delete ----
+    const dm = await w.call('delete', { path: `${PLC}/POUs/FB_Agent.TcPOU`, component: 'method_Reset' });
+    assert(!dm.isError && /permanently/.test(dm.text) && !/method_Reset/.test(dm.text.split('Components now:')[1] || 'method_Reset'), 'delete removes a member and says it is permanent');
+    const dvf = await w.call('delete', { path: `${PLC}/POUs/FB_Agent.TcPOU`, virtual_folder: 'Helpers' });
+    assert(!dvf.isError && !/Helpers/.test(fs.readFileSync(agentAbs, 'utf8')), 'delete removes a virtual folder');
+    const dPlc = await w.call('delete', { path: `${PLC}/TcToolkitSample_PLC.plcproj` });
+    assert(dPlc.isError && /bad-target/.test(dPlc.text) && fs.existsSync(plcprojAbs), 'a .plcproj is never deleted');
+    const dProj = await w.call('delete', { path: PLC });
+    assert(dProj.isError && /bad-target/.test(dProj.text) && fs.existsSync(plcprojAbs), 'a folder holding a .plcproj is never deleted');
+    const dRoot = await w.call('delete', { path: '.' });
+    assert(dRoot.isError && /bad-target/.test(dRoot.text), 'the root is never deleted');
+    const dOut = await w.call('delete', { path: '../outside/SECRET.TcPOU' });
+    assert(dOut.isError && /outside-root/.test(dOut.text) && fs.existsSync(path.join(outside, 'SECRET.TcPOU')), 'delete refuses a path out of the root');
+    fs.mkdirSync(abs(`${PLC}/Docs`));
+    fs.writeFileSync(abs(`${PLC}/Docs/design.docx`), 'x');
+    const dUnreg = await w.call('delete', { path: `${PLC}/Docs` });
+    assert(dUnreg.isError && /not-in-project/.test(dUnreg.text) && fs.existsSync(abs(`${PLC}/Docs/design.docx`)), 'a folder the .plcproj does not register is not deleted');
+    fs.rmSync(abs(`${PLC}/Docs`), { recursive: true });
+    let linked = false;
+    try { fs.symlinkSync('Agent Work', abs(`${PLC}/POUs/Alias`), 'dir'); linked = true; } catch (e) { /* no symlinks here */ }
+    if (linked) {
+        const dLink = await w.call('delete', { path: `${PLC}/POUs/Alias/PRG_Agent.TcPOU` });
+        const dLinkDir = await w.call('delete', { path: `${PLC}/POUs/Alias` });
+        assert(dLink.isError && /symbolic link/.test(dLink.text) && dLinkDir.isError && /symbolic link/.test(dLinkDir.text)
+            && fs.existsSync(abs(`${PLC}/POUs/Agent Work/PRG_Agent.TcPOU`)), 'a delete through a symbolic link, or of one, is refused');
+        fs.unlinkSync(abs(`${PLC}/POUs/Alias`));
+    }
+    const dFolder = await w.call('delete', { path: `${PLC}/POUs/Agent Work` });
+    assert(!dFolder.isError && !fs.existsSync(abs(`${PLC}/POUs/Agent Work`)) && /PRG_Agent\.TcPOU/.test(dFolder.text) && /Removed 2 entries/.test(dFolder.text),
+        `delete removes a folder with its objects and both .plcproj entries (${dFolder.text.split('\n')[1]})`);
+    for (const f of [`${PLC}/GVLs/GVL_Agent.TcGVL`, `${PLC}/POUs/FB_Agent.TcPOU`, `${PLC}/DUTs/ST_Agent.TcDUT`, `${PLC}/POUs/Interfaces/I_Agent.TcIO`]) {
+        const r = await w.call('delete', { path: f });
+        assert(!r.isError && !fs.existsSync(abs(f)) && /Removed 1 entry/.test(r.text), `delete removes ${f.split('/').pop()} and its <Compile> entry`);
+    }
+    const dAfter = await w.call('diagnostics', {});
+    assert(/^0 finding\(s\)/.test(dAfter.text), `the round trip leaves diagnostics at ZERO (${dAfter.text.split('\n')[0]})`);
+    assert(entriesOf(fs.readFileSync(plcprojAbs, 'utf8')) === plcprojEntries0, 'the .plcproj has exactly its original entries again');
+    const end = snapshot();
+    const changed = [...original.keys()].filter(k => k !== plcprojAbs && (!end.has(k) || !end.get(k).equals(original.get(k))));
+    const extra = [...end.keys()].filter(k => !original.has(k));
+    assert(changed.length === 0 && extra.length === 0, `every other file is byte-identical and nothing is left behind (${changed.concat(extra).map(f => path.relative(wroot, f)).join(', ') || 'none'})`);
+    assert(w.badLines.length === 0, 'stdout carried only JSON-RPC during the writes');
+    await w.close();
+}
+
 const initParams = (version, capabilities = {}) => ({ protocolVersion: version, capabilities, clientInfo: { name: 'test', version: '1' } });
 
 (async () => {
@@ -134,8 +377,9 @@ const initParams = (version, capabilities = {}) => ({ protocolVersion: version, 
     // ---- tools/list ----
     const tl = await c.send('tools/list');
     const names = (tl.result.tools || []).map(t => t.name).sort();
-    assert(JSON.stringify(names) === JSON.stringify(['diagnostics', 'find_symbol', 'hover', 'list_objects', 'list_projects', 'read_object', 'references']),
-        `tools/list is the read-only surface (${names.join(', ')})`);
+    assert(JSON.stringify(names) === JSON.stringify(['create_folder', 'create_member', 'create_object', 'delete', 'diagnostics', 'find_symbol', 'hover',
+        'list_objects', 'list_projects', 'read_object', 'references', 'write_object']),
+        `tools/list is the read and write surface (${names.join(', ')})`);
     assert(tl.result.tools.every(t => t.description && t.inputSchema && t.inputSchema.type === 'object'), 'every tool has a description and an object input schema');
 
     // ---- resources ----
@@ -245,8 +489,8 @@ const initParams = (version, capabilities = {}) => ({ protocolVersion: version, 
     assert(nf.isError && /does not exist/.test(nf.text), 'a missing file is an isError result');
     const badLine = await c.call('hover', { path: MAIN, pane: 'implementation', line: 0, column: 1 });
     assert(badLine.isError && /line/.test(badLine.text), 'a bad argument is an isError result');
-    const unknownTool = await c.send('tools/call', { name: 'write_object', arguments: {} });
-    assert(unknownTool.error && unknownTool.error.code === -32602, 'an unknown tool is a JSON-RPC error (there is no write tool)');
+    const unknownTool = await c.send('tools/call', { name: 'compile', arguments: {} });
+    assert(unknownTool.error && unknownTool.error.code === -32602, 'an unknown tool is a JSON-RPC error (there is no compile tool yet)');
     const unknownMethod = await c.send('nope/nope');
     assert(unknownMethod.error && unknownMethod.error.code === -32601, 'an unknown method is -32601');
     const parseErrorsBefore = c.received.filter(m => m.error && m.error.code === -32700).length;
@@ -430,6 +674,8 @@ const initParams = (version, capabilities = {}) => ({ protocolVersion: version, 
     const bad = spawn(process.execPath, [SERVER, '--root', path.join(tmp, 'no-such-dir')], { stdio: ['pipe', 'pipe', 'pipe'] });
     const badCode = await new Promise((res) => bad.on('exit', res));
     assert(badCode === 2, 'a --root that is not a directory exits with code 2');
+
+    await writeToolChecks();
 
     fs.rmSync(tmp, { recursive: true, force: true });
     if (errors > 0) {

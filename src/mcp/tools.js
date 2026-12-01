@@ -17,6 +17,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { readTextFile } = require('../core/fsio');
 const { CoreError } = require('../core/errors');
 const { parseTwinCatXml } = require('../xmlParser');
@@ -188,6 +189,33 @@ function locationText(root, uri, componentId, pane, line1, col1) {
  * @returns {string[]}
  */
 const existingObjects = (project) => project.objectFiles.filter(f => fs.existsSync(f));
+
+/**
+ * The version of an object file's text that read_object prints and write_object can check
+ * (`expected_version`): the first 12 hex digits of the SHA-1 of the BOM-less text.
+ * @param {string} text
+ * @returns {string}
+ */
+const fileVersion = (text) => crypto.createHash('sha1').update(String(text).replace(/^\uFEFF/, ''), 'utf8').digest('hex').slice(0, 12);
+
+/**
+ * The language checks of one object file, one line per finding (`file  component  pane  line:col
+ * severity  message`), or a note when the file cannot be checked.
+ * @param {string} root
+ * @param {{request: (method: string, params?: Object) => Promise<any>}} lsp
+ * @param {string} abs
+ * @returns {Promise<{checked: boolean, lines: string[]}>}
+ */
+async function fileDiagnosticLines(root, lsp, abs) {
+    let text;
+    try { text = readTextFile(abs).text; } catch (e) { return { checked: false, lines: [`${displayPath(root, abs)}  (unreadable: ${e.message})`] }; }
+    const unit = assembleSt(text, null);
+    if (!unit) return { checked: false, lines: [`${displayPath(root, abs)}  (not a readable PLC object; skipped)`] };
+    const raw = await lsp.request('custom/diagnostics', { code: unit.stText, fileUri: fsPathToFileUri(abs) });
+    const lines = mapDiagnosticsToLocal(raw || [], unit.lineMap).map(d =>
+        `${displayPath(root, abs)}  ${d.componentId}  ${PANE_OUT[d.pane]}  ${d.range.startLineNumber}:${d.range.startColumn}  ${SEVERITY[d.severity] || 'error'}  ${d.message}`);
+    return { checked: true, lines };
+}
 
 // ---------------------------------------------------------------------------------------------------
 // The object tree (also served as the `tc-toolkit://project/objects` resource)
@@ -449,7 +477,7 @@ function createTools(env) {
         },
         {
             name: 'read_object',
-            description: 'Reads the Structured Text of a PLC object file: each component\'s declaration and implementation, with pane-local 1-based line numbers (the numbers the navigation tools take). Never read or edit the XML wrapper directly.',
+            description: 'Reads the Structured Text of a PLC object file: each component\'s declaration and implementation, with pane-local 1-based line numbers (the numbers the navigation tools take), and the file\'s version (pass it to write_object as expected_version). Never read or edit the XML wrapper directly.',
             inputSchema: {
                 type: 'object',
                 properties: {
@@ -462,10 +490,10 @@ function createTools(env) {
             run: async (args) => {
                 const root = await env.root();
                 const abs = resolveObjectFile(root, args.path);
-                const { parsed } = readObject(abs);
+                const { text: fileText, parsed } = readObject(abs);
                 const comps = args.component ? [pickComponent(parsed.components, args.component)] : parsed.components;
                 const rootComp = parsed.components.find(c => c.id === 'root');
-                const out = [`File: ${displayPath(root, abs)}  (${kindLabel(parsed.rootType, rootComp ? rootComp.declaration : '')} ${parsed.rootName})`];
+                const out = [`File: ${displayPath(root, abs)}  (${kindLabel(parsed.rootType, rootComp ? rootComp.declaration : '')} ${parsed.rootName})`, `Version: ${fileVersion(fileText)}`];
                 for (const c of comps) {
                     out.push('', `=== ${c.id}  (${c.type} ${c.name})${c.folderPath ? `  folder: ${c.folderPath}` : ''} ===`);
                     for (const pane of ['decl', 'impl']) {
@@ -503,15 +531,9 @@ function createTools(env) {
                 let checked = 0;
                 for (const abs of files) {
                     if (ctx.cancelled()) return 'Cancelled.';
-                    let text;
-                    try { text = readTextFile(abs).text; } catch (e) { found.push(`${displayPath(root, abs)}  (unreadable: ${e.message})`); continue; }
-                    const unit = assembleSt(text, null);
-                    if (!unit) { found.push(`${displayPath(root, abs)}  (not a readable PLC object; skipped)`); continue; }
-                    const raw = await lsp.request('custom/diagnostics', { code: unit.stText, fileUri: fsPathToFileUri(abs) });
-                    checked++;
-                    for (const d of mapDiagnosticsToLocal(raw || [], unit.lineMap)) {
-                        found.push(`${displayPath(root, abs)}  ${d.componentId}  ${PANE_OUT[d.pane]}  ${d.range.startLineNumber}:${d.range.startColumn}  ${SEVERITY[d.severity] || 'error'}  ${d.message}`);
-                    }
+                    const result = await fileDiagnosticLines(root, lsp, abs);
+                    if (result.checked) checked++;
+                    found.push(...result.lines);
                 }
                 const head = `${found.length} finding(s) in ${checked} object file(s) checked.`;
                 return withNotice([head, ...found, '', ADVISORY], outsideNotice(selected));
@@ -638,4 +660,7 @@ function createTools(env) {
     ];
 }
 
-module.exports = { createTools, projectTreeText, findSymbols, gvlVariables, kindLabel, pickComponent, ADVISORY };
+module.exports = {
+    createTools, projectTreeText, findSymbols, gvlVariables, kindLabel, pickComponent, readObject, paneLines,
+    fileVersion, fileDiagnosticLines, ADVISORY, PANE_OUT, SEVERITY
+};

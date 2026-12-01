@@ -32,7 +32,9 @@ const { TwinCatLibraryTreeDataProvider } = require('./src/libraryTreeProvider');
 const stFolding = require('./media/stFolding');
 const { createDebouncer } = require('./src/util/debounce');
 const { isIndexInputFile, createOwnWriteGate } = require('./src/indexInputs');
-const { TWINCAT_EDITOR_EXTS, TWINCAT_WATCH_EXTS, isWatchEventRelevant, isGeneratedOutputEvent } = require('./src/twincatWorkspace');
+const { TWINCAT_EDITOR_EXTS, TWINCAT_WATCH_EXTS, TWINCAT_XML_EXTS, isWatchEventRelevant, isGeneratedOutputEvent } = require('./src/twincatWorkspace');
+const { stateDir: unsavedStateDir, pruneDeadStates } = require('./src/core/unsavedEdits');
+const { createUnsavedEditsPublisher } = require('./src/unsavedEditsPublisher');
 const { LanguageClient, TransportKind, State } = require('vscode-languageclient/node');
 
 let client;
@@ -209,8 +211,11 @@ function activate(context) {
         revealUri(vscode.window.activeTextEditor.document.uri);
     }
 
+    /** This window's unsaved edits, published for the MCP server (created below, after the provider). */
+    let unsavedPublisher = null;
     const provider = new TwinCatCustomEditorProvider(context, {
         showReferences,
+        onPendingEditsChanged: () => { if (unsavedPublisher) unsavedPublisher.changed(); },
         onActiveFileChange: revealUri,
         // Re-read on every call: a `.plcproj` edit rebuilds the map (same contract as the tree/status bar).
         getProjectMap: () => hostProjectMap,
@@ -376,6 +381,38 @@ function activate(context) {
             libraryProvider.refresh();
         }).catch(e => console.error('Failed to trigger LSP re-index:', e));
     }
+
+    // The files with unsaved edits in this window (pending Manual Sync edits, dirty PLC object and
+    // .plcproj documents), published for the MCP server, which refuses to write them (R16, phase 3).
+    // Written only while something is unsaved; src/core/unsavedEdits.js has the format and stale rule.
+    const unsavedDir = unsavedStateDir();
+    try { pruneDeadStates(unsavedDir); } catch (e) { /* best effort */ }
+    const isProtectedFile = (fsPath) => TWINCAT_XML_EXTS.has(path.extname(fsPath).toLowerCase()) || /\.plcproj$/i.test(fsPath);
+    unsavedPublisher = createUnsavedEditsPublisher({
+        dir: unsavedDir,
+        window: () => (vscode.workspace.workspaceFolders || []).map(f => f.uri.fsPath).join(', ') || 'a window with no folder open',
+        collect: () => {
+            /** @type {Map<string, 'pending'|'dirty'>} */
+            const files = new Map();
+            for (const u of provider.pendingEditsStore.uris()) {
+                const uri = vscode.Uri.parse(u);
+                if (uri.scheme === 'file') files.set(uri.fsPath, 'pending');
+            }
+            for (const d of vscode.workspace.textDocuments) {
+                if (d.isDirty && d.uri.scheme === 'file' && isProtectedFile(d.uri.fsPath) && !files.has(d.uri.fsPath)) files.set(d.uri.fsPath, 'dirty');
+            }
+            return [...files].map(([p, reason]) => ({ path: p, reason }));
+        },
+        log: (line) => console.warn(line)
+    });
+    const publishUnsaved = () => { if (unsavedPublisher) unsavedPublisher.changed(); };
+    context.subscriptions.push(
+        vscode.workspace.onDidChangeTextDocument(publishUnsaved),
+        vscode.workspace.onDidSaveTextDocument(publishUnsaved),
+        vscode.workspace.onDidCloseTextDocument(publishUnsaved),
+        { dispose: () => { if (unsavedPublisher) unsavedPublisher.dispose(); unsavedPublisher = null; } }
+    );
+    publishUnsaved();
 
     // Register custom editor provider
     context.subscriptions.push(

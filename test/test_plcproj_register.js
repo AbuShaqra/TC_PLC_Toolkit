@@ -91,6 +91,16 @@ const PROJ = [
     assert(r.text.indexOf('New Folder') > r.text.indexOf('<Folder Include="My POUs" />'), 'register folder: in the Folder ItemGroup');
 }
 {
+    // A CRLF file stays CRLF, and each entry sits on its own line, indented like its neighbours.
+    const file = registerPlcProjEntry(PROJ, 'My POUs\\FB_Eol.TcPOU', false).text;
+    const both = registerPlcProjEntry(file, 'My POUs\\EolDir', true).text;
+    assert(PROJ.includes(CRLF) && !/[^\r]\n/.test(both), 'register: a CRLF .plcproj gets CRLF entries (no mixed line endings)');
+    assert(/\r\n(\s*)<Compile Include="My POUs\\FB_Eol\.TcPOU">\r\n\1 {2}<SubType>Code<\/SubType>\r\n\1<\/Compile>\r\n[ \t]*<\/ItemGroup>/.test(both)
+        && /\r\n([ \t]+)<Folder Include="My POUs\\EolDir" \/>\r\n[ \t]*<\/ItemGroup>/.test(both), 'register: entries on their own lines before </ItemGroup>');
+    const lf = registerPlcProjEntry(PROJ.split(CRLF).join('\n'), 'My POUs\\FB_Eol.TcPOU', false).text;
+    assert(!lf.includes('\r'), 'register: an LF .plcproj stays LF');
+}
+{
     const r = registerPlcProjEntry(PROJ, 'Motion & Drives', true);
     assert(r.text.includes('<Folder Include="Motion &amp; Drives" />') && !wellFormedProblem(r.text), 'register "Motion & Drives": XML-encoded');
     assert(hasPlcProjEntry(r.text, 'Folder', 'motion & drives'), 'hasPlcProjEntry: decoded, case-insensitive');

@@ -30,8 +30,11 @@ const INSTRUCTIONS = [
     'TC Toolkit: the engine of the TC Toolkit editor, for Beckhoff TwinCAT 3 PLC projects (Structured Text inside XML object files).',
     '',
     'Rules:',
-    '- Read and navigate PLC code through these tools: list_projects, list_objects, read_object (pane-local line numbers), diagnostics, find_symbol, references, hover.',
-    '- Never write a .TcPOU, .TcGVL, .TcDUT, .TcIO or .plcproj file directly: TwinCAT owns the XML wrapper (GUIDs, LineIds, registration). This server has no write tools yet; if a change is needed, tell the user what to change and where.',
+    '- Read and navigate PLC code through these tools: list_projects, list_objects, read_object (pane-local line numbers and the file version), diagnostics, find_symbol, references, hover.',
+    '- Change PLC code only through write_object, create_object, create_member, create_folder and delete. Never write a .TcPOU, .TcGVL, .TcDUT, .TcIO or .plcproj file directly: TwinCAT owns the XML wrapper (GUIDs, LineIds, registration), and these tools keep it intact and the .plcproj in step.',
+    '- write_object requires expected_version: pass the version read_object printed. A write refused because the file changed: read it again and redo the change on the current text.',
+    '- A write refused because the user has unsaved edits in the editor: ask the user to save or discard them. Never write the file another way.',
+    '- delete is permanent (no trash): be sure, and say what you deleted.',
     '- A name the checks cannot resolve is usually a library symbol, not a bug.',
     '- Rename is not available here. A rename is never a find-and-replace: it reaches visualizations, task configs and other projects.',
     '- Run diagnostics after a change. Its findings are advisory: the compiler check decides.',
@@ -125,6 +128,16 @@ const PROMPTS = [
         title: 'Review a PLC change',
         description: 'Checks the PLC code after a change: language diagnostics on the changed objects, then a short summary.',
         arguments: [{ name: 'path', description: 'An object file that changed (optional; default: the whole project).', required: false }]
+    },
+    {
+        name: 'add-function-block',
+        title: 'Add a function block',
+        description: 'Creates a function block in a PLC project, registered in the .plcproj, with its interface and code, then checks it.',
+        arguments: [
+            { name: 'name', description: 'The function block\'s name (FB_…).', required: true },
+            { name: 'purpose', description: 'What it should do.', required: false },
+            { name: 'folder', description: 'The project folder to put it in (optional; default: ask, or the POUs folder).', required: false }
+        ]
     }
 ];
 
@@ -135,6 +148,7 @@ const PROMPTS = [
  * @returns {{description: string, messages: Array<Object>}|null}
  */
 function getPrompt(name, args) {
+    if (name === 'add-function-block') return addFunctionBlockPrompt(args || {});
     if (name !== 'review-plc-change') return null;
     const target = args && typeof args.path === 'string' && args.path ? `the object file ${args.path}` : 'the whole project';
     return {
@@ -148,6 +162,35 @@ function getPrompt(name, args) {
                     `1. Run \`diagnostics\` on ${target}.`,
                     '2. For each finding, read the code around it with `read_object` and use `hover` / `find_symbol` to check the names involved. Remember the findings are advisory: an unresolved name is usually a library symbol.',
                     '3. Summarize: what is wrong, where (file, component, pane, line), and the fix you propose. Do not edit the XML files directly.'
+                ].join('\n')
+            }
+        }]
+    };
+}
+
+/**
+ * The add-function-block prompt's messages.
+ * @param {Object} args
+ * @returns {{description: string, messages: Array<Object>}}
+ */
+function addFunctionBlockPrompt(args) {
+    const name = typeof args.name === 'string' && args.name ? args.name : 'FB_New';
+    const purpose = typeof args.purpose === 'string' && args.purpose ? args.purpose : 'ask the user what it should do before writing any code';
+    const folder = typeof args.folder === 'string' && args.folder ? `the folder ${args.folder}` : 'the folder the user names (else the project\'s POUs folder, as list_objects shows it)';
+    return {
+        description: PROMPTS[1].description,
+        messages: [{
+            role: 'user',
+            content: {
+                type: 'text',
+                text: [
+                    `Add the function block ${name} with the tc-toolkit tools. Purpose: ${purpose}.`,
+                    '1. Run `list_projects`, then `list_objects` on the project, to find the folder and see the naming in use. Read the guide resource section on Structured Text if unsure of a rule.',
+                    `2. Use \`find_symbol\` to check that ${name} does not exist yet.`,
+                    `3. \`create_object\` with kind FUNCTION_BLOCK, name ${name}, in ${folder}: give the declaration (FUNCTION_BLOCK ${name}, its VAR_INPUT / VAR_OUTPUT / VAR) and the implementation in the same call.`,
+                    '4. Add methods and properties with `create_member` when the design needs them (a get-only property is `accessors: get`).',
+                    '5. Run `diagnostics` on the new file and fix what it finds with `write_object` (pass the version read_object printed). Its findings are advisory: an unresolved name is usually a library symbol.',
+                    '6. Summarize what you created (file, members, .plcproj entry) and anything the user must still do (call it from a program, add it to a task).'
                 ].join('\n')
             }
         }]

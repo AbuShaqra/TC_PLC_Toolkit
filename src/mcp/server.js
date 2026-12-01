@@ -3,8 +3,8 @@
  * @file server.js
  * @description The TC Toolkit MCP server (`tc-toolkit`, roadmap R16): lets any MCP client (Claude Code,
  * Cursor, Copilot agent mode, …) read and check a Beckhoff TwinCAT 3 PLC project through the toolkit's
- * own engine, without VS Code. Phase 2 serves the read-only surface: the instructions, the guide and
- * object-tree resources, a review prompt, and the tools in `tools.js`.
+ * own engine, without VS Code: the instructions, the guide and object-tree resources, the prompts, the
+ * read tools in `tools.js` and (phase 3) the write tools in `writeTools.js`.
  *
  *     node src/mcp/server.js [--root <dir>]
  *
@@ -36,6 +36,7 @@ const path = require('path');
 const { serveMcp, RpcError, RPC } = require('./protocol');
 const { startLspClient } = require('./lspClient');
 const { createTools, projectTreeText } = require('./tools');
+const { createWriteTools } = require('./writeTools');
 const resources = require('./resources');
 const { createProjectCache, isImplicitProjectRoot } = require('./scope');
 const { CoreError } = require('../core/errors');
@@ -237,7 +238,8 @@ function main(options) {
         return next;
     };
 
-    const tools = createTools({ root, projects, lsp: lspSerial });
+    const toolEnv = { root, projects, lsp: lspSerial };
+    const tools = [...createTools(toolEnv), ...createWriteTools(toolEnv)];
     const toolByName = new Map(tools.map(t => [t.name, t]));
 
     const objectTreeText = async () => {

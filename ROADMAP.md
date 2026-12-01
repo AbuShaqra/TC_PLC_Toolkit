@@ -33,7 +33,7 @@ table, marked **Done**, until the next prune.
 | 14 | R14 | Build and activate through XAE's Automation Interface | 3 d | ~2 h + your check | 2026-11-12 | 2026-11-14 | **Done** 2026-11-13 — PR #38 |
 | 15 | R15 | ADS online monitoring: watch and write variables of the running PLC from the editor | 3 d | ~2 h + 1.5 d | 2026-11-16 | 2026-11-18 | **Done** 2026-11-16 — PR #41, released in v0.11.0 |
 | 16 | R11 | Publish to the VS Code Marketplace (and Open VSX) | 0.5 d | ~1 h + your account step | 2026-11-17 | 2026-11-17 | **In progress** (started 2026-11-17 10:12 UTC): our part merged (PR #48 into dev, PR #49 into main, version 0.11.1). **VS Code Marketplace live** since 2026-11-17 15:25 UTC with 0.11.0 (uploaded by the user; [listing](https://marketplace.visualstudio.com/items?itemName=a-abushaqra.twincat-plc-toolkit)); **v0.11.1 released on GitHub** 2026-11-17 16:32 UTC (Release run 44126083730; the publish jobs skipped both marketplaces: no `VSCE_PAT`/`OVSX_PAT` secrets yet). Open: 0.11.1 on the Marketplace (upload the VSIX or add the secret and run *Publish* with tag `v0.11.1`) and Open VSX. S12 and S13 do not hold it. Then your step: add `VSCE_PAT` / `OVSX_PAT` and run *Release* on `main` |
-| 17 | R16 | MCP server: coding agents work on a TwinCAT project through the toolkit's engine (design approved 2026-12-01, [spec](docs/superpowers/specs/2026-12-01-mcp-server-design.md)) | ~6–8 d (my sizing) | — | 2026-12-02 | 2026-12-10 | **In progress** (started 2026-12-01): phase 1b merged (#54); phase 1 slice 1 merged (#55: `src/core/` object and `.plcproj` edits, all-or-nothing, errors shown); slice 2 merged (#56: compile and XAE in the core; paste/rename name rules; duplicate members refused); phase 1 done; phase 2 (MCP server, read-only tools) in review |
+| 17 | R16 | MCP server: coding agents work on a TwinCAT project through the toolkit's engine (design approved 2026-12-01, [spec](docs/superpowers/specs/2026-12-01-mcp-server-design.md)) | ~6–8 d (my sizing) | — | 2026-12-02 | 2026-12-10 | **In progress** (started 2026-12-01): phase 1b merged (#54); phase 1 slice 1 merged (#55: `src/core/` object and `.plcproj` edits, all-or-nothing, errors shown); slice 2 merged (#56: compile and XAE in the core; paste/rename name rules; duplicate members refused); phase 1 done; phase 2 merged (#57: `src/mcp/` stdio server `tc-toolkit`, 7 read-only tools, guides as resources); next phase 3 (write tools) |
 | — | R10 | L1 reverse index for Find References | 2 d | ~1.5 h | — | — | **On trigger only:** past ~1000 files or > 200 ms per search (today 29 ms cold) |
 
 **Forecast (2026-11-17):** the toolkit lane is finished — R15 merged on 2026-11-16 (PR #41) and shipped in v0.11.0 the
@@ -312,6 +312,9 @@ No estimates on purpose. Older reasons and numbers stay in [docs/handoff-finding
 "Deferred work".
 
 **Toolkit**
+- **MCP discovery under a broad implicit root (R16 follow-up):** the implicit-root *check* is bounded, but once a
+  working directory passes it (e.g. a large `~/src` with a `.plcproj` within 6 levels) project discovery walks
+  that whole tree, again each 30 s cache window. Paths stay confined; cost only. `--root` avoids it.
 - **`TC_EVENTS` from the `.tmc`:** R16 phase 1b silences `TC_EVENTS` / `TC_EVENT_CLASSES` (never flagged, members unchecked)
   rather than resolving them; resolving needs one real `.tmc` export that contains Event Logger classes. Library
   (`.tmc`) enum values are always accepted unprefixed, since the `.tmc` does not reliably mark `qualified_only`.

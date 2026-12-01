@@ -210,6 +210,24 @@ function faultyIo(faults) {
         assert(!/<Get|<Set/.test(read(MOTOR)), 'deleteMember: accessors removed');
         assert(objects.propertyRefusal(objects.objectTemplate('FUN', 'F_X')) && !objects.propertyRefusal(MOTOR_TEXT), 'propertyRefusal: FUNCTION refused, FUNCTION_BLOCK not');
         await rejects(() => objects.createMember(io, { file: MOTOR, type: 'Method', name: 'bad name' }), 'bad-name', 'createMember: invalid identifier refused');
+        // R16 phase 3: the accessors kept, keywords, the object's own name, XML-forbidden characters.
+        const xml = read(MOTOR).slice(1);
+        const ids = (x) => parseTwinCatXml(x).components.map(c => c.id).filter(id => /^prop_Q/.test(id)).sort().join(',');
+        assert(ids(objects.insertMemberXml(xml, MOTOR, { type: 'Property', name: 'Q', accessors: ['Get'] })) === 'prop_Q,prop_Q_get', 'insertMemberXml: a get-only property has no Set');
+        assert(ids(objects.insertMemberXml(xml, MOTOR, { type: 'Property', name: 'Q', accessors: ['Set'] })) === 'prop_Q,prop_Q_set', 'insertMemberXml: a set-only property has no Get');
+        assert(ids(objects.insertMemberXml(xml, MOTOR, { type: 'Property', name: 'Q' })) === 'prop_Q,prop_Q_get,prop_Q_set', 'insertMemberXml: both accessors by default');
+        await rejects(async () => objects.insertMemberXml(xml, MOTOR, { type: 'Property', name: 'Q', accessors: [] }), 'bad-argument', 'insertMemberXml: a property with no accessor refused');
+        await rejects(async () => objects.insertMemberXml(xml, MOTOR, { type: 'Method', name: 'fb_motor' }), 'bad-name', 'insertMemberXml: a member named like its own object refused');
+        await rejects(async () => objects.insertMemberXml(xml, MOTOR, { type: 'Method', name: 'END_IF' }), 'bad-name', 'insertMemberXml: a keyword refused');
+        assert(/keyword/.test(objects.identifierProblem('Int', true) || '') && objects.identifierProblem('FB_Int', true) === null, 'identifierProblem: elementary type names refused, other names not');
+        for (const ok of ['GVL', 'Get', 'Set', 'Action', 'Method', 'Bit', 'Any', 'Property', 'Execute']) {
+            assert(objects.identifierProblem(ok, true) === null, `identifierProblem: "${ok}" is accepted (TwinCAT allows it; GVL is its default list name)`);
+        }
+        for (const bad of ['END_IF', 'INT', 'TIME', 'ANY_NUM', 'VAR_GLOBAL', 'wstring']) {
+            assert(/keyword/.test(objects.identifierProblem(bad, true) || ''), `identifierProblem: "${bad}" is refused (reserved word or type)`);
+        }
+        assert(!!objects.virtualFolderNameProblem('a\u0001b') && !!objects.folderNameProblem('a\uFFFEb') && objects.xmlCharProblem('a\uD83D\uDE00b') === null
+            && !!objects.xmlCharProblem('a\uD83Db'), 'XML-forbidden characters refused in folder names; a surrogate pair is fine, a lone one is not');
     }
 
     // ── objects: duplicates refused, names checked like create ───────────────────────────────────

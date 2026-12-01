@@ -130,6 +130,13 @@ function hasEntry(text, tag, rel) {
 function registerPlcProjEntry(text, rel, isFolder) {
     const projPath = normRel(rel);
     const encoded = encodeXmlAttribute(projPath);
+    // The file's own line ending, so a CRLF .plcproj does not get LF-only lines mixed in.
+    const eol = text.includes('\r\n') ? '\r\n' : '\n';
+    /** Where an entry goes before `</ItemGroup>`: at the start of its line when only indentation precedes it. */
+    const lineStartOf = (closeIdx) => {
+        const at = text.lastIndexOf('\n', closeIdx - 1) + 1;
+        return /^[ \t]*$/.test(text.slice(at, closeIdx)) ? at : closeIdx;
+    };
     if (isFolder) {
         if (hasEntry(text, 'Folder', projPath)) return { text, changed: false, reason: 'exists' };
         const body = blankComments(text);
@@ -137,9 +144,11 @@ function registerPlcProjEntry(text, rel, isFolder) {
         const closeIdx = folderMatch ? body.indexOf('</ItemGroup>', folderMatch.index) : -1;
         if (closeIdx === -1) return addInNewItemGroup(text, [`<Folder Include="${encoded}" />`]);
         const lines = text.substring(0, closeIdx).split('\n');
-        const indentMatch = lines[lines.length - 1].match(/^(\s*)/);
+        const lastEntry = lines.slice().reverse().find(l => l.trim().length > 0) || '';
+        const indentMatch = lastEntry.match(/^([ \t]*)/);
         const indent = (indentMatch && indentMatch[1]) || '    ';
-        const out = text.substring(0, closeIdx) + `${indent}<Folder Include="${encoded}" />\n` + text.substring(closeIdx);
+        const at = lineStartOf(closeIdx);
+        const out = text.substring(0, at) + `${indent}<Folder Include="${encoded}" />${eol}` + text.substring(at);
         return { text: out, changed: true };
     }
     if (hasEntry(text, 'Compile', projPath)) return { text, changed: false, reason: 'exists' };
@@ -156,8 +165,9 @@ function registerPlcProjEntry(text, rel, isFolder) {
     }
     const indentMatch = lastLine.match(/^(\s*)/);
     const indent = (indentMatch && indentMatch[1]) || '    ';
-    const entry = `${indent}<Compile Include="${encoded}">\n${indent}  <SubType>Code</SubType>\n${indent}</Compile>\n`;
-    return { text: text.substring(0, closeIdx) + entry + text.substring(closeIdx), changed: true };
+    const entry = `${indent}<Compile Include="${encoded}">${eol}${indent}  <SubType>Code</SubType>${eol}${indent}</Compile>${eol}`;
+    const at = lineStartOf(closeIdx);
+    return { text: text.substring(0, at) + entry + text.substring(at), changed: true };
 }
 
 /**
