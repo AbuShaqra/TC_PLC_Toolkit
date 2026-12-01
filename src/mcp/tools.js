@@ -27,7 +27,7 @@ const {
     assembleSt, localToAbsolute, createStResolver, mapDefinition,
     mapDiagnosticsToLocal, listExternalReferences
 } = require('../livePath');
-const { displayPath, resolveObjectFile, discoverProjects, selectProjects } = require('./scope');
+const { displayPath, resolveObjectFile, isInsideRoot, selectProjects, outsideNotice } = require('./scope');
 
 /** LSP severity → the word a result shows. */
 const SEVERITY = { 1: 'error', 2: 'warning', 3: 'info', 4: 'hint' };
@@ -42,7 +42,9 @@ const ADVISORY = 'Advisory: these come from the editor\'s language checks, which
 
 /**
  * @typedef {Object} ToolEnv What the tools need from the server.
- * @property {() => Promise<string>} root The project root (resolved on first use).
+ * @property {() => Promise<string>} root The project root (resolved on first use). Rejects with a
+ *   CoreError `no-root` when there is none to serve.
+ * @property {() => Promise<import('./scope').Discovery>} projects The projects under the root (cached).
  * @property {() => Promise<{request: (method: string, params?: Object) => Promise<any>}>} lsp The
  *   language server, started on first use, index complete and up to date with the disk.
  */
@@ -146,8 +148,25 @@ function resolvePosition(root, args) {
     return { abs, uri: fsPathToFileUri(abs), text, unit, componentId: comp.id, pane, line, column, position };
 }
 
-/** Reads a file uri's text for {@link createStResolver}. */
-const readUri = async (uri) => readTextFile(fileUriToFsPath(uri)).text;
+/**
+ * A file reader for {@link createStResolver} that refuses anything outside the root, so a location the
+ * language server reports in a file outside it resolves to nothing and is never printed.
+ * @param {string} root
+ * @returns {(uri: string) => Promise<string>}
+ */
+const confinedReader = (root) => async (uri) => {
+    const abs = fileUriToFsPath(uri);
+    if (!isInsideRoot(root, abs)) throw new CoreError('outside-root', 'outside the project root', abs);
+    return readTextFile(abs).text;
+};
+
+/**
+ * Joins a tool's output lines with the outside-the-root notice, when there is one.
+ * @param {string[]} lines
+ * @param {string} notice
+ * @returns {string}
+ */
+const withNotice = (lines, notice) => (notice ? [...lines, '', notice] : lines).join('\n');
 
 /**
  * One location line: `file  component  pane  line:col`.
@@ -397,17 +416,18 @@ function createTools(env) {
             inputSchema: { type: 'object', properties: {}, additionalProperties: false },
             run: async () => {
                 const root = await env.root();
-                const { projects } = discoverProjects(root);
-                if (projects.length === 0) return `No PLC project (.plcproj) under ${root}.`;
+                const { projects, outsideProjects } = await env.projects();
+                const skipped = outsideProjects > 0 ? `Note: ${outsideProjects} project(s) found through a link out of the root are not served.` : '';
+                if (projects.length === 0) return withNotice([`No PLC project (.plcproj) under ${root}.`], skipped);
                 const lines = [`Root: ${root}`, `${projects.length} PLC project(s):`];
                 for (const p of projects) {
                     lines.push(`- ${p.name}`);
                     lines.push(`    plcproj: ${displayPath(root, p.plcprojPath)}`);
                     lines.push(`    solution: ${p.solutionPath ? displayPath(root, p.solutionPath) : '(none found)'}`);
                     lines.push(`    TwinCAT version: ${p.tcVersion || '(unknown)'}`);
-                    lines.push(`    objects compiled: ${p.objectFiles.length}`);
+                    lines.push(`    objects compiled: ${p.objectFiles.length}${p.outsideFiles ? ` (+${p.outsideFiles} outside the root, not served)` : ''}`);
                 }
-                return lines.join('\n');
+                return withNotice(lines, [outsideNotice(projects), skipped].filter(Boolean).join('\n'));
             }
         },
         {
@@ -420,7 +440,7 @@ function createTools(env) {
             },
             run: async (args, ctx) => {
                 const root = await env.root();
-                const projects = selectProjects(root, args.project);
+                const projects = selectProjects(root, (await env.projects()).projects, args.project);
                 if (projects.length === 0) return `No PLC project (.plcproj) under ${root}.`;
                 const parts = [];
                 for (const p of projects) parts.push(await projectTreeText(root, p, ctx.cancelled));
@@ -474,9 +494,10 @@ function createTools(env) {
             },
             run: async (args, ctx) => {
                 const root = await env.root();
+                const selected = args.path ? [] : selectProjects(root, (await env.projects()).projects, args.project);
                 const files = args.path
                     ? [resolveObjectFile(root, args.path)]
-                    : [...new Set(selectProjects(root, args.project).flatMap(existingObjects))];
+                    : [...new Set(selected.flatMap(existingObjects))];
                 const lsp = await env.lsp();
                 const found = [];
                 let checked = 0;
@@ -493,7 +514,7 @@ function createTools(env) {
                     }
                 }
                 const head = `${found.length} finding(s) in ${checked} object file(s) checked.`;
-                return [head, ...found, '', ADVISORY].join('\n');
+                return withNotice([head, ...found, '', ADVISORY], outsideNotice(selected));
             }
         },
         {
@@ -511,10 +532,11 @@ function createTools(env) {
             run: async (args, ctx) => {
                 if (typeof args.name !== 'string' || !args.name.trim()) throw new CoreError('bad-argument', '`name` is required.');
                 const root = await env.root();
-                const hits = findSymbols(selectProjects(root, args.project), args.name, ctx.cancelled);
-                if (hits.length === 0) return `"${args.name}" is not declared in the project. It may be a library symbol, a built-in, or undeclared.`;
-                return [`${hits.length} declaration(s) of "${args.name}":`,
-                    ...hits.map(h => `- ${h.kind} ${h.name}: ${locationText(root, fsPathToFileUri(h.file), h.componentId, h.pane, h.line, h.column)}`)].join('\n');
+                const selected = selectProjects(root, (await env.projects()).projects, args.project);
+                const hits = findSymbols(selected, args.name, ctx.cancelled);
+                if (hits.length === 0) return withNotice([`"${args.name}" is not declared in the project. It may be a library symbol, a built-in, or undeclared.`], outsideNotice(selected));
+                return withNotice([`${hits.length} declaration(s) of "${args.name}":`,
+                    ...hits.map(h => `- ${h.kind} ${h.name}: ${locationText(root, fsPathToFileUri(h.file), h.componentId, h.pane, h.line, h.column)}`)], outsideNotice(selected));
             }
         },
         {
@@ -533,7 +555,7 @@ function createTools(env) {
                 /** The unit the position came from, when the query was a position. */
                 let active = { uri: 'tc-toolkit:none', unit: { stText: '', lineMap: {} } };
                 if (args.name) {
-                    const hits = findSymbols(selectProjects(root, args.project), String(args.name), ctx.cancelled);
+                    const hits = findSymbols(selectProjects(root, (await env.projects()).projects, args.project), String(args.name), ctx.cancelled);
                     if (hits.length === 0) return `"${args.name}" is not declared in the project; no references to list.`;
                     if (hits.length > 1) {
                         return [`"${args.name}" is ambiguous; ask again with a position or a qualified name:`,
@@ -561,7 +583,11 @@ function createTools(env) {
                     subject = `the symbol at ${locationText(root, pos.uri, pos.componentId, pos.pane, pos.line, pos.column)}`;
                 }
                 if (ctx.cancelled()) return 'Cancelled.';
-                const { items, searchedWord } = await listExternalReferences(refs, createStResolver({ activeUri: active.uri, activeUnit: active.unit, readFile: readUri }));
+                // Locations the language server reports outside the root (a file a .plcproj names from
+                // outside) are dropped before anything is read: the confined reader would refuse them anyway.
+                const outside = refs.filter(r => r && r.uri && !isInsideRoot(root, fileUriToFsPath(r.uri)));
+                refs = refs.filter(r => !outside.includes(r));
+                const { items, searchedWord } = await listExternalReferences(refs, createStResolver({ activeUri: active.uri, activeUnit: active.unit, readFile: confinedReader(root) }));
                 const isDecl = (it) => declaration && it.uri === declaration.uri && it.line === declaration.range.start.line
                     && it.startCharacter === declaration.range.start.character;
                 const lines = [`${items.length} reference(s) to ${searchedWord ? `"${searchedWord}" (${subject})` : subject}:`];
@@ -571,7 +597,8 @@ function createTools(env) {
                         : `${displayPath(root, fileUriToFsPath(it.uri))}  unit line ${it.line + 1}`;
                     lines.push(`- ${where}${isDecl(it) ? '  (declaration)' : ''}  | ${it.lineText}`);
                 }
-                return lines.join('\n');
+                const outsideFiles = new Set(outside.map(r => r.uri)).size;
+                return withNotice(lines, outsideFiles ? `Note: ${outside.length} reference(s) in ${outsideFiles} file(s) outside the project root are not served.` : '');
             }
         },
         {
@@ -591,7 +618,10 @@ function createTools(env) {
                 for (let m; (m = wm.exec(unitLine));) {
                     if (m.index <= pos.position.character && pos.position.character <= m.index + m[0].length) { word = m[0]; break; }
                 }
-                const resolver = createStResolver({ activeUri: pos.uri, activeUnit: pos.unit, readFile: readUri });
+                if (raw && raw.uri && !isInsideRoot(root, fileUriToFsPath(raw.uri))) {
+                    return `"${raw.targetWord || word || '?'}" is declared in a file outside the project root, which is not served.`;
+                }
+                const resolver = createStResolver({ activeUri: pos.uri, activeUnit: pos.unit, readFile: confinedReader(root) });
                 const def = await mapDefinition(raw, resolver);
                 if (!def || !def.uri || !def.range) {
                     return `No declaration of "${word || '?'}" in the project. It may be a library symbol, a built-in type or function, or a keyword.`;

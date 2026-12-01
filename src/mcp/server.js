@@ -11,14 +11,17 @@
  * Transport: stdio, newline-delimited JSON-RPC (`protocol.js`). stdout carries protocol messages only;
  * every log line goes to stderr, and `console.log` is redirected there before any engine module loads.
  *
- * Project scope: `--root <dir>`, else the working directory; when that holds no PLC project and the
- * client offers MCP roots, the first `file://` root that holds one. Every path a tool takes is confined
- * to the root.
+ * Project scope: `--root <dir>`; else the working directory, or else the first MCP root, when a bounded
+ * search finds a PLC project there (never the home directory or a filesystem root); else no root, and
+ * every tool says to pass --root. Every path a tool takes, and every file a `.plcproj` names, is
+ * confined to the root.
  *
  * The language-server tools spawn `src/lsp/server.js` as a child over Node IPC on first use
  * (`lspClient.js`). Before each use the server re-sends any object file that changed on disk since it
  * was indexed (`custom/indexXmlDocument`), and rebuilds the index when a `.plcproj` changed
- * (`custom/reindex`), so a check never runs against a stale index.
+ * (`custom/reindex`), so a check never runs against a stale index. A language server that dies is
+ * dropped and started again on the next request that needs it (the first restart at once, later ones
+ * after a doubling wait), and the next tool result says so once.
  */
 
 'use strict';
@@ -34,10 +37,17 @@ const { serveMcp, RpcError, RPC } = require('./protocol');
 const { startLspClient } = require('./lspClient');
 const { createTools, projectTreeText } = require('./tools');
 const resources = require('./resources');
-const { discoverProjects, hasPlcProject } = require('./scope');
+const { createProjectCache, isImplicitProjectRoot } = require('./scope');
+const { CoreError } = require('../core/errors');
 const { fsPathToFileUri, fileUriToFsPath } = require('../fileUri');
 
 const SERVER_NAME = 'tc-toolkit';
+
+/** Crashes counted for the restart backoff: those in the last five minutes. */
+const CRASH_WINDOW_MS = 5 * 60000;
+/** The wait before a restart after the second recent crash, doubled per further crash, capped. */
+const RESTART_BACKOFF_MS = 1000;
+const RESTART_BACKOFF_MAX_MS = 30000;
 
 /** @param {string} line */
 const log = (line) => process.stderr.write(`[tc-toolkit] ${line}\n`);
@@ -89,18 +99,21 @@ function main(options) {
 
     /** @type {import('./protocol').ToolContext|null} */
     let lastCtx = null;
+    /** @type {Promise<string|null>|null} */
     let rootPromise = null;
 
     /**
-     * The project root, decided once: --root, else the working directory, else the first MCP root
-     * holding a PLC project (asked only when the client declared `roots`).
-     * @returns {Promise<string>}
+     * The project root, decided once: --root; else the working directory; else the first MCP root
+     * (asked only when the client declared `roots`). A root the user did not name must pass
+     * `isImplicitProjectRoot` (a bounded search finds a .plcproj; never the home directory or a
+     * filesystem root). Null when nothing qualifies.
+     * @returns {Promise<string|null>}
      */
-    const root = () => {
+    const decideRoot = () => {
         if (!rootPromise) rootPromise = (async () => {
             if (explicitRoot) return explicitRoot;
             const cwd = process.cwd();
-            if (hasPlcProject(cwd)) return cwd;
+            if (isImplicitProjectRoot(cwd)) return cwd;
             const caps = lastCtx && lastCtx.clientCapabilities;
             if (caps && caps.roots && lastCtx) {
                 try {
@@ -108,40 +121,93 @@ function main(options) {
                     const dirs = ((answer && answer.roots) || [])
                         .map(r => r && typeof r.uri === 'string' && /^file:/i.test(r.uri) ? fileUriToFsPath(r.uri) : null)
                         .filter(Boolean);
-                    const withProject = dirs.find(d => hasPlcProject(d));
-                    if (withProject || dirs[0]) return withProject || dirs[0];
+                    const withProject = dirs.find(d => isImplicitProjectRoot(d));
+                    if (withProject) return withProject;
                 } catch (e) {
                     log(`roots/list failed: ${e.message}`);
                 }
             }
-            return cwd;
-        })().then((r) => { log(`project root: ${r}`); return r; });
+            return null;
+        })().then((r) => { log(r ? `project root: ${r}` : 'no project root: --root not given, and neither the working directory nor an MCP root holds a PLC project'); return r; });
         return rootPromise;
     };
+    /** @returns {Promise<string>} The root, or a `no-root` error the tools return as an isError result. */
+    const root = async () => {
+        const r = await decideRoot();
+        if (!r) {
+            throw new CoreError('no-root', 'No project root. Start the server with --root <dir> (the folder holding the TwinCAT solution or .plcproj), '
+                + 'or start it in that folder. The working directory holds no PLC project within the search limit, and the client named no MCP root that does.');
+        }
+        return r;
+    };
 
-    // ---- the language server, started on first use and kept in step with the disk ----
+    /** @type {Map<string, ReturnType<typeof createProjectCache>>} */
+    const projectCaches = new Map();
+    const projects = async () => {
+        const r = await root();
+        if (!projectCaches.has(r)) projectCaches.set(r, createProjectCache(r));
+        return projectCaches.get(r).get();
+    };
+
+    // ---- the language server: started on first use, kept in step with the disk, restarted after a crash ----
+    /** @type {import('./lspClient').LspClient|null} */
     let lsp = null;
     /** Object file and .plcproj modification times as last sent to the language server. */
     let seen = new Map();
-    const snapshot = (r) => {
+    /** When the language server died unexpectedly (or failed to start), most recent last. */
+    let crashes = [];
+    /** Said once, in the next tool result, after a crash. */
+    let pendingNotice = '';
+    const snapshot = async () => {
         const times = new Map();
-        for (const p of discoverProjects(r).projects) {
+        for (const p of (await projects()).projects) {
             for (const f of [p.plcprojPath, ...p.objectFiles]) {
                 try { times.set(f, fs.statSync(f).mtimeMs); } catch (e) { times.set(f, -1); }
             }
         }
         return times;
     };
+    const recordCrash = (what) => {
+        crashes = crashes.filter(t => Date.now() - t < CRASH_WINDOW_MS).concat(Date.now());
+        pendingNotice = `Note: ${what}; it is restarted on the next request that needs it.`;
+        log(what);
+    };
+    const startLsp = async (r) => {
+        const recent = crashes.filter(t => Date.now() - t < CRASH_WINDOW_MS);
+        if (recent.length > 0) {
+            const wait = recent.length >= 2 ? Math.min(RESTART_BACKOFF_MS * 2 ** (recent.length - 2), RESTART_BACKOFF_MAX_MS) : 0;
+            const left = recent[recent.length - 1] + wait - Date.now();
+            if (left > 0) {
+                throw new CoreError('lsp-unavailable', `The language server stopped ${recent.length} times in the last ${CRASH_WINDOW_MS / 60000} minutes; `
+                    + `the next start is allowed in ${Math.ceil(left / 1000)} s. Tools that do not need it (list_projects, list_objects, read_object, find_symbol) still work.`);
+            }
+        }
+        seen = await snapshot();
+        const client = startLspClient({
+            root: r,
+            log,
+            onExit: (code, signal, expected) => {
+                if (lsp === client) lsp = null;
+                if (!expected) recordCrash(`the language server stopped unexpectedly (${signal || `exit code ${code}`})`);
+            }
+        });
+        lsp = client;
+        log(`language server started (pid ${client.pid})`);
+        try {
+            await client.ready();
+        } catch (e) {
+            if (lsp === client) lsp = null;
+            if (client.alive()) { recordCrash(`the language server failed to start (${e.message})`); await client.stop().catch(() => undefined); }
+            throw new CoreError('lsp-failed', `The language server could not start: ${e.message}`);
+        }
+        return client;
+    };
     const lspReady = async () => {
         const r = await root();
-        if (!lsp) {
-            seen = snapshot(r);
-            lsp = startLspClient({ root: r, log });
-            await lsp.ready();
-            return lsp;
-        }
-        await lsp.ready();
-        const now = snapshot(r);
+        if (!lsp || !lsp.alive()) return startLsp(r);
+        const client = lsp;
+        await client.ready();
+        const now = await snapshot();
         const changed = [];
         let structural = false;
         for (const [f, t] of now) {
@@ -151,16 +217,16 @@ function main(options) {
         }
         for (const f of seen.keys()) if (!now.has(f)) structural = true;
         if (structural) {
-            await lsp.request('custom/reindex', { folders: [fsPathToFileUri(r)] });
+            await client.request('custom/reindex', { folders: [fsPathToFileUri(r)] });
         } else {
             for (const f of changed) {
                 let xml;
                 try { xml = fs.readFileSync(f, 'utf8'); } catch (e) { continue; }
-                await lsp.request('custom/indexXmlDocument', { fileUri: fsPathToFileUri(f), xml });
+                await client.request('custom/indexXmlDocument', { fileUri: fsPathToFileUri(f), xml });
             }
         }
         seen = now;
-        return lsp;
+        return client;
     };
 
     // One refresh at a time: two tools asking at once must not both start a server or both re-send.
@@ -171,15 +237,16 @@ function main(options) {
         return next;
     };
 
-    const tools = createTools({ root, lsp: lspSerial });
+    const tools = createTools({ root, projects, lsp: lspSerial });
     const toolByName = new Map(tools.map(t => [t.name, t]));
 
     const objectTreeText = async () => {
-        const r = await root();
-        const { projects } = discoverProjects(r);
-        if (projects.length === 0) return `No PLC project (.plcproj) under ${r}.`;
+        let r;
+        try { r = await root(); } catch (e) { return e.message; }
+        const found = (await projects()).projects;
+        if (found.length === 0) return `No PLC project (.plcproj) under ${r}.`;
         const parts = [];
-        for (const p of projects) parts.push(await projectTreeText(r, p));
+        for (const p of found) parts.push(await projectTreeText(r, p));
         return parts.join('\n\n');
     };
 
@@ -192,13 +259,20 @@ function main(options) {
             lastCtx = ctx;
             const tool = toolByName.get(name);
             if (!tool) throw new RpcError(RPC.INVALID_PARAMS, `Unknown tool: ${name}`);
+            /** @type {{text: string, isError?: boolean}} */
+            let outcome;
             try {
-                return { text: await tool.run(args, ctx) };
+                outcome = { text: await tool.run(args, ctx) };
             } catch (e) {
                 const code = e && e.code && typeof e.code === 'string' ? `[${e.code}] ` : '';
                 if (!code) log(`${name} failed: ${e && e.stack ? e.stack : e}`);
-                return { text: `${code}${e && e.message ? e.message : String(e)}`, isError: true };
+                outcome = { text: `${code}${e && e.message ? e.message : String(e)}`, isError: true };
             }
+            if (pendingNotice) {
+                outcome.text = `${pendingNotice}\n\n${outcome.text}`;
+                pendingNotice = '';
+            }
+            return outcome;
         },
         listResources: (ctx) => { lastCtx = ctx; return resources.listResources(); },
         readResource: (uri, ctx) => { lastCtx = ctx; return resources.readResource(uri, objectTreeText); },

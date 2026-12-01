@@ -10,13 +10,24 @@
  *  - a tool that fails answers with a RESULT carrying `isError: true`; JSON-RPC errors are only for
  *    protocol faults (bad JSON, unknown method, bad params);
  *  - a request the client cancelled gets no response at all (the MCP cancellation rule); its handler
- *    sees `ctx.cancelled` turn true and may stop early.
+ *    sees `ctx.cancelled` turn true and may stop early;
+ *  - a request id is a string or an integer; anything else (`null` included) is an invalid request
+ *    (-32600), never a notification. Ids are told apart by type, so `77` and `"77"` are two requests;
+ *  - before `initialize` only `ping` is served (others get -32600), and `initialize` is accepted once.
+ *    A request after the `initialize` response but before `notifications/initialized` is served
+ *    (lenient: the client has the server's answer by then);
+ *  - a JSON-RPC batch (an array) is refused with -32600: no version this server negotiates has them.
  */
 
 'use strict';
 
-/** The protocol versions this server speaks, newest first. The first is the one it offers. */
-const SUPPORTED_PROTOCOL_VERSIONS = Object.freeze(['2025-06-18', '2025-03-26', '2024-11-05']);
+/**
+ * The protocol versions this server speaks, newest first. The first is the one it offers.
+ * `2025-03-26` is left out on purpose: it is the one version that requires receiving JSON-RPC batches
+ * (added in it, removed again in `2025-06-18`), and this server does not take batches. A client asking
+ * for it is offered `2025-06-18`. `2024-11-05` predates batching.
+ */
+const SUPPORTED_PROTOCOL_VERSIONS = Object.freeze(['2025-06-18', '2024-11-05']);
 
 /** JSON-RPC error codes used here. */
 const RPC = Object.freeze({
@@ -90,7 +101,10 @@ function serveMcp({ input, output, registry, log, onClose }) {
     const pending = new Map();
     let nextOwnId = 1;
     let clientCapabilities = null;
+    let initialized = false;
     let buffer = '';
+    /** The in-flight key of a request id: its type and value, so `77` and `"77"` stay apart. */
+    const keyOf = (id) => `${typeof id}:${id}`;
 
     const send = (message) => { output.write(JSON.stringify(message) + '\n'); };
     const notify = (method, params) => send(params === undefined ? { jsonrpc: '2.0', method } : { jsonrpc: '2.0', method, params });
@@ -112,7 +126,7 @@ function serveMcp({ input, output, registry, log, onClose }) {
      * @param {() => Promise<any>} work
      */
     async function answer(id, work) {
-        const key = String(id);
+        const key = keyOf(id);
         const entry = { cancelled: false };
         inFlight.set(key, entry);
         let message;
@@ -133,14 +147,21 @@ function serveMcp({ input, output, registry, log, onClose }) {
      * The handler of one request method.
      * @param {string} method
      * @param {Object} params
-     * @param {string} key The request's id, stringified.
+     * @param {string} key The request's in-flight key.
      * @returns {Promise<any>}
      */
     async function dispatch(method, params, key) {
+        if (method !== 'ping') {
+            if (method === 'initialize' && initialized) throw new RpcError(RPC.INVALID_REQUEST, 'Already initialized.');
+            if (method !== 'initialize' && !initialized) throw new RpcError(RPC.INVALID_REQUEST, 'Not initialized: send initialize first.');
+        }
+        if (method === 'initialize') {
+            initialized = true;
+            clientCapabilities = (params && params.capabilities) || {};
+        }
         const ctx = contextFor(key);
         switch (method) {
             case 'initialize':
-                clientCapabilities = (params && params.capabilities) || {};
                 return {
                     protocolVersion: negotiateProtocolVersion(params && params.protocolVersion),
                     capabilities: {
@@ -199,20 +220,25 @@ function serveMcp({ input, output, registry, log, onClose }) {
             send({ jsonrpc: '2.0', id: msg && msg.id !== undefined ? msg.id : null, error: { code: RPC.INVALID_REQUEST, message: 'Not a JSON-RPC 2.0 message.' } });
             return;
         }
-        const hasId = msg.id !== undefined && msg.id !== null;
+        const hasId = msg.id !== undefined;
+        const validId = typeof msg.id === 'string' || Number.isInteger(msg.id);
         if (typeof msg.method !== 'string') {
             // A response to one of our own requests.
-            const waiter = hasId ? pending.get(String(msg.id)) : null;
+            const waiter = typeof msg.id === 'string' ? pending.get(msg.id) : null;
             if (!waiter) return;
-            pending.delete(String(msg.id));
+            pending.delete(msg.id);
             if (msg.error) waiter.reject(new Error(msg.error.message || 'client error'));
             else waiter.resolve(msg.result);
+            return;
+        }
+        if (hasId && !validId) {
+            send({ jsonrpc: '2.0', id: null, error: { code: RPC.INVALID_REQUEST, message: 'A request id must be a string or an integer.' } });
             return;
         }
         if (!hasId) {
             if (msg.method === 'notifications/cancelled') {
                 const id = msg.params && msg.params.requestId;
-                const entry = id !== undefined ? inFlight.get(String(id)) : null;
+                const entry = typeof id === 'string' || Number.isInteger(id) ? inFlight.get(keyOf(id)) : null;
                 if (entry) entry.cancelled = true;
             } else if (msg.method === 'notifications/initialized') {
                 if (registry.onInitialized) {
@@ -222,7 +248,7 @@ function serveMcp({ input, output, registry, log, onClose }) {
             // Any other notification needs no action.
             return;
         }
-        answer(msg.id, () => dispatch(msg.method, msg.params || {}, String(msg.id)));
+        answer(msg.id, () => dispatch(msg.method, msg.params || {}, keyOf(msg.id)));
     }
 
     input.setEncoding && input.setEncoding('utf8');

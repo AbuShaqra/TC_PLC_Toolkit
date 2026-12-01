@@ -25,6 +25,8 @@ const LSP_SERVER = path.join(__dirname, '..', 'lsp', 'server.js');
  * @property {() => Promise<void>} ready Resolves once `initialize` answered and the index for the
  *   root is complete (`custom/indexReady`).
  * @property {() => Promise<void>} stop Shuts the server down (shutdown + exit, then a kill).
+ * @property {() => boolean} alive False once the process has exited.
+ * @property {number|undefined} pid The server process id.
  */
 
 /**
@@ -34,9 +36,11 @@ const LSP_SERVER = path.join(__dirname, '..', 'lsp', 'server.js');
  * @param {(line: string) => void} opts.log Diagnostic lines (stderr).
  * @param {string} [opts.archiveCacheDir] Where the server may persist decoded archive names.
  * @param {string} [opts.serverPath] Override of the server entry point (tests).
+ * @param {(code: number|null, signal: string|null, expected: boolean) => void} [opts.onExit] Called once
+ *   when the process exits; `expected` is true after {@link LspClient.stop}.
  * @returns {LspClient}
  */
-function startLspClient({ root, log, archiveCacheDir, serverPath = LSP_SERVER }) {
+function startLspClient({ root, log, archiveCacheDir, serverPath = LSP_SERVER, onExit }) {
     // stdout ignored: the child's stdout must never reach the MCP stream. stderr is passed through to
     // our own stderr, which is the log.
     const child = fork(serverPath, ['--node-ipc'], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
@@ -44,6 +48,7 @@ function startLspClient({ root, log, archiveCacheDir, serverPath = LSP_SERVER })
 
     let nextId = 1;
     let exited = false;
+    let stopping = false;
     const pending = new Map();
     const failAll = (reason) => {
         for (const p of pending.values()) p.reject(new Error(reason));
@@ -63,9 +68,10 @@ function startLspClient({ root, log, archiveCacheDir, serverPath = LSP_SERVER })
         if (msg.error) waiter.reject(new Error(msg.error.message || 'language server error'));
         else waiter.resolve(msg.result);
     });
-    child.on('exit', (code) => {
+    child.on('exit', (code, signal) => {
         exited = true;
-        failAll(`the language server exited (code ${code})`);
+        failAll(`the language server exited (${signal || `code ${code}`})`);
+        if (onExit) onExit(code, signal, stopping);
     });
     child.on('error', (e) => log(`language server process error: ${e.message}`));
 
@@ -93,11 +99,17 @@ function startLspClient({ root, log, archiveCacheDir, serverPath = LSP_SERVER })
         return request('custom/indexReady', { folders: [rootUri] });
     });
 
+    // A failed start must not leave an unhandled rejection behind when nobody awaits ready() yet.
+    initialized.catch(() => undefined);
+
     return {
+        pid: child.pid,
+        alive: () => !exited,
         request,
         ready: () => initialized.then(() => undefined),
         stop: async () => {
             if (exited) return;
+            stopping = true;
             const exitedPromise = new Promise((resolve) => child.once('exit', resolve));
             try {
                 await Promise.race([request('shutdown'), new Promise((resolve) => setTimeout(resolve, 2000))]);
