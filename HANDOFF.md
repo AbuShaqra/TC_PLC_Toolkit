@@ -314,7 +314,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 ## Start here (next session)
 - **R5 + R1 MERGED** (PR #27, `0ea9fcd`), Windows/XAE check PASSED (2026-11-09); the narrow-editor Generate ST menu
   clip it found is fixed (`placeSplitMenu`, harness 7c/7d). Still owed: reply on issue #25 when it ships in a release.
-- **R3.1 spike findings are DONE** (2026-11-09): `docs/r3.1-strucpp-spike.md`. Headline: 27 parse errors as
+- **R3.1 spike findings are DONE** (2026-11-09): `docs/r3.1-strucpp-spike.md` (deleted; git history `c021eaa`). Headline: 27 parse errors as
   converted; 1 converter cause (methods/properties emitted after the POU body — the compiler wants them first) +
   9 compiler gaps; with scratch workarounds 0 errors under twincat3, 6 under iec (REFERENCE TO, REF=). No
   check-only CLI flag (`analyze()` is check-only but unreachable from the CLI bundle; a wrapper or a fork
@@ -322,7 +322,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   R3.2 must feed a raw-based unit. **Decided 2026-11-09:** wait for the fork (fork-lane item S2, before R3.2;
   the roadmap now has a parallel STruC++ fork lane: S1 language-server dialect profiles — DONE, fork PR #4
   `a529ea9`, client contract in its PR body; S2 compiler gaps: plan DONE and decided 2026-11-09 —
-  `docs/s2-strucpp-fork-plan.md`, all 13 steps + 1b (~22.5 d), `iec` = Ed. 3, Annex A precedence). Merged in the fork: step 1
+  `docs/s2-strucpp-fork-plan.md` (deleted; git history `c021eaa`), all 13 steps + 1b (~22.5 d), `iec` = Ed. 3, Annex A precedence). Merged in the fork: step 1
   (`--check --json`, lexer positions; PR #5 `8aea9a7`) and 1b (`iec` renamed `iec-3`, no alias, id reserved; PR #6
   `5fda1bc`). Step 2 (pragmas skipped with a warning, conditional ones refused; PR #7 `47c99fa`) also merged — the toolkit's
   check (R3.2) can now analyse every sample file. Step 3 (`SUPER.` always on, `THIS^` behind `self_caret`; PR #8

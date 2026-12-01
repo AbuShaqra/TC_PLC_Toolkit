@@ -5,7 +5,7 @@
  * `test/devhost/run.js` sets — production never emits the script tag, and the file is
  * `.vscodeignore`d so it is not even in the VSIX. Nothing in `media/editor.js` knows it exists.
  *
- * What it buys: the P8 G4 checklist (docs/superpowers/plans/2026-08-22-deepen-08-g4-checklist.md)
+ * What it buys: the P8 G4 checklist (deepen-08-g4-checklist.md, git history c021eaa)
  * is a list of typing/Manual-Sync/diagnostics interactions that were only ever verifiable by a
  * human sitting in front of an Extension Development Host — the browser harness drives Monaco but
  * stubs the host, and every Node harness drives the host but has no Monaco. This hook gives

@@ -109,7 +109,7 @@ for it where a row says so.
 
 **Goal.** Give the Objects view (now *PLC Objects*) a real, VS Code-free node model, so the tree provider becomes a thin
 adapter. The last open phase of the deepening roadmap
-(`docs/superpowers/plans/2026-08-22-deepening-roadmap.md`, "Phase 7 — Candidate 05").
+(the deepening plan, deleted as finished; in git history at `c021eaa`, "Phase 7 — Candidate 05").
 
 **Plan.** Create `src/objectsTreeModel.js`: a node graph with parent links, children and stable ids. It also
 takes over the "fewer than two projects → flat tree" rule, which today sits in the LSP-ownership module
@@ -223,7 +223,7 @@ and source link (`resources/compiler/`).
 
 ### S2 — STruC++ fork: close the gaps the spike found
 
-**Plan:** [docs/s2-strucpp-fork-plan.md](docs/s2-strucpp-fork-plan.md) — the R3.1 spike, a first S2 design and
+**Plan:** `docs/s2-strucpp-fork-plan.md` (deleted as finished; in git history at `c021eaa`) — the R3.1 spike, a first S2 design and
 the user's compiler findings document merged and checked against the IEC 61131-3 Ed. 3 text (clause numbers
 and paraphrase only; the copy used is licensed to another party, so no text is reproduced).
 
@@ -393,7 +393,7 @@ Newest first; details are in each PR.
 - **R3.2 Compile Project** — [PR #32](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/32), 2026-11-10 (`28f24f1`).
 - **R2 sidebar, start page, Create New Project** — [PR #31](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/31), 2026-11-10 (`e5310ae`); licence to AGPL-3.0-or-later.
 - **R4 Objects-tree model** — [PR #30](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/30), 2026-11-09 (`d97cec3`).
-- **R3.1 STruC++ spike** (`docs/r3.1-strucpp-spike.md`) — [PR #29](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/29), 2026-11-09 (`1b82d08`).
+- **R3.1 STruC++ spike** (`docs/r3.1-strucpp-spike.md`, deleted; git history `c021eaa`) — [PR #29](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/29), 2026-11-09 (`1b82d08`).
 - **R5 and R1** (PROGRAMs stay PROGRAMs, XML parsing fixes, Add Get/Set Accessor; Generate ST rounded end) — [PR #27](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/27), 2026-11-09 (`0ea9fcd`).
 - **Roadmap set-up** (housekeeping) — [PR #26](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/26), 2026-11-09 (`caa686d`).
 

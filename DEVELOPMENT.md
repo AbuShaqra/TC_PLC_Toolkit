@@ -423,7 +423,7 @@ On Linux the P8 "flushed file is byte-identical to foldEdits" check fails on a l
 not a product regression, and passes on Windows.
 
 The same pass also automates the **P8 webview checklist** (items 2–7 of
-`docs/superpowers/plans/2026-08-22-deepen-08-g4-checklist.md`) through **`media/devHostTestHook.js`** —
+the P8 G4 checklist, `docs/superpowers/plans/2026-08-22-deepen-08-g4-checklist.md`, deleted as finished; git history `c021eaa`) through **`media/devHostTestHook.js`** —
 webview instrumentation the provider injects **only** when `TCDEV_TEST=1` is set (which only
 `test/devhost/run.js` does; the file is also `.vscodeignore`d, so it is absent from the VSIX). The hook
 drives the REAL Monaco editors (typing goes through `onDidChangeModelContent`, so editor.js's own
