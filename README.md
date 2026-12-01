@@ -87,8 +87,24 @@ Each heading links to its section of the user guide.
   *Local runtime* finds the runtime's AMS Net ID.
 - **[For AI coding assistants](docs/user-guide.md#for-ai-coding-assistants)** — a portable
   `CLAUDE.md` field guide to the TwinCAT file formats and a headless build harness, in `templates/`.
+- **[AI agents (MCP server)](docs/user-guide.md#ai-agents-mcp-server)** — let a coding agent read,
+  check and change PLC objects through TC Toolkit's own engine (see below).
 
 ![The Start Page: create or open a project and run project actions](media/readme/start-page.png)
+
+## Use it with an AI agent
+
+TC Toolkit includes an MCP server, so a coding agent — in an MCP client, or in VS Code's own agent mode —
+can work on a TwinCAT PLC project **through TC Toolkit's own engine** instead of hand-editing the XML: read
+and replace declarations and implementations, create and delete objects, members and folders with the
+`.plcproj` kept in step, run the language checks and the bundled compiler's check, and — only if you allow
+it — build through XAE.
+
+Run **TC Toolkit: Connect AI Agent…**, pick your clients and restart them; VS Code's agent mode needs no
+setup. An agent never writes a file you have unsaved edits in, its deletes are permanent (use version
+control), it cannot rename, and XAE builds by an agent stay off unless you turn on
+`tcToolkit.mcp.allowXaeBuild` in your user settings. Details, safety and troubleshooting:
+**[user guide, AI agents](docs/user-guide.md#ai-agents-mcp-server)**.
 
 ## Settings
 
@@ -102,6 +118,7 @@ Values set under the old `twincat.*` names (versions up to 0.10.1) are moved ove
 | XAE | `tcToolkit.xaeShell.*`, `tcToolkit.xaeBuild.*`, `tcToolkit.libraryDefinitions.shell` |
 | Online monitoring | `tcToolkit.online.*`, `tcToolkit.adsDll.*` |
 | Start page | `tcToolkit.startPage.recentProjectsShown` |
+| AI agents | `tcToolkit.mcp.allowXaeBuild` — let agents build through XAE (off; user settings only) |
 
 Every setting, its default and what it does: [user guide, Settings](docs/user-guide.md#settings).
 
