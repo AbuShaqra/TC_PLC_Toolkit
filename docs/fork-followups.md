@@ -71,6 +71,8 @@ The probe for each item was in the triage table (session scratchpad `s17-triage.
 - Found by S17 batch E (also on development): a global FB instance named like a runtime function (`ge`, emitted as
   `GE_`) with an FB_init fails g++ (the start-up call names `GE`). Left by #235: ROL/ROR nested inside arithmetic still
   rotates as WORD; negative untyped ROL/ROR inputs unchanged; a constant shift in arithmetic into an LREAL is still 32-bit.
+- Found by the #236 review (also on development): `ADR(r)` in a body, of a global REFERENCE TO, takes the reference
+  object's address instead of its target's (wrong value).
 - Found by S17 batch B's matrix (also on development, the plain variable fails the same way): FOR with a TIME, DATE,
   STRING or LTIME end value; SQRT of an integer; SEL/MUX/LIMIT of STRINGs into an LREAL; `lt := s`; `t AND 16#F0`;
   ABS of a BOOL; BOOL + TIME; SEL/MUX of TIME with LTIME; an INT in-out bound to another type; an in-out bound to
