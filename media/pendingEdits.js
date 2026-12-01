@@ -84,9 +84,14 @@
      * (formerly inline in editor.js's `updateStatusText`), minus the DOM writes — call sites
      * still own the transient 'Saving...' state, which never comes from here.
      * @param {number} count `editsStore.count()`.
+     * @param {boolean} [conflict] The file changed on disk under blocks these edits touch (the host's
+     *   `pendingState` says so); the edits are kept and the user decides (R16, phase 3).
      * @returns {{text: string, className: string}}
      */
-    function statusFor(count) {
+    function statusFor(count, conflict) {
+        if (conflict && count > 0) {
+            return { text: `Changed on Disk: Unsaved Changes Kept (${count})`, className: 'status-indicator modified conflict' };
+        }
         if (count > 0) {
             return { text: `Unsaved Changes (${count})`, className: 'status-indicator modified' };
         }

@@ -36,11 +36,11 @@ const {
 } = require('../xmlParser');
 
 /** @typedef {import('./structureEdit').CoreIo} CoreIo */
-/** @typedef {'FB'|'PRG'|'FUN'|'ITF'|'GVL'} ObjectKind */
+/** @typedef {'FB'|'PRG'|'FUN'|'ITF'|'GVL'|'DUT'} ObjectKind */
 /** @typedef {{ changed: string[], plcproj: string|null, warnings: string[] }} StructureResult */
 
 /** File extension per object kind. */
-const OBJECT_EXT = { FB: '.TcPOU', PRG: '.TcPOU', FUN: '.TcPOU', ITF: '.TcIO', GVL: '.TcGVL' };
+const OBJECT_EXT = { FB: '.TcPOU', PRG: '.TcPOU', FUN: '.TcPOU', ITF: '.TcIO', GVL: '.TcGVL', DUT: '.TcDUT' };
 
 /** A valid IEC identifier (object and member names). */
 const IDENTIFIER_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
@@ -162,6 +162,7 @@ function mustChange(next, prev, file, what) {
 
 /**
  * The text of a new object file: the extension's long-standing templates (LF line endings, no BOM).
+ * `DUT` (a structure; the MCP server's create_object, R16 phase 3) has no PLC Objects command yet.
  * @param {ObjectKind} kind
  * @param {string} name A valid identifier.
  * @param {string} [uuid] The object's `{uuid}`; a fresh one by default.
@@ -190,6 +191,14 @@ VAR_GLOBAL
 END_VAR
 ]]></Declaration>
   </GVL>
+</TcPlcObject>\n`;
+        case 'DUT': return `${head}  <DUT Name="${name}" Id="${uuid}">
+    <Declaration><![CDATA[TYPE ${name} :
+STRUCT
+END_STRUCT
+END_TYPE
+]]></Declaration>
+  </DUT>
 </TcPlcObject>\n`;
         default: throw new CoreError('bad-kind', `Unknown object kind "${kind}".`);
     }
@@ -404,37 +413,73 @@ function propertyRefusal(xml) {
 }
 
 /**
- * Creates a method, property (with Get and Set) or action in an object, optionally in a new virtual
- * folder created in the same edit.
- * @param {CoreIo} io
- * @param {{ file: string, type: 'Method'|'Property'|'Action', name: string, folderPath?: string,
- *           newFolder?: { parentPath: string, name: string } }} args `folderPath` is the existing
- *   virtual folder (`A\B\`); with `newFolder`, the member goes into that new folder instead.
- * @returns {Promise<StructureResult>}
+ * The XML of an object with a new method, property or action inserted, optionally in a new virtual
+ * folder created in the same edit. Pure: {@link createMember} applies it as one staged edit, and the
+ * MCP server's create_member composes it with the member's first code in one edit (R16, phase 3).
+ * @param {string} xml The object's XML.
+ * @param {string} file The object file (for messages and the interface check).
+ * @param {{ type: 'Method'|'Property'|'Action', name: string, folderPath?: string,
+ *           newFolder?: { parentPath: string, name: string }, accessors?: Array<'Get'|'Set'> }} args
+ *   `folderPath` is the existing virtual folder (`A\B\`); with `newFolder`, the member goes into
+ *   that new folder instead. `accessors` (a property only): the ones to keep, default both — a
+ *   get-only or set-only property is common in object-oriented code.
+ * @returns {string}
  * @throws {CoreError} `bad-name`; `exists` when the object already has a member of that name (or the
- *   new folder), nothing changed.
+ *   new folder); `no-anchor` when there is no place to insert it.
  */
-async function createMember(io, { file, type, name, folderPath = '', newFolder }) {
+function insertMemberXml(xml, file, { type, name, folderPath = '', newFolder, accessors }) {
     const nameProblem = identifierProblem(name, false);
     if (nameProblem) throw new CoreError('bad-name', `${nameProblem}.`);
-    const isItf = path.extname(file).toLowerCase() === '.tcio';
     if (newFolder) {
         const folderProblem = virtualFolderNameProblem(newFolder.name);
         if (folderProblem) throw new CoreError('bad-name', `${folderProblem}.`);
     }
-    return editObjectXml(io, file, (xml) => {
-        refuseExistingMember(xml, name, file);
-        let out = xml;
-        let target = folderPath;
-        if (newFolder) {
-            refuseExistingFolder(xml, newFolder.parentPath, newFolder.name, file);
-            out = mustChange(insertFolderIntoXml(out, newFolder.parentPath, newFolder.name, newUuid()), out, file,
-                `no place for the virtual folder "${newFolder.name}" was found`);
-            target = newFolder.parentPath ? `${newFolder.parentPath}${newFolder.name}\\` : `${newFolder.name}\\`;
+    const keep = accessors && type === 'Property' ? accessors : ['Get', 'Set'];
+    if (type === 'Property' && (keep.length === 0 || keep.some(a => a !== 'Get' && a !== 'Set'))) {
+        throw new CoreError('bad-argument', 'A property keeps its Get accessor, its Set accessor, or both.');
+    }
+    const isItf = path.extname(file).toLowerCase() === '.tcio';
+    refuseExistingMember(xml, name, file);
+    let out = xml;
+    let target = folderPath;
+    if (newFolder) {
+        refuseExistingFolder(xml, newFolder.parentPath, newFolder.name, file);
+        out = mustChange(insertFolderIntoXml(out, newFolder.parentPath, newFolder.name, newUuid()), out, file,
+            `no place for the virtual folder "${newFolder.name}" was found`);
+        target = newFolder.parentPath ? `${newFolder.parentPath}${newFolder.name}\\` : `${newFolder.name}\\`;
+    }
+    out = mustChange(insertComponentIntoXml(out, { fsPath: file }, isItf, name, type, target), out, file,
+        `no place for the ${type.toLowerCase()} "${name}" was found`);
+    if (type === 'Property') {
+        const parsed = parseTwinCatXml(out);
+        for (const accessor of ['Get', 'Set']) {
+            if (keep.includes(accessor) || !parsed) continue;
+            out = mustChange(deleteComponentFromXml(out, parsed.rootName, 'Property', name, accessor), out, file,
+                `the ${accessor} accessor of "${name}" could not be left out`);
         }
-        return mustChange(insertComponentIntoXml(out, { fsPath: file }, isItf, name, type, target), out, file,
-            `no place for the ${type.toLowerCase()} "${name}" was found`);
-    });
+    }
+    return out;
+}
+
+/**
+ * Creates a method, property (with Get and Set, or the accessors asked for) or action in an object,
+ * optionally in a new virtual folder created in the same edit.
+ * @param {CoreIo} io
+ * @param {{ file: string, type: 'Method'|'Property'|'Action', name: string, folderPath?: string,
+ *           newFolder?: { parentPath: string, name: string }, accessors?: Array<'Get'|'Set'> }} args
+ *   As {@link insertMemberXml}.
+ * @returns {Promise<StructureResult>}
+ * @throws {CoreError} `bad-name`; `exists` when the object already has a member of that name (or the
+ *   new folder), nothing changed.
+ */
+async function createMember(io, args) {
+    const nameProblem = identifierProblem(args.name, false);
+    if (nameProblem) throw new CoreError('bad-name', `${nameProblem}.`);
+    if (args.newFolder) {
+        const folderProblem = virtualFolderNameProblem(args.newFolder.name);
+        if (folderProblem) throw new CoreError('bad-name', `${folderProblem}.`);
+    }
+    return editObjectXml(io, args.file, (xml) => insertMemberXml(xml, args.file, args));
 }
 
 /**
@@ -535,6 +580,7 @@ module.exports = {
     existingMember,
     mustChange,
     objectTemplate,
+    OBJECT_EXT,
     createObject,
     addObjectFile,
     createFolder,
@@ -542,6 +588,7 @@ module.exports = {
     movePath,
     editObjectXml,
     propertyRefusal,
+    insertMemberXml,
     createMember,
     addAccessor,
     deleteMember,

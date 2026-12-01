@@ -7,7 +7,7 @@
  *
  * Pins the behaviour the fix turns on: the entry survives a NEW store instance over the SAME
  * memento (that is the reload — the store object dies, the memento does not), a stale entry
- * (the document changed underneath it) is dropped rather than restored, entries are isolated
+ * (the document changed underneath it) is kept as a conflict rather than restored or dropped, entries are isolated
  * per URI, an empty edits object removes the entry, an unknown URI reads without writing, and
  * the stored value survives the JSON round trip `workspaceState` puts it through.
  */
@@ -86,21 +86,20 @@ async function main() {
             'the xmlContext triple (subType/subName/accessorType) survives storage');
     }
 
-    // ---- Group 2: a changed document discards the entry AND clears it from the memento ----
+    // ---- Group 2: a changed document KEEPS the entry as a conflict (R16 phase 3; it used to be dropped) ----
     {
         const memento = createFakeMemento();
         const store = createPendingEditsStore(memento);
         await store.set(URI_A, sampleEdits('two'), TEXT_A);
         assert(!!memento._raw(KEY) && !!memento._raw(KEY)[URI_A], 'precondition: the entry is stored');
 
-        const got = store.get(URI_A, TEXT_A + '\n(* changed on disk *)');
-        assert(JSON.stringify(got) === '{}', 'a fingerprint mismatch returns {} rather than stale edits');
-
-        // Fire-and-forget: the clearing update is not awaited by `get` (init needs a sync value),
-        // so let the microtask queue drain before inspecting the memento.
+        const changed = TEXT_A + '\n(* changed on disk *)';
+        const got = store.get(URI_A, changed);
+        assert(JSON.stringify(got) === '{}', 'a conflicting entry is not handed out as current edits');
         await Promise.resolve();
         const raw = memento._raw(KEY);
-        assert(!raw || !raw[URI_A], 'the stale entry is REMOVED from the memento, not just ignored');
+        assert(!!raw && !!raw[URI_A], 'the conflicting entry is KEPT in the memento, not dropped (test_pending_conflict.js has the rules)');
+        assert(store.conflict(URI_A, changed) !== null, 'and conflict() returns it');
     }
 
     // ---- Group 3: delete is per-URI — a second file's entry survives ----

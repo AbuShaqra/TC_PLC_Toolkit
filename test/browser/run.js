@@ -926,6 +926,35 @@ function assert(cond, msg) {
         }
         await page.setViewportSize(viewport);
 
+        // 7c. Pending edits after an outside change (R16 phase 3): the host's `pendingState` resets the
+        //     components, the stash and the conflict mark; the panes show the kept edits.
+        await page.evaluate(() => window.postMessage({ type: 'selectComponent', id: 'root' }, '*'));
+        await settle(300);
+        const pending = await page.evaluate(async () => {
+            const data = window.__harness.fixture.init.data;
+            const rootComp = data.components.find(c => c.id === 'root');
+            const declText = () => {
+                const e = monaco.editor.getEditors().find(x => x.getModel() && /FUNCTION_BLOCK|MY EDIT/.test(x.getModel().getLineContent(1)));
+                return e ? e.getValue() : null;
+            };
+            const status = () => document.getElementById('save-status').textContent;
+            const edits = { root_Declaration: { context: rootComp.xmlContext, blockType: 'Declaration', content: 'MY EDIT\nVAR\nEND_VAR\n' } };
+            window.postMessage({ type: 'pendingState', data, edits, conflict: true }, '*');
+            await new Promise(r => setTimeout(r, 200));
+            const conflict = { status: status(), decl: declText() };
+            window.postMessage({ type: 'pendingState', data, edits, conflict: false }, '*');
+            await new Promise(r => setTimeout(r, 200));
+            const applied = { status: status() };
+            window.postMessage({ type: 'pendingState', data, edits: {}, conflict: false }, '*');
+            await new Promise(r => setTimeout(r, 200));
+            return { conflict, applied, discarded: { status: status(), decl: declText(), original: rootComp.declaration } };
+        });
+        assert(/Changed on Disk/.test(pending.conflict.status) && /^MY EDIT/.test(pending.conflict.decl || ''),
+            `pendingState with a conflict: the pane shows the kept edit, the status says the file changed (${pending.conflict.status})`);
+        assert(pending.applied.status === 'Unsaved Changes (1)', `applied: an ordinary pending edit again (${pending.applied.status})`);
+        assert(pending.discarded.status === 'Synced' && pending.discarded.decl === pending.discarded.original,
+            `discarded: the pane shows the file again (${pending.discarded.status})`);
+
         // 8. Nothing may have thrown along the way — "Model not found" is the failure this whole
         //    design exists to make unreachable, and it surfaces as a console error.
         assert(consoleErrors.length === 0,

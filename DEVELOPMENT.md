@@ -133,7 +133,8 @@ node test/test_solution_map.js # solution → PLC-project discovery/grouping
 node test/test_tree_reveal.js # exact component → project → solution parent chains
 node test/test_objects_tree_model.js # the vscode-free Objects-tree model
 node test/test_objects_tree_ids.js   # every Objects-tree id pinned on sample/ (--write regenerates)
-node test/test_mcp_server.js  # the MCP server over stdio on a copy of sample/
+node test/test_mcp_server.js  # the MCP server over stdio on a copy of sample/ (read and write tools)
+node test/test_pending_conflict.js   # pending edits kept as a conflict after an outside write
 node src/mcp/server.js --root sample  # run the MCP server by hand (stdio; logs on stderr)
 npm run typecheck             # type-check gate: tsc --noEmit (no emit — runtime stays plain JS)
 npm run lint                  # ESLint 10, flat config — a DEFECT check, not a style check; the
@@ -232,7 +233,9 @@ per-suite without aborting on the first failure. The main ones:
 | `test/test_core_objects.js` | `src/core/` under plain Node with the Node io: fsio keeps a BOM + CRLF file identical outside an edited CDATA and refuses a file changed between read and write; findOwningPlcProj / plcProjRelative / listPlcProjects (solution in a subfolder) / confineToRoot (`..`, absolute, prefix sibling, symlink); create/delete/move of objects and folders with spaces in their names, the `.plcproj` in step; members and virtual folders; rollback: a failing `.plcproj` write removes the created file or folder and moves a moved file back, a failing delete restores the `.plcproj`, a file changed after our write is reported not clobbered, a staged file changed on disk is refused; no `.plcproj` is a warning. Review of PR #55: moving a directory that holds its own `.plcproj` registers only its `<Folder>` in the outer project, and deleting it removes that entry; Windows-refused folder and object names (`.`, `..`, trailing dot/space, `|`, control characters, `CON`); a dangling symlink out of the root and a NUL refused; an accessor that exists, an unknown member/property/folder and a POU with no insert point are errors, not silent successes. Slice 2: a member named like an existing property/action (any case) and a virtual folder that exists under the same parent are refused unchanged (the same name under another parent is allowed), a slash in a virtual folder name, a pasted file named `CON` or `1st` refused before anything is written, `mustChange` (the paste guard). |
 | `test/test_core_compile.js` | `src/core/compile.js` under plain Node with a fake compiler process: a missing override compiler refused with its setting, the settings as parameters, a clean run (the vendored dialect from the extension root), the `.plcproj` read through the caller and its defines reaching the compiler, an error and a warning placed on file / component / pane / pane line, the caller's text (not the disk) reaching the compiler, an unreadable file in the notes, an empty project, a cancel while reading (the compiler never starts), `onDefines` before the run and `compilerRun` returned for the C++ step, `checkNotes` order, the library-definitions hint rule. |
 | `test/test_core_xae_build.js` | `src/core/xaeBuild.js` without VS Code, on the fake driver: the argv (headless, `-Json`, a cancel file), phases as progress, a clean build's verdict and stamped log lines, the cancel file removed after the run; a failed build with no details asks for the fallback, and `runCompileFallback` (append after the first success, stop at `setup`, a throw is a failed result); cancel through the cancel file (exit 4, nothing killed, no refusal); the stall offer through `askStall` (yes → `rerunVisible`, exit 4); `-ListTargets` (no cancel file) and `targetListLines`; `projectTcBuild`. |
-| `test/test_mcp_server.js` | The MCP server (`src/mcp/`) over real stdio on a copy of `sample/` (root folder name with a space): initialize (a supported version echoed, an unknown one answered with the newest), the server name, the instructions (never "TwinCAT" as a name), `notifications/initialized`, ping; `tools/list` is exactly the seven read-only tools; the resources (guide with its preface, one section, the build guide, the object tree; an unknown uri is -32002) and the prompt; every tool on the sample, `diagnostics` ZERO on both sample projects; an object edited on disk is re-indexed before the next check (and restored); a relative, an absolute and a symlinked path out of the root refused as `isError` results; an unknown tool / method / bad JSON are JSON-RPC errors; a cancelled request gets no response and the server keeps answering; the language server killed with SIGKILL is restarted on the next call with a one-time notice, a second crash in a row waits (`lsp-unavailable`) while the other tools work, then starts again; objects and a GVL a `.plcproj` names outside the root are not read, printed or counted by list_projects, find_symbol, diagnostics, references, hover or the object tree, and each says how many were left out; a request before `initialize` and a second `initialize` are -32600, ids `null` / `1.5` / `true` / `{}` and a batch are -32600 with id null, `77` and `"77"` are two requests, `2024-11-05` is echoed and `2025-03-26` answered with `2024-11-05`; stdout carries only JSON-RPC; with no `--root` and no project in the working directory, the client's MCP roots are asked, and with none (or the home directory as the working directory) every tool says to pass `--root`; discovery is cached and re-walked on a `.plcproj` change or after its window; the implicit-root search stops at its depth limit; a bad `--root` exits 2. |
+| `test/test_unsaved_edits_state.js` | `src/core/unsavedEdits.js` and `src/unsavedEditsPublisher.js` (R16 phase 3): the state folder (TC_TOOLKIT_MCP_DIR); a live process's fresh entry counts, a dead process, an expired or future heartbeat, another format version and an unreadable file are ignored; findUnsaved matches a file spelled with `..` or through a symlinked folder, a folder matches files below it but not a prefix sibling; pruneDeadStates; the publisher writes nothing for an empty set, writes a new set at once, does not rewrite an unchanged one, refreshes on the heartbeat, removes the file when emptied and on dispose, logs a throwing collect. |
+| `test/test_pending_conflict.js` | Pending Manual Sync edits after an outside change (R16 phase 3). Store: a change to other blocks rebases, one under an edited block (or that block vanishing) is a kept conflict; `set` keeps it, `rebase`/`delete` resolve it; a pre-`base` entry is a conflict on any change. Host (the real `resolveCustomTextEditor` under a stub): an ordinary `update` when the edited blocks are untouched; `pendingState` + one warning (Apply / Compare / Discard) when not — Compare diffs disk vs. the text with the edits, Apply re-captures, Discard asks then drops; an editor opened on a conflict shows it marked; a save in conflict asks, writes nothing without an answer and gives the webview its edits back, Save My Edits keeps the other changes on disk. That VS Code reloads a clean document on an external write is a hand check. |
+| `test/test_mcp_server.js` | The MCP server (`src/mcp/`) over real stdio on a copy of `sample/` (root folder name with a space): initialize (a supported version echoed, an unknown one answered with the newest), the server name, the instructions (never "TwinCAT" as a name), `notifications/initialized`, ping; `tools/list` is exactly the seven read and five write tools; the resources (guide with its preface, one section, the build guide, the object tree; an unknown uri is -32002) and the prompt; every tool on the sample, `diagnostics` ZERO on both sample projects; an object edited on disk is re-indexed before the next check (and restored); a relative, an absolute and a symlinked path out of the root refused as `isError` results; an unknown tool / method / bad JSON are JSON-RPC errors; a cancelled request gets no response and the server keeps answering; the language server killed with SIGKILL is restarted on the next call with a one-time notice, a second crash in a row waits (`lsp-unavailable`) while the other tools work, then starts again; objects and a GVL a `.plcproj` names outside the root are not read, printed or counted by list_projects, find_symbol, diagnostics, references, hover or the object tree, and each says how many were left out; a request before `initialize` and a second `initialize` are -32600, ids `null` / `1.5` / `true` / `{}` and a batch are -32600 with id null, `77` and `"77"` are two requests, `2024-11-05` is echoed and `2025-03-26` answered with `2024-11-05`; stdout carries only JSON-RPC; with no `--root` and no project in the working directory, the client's MCP roots are asked, and with none (or the home directory as the working directory) every tool says to pass `--root`; discovery is cached and re-walked on a `.plcproj` change or after its window; the implicit-root search stops at its depth limit; a bad `--root` exits 2. Write tools (phase 3), on a fresh copy with the unsaved-edit state in its own folder: write_object replaces one block (every other byte identical, CRLF kept), refuses a stale `expected_version`, `]]>`, a declaration naming another object, a missing pane, a path out of the root, and writes nothing for the same text; a file a live window lists (pending or a dirty `.plcproj`) is refused naming the window, a folder delete over a listed file too, while a dead process's or an expired entry is ignored; create_object (FB with code, DUT, GVL, interface; folder with a space) registers and checks clean, and refuses an existing file, a same-named object elsewhere (any case), bad and Windows-reserved names, another kind's declaration, a folder out of the root or unknown to the `.plcproj`; create_folder (physical, virtual); create_member (method with code in a virtual folder, get-only property in an FB and an interface, action) and its refusals; delete of a member, a virtual folder, objects and a folder (their entries with them), never a `.plcproj`, a folder holding one or the root; after the round trip diagnostics are ZERO, the `.plcproj` has its original entries and every other file is byte-identical. |
 | `test/test_object_commands.js` | The PLC Objects create/delete/move commands: `objectCommands`, `plcProjHelper`'s CoreIo and the drag & drop controller under a filesystem-backed `vscode` stub (`test/_fsVscodeStub.js`: shared documents, BOM dropped on read and written back on save) on a project with spaces in folder names and BOM + CRLF files. Each create/delete/move command leaves the expected files and `.plcproj` entries (parsed, well-formed, BOM kept); each member/virtual-folder command applies exactly the xmlParser edit; an existing name is refused; an unwritable `.plcproj` (injected save failure) rolls the create/delete/move back and shows an error naming the `.plcproj`; no `.plcproj` → created with a warning; `&` in a folder name; an entry in another letter case is removed. The folder prompt refuses `..`, `Name.`, `CON`; an edit that finds nothing to change (an existing Get accessor, a member that is gone) is shown as an error. Not provable with the stub: the OS trash, an open editor following a move, the tree redraw. |
 | `test/test_plcproj_text.js` | `src/plcProjText.js`: the `.plcproj` rewrite a rename makes changes only the Include value (entry kept in place with its children, CRLF kept), case-insensitive, prefix-safe (`FB_A` vs `FB_AB`, `Sub` vs `SubX`), directory renames rewrite their nested Folder/Compile entries, library references are never touched, XML entities round-trip, and on both committed sample `.plcproj` files a rename inserts exactly the new characters and renaming back is byte-identical; `Include` after another attribute (and with spaces around `=`) is found, a commented-out entry is left alone. |
 | `test/test_rename_commands.js` | `src/commands/renameCommands.js` end to end under a stubbed `vscode` with the real by-symbol query: a file, member or directory rename is ONE WorkspaceEdit (text edits, then the move LAST; the `.plcproj` edit inside it), the sibling implementor follows and the name-alike does not, a sibling that already has the new name stops the rename before any write, a failed move restores every landed buffer, and *Undo Last Rename* runs `undo` from a text editor and restores every file byte for byte — refusing once a participating file changed. The stub's `undo` follows the rule measured in a real VS Code (only from a text editor of a file in the group). The folder rename prompt refuses what Create Folder refuses (`CON`, a trailing dot, `:`). |
@@ -243,7 +246,7 @@ per-suite without aborting on the first failure. The main ones:
 | `test/test_method_diagnostics.js` | Diagnostics for a method body analysed on its own, as the webview does — a valid method must produce none once its POU is indexed. |
 | `test/test_memory_bank.js` | The shared memory bank in `.claude/memory/` and the `SessionStart` hook that delivers it. The bank fails silently by nature — a malformed note is skipped, a renamed file breaks the `[[links]]` at it, a dropped hook stops the digest — and sessions just stop being told what the project already learned, which looks exactly like having nothing to tell. Pins the hook contract too (JSON carrying `hookSpecificOutput.additionalContext`, exit 0 whatever happens), since that is what the mechanism depends on and nothing else in the repo enforces it. |
 | `test/test_pending_edits.js` | `media/pendingEdits.js`, the edit-sync state machine: store keying (`${componentId}_${blockType}`), stash-overwrite semantics, `takeAll` clearing, `snapshot` shape, the EXACT status strings/classNames, `applyCachedEdits` matching on the full xmlContext triple (an accessorType mismatch must NOT match — the Get/Set disambiguation), `foldEdits` argument order and text threading, and the pinned ALIASING of `createStore(initial)` (`snapshot() === seed` — editor.js's 'init' path relies on it). |
-| `test/test_pending_edits_persistence.js` | `src/pendingEditsStore.js`, the workspaceState-backed persistence behind Manual Sync's unsaved edits — the half that makes them survive a window reload. Runs the store over a fake in-memory Memento: a NEW store instance over the SAME memento still returns the edits (that IS the reload — the object dies, the memento does not), a fingerprint mismatch returns `{}` **and** removes the stale entry from the memento (`get`; the non-destructive `peek` the online write guard and the compile pre-check use is pinned in `test_ads_regressions.js`), deletes are per-URI, an empty edits object is a delete, an absent entry reads without writing, and the stored value survives the `JSON.parse(JSON.stringify(...))` round trip workspaceState puts it through. |
+| `test/test_pending_edits_persistence.js` | `src/pendingEditsStore.js`, the workspaceState-backed persistence behind Manual Sync's unsaved edits — the half that makes them survive a window reload. Runs the store over a fake in-memory Memento: a NEW store instance over the SAME memento still returns the edits (that IS the reload — the object dies, the memento does not), a fingerprint mismatch returns `{}` and KEEPS the entry as a conflict (`get`; the block rules are in `test_pending_conflict.js`; the non-destructive `peek` the online write guard and the compile pre-check use is pinned in `test_ads_regressions.js`), deletes are per-URI, an empty edits object is a delete, an absent entry reads without writing, and the stored value survives the `JSON.parse(JSON.stringify(...))` round trip workspaceState puts it through. |
 | `test/test_peek_uri.js` | `media/peekUri.js`, the synthetic peek/goto URI vocabulary: `parseQuery` against independent %-encoded literals, both encoders' defaults and their exact joined query strings (byte-pinned), `decodeGotoTarget` inverting `encodeGotoParts` incl. the null defaults and `Number()` conversions, and `peekOpenMessage`'s full 'openFile' body incl. the zero-length/null-range fallback to `targetWord.length`. |
 | `test/test_diagnostic_markers.js` | `media/diagnosticMarkers.js`: severity mapping (1→error, 2→warning, else info) through caller-injected sentinel values, other-component diagnostics dropped, `pane === 'decl'` vs everything-else routing (non-'decl' lands in impl — today's contract), and the marker field shape key-for-key. |
 | `test/test_folding.js` | Folding ranges (`media/stFolding.js`). Pins the two reported bugs by name — an unmatched `{endregion}` truncating the enclosing `VAR` fold, and an unindented `{attribute …}` growing a fold arrow of its own — plus the case designed for rather than discovered: `{IF defined(X)}` is a conditional *pragma*, not an `IF` block, and reading it as one leaves an unclosed block that eats every fold below. Also covers keywords inside comments/strings (`$`-escapes included), members named like keywords (`axis.Case`), the separate region/block stacks, every `VAR_*` variant, and a sweep over every pane of every `sample/` object asserting no range is ever out of bounds. |
@@ -775,11 +778,18 @@ src/
                         retainContextWhenHidden — carries the edits across a window reload; they
                         used to live in an in-memory Map and were lost on Ctrl+R. Each entry is
                         fingerprinted (`length:sha1`) against the document text it was captured
-                        from (a leading BOM ignored), and a `get` whose fingerprint no longer
-                        matches DISCARDS the entry rather than splicing stale edits into a changed
-                        file; `peek` only reports it (`stale`), for readers that merely check
-                        (online writes, the compile pre-check). vscode-free (it takes
-                        any Memento-shaped `{get, update}`), which is what makes it harness-testable.
+                        from (a leading BOM ignored) and keeps that text (`base`). A changed
+                        document never loses the edits (R16 phase 3): when every block they touch
+                        reads the same, the entry is REBASED onto the new text; otherwise it is a
+                        CONFLICT, kept until `rebase` (apply) or `delete` (discard) — `get`/`peek` do
+                        not hand it out (`peek` says `stale`), `conflict()` does, and a `set` keeps the
+                        old base. `onChange` runs after every write (the unsaved-edit publisher).
+                        vscode-free (it takes any Memento-shaped `{get, update}`), harness-testable.
+  unsavedEditsPublisher This window's unsaved edits for the MCP server (R16 phase 3): the pending
+                        Manual Sync files and dirty PLC object / .plcproj documents, written as this
+                        window's entry of core/unsavedEdits when the set changes and every 30 s while it
+                        lists anything, removed when empty or on dispose. vscode-free (extension.js
+                        passes `collect`).
   livePath              The live language-feature path, vscode-free: ST assembly (assembleSt),
                         pane↔unit coordinate + pane-slice + peek-model helpers, the injected-read
                         unit resolver (createStResolver), and the three collectors that turn a raw
@@ -885,9 +895,16 @@ src/
                         files/directories, moves and removes applied in staging order, undone in reverse
                         on the first failure (verify-before-write, verify-before-restore); removes are
                         not undoable, so they are staged last
-    objects             createObject (the FB/PRG/FUN/ITF/GVL templates), addObjectFile, createFolder,
+    unsavedEdits        The unsaved-edit state (R16 phase 3): one JSON file per window,
+                        `~/.tc-toolkit/mcp/unsaved-edits/<pid>.json` (TC_TOOLKIT_MCP_DIR moves the
+                        folder), listing files with pending or dirty edits. An entry counts only while
+                        its process lives and its heartbeat is under 2 min old (readLiveStates);
+                        findUnsaved (a folder matches files below it), pruneDeadStates
+    objects             createObject (the FB/PRG/FUN/ITF/GVL/DUT templates; DUT has no tree command yet),
+                        addObjectFile, createFolder,
                         deletePath, movePath — each the file change and the .plcproj change as ONE
-                        structureEdit — and the in-object edits (createMember, addAccessor,
+                        structureEdit — and the in-object edits (insertMemberXml, the pure insert
+                        with get-only / set-only properties, and createMember over it; addAccessor,
                         deleteMember, create/deleteVirtualFolder, setMemberFolder, editObjectXml). A
                         created/moved item with no .plcproj above it is a warning, not a failure; a
                         member edit that finds nothing to change is a `no-anchor`/`not-found` error. A
@@ -913,7 +930,7 @@ src/
                         the log lines, whether TC Toolkit's own check should stand in),
                         runCompileFallback, targetListLines, projectTcBuild. The pure protocol and texts
                         stay in src/xaeBuild.js
-  mcp/                  The MCP server `tc-toolkit` (R16; phase 2: read-only). Its own process, started by
+  mcp/                  The MCP server `tc-toolkit` (R16; phases 2–3: read and write tools). Its own process, started by
                         an MCP client: `node src/mcp/server.js [--root <dir>]`. No vscode, no dependency
     server.js           Entry point: arguments, the project root (--root; else cwd or the first MCP root
                         when a bounded search finds a .plcproj there, never home or a filesystem root;
@@ -940,6 +957,14 @@ src/
                         mapDiagnosticsToLocal), find_symbol (objects, members, GVL variables, read from the
                         files), references (custom/references by position, custom/referencesForSymbol by
                         name), hover (custom/hover for a pragma, else custom/definition + the declaration line)
+    writeTools.js       write_object, create_object, create_member, create_folder, delete — all through
+                        core/objects (staged, .plcproj in step) with the Node io (permanent deletes).
+                        Refuses, before writing: a path or .plcproj outside the root, a file a live
+                        window lists as unsaved (core/unsavedEdits), a file changed since read_object's
+                        version (`expected_version`), bad names, existing objects/members, a declaration
+                        naming another kind or object, `]]>` in content, a directory the .plcproj does
+                        not register, deleting a .plcproj / a folder holding one / the root. Results say
+                        what changed; writes end with the file's language checks
     resources.js        The instructions, the resources (templates/twincat-project-CLAUDE.md with a served
                         preface, one resource per `##` section, templates/build_plc_project.md, the object
                         tree) and the review-plc-change prompt
@@ -2603,7 +2628,7 @@ webview (media/editor.js)                    extension host                     
   — or an Auto Sync edit not yet written back; the guard reads stashes with the non-destructive
   `peek`, and a stash whose fingerprint no longer matches the text counts as unsaved (fail closed);
   a closed editor's stash is refused with a message naming its file ("open it to restore or discard
-  the stashed edits": opening runs `get`, which restores it or drops a stale one), and a stash whose
+  the stashed edits": opening runs `get`, which restores it, or shows it as a conflict when the file changed under it), and a stash whose
   file no longer exists (renamed or deleted while closed) can never be opened, so the guard drops it
   with a log line instead of blocking for good — any other unreadable file still blocks;
   fingerprints ignore a leading U+FEFF, which the file on disk has and VS Code's document text has not), from an editor of a project the PLC does not run
@@ -2695,10 +2720,11 @@ C++ generation and g++ build after a check stay in `compileCommands.js`.
 ### The MCP server (roadmap R16)
 
 `src/mcp/server.js` is a separate process an MCP client starts over stdio (design:
-`docs/superpowers/specs/2026-12-01-mcp-server-design.md`). Phase 2 serves the read-only surface: the
-instructions, the guide / build-guide / object-tree resources, the `review-plc-change` prompt, and the
-tools `list_projects`, `list_objects`, `read_object`, `diagnostics`, `find_symbol`, `references`, `hover`.
-There are no write, compile or build tools yet, and no launcher or Connect command (phases 3–5).
+`docs/superpowers/specs/2026-12-01-mcp-server-design.md`). It serves the instructions, the guide /
+build-guide / object-tree resources, the `review-plc-change` and `add-function-block` prompts, the read
+tools `list_projects`, `list_objects`, `read_object`, `diagnostics`, `find_symbol`, `references`, `hover`
+(phase 2) and the write tools `write_object`, `create_object`, `create_member`, `create_folder`, `delete`
+(phase 3). There are no compile or build tools yet, and no launcher or Connect command (phases 4–5).
 
 - **Protocol** (`protocol.js`) is hand-written, not the SDK: newline-delimited JSON-RPC, protocol versions
   `2025-06-18` (offered) and `2024-11-05`. `2025-03-26` is not negotiated: it is the one version that
@@ -2728,6 +2754,18 @@ There are no write, compile or build tools yet, and no launcher or Connect comma
   with `livePath.assembleSt` and answers are mapped back with the live path's own mappers, so a tool's
   component / pane / line is what the editor shows. Before each use, object files whose mtime changed are
   re-sent (`custom/indexXmlDocument`); a changed or vanished `.plcproj` triggers `custom/reindex`.
+- **Writes** (`writeTools.js`) go through `core/objects` with the Node io: one staged edit per tool, the
+  `.plcproj` changed in the same edit, deletes permanent (the tool says so). Before writing, a tool reads
+  the unsaved-edit state (`core/unsavedEdits`: one file per VS Code window, written by
+  `unsavedEditsPublisher`; a dead process or a heartbeat over 2 min old is ignored) and refuses a listed
+  file, asking the agent to have the user save or discard. `read_object` prints a version (12 hex of the
+  text's SHA-1); `write_object` refuses a different `expected_version`. A structure change needs its
+  `.plcproj` inside the root and its folder registered there.
+- **The editor after an outside write.** VS Code reloads a clean document and the webview gets `update`.
+  Manual Sync edits are kept: on edits whose blocks are untouched the entry is rebased; under an edited
+  block the host posts `pendingState` (conflict) and offers Apply / Compare / Discard, and a save in
+  conflict asks first (`customEditorProvider`, `pendingEditsStore`). A dirty document is VS Code's own
+  "file is newer" case; the server never writes it while the window is alive.
 - **Limits.** The language server's hover is pragma-only, so `hover` on an identifier answers with its
   definition and declaration line; definitions skip library symbols, so `find_symbol` / `hover` say a name
   not in the project may be a library symbol. `find_symbol` reads the files (objects, members, GVL

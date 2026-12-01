@@ -133,6 +133,9 @@ function reportGenerateResult(successCount, failCount, warnings, where, firstErr
     }
 }
 
+/** The scheme of the read-only documents a pending-edit Compare shows (R16, phase 3). */
+const CONFLICT_SCHEME = 'tc-toolkit-conflict';
+
 /**
  * Custom text editor provider that acts as a wrapper around TwinCAT XML files
  * and serves the Monaco webview editor.
@@ -150,7 +153,15 @@ class TwinCatCustomEditorProvider {
         // Manual Sync's unsaved edits. Persisted in workspaceState rather than held in memory: in
         // Manual mode the document is never modified, so nothing else carries them across a window
         // reload (see src/pendingEditsStore.js).
-        this.pendingEditsStore = createPendingEditsStore(context.workspaceState);
+        // A write to it also refreshes this window's unsaved-edit state for the MCP server (R16 phase 3).
+        this.pendingEditsStore = createPendingEditsStore(context.workspaceState, {
+            onChange: () => { if (this.options && typeof this.options.onPendingEditsChanged === 'function') this.options.onPendingEditsChanged(); }
+        });
+        /** URIs whose pending-edit conflict notification is showing (one at a time per file). */
+        this.conflictNotified = new Set();
+        /** The two sides of each Compare (R16 phase 3), served under {@link CONFLICT_SCHEME}. */
+        this.conflictDocs = new Map();
+        this.conflictDocsRegistered = false;
         // URI string of the panel the user was last in. A TwinCAT file is a *webview*, so
         // vscode.window.activeTextEditor is undefined for it and there is no other way to know which
         // document an Explorer-initiated insert should land in. Cleared when that panel is disposed.
@@ -368,6 +379,100 @@ class TwinCatCustomEditorProvider {
     }
 
     /**
+     * Resets a webview's pending edits (R16, phase 3): the file's current components, the edits to
+     * keep over them, and whether they are in conflict with the file.
+     * @param {string} uriStr
+     * @param {any} document
+     * @param {Object} edits The keyed pending-edit map (`{}` for none).
+     * @param {boolean} conflict
+     */
+    postPendingState(uriStr, document, edits, conflict) {
+        const panel = this.activePanels.get(uriStr);
+        const parsed = parseTwinCatXml(document.getText());
+        if (panel && parsed) panel.webview.postMessage({ type: 'pendingState', data: parsed, edits: edits || {}, conflict: !!conflict });
+    }
+
+    /**
+     * Shows the file as it is on disk next to the file with the pending edits folded in (R16, phase 3).
+     * The two sides are read-only documents of their own scheme, named `.xml` so no custom editor
+     * claims them.
+     * @param {any} document
+     * @param {Object} edits The keyed pending-edit map.
+     * @returns {Promise<void>}
+     */
+    async comparePendingEdits(document, edits) {
+        if (!this.conflictDocsRegistered) {
+            this.conflictDocsRegistered = true;
+            this.context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider(CONFLICT_SCHEME, {
+                provideTextDocumentContent: (uri) => this.conflictDocs.get(uri.toString()) || ''
+            }));
+        }
+        const name = path.basename(document.uri.fsPath);
+        const stamp = Date.now();
+        const disk = vscode.Uri.from({ scheme: CONFLICT_SCHEME, path: `/${name}.on-disk.xml`, query: String(stamp) });
+        const mine = vscode.Uri.from({ scheme: CONFLICT_SCHEME, path: `/${name}.with-your-edits.xml`, query: String(stamp) });
+        const text = document.getText();
+        this.conflictDocs.set(disk.toString(), text);
+        this.conflictDocs.set(mine.toString(), pendingEditsCore.foldEdits(text, Object.values(edits || {}), replaceComponentCdata));
+        await vscode.commands.executeCommand('vscode.diff', disk, mine, `${name}: on disk ↔ with your unsaved edits`);
+    }
+
+    /**
+     * The file changed on disk under pending edits (R16, phase 3): the edits are kept, and the user is
+     * told and offered to apply them over the new file, compare the two, or discard them. Never
+     * decides for the user; one notification per file at a time.
+     * @param {any} document
+     * @returns {Promise<void>}
+     */
+    async notifyPendingConflict(document) {
+        const uriStr = document.uri.toString();
+        if (this.conflictNotified.has(uriStr)) return;
+        this.conflictNotified.add(uriStr);
+        const name = path.basename(document.uri.fsPath);
+        try {
+            for (;;) {
+                const edits = this.pendingEditsStore.conflict(uriStr, document.getText());
+                if (!edits) return;
+                const choice = await vscode.window.showWarningMessage(
+                    `"${name}" changed on disk since your unsaved edits were made. Your edits are kept; nothing was overwritten.`,
+                    'Apply My Edits', 'Compare', 'Discard My Edits');
+                if (choice === 'Compare') {
+                    await this.comparePendingEdits(document, edits);
+                    continue;
+                }
+                if (choice === 'Apply My Edits') {
+                    // Pending again over the new text: a save writes them over the blocks they touch.
+                    await this.pendingEditsStore.rebase(uriStr, document.getText());
+                    this.postPendingState(uriStr, document, edits, false);
+                } else if (choice === 'Discard My Edits') {
+                    const sure = await vscode.window.showWarningMessage(`Discard your unsaved edits to "${name}"?`, { modal: true }, 'Discard');
+                    if (sure !== 'Discard') continue;
+                    await this.pendingEditsStore.delete(uriStr);
+                    this.postPendingState(uriStr, document, {}, false);
+                }
+                return;
+            }
+        } finally {
+            this.conflictNotified.delete(uriStr);
+        }
+    }
+
+    /**
+     * Asks before a save writes pending edits that are in conflict with the file (R16, phase 3).
+     * @param {any} document
+     * @param {Object} edits The keyed pending-edit map.
+     * @returns {Promise<boolean>} True to save them.
+     */
+    async confirmConflictSave(document, edits) {
+        const name = path.basename(document.uri.fsPath);
+        const choice = await vscode.window.showWarningMessage(
+            `"${name}" changed on disk since these edits were made. Saving writes your edits over the blocks they touch; the other changes on disk are kept.`,
+            { modal: true }, 'Save My Edits', 'Compare');
+        if (choice === 'Compare') await this.comparePendingEdits(document, edits);
+        return choice === 'Save My Edits';
+    }
+
+    /**
      * Orchestrates webview panel configuration, loader initialization, and message handling.
      */
     resolveCustomTextEditor(document, webviewPanel, token) {
@@ -410,6 +515,18 @@ class TwinCatCustomEditorProvider {
         const changeDocumentSubscription = vscode.workspace.onDidChangeTextDocument(e => {
             if (e.document.uri.toString() === document.uri.toString()) {
                 const text = e.document.getText();
+                if (!isEditingFromWebview && e.contentChanges.length > 0) {
+                    // Changed from outside the webview (on disk by an agent or another tool, or by a
+                    // tree command): pending edits whose blocks changed are kept as a conflict, never
+                    // dropped or written over (R16, phase 3); edits on untouched blocks are rebased.
+                    const conflictEdits = this.pendingEditsStore.conflict(uriStr, text);
+                    if (conflictEdits) {
+                        this.postPendingState(uriStr, e.document, conflictEdits, true);
+                        this.notifyPendingConflict(e.document);
+                        return;
+                    }
+                    this.pendingEditsStore.get(uriStr, text);
+                }
                 const parsed = parseTwinCatXml(text);
                 if (parsed) {
                     webviewPanel.webview.postMessage({
@@ -443,7 +560,10 @@ class TwinCatCustomEditorProvider {
                         const pending = this.pendingSelections.get(uriStr)
                             || (this.compileSource ? this.compileSource.openTarget(uriStr) : null);
                         const isAutoSync = this.context.globalState.get('twincat.isAutoSync', true);
-                        const cachedEdits = this.pendingEditsStore.get(uriStr, text);
+                        // Edits in conflict with the file are shown as they were made, marked as a
+                        // conflict (R16, phase 3: an agent wrote the file while this window was closed).
+                        const conflictEdits = this.pendingEditsStore.conflict(uriStr, text);
+                        const cachedEdits = conflictEdits || this.pendingEditsStore.get(uriStr, text);
                         const splitterRatio = this.context.globalState.get('twincat.splitterRatio', 50);
                         webviewPanel.webview.postMessage({
                             type: 'init',
@@ -455,6 +575,7 @@ class TwinCatCustomEditorProvider {
                             pendingTargetWord: pending && typeof pending === 'object' ? pending.targetWord : null,
                             isAutoSync: isAutoSync,
                             cachedEdits: cachedEdits,
+                            pendingConflict: !!conflictEdits,
                             splitterRatio: splitterRatio,
                             fileUri: uriStr,
                             compileDiagnostics: this.compileSource ? this.compileSource.paneDiagnostics(uriStr) : [],
@@ -462,6 +583,7 @@ class TwinCatCustomEditorProvider {
                             compileOptions: this.compileOptions,
                             xaeOptions: this.xaeOptions
                         });
+                        if (conflictEdits) this.notifyPendingConflict(document);
                         if (this.onlineSource && this.onlineSource.isOnline()) {
                             webviewPanel.webview.postMessage({ type: 'online/state', online: true, note: '' });
                             // The Start/Stop PLC toggle next to Build follows the PLC state from here on.
@@ -548,7 +670,12 @@ class TwinCatCustomEditorProvider {
                     break;
                 }
                 case 'sync-pending': {
-                    // Apply all pending edits at once
+                    // Apply all pending edits at once — after asking, when the file changed under them.
+                    const conflictEdits = this.pendingEditsStore.conflict(uriStr, document.getText());
+                    if (conflictEdits && Array.isArray(message.edits) && message.edits.length > 0 && !(await this.confirmConflictSave(document, conflictEdits))) {
+                        this.postPendingState(uriStr, document, conflictEdits, true);
+                        break;
+                    }
                     let pendingText = pendingEditsCore.foldEdits(document.getText(), message.edits, replaceComponentCdata);
                     if (pendingText !== document.getText()) {
                         isEditingFromWebview = true;
@@ -565,7 +692,12 @@ class TwinCatCustomEditorProvider {
                     break;
                 }
                 case 'save': {
-                    // Apply pending edits and save document
+                    // Apply pending edits and save document — after asking, when the file changed under them.
+                    const conflictEdits = this.pendingEditsStore.conflict(uriStr, document.getText());
+                    if (conflictEdits && Array.isArray(message.edits) && message.edits.length > 0 && !(await this.confirmConflictSave(document, conflictEdits))) {
+                        this.postPendingState(uriStr, document, conflictEdits, true);
+                        break;
+                    }
                     let saveText = pendingEditsCore.foldEdits(document.getText(), message.edits, replaceComponentCdata);
                     if (saveText !== document.getText()) {
                         isEditingFromWebview = true;
