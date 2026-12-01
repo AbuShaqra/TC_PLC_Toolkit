@@ -6,11 +6,15 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 [docs/handoff-findings.md](docs/handoff-findings.md)** — read the section covering what you are about to touch.
 
 ## Status
-- **Released:** **v0.11.0 is PUBLISHED** (2026-11-16 23:10 UTC): branch PR #41 + #43 → dev, dev→main PR #42 (`ce688ea`),
-  Release run 43976426212 green, VSIX `twincat-plc-toolkit-0.11.0.vsix` attached; notes = `CHANGELOG.md`'s section + generated PR list.
-- **Fork follow-ups (S13):** the open STruC++ fork findings after release N (about 65, from the S6/S7 reviews) are
-  consolidated in [docs/fork-followups.md](docs/fork-followups.md) in four batches (wrong results, manifest lengths,
-  g++ fails, missing diagnostics + tooling); roadmap item S13. Re-check each against the fork before fixing it.
+- **Released:** **v0.11.1** on GitHub (2026-11-17 16:32 UTC, Release run 44126083730, VSIX attached; notes from CHANGELOG).
+  The run's publish jobs **skipped** both marketplaces (no `VSCE_PAT`/`OVSX_PAT` secrets). VS Code Marketplace has **0.11.0**
+  (uploaded by hand 2026-11-17 15:25 UTC); Open VSX has nothing yet. To finish R11: add the secrets (Open VSX: create the
+  `a-abushaqra` namespace first), then run *Publish* with tag `v0.11.1` (no new version needed).
+- **Fork follow-ups (S13) DONE 2026-11-24:** fork #190–#213 (development `56a51c3`). User decisions and the open
+  "Found in #…" follow-ups (unscheduled, user's call) are in [docs/fork-followups.md](docs/fork-followups.md); manual test
+  owed by the user; From-tab row 49 summarises batches 1–4. S14 DONE 2026-11-25 (fork #214, row 35 closed).
+  **S15 (S13's follow-ups):** plan, batches A–G and 4 user decisions in docs/fork-followups.md "S15"; **S15 done 2026-11-28**: A–G merged (#215–#221; development `35c4e76`). Manual test of S13–S15 owed. S16 (S15's follow-ups) **done 2026-11-29**: A–G merged (#222–#232; development `c8b84eb`); G's open list is S17 (user 2026-11-29). **S17 resumed 2026-12-01** (three branches in flight: `fix/s17-typed-deref`, `fix/s17-values-2`, `fix/s17-gpp-checks`; METHOD-named-like-FB and D after them). Earlier state: A + part of B merged as fork #233 (`c3a95d9`), C as #234 (`cee09fc`, development head). Left (docs/fork-followups.md "S17"): `fix/s17-typed-deref` 9cbd5ca is unmeasured work in progress on an older base (merge development first); METHOD named like its FB and batch D not started; ROL/ROR rotate in the target's width (decided 2026-11-30, not done); the reviews' pre-existing gaps. Fork PR flow now uses `gh api` REST only (GitHub MCP retired): open with body "x" then PATCH the body, review, fix, recheck, `gh api .../pulls/N/merge -X PUT -f merge_method=squash -f sha=<40-char>`. Session scratchpad (probes, worktrees) is not durable. Manual test of S13–S16 owed. Scheduled task checks the For tab
+  every 2 h (last answered: For row 48, For-tab rev 51; From-tab rev 39).
 - **Last verified:** 2026-11-17 (Linux container, R11 on `claude/focused-ptolemy-m6acaz`) — `REQUIRE_FULL_SUITE=1
   npm test` green (**138/138, Coverage: FULL**; compile-real, cpp-real, gpp-real ran), `npm run typecheck` and
   `npm run lint` exit 0, `vsce@4.1.1 package` (no flags) 772 files / 5.08 MB; browser harnesses (2026-11-16) `run.js` 135, `run_online.js` 53, `run_pragmas.js` 47,
@@ -230,7 +234,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   (items 4-10) through it; (3) *Local runtime*: now phase 3a below; (4) close VS Code while online: no
   `powershell.exe` left (Task Manager).
 - **R15 ADS online monitoring: phase 1 merged into `claude/focused-ptolemy-m6acaz`** (built 2026-11-13 on `r15-ads`,
-  based on `c9ace3f`; no PR yet). Decisions D1-D9: `docs/r15-ads-decision.md` §5.
+  based on `c9ace3f`; no PR yet). Decisions D1-D9: DEVELOPMENT.md "Online monitoring (roadmap R15)".
   Design and file map: DEVELOPMENT.md "Online monitoring (roadmap R15)". `ads-client` **2.2.0 pinned** (pure JS; loads on
   Node 16.13 and 22; licences of it and its 5 deps in THIRD-PARTY-NOTICES, all six licence files listed by `vsce ls`).
   Harnesses `test_ads_*.js` run against an in-memory PLC (`test/_fakeAds.js`); **nothing has touched a real PLC or router.**
@@ -310,7 +314,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 ## Start here (next session)
 - **R5 + R1 MERGED** (PR #27, `0ea9fcd`), Windows/XAE check PASSED (2026-11-09); the narrow-editor Generate ST menu
   clip it found is fixed (`placeSplitMenu`, harness 7c/7d). Still owed: reply on issue #25 when it ships in a release.
-- **R3.1 spike findings are DONE** (2026-11-09): `docs/r3.1-strucpp-spike.md`. Headline: 27 parse errors as
+- **R3.1 spike findings are DONE** (2026-11-09): `docs/r3.1-strucpp-spike.md` (deleted; git history `c021eaa`). Headline: 27 parse errors as
   converted; 1 converter cause (methods/properties emitted after the POU body — the compiler wants them first) +
   9 compiler gaps; with scratch workarounds 0 errors under twincat3, 6 under iec (REFERENCE TO, REF=). No
   check-only CLI flag (`analyze()` is check-only but unreachable from the CLI bundle; a wrapper or a fork
@@ -318,7 +322,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   R3.2 must feed a raw-based unit. **Decided 2026-11-09:** wait for the fork (fork-lane item S2, before R3.2;
   the roadmap now has a parallel STruC++ fork lane: S1 language-server dialect profiles — DONE, fork PR #4
   `a529ea9`, client contract in its PR body; S2 compiler gaps: plan DONE and decided 2026-11-09 —
-  `docs/s2-strucpp-fork-plan.md`, all 13 steps + 1b (~22.5 d), `iec` = Ed. 3, Annex A precedence). Merged in the fork: step 1
+  `docs/s2-strucpp-fork-plan.md` (deleted; git history `c021eaa`), all 13 steps + 1b (~22.5 d), `iec` = Ed. 3, Annex A precedence). Merged in the fork: step 1
   (`--check --json`, lexer positions; PR #5 `8aea9a7`) and 1b (`iec` renamed `iec-3`, no alias, id reserved; PR #6
   `5fda1bc`). Step 2 (pragmas skipped with a warning, conditional ones refused; PR #7 `47c99fa`) also merged — the toolkit's
   check (R3.2) can now analyse every sample file. Step 3 (`SUPER.` always on, `THIS^` behind `self_caret`; PR #8
@@ -374,10 +378,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   (inline header object; config/debug table/REPL/test harness bind to it); narrowed: `PRG_A();` without the feature
   and a program calling itself (both failed g++ before). Found: `p : PRG; p();` on an unreached program fails g++;
   `PRG_A.x` inside PRG_A refused; VAR_OUTPUT written via VAR_IN_OUT/ADR not flagged; cross-task calls unsynchronised.
-  **S2 DONE** — FB VAR_IN_OUT by reference merged (PR #24 `b286bc2`, 23:17 UTC); was:
-  FB VAR_IN_OUT by reference (last folded item, ~5–6 d). Design measured: only FBs copy in-outs (functions/
-  methods already T&); fixes inherited in-outs never written back, ARRAY[*] in-outs not compiling, positional in-outs
-  dropped; 0 corpus outputs change, the bundled softmotion/oscat-basic .stlib do. Decided 2026-11-09: always on
+  **S2 DONE** — FB VAR_IN_OUT by reference merged (PR #24 `b286bc2`; design in the PR). Decided 2026-11-09: always on
   (user); CONFIGURATION globals by reference in every build with a threaded-build warning (user); new in-out checks
   are warnings by default/vendor profiles and errors under iec-3, while literal/expression/bit-access args are errors
   everywhere (user); manifest marker `inoutByReference` with a legacy fallback; outside read of inst.inout allowed,

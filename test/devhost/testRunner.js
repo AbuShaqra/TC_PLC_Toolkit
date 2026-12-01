@@ -433,8 +433,8 @@ async function run() {
         }
 
         // ------------------------------------------------------------------------------------
-        // 5. The P8 / G4 webview checklist (docs/superpowers/plans/2026-08-22-deepen-08-g4-
-        //    checklist.md items 2-7), driven through media/devHostTestHook.js. Everything here
+        // 5. The P8 / G4 webview checklist (deepen-08-g4-checklist.md items 2-7,
+        //    git history c021eaa), driven through media/devHostTestHook.js. Everything here
         //    goes through the real Monaco editors and the real message bus: typing fires
         //    onDidChangeModelContent, so editor.js's own Auto/Manual branch runs, and the
         //    documents, saves and file bytes are the real ones. The unique `devhost-*` marker

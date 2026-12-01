@@ -4,7 +4,7 @@ The order of planned work for the extension. **This file is the source of truth*
 (<https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv>) is rendered from it by hand out of `docs/roadmap.html`.
 Keep both current in the same change — rules in [CLAUDE.md](CLAUDE.md) ("Keep the roadmap current").
 
-**Last updated:** 2026-11-17 · **Current release:** v0.11.0 · **Re-measured:** 2026-11-11 · **Next:** toolkit R11, publishing, today; fork S13 from 2026-11-18 · **Lanes:** 2
+**Last updated:** 2026-12-01 · **Current release:** v0.11.1 · **Re-measured:** 2026-11-11 · **Next:** fork S17, S16's follow-ups (in progress); toolkit R11, the marketplace uploads · **Lanes:** 2
 
 How to read it: items run top to bottom in the **Order** column. IDs are stable names and do not change
 when the order does. Estimates are working days for one developer; start and end dates are **forecasts**
@@ -32,13 +32,13 @@ table, marked **Done**, until the next prune.
 | 13 | R13 | Compile button: optional C++ generation into `CPP_Files/` and a g++ compile check | 3 d | ~2.5 h + your check | 2026-11-12 | 2026-11-13 | **Done** 2026-11-13 — PR #37 |
 | 14 | R14 | Build and activate through XAE's Automation Interface | 3 d | ~2 h + your check | 2026-11-12 | 2026-11-14 | **Done** 2026-11-13 — PR #38 |
 | 15 | R15 | ADS online monitoring: watch and write variables of the running PLC from the editor | 3 d | ~2 h + 1.5 d | 2026-11-16 | 2026-11-18 | **Done** 2026-11-16 — PR #41, released in v0.11.0 |
-| 16 | R11 | Publish to the VS Code Marketplace (and Open VSX) | 0.5 d | ~1 h + your account step | 2026-11-17 | 2026-11-17 | **In progress** (started 2026-11-17 10:12 UTC, user: start; our part: Marketplace fields, packaging, publish steps, 0.11.1); S12 and S13 do not hold it. Then your step: add `VSCE_PAT` / `OVSX_PAT` and run *Release* on `main` |
+| 16 | R11 | Publish to the VS Code Marketplace (and Open VSX) | 0.5 d | ~1 h + your account step | 2026-11-17 | 2026-11-17 | **In progress** (started 2026-11-17 10:12 UTC): our part merged (PR #48 into dev, PR #49 into main, version 0.11.1). **VS Code Marketplace live** since 2026-11-17 15:25 UTC with 0.11.0 (uploaded by the user; [listing](https://marketplace.visualstudio.com/items?itemName=a-abushaqra.twincat-plc-toolkit)); **v0.11.1 released on GitHub** 2026-11-17 16:32 UTC (Release run 44126083730; the publish jobs skipped both marketplaces: no `VSCE_PAT`/`OVSX_PAT` secrets yet). Open: 0.11.1 on the Marketplace (upload the VSIX or add the secret and run *Publish* with tag `v0.11.1`) and Open VSX. S12 and S13 do not hold it. Then your step: add `VSCE_PAT` / `OVSX_PAT` and run *Release* on `main` |
 | — | R10 | L1 reverse index for Find References | 2 d | ~1.5 h | — | — | **On trigger only:** past ~1000 files or > 200 ms per search (today 29 ms cold) |
 
 **Forecast (2026-11-17):** the toolkit lane is finished — R15 merged on 2026-11-16 (PR #41) and shipped in v0.11.0 the
 same day, with the compiler at fork release N (PR #40). In the fork, everything up to S7 is done; S12 waits for the Ed. 4
-text and S8 waits on S12; S13, the release-N follow-ups, runs next (2026-11-18 to about 2026-11-23). R11, publishing,
-is the only open toolkit item and is planned for today (user, 2026-11-17); neither S12 nor S13 holds it.
+text and S8 waits on S12; S13, the release-N follow-ups, ran 2026-11-23 to 2026-11-24 (fork #190–#213). R11, publishing,
+is the only open toolkit item and is planned for today (user, 2026-11-17); S12 does not hold it.
 R10 runs on trigger only.
 
 ### Velocity (measured 2026-11-09, re-measured 2026-11-11)
@@ -81,7 +81,11 @@ for it where a row says so.
 | 6 | S5 | Profile-handling defects (S2 plan §1d) | 1 d | ~30 min | 2026-11-12 | 2026-11-13 | **Done** 2026-11-13 — fork #149 |
 | 7 | S6 | Runtime safety defects (S2 plan §1d, 14 items) | 7 d | ~3.5 h | 2026-11-13 | 2026-11-18 | **Done** 2026-11-15 — fork #151–#185, release N |
 | 8 | S7 | `iec` audit: narrow what `iec-3` accepts (C1–C9) | 6 d | ~3 h | 2026-11-15 | 2026-11-17 | **Done** 2026-11-15 — fork #188–#189 (C6 moved to S12) |
-| 9 | S13 | Release-N follow-ups: the consolidated open fork findings (~65 items, [docs/fork-followups.md](docs/fork-followups.md)) in four batches, in this order: (1) silent wrong results, (2) library manifest lengths and kinds, (3) accepted code that then fails in g++, (4) missing diagnostics, tooling and test hygiene | — (~65 items) | ~3–4 d (my sizing) | 2026-11-18 | 2026-11-23 | Planned (user, 2026-11-17) |
+| 9 | S13 | Release-N follow-ups: the consolidated open fork findings (~65 items, [docs/fork-followups.md](docs/fork-followups.md)) in four batches, in this order: (1) silent wrong results, (2) library manifest lengths and kinds, (3) accepted code that then fails in g++, (4) missing diagnostics, tooling and test hygiene, (5) further findings added 2026-11-23 (8: lazy test parser, DT/TOD minus a literal, test-mode docs and install, ADVANCE_TIME in loops, then literal underscores refused under iec-3 — user, 2026-11-23 — long TO_ conversion names and member access on a call result, after checking the standard), (6) OOP through interfaces, added 2026-11-23 and run right after batch 5 (user, 2026-11-23): a method result through an indexed interface element, an interface variable in a POU's VAR crashing the generator, a global named like a method, NOT over an AND of comparisons | — (~77 items) | ~4–5 d (my sizing) | 2026-11-23 | 2026-11-28 | **Done** 2026-11-24 — fork #190–#213 (batches 5, 6, 1, 2, 3, 4); user decisions in docs/fork-followups.md; manual test by the user owed |
+| 14 | S14 | One-pass diagnostics (coordination row 35, part 1): every error the analysis can find is reported in the same run — the type checker and the later semantic pass no longer stop after earlier errors (without duplicates or cascades), `compile()` stops only before code generation, one failing pass no longer drops the others' errors, and the phases that genuinely cannot run after a broken earlier one are documented. Also: the shared in-out warning (part 2, fork #143) in `analyze()`/`--check` too, and a false "Undeclared variable" for a library base FB's inherited VAR | — | ~2–3 d (investigation's sizing) | 2026-11-24 | 2026-11-27 | **Done** 2026-11-25 — fork [#214](https://github.com/AbuShaqra/STruCpp/pull/214) (`54a617d`); coordination row 35 closed |
+| 15 | S15 | S13's follow-ups (~150 small items from S13's reviews, all already on development, in [docs/fork-followups.md](docs/fork-followups.md) "S15"), in seven batches: (A) silent wrong values, (B) pointers/references/aliases that fail g++, (C) OOP, interfaces, properties, call results, (D) standard functions, strings, test files, (E) libraries and missing checks, (F) debug table, diagnostics, tooling, (G) global initial values. User decisions 2026-11-25: untyped literal that does not fit warns; LTIME→TIME in fields and inputs warns (strict error); namespace-qualified library calls under twincat3; inline REFERENCE TO ARRAY | — | ~5–7 d (my sizing) | 2026-11-25 | 2026-12-02 | **Done** 2026-11-28 — fork #215–#221; follow-ups are S16 |
+| 16 | S16 | S15's follow-ups (~35 items found implementing and reviewing S15, in [docs/fork-followups.md](docs/fork-followups.md) "S16"): forms that pass the check and fail g++, silent acceptances and doubtful values, missing checks, cleanly refused forms, housekeeping; user decision 2026-11-25: a variable named like its FB's method is accepted and renamed in C++. Complete since S15 closed (2026-11-28) | — | ~2–3 d (my sizing) | 2026-11-28 | 2026-12-02 | **Done** 2026-11-29 — fork #222–#232; follow-ups in docs/fork-followups.md "S16" (G's open list) |
+| 17 | S17 | S16's follow-ups (~40 items its reviews found and left, all already broken on development, in [docs/fork-followups.md](docs/fork-followups.md) "S16", G's open list): silent wrong values first, then forms that pass the check and fail g++, then checks, messages and library gaps. User decision 2026-11-29: make them S17 | — | ~2–3 d (my sizing) | 2026-11-29 | 2026-12-02 | **In progress** (resumed 2026-12-01): A and part of B merged (fork #233), C merged (#234); running: `p^` typing, remaining wrong values, g++ failures and checks; then: `p^` typing (in progress), METHOD named like its FB, D, ROL/ROR width (decided), new gaps — see docs/fork-followups.md "S17" |
 | 10 | S8 | Flip the no-flag default to the strict dialect, in its own release | 0.5 d | ~20 min | 2026-12-01 | 2026-12-01 | **On hold until S12** (user, 2026-11-15): the default moves to `iec-4` once that dialect exists, not to `iec-3`; until then a build with no flag stays as lenient as today. The toolkit passes `--dialect-file`, so it is unaffected |
 | 11 | S9 | Raw memory layout in the runtime: a variable is just its value, STRING a NUL-terminated `char[N+1]`, forcing in a bounded table | 4 d (3–5) | ~2.5 h | 2026-11-10 | 2026-11-10 | **Done** 2026-11-10 — fork #58–#64, release F |
 | 12 | S10 | Vendor types and forms for the `twincat3` and `codesys3` profiles | 3 d | ~1.5 h | 2026-11-12 | 2026-11-13 | **Done** 2026-11-13 — fork #144–#148, #154–#155, release M |
@@ -105,7 +109,7 @@ for it where a row says so.
 
 **Goal.** Give the Objects view (now *PLC Objects*) a real, VS Code-free node model, so the tree provider becomes a thin
 adapter. The last open phase of the deepening roadmap
-(`docs/superpowers/plans/2026-08-22-deepening-roadmap.md`, "Phase 7 — Candidate 05").
+(the deepening plan, deleted as finished; in git history at `c021eaa`, "Phase 7 — Candidate 05").
 
 **Plan.** Create `src/objectsTreeModel.js`: a node graph with parent links, children and stable ids. It also
 takes over the "fewer than two projects → flat tree" rule, which today sits in the LSP-ownership module
@@ -219,7 +223,7 @@ and source link (`resources/compiler/`).
 
 ### S2 — STruC++ fork: close the gaps the spike found
 
-**Plan:** [docs/s2-strucpp-fork-plan.md](docs/s2-strucpp-fork-plan.md) — the R3.1 spike, a first S2 design and
+**Plan:** `docs/s2-strucpp-fork-plan.md` (deleted as finished; in git history at `c021eaa`) — the R3.1 spike, a first S2 design and
 the user's compiler findings document merged and checked against the IEC 61131-3 Ed. 3 text (clause numbers
 and paraphrase only; the copy used is licensed to another party, so no text is reproduced).
 
@@ -303,7 +307,9 @@ No estimates on purpose. Older reasons and numbers stay in [docs/handoff-finding
   left out. Needs the "no usable declaration" fixtures moved to a type still refused (ANY, HRESULT).
 - **Next compiler pin: S7's features in the `twincat3` profile** — release N predates S7, so the profile must list
   `fb_property`, `st_actions`, `bare_self_caret`, `enum_dot_qualify`, `struct_compare`, `dynamic_memory`, `var_inst` when
-  the toolkit next pins a fork release that contains #188.
+  the toolkit next pins a fork release that contains #188, and `call_result_access` once the pin contains fork #197
+  (user, 2026-11-23: turn it on for TwinCAT), and `library_namespaces` once it contains fork #219 (user, 2026-11-25). Not before: the release-N compiler refuses an unknown feature id, so the
+  profile would stop loading.
 - **R14 phase 2** (each needs a Windows probe): remote targets (routes), build one project of a multi-project solution,
   and the Build-pane line numbering inside methods/actions ("approximate" today). The boot project shipped with R15.
 - **R2 phase 2: Create New Project through XAE** where TwinCAT is installed (as
@@ -337,9 +343,8 @@ No estimates on purpose. Older reasons and numbers stay in [docs/handoff-finding
   running TwinCAT PLC over ADS, e.g. to feed simulated I/O.
 
 **Fork**
-- **Release N follow-ups → S13** (fork lane, scheduled 2026-11-17): the open fork findings — older gaps from the S6
-  reviews, the smaller S6 PR follow-ups and lane 2's #156 list among them — are consolidated in
-  [docs/fork-followups.md](docs/fork-followups.md).
+- **Manual test of S13 owed by the user** (fork rule): the new errors and warnings — argument types, pointer stores,
+  `ARRAY[*]`, global initial values, FOR control variables.
 - **Lifecycle methods for dynamic instances** (user, 2026-11-15; after release N; feature `fb_init`): `__NEW` runs FB_init
   and `__DELETE` runs FB_exit, as for static instances. FB_exit at program stop for static instances needs a stop hook.
 - **"Accepted means it builds" property test** (user, 2026-11-14): fuzz ST programs; every program `--check` accepts must
@@ -360,7 +365,7 @@ Newest first; details are in each PR.
   - **R15 ADS online monitoring** — [PR #41](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/41), squash `fbf2bdd`
     into `dev` 2026-11-16 21:09 UTC (started 2026-11-13 13:20 UTC). Go Online, inline values in both panes, a PLC Watch
     view, confirmed and logged writes (off by default); user decisions D1–D9 in
-    [docs/r15-ads-decision.md](docs/r15-ads-decision.md). When the local router refuses (4026 user-mode runtime), Go
+    DEVELOPMENT.md, "Online monitoring (roadmap R15)". When the local router refuses (4026 user-mode runtime), Go
     Online falls back to a PowerShell helper over Beckhoff's installed TwinCAT.Ads.dll. *Local runtime* targets the
     user-mode runtime's own NetId. Confirmed on the user's PC: Go Online through the helper, inline values, PLC Watch,
     writes, the user-mode NetId, Build and Activate on the first try, boot project with autostart, no helper left after closing.
@@ -388,11 +393,25 @@ Newest first; details are in each PR.
 - **R3.2 Compile Project** — [PR #32](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/32), 2026-11-10 (`28f24f1`).
 - **R2 sidebar, start page, Create New Project** — [PR #31](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/31), 2026-11-10 (`e5310ae`); licence to AGPL-3.0-or-later.
 - **R4 Objects-tree model** — [PR #30](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/30), 2026-11-09 (`d97cec3`).
-- **R3.1 STruC++ spike** (`docs/r3.1-strucpp-spike.md`) — [PR #29](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/29), 2026-11-09 (`1b82d08`).
+- **R3.1 STruC++ spike** (`docs/r3.1-strucpp-spike.md`, deleted; git history `c021eaa`) — [PR #29](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/29), 2026-11-09 (`1b82d08`).
 - **R5 and R1** (PROGRAMs stay PROGRAMs, XML parsing fixes, Add Get/Set Accessor; Generate ST rounded end) — [PR #27](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/27), 2026-11-09 (`0ea9fcd`).
 - **Roadmap set-up** (housekeeping) — [PR #26](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/26), 2026-11-09 (`caa686d`).
 
 **Fork** (`AbuShaqra/STruCpp`, branch `development`)
+- **S16 S15's follow-ups** — fork [#222](https://github.com/AbuShaqra/STruCpp/pull/222)–[#232](https://github.com/AbuShaqra/STruCpp/pull/232) (development `c8b84eb`), 2026-11-28 – 2026-11-29: batches A–G (silent wrong values; passes the check then fails g++; missing checks; debug table and housekeeping; unsupported forms and creation order; evaluation order; types, libraries and checks in five parts, incl. library constants with values, library interfaces and runtime-name renaming); manual test owed
+- **S15 S13's follow-ups** — fork [#215](https://github.com/AbuShaqra/STruCpp/pull/215)–[#221](https://github.com/AbuShaqra/STruCpp/pull/221) (development `35c4e76`), 2026-11-25 – 2026-11-28: seven batches (silent wrong values; pointers and references; OOP and call results; standard functions and test files; libraries, missing checks and `library_namespaces`; debug table and diagnostics; global initial values); manual test owed
+- **S14 one-pass diagnostics** — fork [#214](https://github.com/AbuShaqra/STruCpp/pull/214) (`54a617d`), 2026-11-24
+  to 2026-11-25, closing coordination row 35 (user: finish it after S13): the type checker and the semantic pass always
+  run; `compile()`/`--check` report what `analyze()` reports and stop only before codegen; a failing pass keeps the other
+  passes' errors; the shared in-out warning also in `analyze()`/`--check`. Parity with development's `analyze()` checked
+  over ~9,000 mutated files. Follow-up: `analyze()` ~2× when a shared global is bound to a VAR_IN_OUT under racing tasks.
+- **S13 release-N follow-ups** — fork #190–#213, 2026-11-23 to 2026-11-24 (development `56a51c3`), in batches:
+  5 (#190–#197: lazy test parser, DT/TOD minus a literal, long `TO_` names, `ADVANCE_TIME` in loops, literal
+  underscores, `call_result_access`), 6 (#198–#201: OOP through interfaces, NOT over AND), 1 (#202–#205: silent wrong
+  results), 2 (#206–#207: library manifest lengths and kinds), 3 (#208–#210: accepted code that failed g++), 4
+  (#211–#213: diagnostics, wrong refusals, tooling). User decisions 2026-11-23/24: `MOD()` on REAL refused; pointer into
+  a narrower integer warns (strict error); argument narrowing warns like assignment; `ARRAY[*]` refused outside
+  parameters (also FB `VAR_INPUT`); fixed-array bounds allowed in strict global initial values.
 - **S7 `iec-3` audit** — fork [#188](https://github.com/AbuShaqra/STruCpp/pull/188) (`648137f`) and
   [#189](https://github.com/AbuShaqra/STruCpp/pull/189) (`b6788aa`), 2026-11-15, after release N. **Decided by the user
   2026-11-15:** each construct goes behind a feature that is on without a flag and in the TwinCAT profile, so only

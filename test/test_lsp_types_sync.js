@@ -5,7 +5,7 @@
  * position), not just through nodes `xmlIndexer.js` parses with real ranges from source. No
  * current indexer builds stub-ranged nodes any more — the mechanism that used to (a workspace
  * crawl feeding `server.js`'s `custom/updateTypesMap` handler) was removed as unscoped and
- * redundant (see `docs/superpowers/plans/2026-08-06-project-scoped-index.md`, Task 5) — so this
+ * redundant (see the project-scoped-index plan, Task 5; git history c021eaa) — so this
  * harness constructs stub nodes directly and asserts the resolution path still tolerates them.
  *
  * Known vestigial, kept deliberately: it no longer mirrors any production code path, since no

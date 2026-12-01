@@ -145,10 +145,10 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       <div class="eyebrow">VS Code extension · twincat-plc-toolkit</div>
       <h1>TC Toolkit Roadmap</h1>
       <div class="meta">
-        <span>Updated <b>2026-11-17</b></span>
-        <span>Release <b>v0.11.0</b></span>
+        <span>Updated <b>2026-12-01</b></span>
+        <span>Release <b>v0.11.1</b></span>
         <span>Re-measured <b>Nov 11</b></span>
-        <span>Next <b>toolkit R11 today · fork S13</b></span>
+        <span>Next <b>fork S17 (in progress) · R11 uploads</b></span>
         <span>Publish date <b>Nov 17</b></span>
         <span>Lanes <b>2</b> (toolkit · STruC++ fork)</span>
       </div>
@@ -182,7 +182,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       </summary>
       <div class="body">
         <div class="block wide"><h4>Goal of R3 overall</h4><p>Check a TwinCAT project from the extension with the IEC 61131-3 compiler STruC++ (the <code>AbuShaqra/STruCpp</code> fork) under the TwinCAT dialect, and show its errors in the editor panes. R3 runs in three phases: this spike, the check command (#4) and packaging (#5).</p></div>
-        <div class="block wide settled" style="background:var(--warn-soft)"><h4 style="color:var(--warn)">Spike findings, Nov 9 · decided</h4><p>The sample, as converted, gives 27 parse errors. Ten constructs stand in the way: one is ours (methods emitted after the POU body), nine are compiler gaps. With scratch workarounds it compiles with 0 errors under the TwinCAT profile and 6 under plain IEC, exactly the profile's <code>REFERENCE TO</code> and <code>REF=</code>. Errors map back to the right pane. <b>Decided Nov 9:</b> wait for the fork (fork lane item S2) and give the check command its full scope (7 days). Details: <code>docs/r3.1-strucpp-spike.md</code>.</p></div>
+        <div class="block wide settled" style="background:var(--warn-soft)"><h4 style="color:var(--warn)">Spike findings, Nov 9 · decided</h4><p>The sample, as converted, gives 27 parse errors. Ten constructs stand in the way: one is ours (methods emitted after the POU body), nine are compiler gaps. With scratch workarounds it compiles with 0 errors under the TwinCAT profile and 6 under plain IEC, exactly the profile's <code>REFERENCE TO</code> and <code>REF=</code>. Errors map back to the right pane. <b>Decided Nov 9:</b> wait for the fork (fork lane item S2) and give the check command its full scope (7 days). Details were in the spike notes (finished; in the git history).</p></div>
         <div class="block"><h4>This phase</h4><p>Run the sample project through the STruC++ CLI with the TwinCAT dialect profile and list every construct it rejects. That list sizes the check command and packaging.</p></div>
         <div class="block"><h4>What exists</h4>
           <ul>
@@ -415,7 +415,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
         <div class="card-foot"><span>3 d → ~2 h + 1.5 d</span><span>Nov 13 – 16 · v0.11.0</span></div>
       </summary>
       <div class="body">
-        <div class="block wide settled"><h4>Done · merged Nov 16, 21:09 UTC · released in v0.11.0</h4><p>Merged into <code>dev</code> as <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/41">PR #41</a> (squash <code>fbf2bdd</code>), started Nov 13, 13:20 UTC, and shipped in <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/releases/tag/v0.11.0">v0.11.0</a> the same evening. <b>Go Online</b> shows live values inline in both panes and in a <b>PLC Watch</b> view; writes are off by default, each confirmed and logged. Your decisions D1–D9 are in <code>docs/r15-ads-decision.md</code>.</p></div>
+        <div class="block wide settled"><h4>Done · merged Nov 16, 21:09 UTC · released in v0.11.0</h4><p>Merged into <code>dev</code> as <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/41">PR #41</a> (squash <code>fbf2bdd</code>), started Nov 13, 13:20 UTC, and shipped in <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/releases/tag/v0.11.0">v0.11.0</a> the same evening. <b>Go Online</b> shows live values inline in both panes and in a <b>PLC Watch</b> view; writes are off by default, each confirmed and logged. Your decisions D1–D9 are summarised in DEVELOPMENT.md ("Online monitoring").</p></div>
         <div class="block"><h4>User-mode fallback</h4><p>When the local router refuses (the 4026 user-mode runtime), Go Online switches to a PowerShell helper over Beckhoff's installed TwinCAT.Ads.dll; remote and kernel-mode targets keep the direct path.</p></div>
         <div class="block"><h4>Phase 3</h4><p><i>Local runtime</i> targets the user-mode runtime's own NetId; Build and Activate installs the boot project with autostart; a Start/Stop PLC toggle; the ADS DLL locations as settings.</p></div>
         <div class="block wide"><h4>Confirmed on your PC</h4><p>Go Online through the helper, inline values, PLC Watch in both placements with steady redraws, writes, the user-mode NetId, Build and Activate on the first try, the boot project with autostart, and no helper left after closing. Still to try on Windows: the Start/Stop toggle, the DLL path settings and the new header (Backlog).</p></div>
@@ -424,11 +424,13 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
 
     <details class="card" id="r11">
       <summary>
-        <div class="card-top"><span>#16</span><span class="id">R11</span><span class="pill progress">In progress · today</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-top"><span>#16</span><span class="id">R11</span><span class="pill progress">Marketplace live · Open VSX next</span><span class="chev" aria-hidden="true">›</span></div>
         <div class="card-title">Publish to the VS Code Marketplace and Open VSX</div>
         <div class="card-foot"><span>0.5 d → ~1 h</span><span>Nov 17</span></div>
       </summary>
       <div class="body">
+        <div class="block wide settled"><h4>On the VS Code Marketplace · Nov 17</h4><p>TC Toolkit 0.11.0 is live on the <a href="https://marketplace.visualstudio.com/items?itemName=a-abushaqra.twincat-plc-toolkit">VS Code Marketplace</a> (you uploaded it, 15:25 UTC). v0.11.1 is released on GitHub (Nov 17, 16:32 UTC); its publish jobs skipped both marketplaces because the tokens are not set yet. Still open: 0.11.1 on the Marketplace (fixed README images, licence) and on Open VSX — add the secrets and run <i>Publish</i> with tag <code>v0.11.1</code>, or upload the VSIX by hand.</p></div>
+        <div class="block wide settled"><h4>Our part merged · Nov 17</h4><p>Marketplace fields, packaging with the licence, and a Publish workflow for the VS Code Marketplace and Open VSX are on <code>main</code> as version 0.11.1 (PRs #48, #49). Your steps: add the <code>VSCE_PAT</code> and <code>OVSX_PAT</code> secrets, claim the Open VSX namespace <code>a-abushaqra</code>, then run <i>Release</i> on <code>main</code>.</p></div>
         <div class="block wide"><h4>When</h4><p>Last, after the toolkit's items and the fork lane (your call, Nov 10). The toolkit lane is done, and so are S6 and S7; S12 does not hold publishing (your call, Nov 15) and S8 waits on S12; S13 does not hold it either. Planned for today, Nov 17 (your call).</p></div>
         <div class="block"><h4>Goal</h4><p>Install the extension straight from the Marketplace, and from Open VSX for VSCodium and Cursor (your ask, Nov 9).</p></div>
         <div class="block"><h4>Your part, about 15 minutes</h4><p>Done Nov 9: accounts on both marketplaces, publisher ID <code>a-abushaqra</code>. Still to do: upload each release VSIX by hand, or add a Marketplace token as the repo secret <code>VSCE_PAT</code> (and <code>OVSX_PAT</code> for Open VSX) so releases publish themselves.</p></div>
@@ -467,7 +469,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       <div class="body">
         <div class="block wide"><h4>Velocity, measured Nov 9</h4><p>Steps 1 to 5 were 9 planned days and took about 2 hours, review and full fork checks included. The re-measured times assume about half that pace, since the later steps (UNION, FB_init, named global lists, the folded-in items) are harder.</p></div>
         <div class="block wide"><h4>Progress</h4><p>Merged Nov 9: step 1, real positions for lexer errors and <code>--check --json</code> (fork PR #5), step 1b, the profile renamed <code>iec-3</code> (fork PR #6); and step 2, pragmas skipped with a warning and conditional pragmas refused (fork PR #7); step 3, <code>SUPER.</code> accepted and <code>THIS^</code> behind <code>self_caret</code> (fork PR #8); step 4, method calls through a member chain (fork PR #9); step 5, interface-typed variables (fork PR #10); step 6, interface properties behind <code>property</code> (fork PR #11), which is release B; step 7, chained comparisons with the Annex A grouping (fork PR #12); step 8, the enum base type after the list behind <code>postfix_enum_base</code> (fork PR #13); step 9, globals qualified by their list name behind <code>named_global_lists</code> (fork PR #14); step 10, STRUCT inheritance behind <code>struct_extends</code> (fork PR #15); step 11, UNION parsed and analysed behind <code>union</code> (fork PR #16); step 12, UNION compiled to C++ as a byte overlay (fork PR #17). step 13, FB init arguments and FB_init at start-up behind <code>fb_init</code> (fork PR #18), which closes the 13 steps. Folded-in items: <code>REFERENCE TO</code> inputs bound at the call (fork PR #19), typed <code>TRUNC</code> (#20), <code>trunc_dint</code> (#21), <code>interface_zero</code> (#22) and programs reached by name from other POUs (#23) and FB <code>VAR_IN_OUT</code> by reference (#24, <code>b286bc2</code>) merged, which closed S2 at 23:17 UTC Nov 9.</p></div>
-        <div class="block wide"><h4>Plan, decided Nov 9</h4><p>The spike, a first design and your compiler findings were merged and checked against the IEC 61131-3 Ed. 3 text, by clause number only. All 13 steps plus a small step 1b, one pull request each into the fork's <code>development</code>. <code>iec</code> means Ed. 3, and the built-in profile is renamed <code>iec-3</code> with no alias, so <code>iec-4</code> can be added later; standard forms are always on, and vendor forms sit behind new neutral features that no profile enables by default. Chained comparisons follow Annex A. Plan: <code>docs/s2-strucpp-fork-plan.md</code>.</p></div>
+        <div class="block wide"><h4>Plan, decided Nov 9</h4><p>The spike, a first design and your compiler findings were merged and checked against the IEC 61131-3 Ed. 3 text, by clause number only. All 13 steps plus a small step 1b, one pull request each into the fork's <code>development</code>. <code>iec</code> means Ed. 3, and the built-in profile is renamed <code>iec-3</code> with no alias, so <code>iec-4</code> can be added later; standard forms are always on, and vendor forms sit behind new neutral features that no profile enables by default. Chained comparisons follow Annex A. The plan is finished; it is in the git history.</p></div>
         <div class="block"><h4>Order</h4><ol><li>Lexer positions and <code>--check --json</code>, then 1b: the profile id <code>iec-3</code></li><li>Pragmas (the toolkit's check can start here)</li><li><code>SUPER.</code> and the caret self form</li><li>Method calls through a member chain</li><li>Interface variables</li><li>Interface properties (standard gaps closed, 11 days)</li><li>Chained comparisons</li><li>Enum base after the list</li><li>Named global lists</li><li>Struct inheritance</li><li>UNION (two steps)</li><li>FB init arguments (the sample compiles with no workarounds)</li></ol></div>
         <div class="block"><h4>After S2</h4><p>S3a to S8 below. S3a goes before the toolkit's check (R3.2). Not estimable yet: a strict-mode policy for vendor profiles, an Ed. 4 profile, and the rest of the vendor-feature catalogue.</p></div>
       </div>
@@ -578,14 +580,66 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
 
     <details class="card" id="s13">
       <summary>
-        <div class="card-top"><span>#9</span><span class="id">S13</span><span class="pill planned">Planned · next</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-top"><span>#9</span><span class="id">S13</span><span class="pill done">Done · Nov 24 · fork #190–#213</span><span class="chev" aria-hidden="true">›</span></div>
         <div class="card-title">Release-N follow-ups</div>
-        <div class="card-foot"><span>~65 items → ~3–4 d</span><span>Nov 18 – 23</span></div>
+        <div class="card-foot"><span>~77 items → ~2 d</span><span>Nov 23 – 24</span></div>
       </summary>
       <div class="body">
         <div class="block wide"><h4>Scope</h4><p>The open fork findings, about 65, consolidated in <code>docs/fork-followups.md</code>: older gaps from the S6 reviews, the smaller follow-ups of the S6 PRs, lane 2's #156 list and the rest. Added Nov 17 (your call).</p></div>
-        <div class="block wide"><h4>Order: four batches</h4><ol><li>Silent wrong results</li><li>Library manifest lengths and kinds</li><li>Accepted code that then fails in g++</li><li>Missing diagnostics, tooling and test hygiene</li></ol></div>
+        <div class="block wide"><h4>Order: all six batches done (Nov 23–24)</h4><ol><li>Silent wrong results</li><li>Library manifest lengths and kinds</li><li>Accepted code that then fails in g++</li><li>Missing diagnostics, tooling and test hygiene</li><li>Further findings, added Nov 23 (8): the lazy test parser, DT/TOD minus a literal, test-mode docs and install (these four merged Nov 23: fork #190–#193; then #194 long TO_ names, #195 ADVANCE_TIME in loops, #196 literal underscores; #197 member access on a call result; batch 5 done Nov 23; batch 6: #198 interface variables, #199 interface-array method results, #200 global named like a method, #201 NOT over AND of comparisons; batch 6 done Nov 24; batch 1: #202–#205, done Nov 24; batch 2: #206–#207, done Nov 24; batch 3: #208–#210, done Nov 24; batch 4: #211–#213, done Nov 24), ADVANCE_TIME in loops; then, after checking the standard, literal underscores refused under iec-3 (your call, Nov 23), the long TO_ conversion names and member access on a call result</li><li>OOP through interfaces and one g++ failure, added Nov 23 (4), right after batch 5 (your call); started Nov 23: a method result through an indexed interface element, an interface variable in a POU's VAR crashing the generator, a global named like a method, NOT over an AND of comparisons</li></ol></div>
         <div class="block wide"><h4>How it was estimated</h4><p>My sizing, not measured: about 35 minutes per fork fix at the measured pace, about 4 hours of session per working day.</p></div>
+      </div>
+    </details>
+
+    <details class="card" id="s14">
+      <summary>
+        <div class="card-top"><span>#14</span><span class="id">S14</span><span class="pill done">Done · Nov 25 · fork #214</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-title">One-pass diagnostics</div>
+        <div class="card-foot"><span>~2–3 d → ~1 d</span><span>Nov 24 – 25</span></div>
+      </summary>
+      <div class="body">
+        <div class="block wide"><h4>Scope</h4><p>Coordination row 35, part 1, which was only partly done (fork #142 fixed literal ranges only): every error the analysis can find is reported in the same run. The type checker and the later semantic pass no longer stop after earlier errors, without duplicates or cascades; <code>compile()</code> stops only before code generation; one failing pass no longer drops the others' errors; the phases that genuinely cannot run after a broken earlier one are documented. Also the shared in-out warning (part 2, fork #143) in <code>analyze()</code> and <code>--check</code>, and a false "Undeclared variable" for a library base FB's inherited VAR.</p></div>
+        <div class="block wide"><h4>Why now</h4><p>You asked to finish row 35 after S13 (Nov 24).</p></div>
+      </div>
+    </details>
+
+    <details class="card" id="s15">
+      <summary>
+        <div class="card-top"><span>#15</span><span class="id">S15</span><span class="pill done">Done</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-title">S13's follow-ups</div>
+        <div class="card-foot"><span>~150 items → ~5–7 d</span><span>Nov 25 – Nov 28</span></div>
+      </summary>
+      <div class="body">
+        <div class="block wide"><h4>Scope</h4><p>The small issues S13's reviews found, all already on development, listed in <code>docs/fork-followups.md</code> ("S15"). Planned Nov 25 at your request.</p></div>
+        <div class="block wide"><h4>Batches</h4><ol><li>A — silent wrong values</li><li>B — pointers, references and aliases that fail g++</li><li>C — OOP, interfaces, properties, call results</li><li>D — standard functions, strings, test files</li><li>E — libraries and missing checks</li><li>F — debug table, diagnostics, tooling</li><li>G — global initial values</li></ol><p>All seven merged: A–F Nov 25 (fork #215–#220), G Nov 28 (#221). What they left is S16.</p></div>
+        <div class="block wide"><h4>Your decisions (Nov 25)</h4><p>An untyped literal that does not fit warns by default; LTIME into TIME in fields and inputs warns (strict error); namespace-qualified library calls under twincat3; inline <code>REFERENCE TO ARRAY</code> supported.</p></div>
+      </div>
+    </details>
+
+    <details class="card" id="s16">
+      <summary>
+        <div class="card-top"><span>#16</span><span class="id">S16</span><span class="pill done">Done · Nov 29 · fork #222–#232</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-title">S15's follow-ups</div>
+        <div class="card-foot"><span>~35 items → ~2–3 d</span><span>Nov 28 – Dec 2</span></div>
+      </summary>
+      <div class="body">
+        <div class="block wide"><h4>Scope</h4><p>What implementing and reviewing S15 found and did not fix in the batch that found it, listed in <code>docs/fork-followups.md</code> ("S16"). Added Nov 25 at your request; complete since S15 closed on Nov 28.</p></div>
+        <div class="block wide"><h4>Groups</h4><ol><li>Pass the check, then fail g++ (method-name clashes, <code>SUPER^</code> on a library base, initializer elements, <code>VAR_IN_OUT REFERENCE TO ARRAY</code>)</li><li>Accepted silently or doubtful values (CONSTANT FB property getter, <code>b := 300</code> into BYTE, SEL constants, NOT on unsigned)</li><li>Missing checks and inconsistencies (<code>w ** 2</code> vs <code>EXPT</code>, untyped <code>p^</code>)</li><li>Refused cleanly, not yet supported (date/time function forms, <code>NS.E#M</code>, test-file aliases)</li><li>Housekeeping (Table 30 vs 35 citations, coverage gate, extension test-file checks)</li></ol></div>
+        <div class="block wide"><h4>Batches</h4><p>A silent wrong values, B passes the check then fails g++, C missing checks, D debug table and housekeeping, E not supported yet and creation order, F and G S16's own follow-ups (values and evaluation order; types, libraries and checks). A (fork #222), B (#223) and D (#224) merged Nov 28; E (#226), C (#225), F (#227) and G in five parts (#228–#232) Nov 29. What they left is listed in <code>docs/fork-followups.md</code> ("S16", G's open list). F and G, S16's own follow-ups, folded in at your request (Nov 28).</p></div>
+        <div class="block wide"><h4>Your decision (Nov 25)</h4><p>A variable named like a method of its own FB is accepted and renamed in the generated C++, as interface methods already are.</p></div>
+      </div>
+    </details>
+
+    <details class="card" id="s17">
+      <summary>
+        <div class="card-top"><span>#17</span><span class="id">S17</span><span class="pill progress">In progress</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-title">S16's follow-ups</div>
+        <div class="card-foot"><span>~40 items → ~2–3 d</span><span>Nov 29 – Dec 2</span></div>
+      </summary>
+      <div class="body">
+        <div class="block wide"><h4>Scope</h4><p>What S16's reviews found and left: about 40 items, all already broken on development, none a regression. Listed in <code>docs/fork-followups.md</code> ("S16", G's open list). Added Nov 29 at your request.</p></div>
+        <div class="block wide"><h4>Order</h4><p>Silent wrong values first, then forms that pass the check and fail g++, then checks, messages and library gaps (a METHOD named like its FB, library interfaces reached twice, qualified calls of name-keeping library functions). Triaged Nov 29: 43 already fixed, 26 open and 5 new, in batches A (values), B (fails g++), C (checks and messages) and D (unsupported forms). Your calls (Nov 29): a library ADD/LIMIT stays as today, a library constant wins over a FUNCTION of its name in bounds, pointer arithmetic leaving its object is a documented limit.</p></div>
+        <div class="block wide"><h4>Resumed Dec 1</h4><p>Running: typing <code>p^</code>, the remaining wrong values (incl. <code>ROL</code>/<code>ROR</code> width), and g++ failures and checks. Merged Nov 30: A and part of B as fork <a href="https://github.com/AbuShaqra/STruCpp/pull/233">#233</a>, C as <a href="https://github.com/AbuShaqra/STruCpp/pull/234">#234</a>. Left: typing <code>p^</code> (in progress, <code>fix/s17-typed-deref</code>), a METHOD named like its FB, D, <code>ROL</code>/<code>ROR</code> in the target's width (your call Nov 30), and the gaps the reviews found.</p></div>
       </div>
     </details>
 
@@ -682,7 +736,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
             <li><b>Start/Stop in an Error/Exception state:</b> offer Start or Stop there (disabled today)? Your call.</li>
             <li><b>A NetId confirmed over ADS could be a remote system's</b> (found Nov 16): unlikely, but activation should stay on this PC; checking the router's route list would close it.</li>
             <li><b>Newer elementary types in library declarations</b> (found by the N pin): LTIME, LDATE, CHAR, WCHAR, PVOID, XINT and others are accepted by the compiler, but library declarations using them are still left out.</li>
-            <li><b>Next compiler pin: S7's features in the TwinCAT profile.</b> Release N predates S7, so the profile must list its seven features when the toolkit next pins a release that contains them.</li>
+            <li><b>Next compiler pin: S7's features in the TwinCAT profile.</b> Release N predates S7, so the profile must list its seven features when the toolkit next pins a release that contains them, plus <code>call_result_access</code> once the pin contains fork #197 (your call, Nov 23) and <code>library_namespaces</code> once it contains fork #219 (your call, Nov 25). Not earlier: release N refuses an unknown feature id.</li>
             <li><b>R14 phase 2</b>: remote targets, building one project of several, and the exact line inside a method for Build-pane messages (each needs a Windows probe). The boot project shipped with R15.</li>
             <li><b>R2 phase 2: Create New Project through XAE</b> where TwinCAT is installed. The XAE Shell path settings it needs exist. Not started.</li>
             <li><b>Double-click on a Problems row</b> only opens the file (VS Code gives the custom editor no position); clicking the code jumps. Look for a supported way, else document it.</li>
@@ -705,7 +759,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
         </div>
         <div class="block wide"><h4>Fork</h4>
           <ul>
-            <li><b>Release-N follow-ups → S13</b> (fork lane, from Nov 18): the open fork findings, including the older gaps from the S6 reviews and the #156 list, are in <code>docs/fork-followups.md</code>.</li>
+                        <li><b>Manual test of S13</b> owed by you (fork rule): the new errors and warnings — argument types, pointer stores, <code>ARRAY[*]</code>, global initial values, FOR control variables.</li>
             <li><b>Lifecycle methods for dynamic instances</b> (your call Nov 15, after release N): <code>__NEW</code> runs FB_init and <code>__DELETE</code> runs FB_exit; today both are skipped. FB_exit at program stop stays open.</li>
             <li><b>"Accepted means it builds" test</b> (your call, Nov 14): programs the checker accepts must also build and run under g++ with sanitizers.</li>
             <li><b>Differential tests</b> (your call, Nov 14): the same expression in a body, an initial value and a STRUCT default must give the same value.</li>
@@ -718,7 +772,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
     <details class="card" id="done">
       <summary>
         <div class="card-top"><span>Done</span><span class="chev" aria-hidden="true">›</span></div>
-        <div class="card-title">Finished items · v0.11.0 (R15 and more), R14, R13, R12, R3.5, R3.3–R9, R3.2, R2, R4, R3.1, R5, R1 · fork S7, release N (S6), M (S10, S5), L (S4), E–K (S3b, S11), F (S9), S3a, S2, S1</div>
+        <div class="card-title">Finished items · v0.11.0 (R15 and more), R14, R13, R12, R3.5, R3.3–R9, R3.2, R2, R4, R3.1, R5, R1 · fork S16, S15, S14, S13, S7, release N (S6), M (S10, S5), L (S4), E–K (S3b, S11), F (S9), S3a, S2, S1</div>
       </summary>
       <div class="body">
         <div class="block wide settled"><h4>v0.11.0 released · Nov 16, 23:10 UTC</h4><p>Everything since 0.10.1, with a changelog (<a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/releases/tag/v0.11.0">release</a>; dev → main PR #42, <code>ce688ea</code>; your call: release it, 1.0.0 later).</p>
@@ -752,6 +806,10 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
         </div>
         <div class="block wide"><h4>Fork</h4>
           <ul>
+            <li><b>S16 S15's follow-ups</b> · fork <a href="https://github.com/AbuShaqra/STruCpp/pull/222">#222</a>–<a href="https://github.com/AbuShaqra/STruCpp/pull/232">#232</a> · Nov 28 – Nov 29: batches A–G, from silent wrong values to library constants, library interfaces and runtime-name renaming; your manual test is owed.</li>
+            <li><b>S15 S13's follow-ups</b> · fork <a href="https://github.com/AbuShaqra/STruCpp/pull/215">#215</a>–<a href="https://github.com/AbuShaqra/STruCpp/pull/221">#221</a> · Nov 25 – Nov 28: seven batches, from silent wrong values to global initial values; your manual test is owed.</li>
+            <li><b>S14 one-pass diagnostics</b> · fork <a href="https://github.com/AbuShaqra/STruCpp/pull/214">#214</a> · Nov 25, closing coordination row 35: every error a file's phases find is reported in one run, without repeats; parity with development's analysis checked over ~9,000 mutated files.</li>
+            <li><b>S13 release-N follow-ups</b> · fork <a href="https://github.com/AbuShaqra/STruCpp/pull/190">#190</a>–<a href="https://github.com/AbuShaqra/STruCpp/pull/213">#213</a> · Nov 23–24, six batches: silent wrong results, library manifest lengths, accepted code that failed g++, diagnostics and tooling, OOP through interfaces. Your calls: <code>MOD()</code> on REAL refused, pointer into a narrower integer and argument narrowing warn, <code>ARRAY[*]</code> only as a parameter, fixed-array bounds allowed in strict global initial values.</li>
             <li><b>S7 iec-3 audit</b> · fork <a href="https://github.com/AbuShaqra/STruCpp/pull/188">#188</a>–<a href="https://github.com/AbuShaqra/STruCpp/pull/189">#189</a> · Nov 15, after release N. Only <code>--dialect iec-3</code> changes (your call); the OVERRIDE question moved to S12.</li>
             <li><b>Release N</b> · cut Nov 15 at <code>d9b7c01</code>: <b>S6</b> runtime safety (fork #151–#185, your decisions of Nov 13–15 on the S6 card), plus #156, #160–#161, #163, #167–#169, #177, #186 (EN/ENO, breaking) and #187.</li>
             <li><b>Release M</b> · cut Nov 13 at <code>75a55de</code>: <b>S10</b> vendor types and forms (#144–#148, #154–#155), <b>S5</b> profile handling (#149), the post-S4 follow-ups (#140–#143) and #150.</li>
@@ -806,7 +864,11 @@ var PLAN = [
   { lane: 'STruC++ fork',   num: 6, id: 'S5',   card: 's5',   name: 'Profile handling',       est: '1 d → ~30 min', start: '2026-11-12', end: '2026-11-13', status: 'done', actualStart: '2026-11-12T20:10:00Z', actualEnd: '2026-11-13T05:30:00Z' },
   { lane: 'STruC++ fork',   num: 7, id: 'S6',   card: 's6',   name: 'Runtime safety',         est: '7 d → ~3.5 h', start: '2026-11-13', end: '2026-11-18', status: 'done', actualStart: '2026-11-13T00:10:00Z', actualEnd: '2026-11-15T11:45:00Z' },
   { lane: 'STruC++ fork',   num: 8, id: 'S7',   card: 's7',   name: 'iec-3 audit', est: '6 d → ~3 h',  start: '2026-11-15', end: '2026-11-17', status: 'done', actualStart: '2026-11-15T15:00:00Z', actualEnd: '2026-11-15T18:30:00Z' },
-  { lane: 'STruC++ fork',   num: 9, id: 'S13', card: 's13', name: 'Release-N follow-ups', est: '~65 items → ~3–4 d', start: '2026-11-18', end: '2026-11-23' },
+  { lane: 'STruC++ fork',   num: 9, id: 'S13', card: 's13', name: 'Release-N follow-ups', est: '~77 items → ~2 d', start: '2026-11-23', end: '2026-11-28', status: 'done', actualStart: '2026-11-23T10:00:00Z', actualEnd: '2026-11-24T21:55:00Z' },
+  { lane: 'STruC++ fork',   num: 14, id: 'S14', card: 's14', name: 'One-pass diagnostics', est: '~2–3 d', start: '2026-11-24', end: '2026-11-27', status: 'done', actualStart: '2026-11-24T22:20:00Z', actualEnd: '2026-11-25T03:30:00Z' },
+  { lane: 'STruC++ fork',   num: 15, id: 'S15', card: 's15', name: "S13's follow-ups", est: '~150 items → ~5–7 d', start: '2026-11-25', end: '2026-12-02', status: 'done', actualStart: '2026-11-25T03:00:00Z', actualEnd: '2026-11-28T08:30:00Z' },
+  { lane: 'STruC++ fork',   num: 16, id: 'S16', card: 's16', name: "S15's follow-ups", est: '~70 items → ~4 d', start: '2026-11-28', end: '2026-12-02', status: 'done', actualStart: '2026-11-28T11:00:00Z', actualEnd: '2026-11-29T15:30:00Z' },
+  { lane: 'STruC++ fork',   num: 17, id: 'S17', card: 's17', name: "S16's follow-ups", est: '~40 items → ~2–3 d', start: '2026-11-29', end: '2026-12-02', status: 'progress', actualStart: '2026-11-29T15:40:00Z' },
   { lane: 'STruC++ fork',   num: 10, id: 'S8',   card: 's8',   name: 'Default → iec-4 (on hold)', est: '0.5 d → ~20 min', start: '2026-12-01', end: '2026-12-01', days: 0.2, offset: 0.5 },
   { lane: 'STruC++ fork',   num: 11, id: 'S9',   card: 's9',   name: 'Raw memory layout',      est: '4 d → ~2.5 h',  start: '2026-11-10', end: '2026-11-10', days: 1.0, offset: 0, status: 'done', actualStart: '2026-11-10T09:40:00Z', actualEnd: '2026-11-10T12:07:39Z' },
   { lane: 'STruC++ fork',   num: 12, id: 'S10', card: 's10',  name: 'Vendor types + forms',           est: '3 d → ~1.5 h', start: '2026-11-12', end: '2026-11-13', status: 'done', actualStart: '2026-11-12T17:10:00Z', actualEnd: '2026-11-13T13:53:07Z' },
