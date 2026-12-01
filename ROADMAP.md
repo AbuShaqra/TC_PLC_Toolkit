@@ -33,7 +33,7 @@ table, marked **Done**, until the next prune.
 | 14 | R14 | Build and activate through XAE's Automation Interface | 3 d | ~2 h + your check | 2026-11-12 | 2026-11-14 | **Done** 2026-11-13 — PR #38 |
 | 15 | R15 | ADS online monitoring: watch and write variables of the running PLC from the editor | 3 d | ~2 h + 1.5 d | 2026-11-16 | 2026-11-18 | **Done** 2026-11-16 — PR #41, released in v0.11.0 |
 | 16 | R11 | Publish to the VS Code Marketplace (and Open VSX) | 0.5 d | ~1 h + your account step | 2026-11-17 | 2026-11-17 | **In progress** (started 2026-11-17 10:12 UTC): our part merged (PR #48 into dev, PR #49 into main, version 0.11.1). **VS Code Marketplace live** since 2026-11-17 15:25 UTC with 0.11.0 (uploaded by the user; [listing](https://marketplace.visualstudio.com/items?itemName=a-abushaqra.twincat-plc-toolkit)); **v0.11.1 released on GitHub** 2026-11-17 16:32 UTC (Release run 44126083730; the publish jobs skipped both marketplaces: no `VSCE_PAT`/`OVSX_PAT` secrets yet). Open: 0.11.1 on the Marketplace (upload the VSIX or add the secret and run *Publish* with tag `v0.11.1`) and Open VSX. S12 and S13 do not hold it. Then your step: add `VSCE_PAT` / `OVSX_PAT` and run *Release* on `main` |
-| 17 | R16 | MCP server: coding agents work on a TwinCAT project through the toolkit's engine (design approved 2026-12-01, [spec](docs/superpowers/specs/2026-12-01-mcp-server-design.md)) | ~6–8 d (my sizing) | — | 2026-12-02 | 2026-12-10 | **In progress** (started 2026-12-01): phase 1b (diagnostics false alarms) and phase 1 (core extraction) running |
+| 17 | R16 | MCP server: coding agents work on a TwinCAT project through the toolkit's engine (design approved 2026-12-01, [spec](docs/superpowers/specs/2026-12-01-mcp-server-design.md)) | ~6–8 d (my sizing) | — | 2026-12-02 | 2026-12-10 | **In progress** (started 2026-12-01): phase 1b (diagnostics false alarms) in a PR into `dev`; phase 1 (core extraction) running |
 | — | R10 | L1 reverse index for Find References | 2 d | ~1.5 h | — | — | **On trigger only:** past ~1000 files or > 200 ms per search (today 29 ms cold) |
 
 **Forecast (2026-11-17):** the toolkit lane is finished — R15 merged on 2026-11-16 (PR #41) and shipped in v0.11.0 the
@@ -312,14 +312,9 @@ No estimates on purpose. Older reasons and numbers stay in [docs/handoff-finding
 "Deferred work".
 
 **Toolkit**
-- **Diagnostics false alarms on correct code** (found 2026-12-01 by running the engine over a real, compiling
-  project; generic form only): (1) an enum value used without its type prefix (`STATE_IDLE` for
-  `E_Steps.STATE_IDLE`) is "not declared" although TwinCAT allows it when the enum is not `qualified_only`,
-  reproduced on a two-file synthetic project in every declaration form; (2) the Event Logger's generated
-  `TC_EVENTS` type (event classes, present in the project's `.tmc`) is unknown; (3) the implicit `pValue` / `diSize`
-  members of an `ANY` input are "not a member". (2) and (3) are not reproduced synthetically yet. Each fix lands with
-  a synthetic test. Planned to precede the MCP server's diagnostics tool (design
-  `docs/superpowers/specs/2026-12-01-mcp-server-design.md`).
+- **`TC_EVENTS` from the `.tmc`:** R16 phase 1b silences `TC_EVENTS` / `TC_EVENT_CLASSES` (never flagged, members unchecked)
+  rather than resolving them; resolving needs one real `.tmc` export that contains Event Logger classes. Library
+  (`.tmc`) enum values are always accepted unprefixed, since the `.tmc` does not reliably mark `qualified_only`.
 - **Windows checks owed (v0.11.0):** the Start/Stop PLC toggle, the ADS DLL path settings and the new editor header;
   a run of `test-activation-target.ps1` plus one real stale-target refusal (`b5b2544`); the NetId-trust PowerShell test script (`c95d52b`).
 - **Start/Stop in an Error/Exception state:** offer Start or Stop there (disabled today)? The user decides.
