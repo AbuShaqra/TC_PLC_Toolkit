@@ -2841,8 +2841,8 @@ a launcher message changes.
 - **XAE build confirmation in VS Code** (design `docs/superpowers/specs/2026-12-02-xae-confirm-in-vscode-design.md`).
   Some clients (Claude Code's VS Code panel) decline elicitation without showing it, so with
   `tcToolkit.mcp.confirmXaeBuild` on, `xae_build` first asks a VS Code window. Each trusted window in which TC
-  Toolkit has activated (package.json has no `workspaceContains` / `onStartupFinished` activation, so a window
-  takes part only after the sidebar or a PLC file activated it) publishes `windows/<pid>.json` (`core/windowPresence`; extension.js starts it, with the
+  Toolkit has activated (package.json's `workspaceContains:**/*.plcproj` activates it in any folder holding a
+  PLC project, user decision 2026-12-02; elsewhere the sidebar or a PLC file does) publishes `windows/<pid>.json` (`core/windowPresence`; extension.js starts it, with the
   responder, in `startXaeConfirmation`, or on `onDidGrantWorkspaceTrust` in Restricted Mode). The server picks the one
   live window whose folder is equal to or above the `.sln`'s folder, latest focus first, and writes
   `xae-confirm/<id>.request.json` (`core/xaeConfirm`). The window answers `received` (stops the server's 15 s

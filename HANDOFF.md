@@ -23,9 +23,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `REQUIRE_FULL_SUITE=1 npm test` 147/150 FULL — the 3 failures (`test_core_objects` symlink EPERM, `test_cpp_real`,
   `test_gpp_commands`) fail identically on `1d24b5b` (pre-existing on this machine, not investigated).
   **Owed:** the hand check in real VS Code + Claude panel (modal appears; Build builds; Cancel → declined; agent cancel →
-  "withdrawn" notice; window closed mid-dialog → not-confirmed). **Open, user's call:** a `workspaceContains:**/*.plcproj`
-  activation event (today a window takes part only once TC Toolkit activated in it; else the client's form is asked —
-  the original silent decline). **Roadmap page not republished:** the Artifact tool refused the update (page owned outside
+  "withdrawn" notice; window closed mid-dialog → not-confirmed). **User decision 2026-12-02:** `workspaceContains:**/*.plcproj`
+  activation added, so every trusted window on a PLC project can answer (it also starts the language server there). **Roadmap page not republished:** the Artifact tool refused the update (page owned outside
   the current org); ROADMAP.md and `docs/roadmap.html` are current.
 - **Last verified:** 2026-12-01 (Linux container, R16 phase 6 docs on `claude/focused-ptolemy-m6acaz`) — `REQUIRE_FULL_SUITE=1
   npm test` green (**148/148, Coverage: FULL**; compile-real, mcp-compile-real, cpp-real, gpp-real ran), `npm run typecheck` and

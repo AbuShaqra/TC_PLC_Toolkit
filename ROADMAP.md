@@ -248,7 +248,8 @@ elicitation and declines every form without showing it (Claude Code changelog 2.
 **Design:** [docs/superpowers/specs/2026-12-02-xae-confirm-in-vscode-design.md](docs/superpowers/specs/2026-12-02-xae-confirm-in-vscode-design.md).
 **User decisions (2026-12-02):** the extension asks in the user's VS Code window (not only the client's form);
 a modal dialog, not a notification; request and answer files in the shared folder (approach A), not a socket.
-**My calls (approved with the design):** once a window was chosen the server never builds unasked; a window
+**User decision (2026-12-02, after the build):** TC Toolkit activates in any folder holding a `.plcproj`
+(`workspaceContains`), so every such window can answer. **My calls (approved with the design):** once a window was chosen the server never builds unasked; a window
 acknowledges a request at once so a queued one does not time out; every window in a trusted workspace takes part.
 
 ### S2 — STruC++ fork: close the gaps the spike found

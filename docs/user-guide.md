@@ -707,8 +707,8 @@ client configuration can still get around it (see below). Even when it is on:
   solution, and never activates;
 - **Each build is confirmed by you, in this order** (while `tcToolkit.mcp.confirmXaeBuild` is on, the default):
   1. **A VS Code window.** The question is a modal dialog, **Build** / Cancel ("An AI agent asks to build … with
-     the XAE Shell."), in a trusted VS Code window where TC Toolkit is active (for example after you open the
-     TC Toolkit sidebar or a PLC file) and that has the solution's folder open. If several windows qualify,
+     the XAE Shell."), in a trusted VS Code window that has the solution's folder open (TC Toolkit starts by itself in
+     any folder that contains a `.plcproj`; in other folders, once you open the TC Toolkit sidebar or a PLC file). If several windows qualify,
      the one you used last is asked. Cancel or closing the dialog refuses the build; no answer within 10
      minutes refuses it too. A window that does not respond within 15 seconds, or that is closed before
      answering, is given up on: the client's form is used instead where it has one, otherwise nothing is built.
@@ -717,7 +717,7 @@ client configuration can still get around it (see below). Even when it is on:
   3. **No question.** Where neither can ask, the build runs without a question: a tool description cannot make
      an agent wait for you.
   If you are never asked (the build runs unasked, or comes back *not confirmed* because your client shows no
-  usable form), either open the project in a VS Code window where TC Toolkit is active, or turn off
+  usable form), either open the project's folder in VS Code (and trust it), or turn off
   `tcToolkit.mcp.confirmXaeBuild` in your **user** settings to skip the question. Like the gate, a workspace's
   settings cannot turn it off, and an environment variable can only turn it back on;
 - an agent's build and a *Build* or *Build and Activate through XAE* from VS Code never run on the same
