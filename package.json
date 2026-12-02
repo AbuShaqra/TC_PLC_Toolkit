@@ -1218,7 +1218,7 @@
             "type": "boolean",
             "default": false,
             "scope": "application",
-            "markdownDescription": "**Allow AI agents to build through XAE.** Off by default, and only in your user settings: a workspace's settings cannot turn it on. When on, an agent connected to the TC Toolkit MCP server (see *TC Toolkit: Connect AI Agent…*) may run its `xae_build` tool: a headless build of the solution in the XAE Shell (Windows with TwinCAT XAE only; never activation). Where the agent's client can ask you, each build is still confirmed. TC Toolkit passes this setting to the server through its `config.json`; the server's environment cannot turn it on while that file exists."
+            "markdownDescription": "**Allow AI agents to build through XAE.** Off by default, and only in your user settings: a workspace's settings cannot turn it on. When on, an agent connected to the TC Toolkit MCP server (see *TC Toolkit: Connect AI Agent…*) may run its `xae_build` tool: a headless build of the solution in the XAE Shell (Windows with TwinCAT XAE only; never activation). Each build is still confirmed — in your VS Code window, or in the agent's client where it can ask — unless you turn off `#tcToolkit.mcp.confirmXaeBuild#`. TC Toolkit passes this setting to the server through its `config.json`; the server's environment cannot turn it on while that file exists."
           },
           "tcToolkit.mcp.confirmXaeBuild": {
             "type": "boolean",

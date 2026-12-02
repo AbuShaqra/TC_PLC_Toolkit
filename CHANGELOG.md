@@ -86,14 +86,13 @@ ones you may notice:
     (renamed in the generated C++);
   - a global initial value naming a global declared later or in another list (globals are created in
     dependency order);
-  - `SQRT`, `LN`, `SIN` and the other ANY_REAL functions (IEC Table 29) given an integer, taken as an LREAL;
+  - `SQRT`, `LN`, `SIN` and the other ANY_REAL functions (IEC Table 29) given an integer now build, the
+    integer taken as an LREAL (the check accepted them, but the C++ failed);
   - `VAR_EXTERNAL CONSTANT` without an initial value, `STRING#'abc'` and `WSTRING#"abc"`, and an inline
     `REFERENCE TO ARRAY[..] OF T`.
 - **Now refused** (each built wrongly or failed g++ before):
-  - `MOD` on REAL or LREAL, as an operator or as `MOD()`;
+  - the `MOD()` function form on REAL or LREAL (the operator was already refused);
   - date and time arithmetic outside IEC Table 35 (`DT + DT`, `t + 100`, `-d` of a date);
-  - `IF i AND 1 THEN` with an integer `i`: AND/OR/XOR of integers now give an integer, so write
-    `(i AND 1) <> 0`;
   - a FOR start, end or step of type TIME, DATE, TOD, DT or STRING (LTIME, LTOD and LDT count their raw value,
     with a warning);
   - ABS or NEG of a BOOL; a VAR_INPUT `ARRAY[*]` given another element type or rank; `ARRAY[*]` anywhere but a
@@ -102,23 +101,23 @@ ones you may notice:
 - **New warnings:**
   - an untyped literal that does not fit its target (`s := 200` into a SINT);
   - a narrowing argument (a DINT into an INT input), as for an assignment;
-  - an address stored into an integer narrower than 64 bits;
+  - a POINTER TO value stored into a UDINT or other integer narrower than 64 bits (it was an error);
   - an LTIME into a TIME in a structure initialiser or a call input;
   - a loop body that changes the FOR variable, or what its end or step reads (IEC 7.3.3.4.2);
-  - `udi := di OR udi`-style narrowing, now that integer AND/OR/XOR give the wider type;
   - an FB_init that reads a global which a later-declared instance's FB_init stores (instances still start
     in declaration order);
   - ROL/ROR of a negative untyped constant (rotated as two's complement in the target's width);
   - a DT or TOD literal with digits finer than it can hold, and a string literal with an embedded `$00`.
 - **Values that change:**
   - ROL/ROR of an untyped constant rotate in the width of their target (`ROL(16#1, 40)` into an LWORD is
-    2^40, not 256). Untyped constant shifts into a LINT or LREAL are computed in 64 bits;
+    2^40; it failed to build before). Untyped constant shifts into a LINT or LREAL are computed in 64 bits;
   - call arguments are evaluated left to right as written (IEC 7.3.2), where a later call changes what an
     earlier argument reads. In `a[i] := F(io := i)` the index is read before the call; in `a[g] := FG()`
     the call runs first;
-  - `w := NOT 16#00F0` into a WORD is 16#FF0F (was 0);
-  - an enumeration with explicit values starts at its first value (it was 0), and outputs are no longer
-    copied when EN is FALSE;
+  - `NOT` of a typed integer is its bitwise complement, as on the PLC: `NOT i` with an INT `i` of 5 is -6
+    (it was the logical NOT, 0);
+  - an enumeration with explicit values starts at its first value (it was 0);
+  - a call's outputs are no longer copied when its EN is FALSE;
   - `ADR()` of a global REFERENCE TO gives its target's address (it gave the reference's own);
   - REAL arithmetic through a dereferenced pointer stays REAL beside a LINT;
   - dates before 1970 are the same on every route (`CONCAT_DATE`, `STRING_TO_DATE`, arithmetic);
