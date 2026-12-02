@@ -412,12 +412,26 @@ public:
         return value_;
     }
 
+    /** The stored string itself, for a reference to the value (see iec_value_ref). */
+    value_type* raw_ptr() noexcept { return &value_; }
+
     void set(const value_type& v) noexcept {
         value_ = v;
     }
 
     void set(const char* str) noexcept {
         value_ = str;
+    }
+
+    // Cross-size store (a STRING(10) written to a STRING global), truncating as operator= does
+    template<size_t OtherLen, std::enable_if_t<OtherLen != MaxLen, int> = 0>
+    void set(const IECStringVar<OtherLen>& other) noexcept {
+        value_ = other.get();
+    }
+
+    template<size_t OtherLen, std::enable_if_t<OtherLen != MaxLen, int> = 0>
+    void set(const IECString<OtherLen>& other) noexcept {
+        value_ = other;
     }
 
     operator value_type() const noexcept {
@@ -465,6 +479,18 @@ public:
 private:
     value_type value_;
 };
+
+
+/** A pointer's IECString target as the IECStringVar a VAR_IN_OUT binds (see iec_var_at in iec_var.hpp). */
+template<size_t MaxLen>
+inline IECStringVar<MaxLen>& iec_var_at(IECString<MaxLen>& target) noexcept {
+    static_assert(sizeof(IECStringVar<MaxLen>) == sizeof(IECString<MaxLen>), "IECStringVar must have the layout of IECString");
+    return reinterpret_cast<IECStringVar<MaxLen>&>(target);
+}
+template<size_t MaxLen>
+inline IECStringVar<MaxLen>& iec_var_at(IECStringVar<MaxLen>& target) noexcept {
+    return target;
+}
 
 using STRING_VAR = IECStringVar<254>;
 

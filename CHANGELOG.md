@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
 
 ### New
 - **An MCP server for AI coding agents.** A coding agent can now read, check and change a TwinCAT PLC
@@ -21,7 +21,7 @@
 
   The server also gives the agent its rules on connect, the project and build guides as resources, and two
   prompts (`review-plc-change`, `add-function-block`). Renaming is not available to agents yet.
-- **TC Toolkit: Connect AI Agent…** adds the server to Claude Code (for the user or as a project
+- **TC Toolkit: Connect AI Agent…** (also on the Start Page and in the PLC Objects title bar) adds the server to Claude Code (for the user or as a project
   `.mcp.json`), Cursor, Windsurf, Claude Desktop and Codex, leaving their other servers alone, and lists what
   it wrote in the *TC Toolkit AI Agents* output channel. The entries run a launcher in `~/.tc-toolkit/mcp/`
   that always starts the TC Toolkit version you have installed, so an update needs no new entry.
@@ -29,11 +29,17 @@
 - **Setting `tcToolkit.mcp.allowXaeBuild`** (*Settings → AI Agents*): lets agents build through XAE. **Off by
   default and read from your user settings only** — a workspace's settings cannot turn it on, nor can an
   environment variable once VS Code has written TC Toolkit's config (an agent that can edit its own client
-  configuration can still get around it; see the user guide). Where the agent's client can ask, each build is confirmed by you
-  in a one-field form (**Build now**: tick it and accept); a refusal says what the client answered.
+  configuration can still get around it; see the user guide). Each build is confirmed by you (below).
+- **An agent's XAE build asks you first, in your VS Code window.** A trusted VS Code window with the solution's
+  folder open shows a modal dialog (**Build** / Cancel); if several qualify, the one you used last asks. Cancel,
+  closing the dialog or no answer within 10 minutes refuses the build. With no such window, the agent's client
+  asks where it can (a one-field form, **Build now**: tick it and accept); where neither can ask, the build runs
+  unasked. A refusal says what was answered.
+- **TC Toolkit starts by itself in any folder that contains a `.plcproj`**, so every such window can answer a
+  build confirmation.
 - **Setting `tcToolkit.mcp.confirmXaeBuild`** (*Settings → AI Agents*): on by default; turn it off in your user
-  settings if your agent's client cannot show the confirmation form. A workspace's settings cannot turn it off,
-  and once VS Code has written TC Toolkit's config an environment variable can only turn it on.
+  settings to skip the confirmation. A workspace's settings cannot turn it off, and once VS Code has written TC
+  Toolkit's config an environment variable can only turn it on.
 - **One XAE build per solution, whoever starts it**: a *Build* or *Build and Activate through XAE* from VS
   Code and an agent's build of the same solution never run at once; the second is refused and told who is
   building.
@@ -59,6 +65,72 @@
 - No false diagnostics for an enum value written without its type prefix, for the Event Logger's
   `TC_EVENTS` / `TC_EVENT_CLASSES`, or for the implicit members of an `ANY` input (`pValue`, `diSize`,
   `TypeClass`).
+
+### Compiler
+*Build Project*'s bundled compiler (STruC++ 0.7.0) moves from fork release N (`d9b7c01`) to the fork's
+development head `0ca7eec`. Both sample projects still check with no errors or warnings and build with g++.
+Most changes fix code that the check accepted but that then failed g++ or computed a wrong value. These are the
+ones you may notice:
+
+- **TwinCAT profile:** now lists `fb_property`, `st_actions`, `bare_self_caret`, `enum_dot_qualify`,
+  `struct_compare`, `dynamic_memory` and `var_inst`. The new compiler refuses these vendor forms under a strict
+  IEC profile unless they are listed: PROPERTY in a FUNCTION_BLOCK, ACTIONs, bare `THIS^` and `SUPER^`, `E.M`,
+  `=`/`<>` of STRUCTs, `__NEW`/`__DELETE` and `VAR_INST`. It also lists three new features:
+  `call_result_access`, `library_namespaces` and `inline_array_result`.
+- **Now accepted:**
+  - member access on a call result: `F(1).nCode`, `fb.M()[2].v`, `FP()^.x`;
+  - library names qualified by the library's namespace: `NS.F(1)`, `t : NS.TON`, `EXTENDS NS.FB_A`,
+    `IMPLEMENTS NS.I_A`. Also library INTERFACEs, and library constants usable in array bounds;
+  - `FUNCTION F : ARRAY[0..2] OF INT` (an inline ARRAY result), with no warning;
+  - a METHOD named like its own function block, and a variable or parameter named like a method or a type
+    (renamed in the generated C++);
+  - a global initial value naming a global declared later or in another list (globals are created in
+    dependency order);
+  - `SQRT`, `LN`, `SIN` and the other ANY_REAL functions (IEC Table 29) given an integer now build, the
+    integer taken as an LREAL (the check accepted them, but the C++ failed);
+  - `VAR_EXTERNAL CONSTANT` without an initial value, `STRING#'abc'` and `WSTRING#"abc"`, and an inline
+    `REFERENCE TO ARRAY[..] OF T`.
+- **Now refused** (each built wrongly or failed g++ before):
+  - the `MOD()` function form on REAL or LREAL (the operator was already refused);
+  - date and time arithmetic outside IEC Table 35 (`DT + DT`, `t + 100`, `-d` of a date);
+  - a FOR start, end or step of type TIME, DATE, TOD, DT or STRING (LTIME, LTOD and LDT count their raw value,
+    with a warning);
+  - ABS or NEG of a BOOL; a VAR_INPUT `ARRAY[*]` given another element type or rank; `ARRAY[*]` anywhere but a
+    FUNCTION or METHOD parameter or an in-out (IEC 6.5.3);
+  - an unknown named input on a standard or library function block or function (`CTU(RESET := …)`).
+- **New warnings:**
+  - an untyped literal that does not fit its target (`s := 200` into a SINT);
+  - a narrowing argument (a DINT into an INT input), as for an assignment;
+  - a POINTER TO value stored into a UDINT or other integer narrower than 64 bits (it was an error);
+  - an LTIME into a TIME in a structure initialiser or a call input;
+  - a loop body that changes the FOR variable, or what its end or step reads (IEC 7.3.3.4.2);
+  - an FB_init that reads a global which a later-declared instance's FB_init stores (instances still start
+    in declaration order);
+  - ROL/ROR of a negative untyped constant (rotated as two's complement in the target's width);
+  - a DT or TOD literal with digits finer than it can hold, and a string literal with an embedded `$00`.
+- **Values that change:**
+  - ROL/ROR of an untyped constant rotate in the width of their target (`ROL(16#1, 40)` into an LWORD is
+    2^40; it failed to build before). Untyped constant shifts into a LINT or LREAL are computed in 64 bits;
+  - call arguments are evaluated left to right as written (IEC 7.3.2), where a later call changes what an
+    earlier argument reads. In `a[i] := F(io := i)` the index is read before the call; in `a[g] := FG()`
+    the call runs first;
+  - `NOT` of a typed integer is its bitwise complement, as on the PLC: `NOT i` with an INT `i` of 5 is -6
+    (it was the logical NOT, 0);
+  - an enumeration with explicit values starts at its first value (it was 0);
+  - a call's outputs are no longer copied when its EN is FALSE;
+  - `ADR()` of a global REFERENCE TO gives its target's address (it gave the reference's own);
+  - REAL arithmetic through a dereferenced pointer stays REAL beside a LINT;
+  - dates before 1970 are the same on every route (`CONCAT_DATE`, `STRING_TO_DATE`, arithmetic);
+  - library STRING(n) parameters and fields keep their length under the 80-character default.
+- **Runtime (the g++ build):**
+  - integer overflow wraps at the declared width, without undefined behaviour;
+  - an LTIME divided by zero faults;
+  - `ADR()` of a global REFERENCE TO that is never bound faults;
+  - the runtime headers are updated and gain `iec_test.hpp`.
+- **Messages** name variables as you declared them (`'nSpeed'`, no longer `'NSPEED'`), and a file's errors
+  are all reported in one pass.
+- **Libraries** compiled with this version record `cppName` and `returnArray` in their manifest, which older
+  compilers ignore.
 
 ## 0.11.1
 

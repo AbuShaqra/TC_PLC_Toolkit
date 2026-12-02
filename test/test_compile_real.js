@@ -211,7 +211,8 @@ function assert(cond, msg) {
                 const defines = projectDefineArgs(proj.plcprojPath);
                 const r = await checkFiles([...proj.objectFiles.values()].sort(), null, { projectDir: proj.dir, roots: [tmp] },
                     (inputs) => [...defines.args, ...fileDefineArgs(defines.objects, inputs, proj.plcprojPath).args]);
-                const names = r.result.diagnostics.filter(d => d.severity === 'error').map(d => (/'(\w+)'/.exec(d.message) || [])[1] || d.message);
+                // Upper-cased: the compiler names a variable as declared from fork 0ca7eec on (upper-case before).
+                const names = r.result.diagnostics.filter(d => d.severity === 'error').map(d => ((/'(\w+)'/.exec(d.message) || [])[1] || d.message).toUpperCase());
                 return { r, defines, names };
             };
             let d = await runWith(null);
@@ -220,6 +221,8 @@ function assert(cond, msg) {
             const simLine = d.r.result.diagnostics.find(x => /NSIMOFF/i.test(x.message));
             assert(!!simLine && path.basename(simLine.filePath) === 'MAIN.TcPOU' && simLine.pane === 'impl' && simLine.line === 14,
                 `DEFINES: the error is placed on its line in MAIN's implementation pane (${simLine ? show(simLine) : 'none'})`);
+            assert(!!simLine && simLine.message.includes("'nSimOff'"),
+                `DEFINES: the message spells the name as the source declares it (${simLine ? simLine.message : 'none'})`);
             d = await runWith("TkSim, TkMode := 'fast'");
             assert(d.r.result.status === 'done' && d.defines.args.join(' ') === '--pragma-define TkSim --pragma-define TkMode=fast' && d.r.result.errors === 0,
                 `DEFINES: with "TkSim, TkMode := 'fast'" in the .plcproj both IF branches compile: 0 errors (${d.defines.args.join(' ')}; ${d.names.join(', ')})`);
@@ -290,7 +293,7 @@ function assert(cond, msg) {
                     fileArgs = fileDefineArgs(defines.objects, inputs, proj.plcprojPath);
                     return [...defines.args, ...fileArgs.args];
                 });
-                const names = r.result.diagnostics.filter(x => x.severity === 'error').map(x => (/'(\w+)'/.exec(x.message) || [])[1] || x.message).sort();
+                const names = r.result.diagnostics.filter(x => x.severity === 'error').map(x => ((/'(\w+)'/.exec(x.message) || [])[1] || x.message).toUpperCase()).sort();
                 return { r, defines, fileArgs, names };
             };
             let d = await runWith("TkLevel := '4'", 'TkLocal', null);
@@ -414,7 +417,7 @@ function assert(cond, msg) {
             `LIB: a library name known only from an archive (no declaration) is filtered; the qualified call checks (${le.length} error(s))`);
         r = await runSynth(plantMain('nSumm := 1;'));
         le = libErrs(r);
-        assert(le.length === 1 && le[0].line === plantLine && le[0].column === 1 && /NSUMM/.test(le[0].message), 'LIB: a user typo is still reported, at its line and column');
+        assert(le.length === 1 && le[0].line === plantLine && le[0].column === 1 && /'nSumm'/.test(le[0].message), 'LIB: a user typo is still reported, at its line and column, spelled as written');
         r = await runSynth(plantMain('fbAxis.ActSynHomeX();'));
         le = libErrs(r);
         assert(le.length === 1 && /ACTSYNHOMEX/.test(le[0].message), 'LIB: a typo in a member of a library function block is still reported');
@@ -422,7 +425,7 @@ function assert(cond, msg) {
         r = await runSynth(plantMain(qualified));
         le = libErrs(r);
         for (const d of le) console.log(`    ${show(d)}`);
-        assert(le.length === 1 && le[0].line === plantLine && le[0].column === qualified.indexOf('F_SynNope') + 1 && /F_SYNNOPE/.test(le[0].message),
+        assert(le.length === 1 && le[0].line === plantLine && le[0].column === qualified.indexOf('F_SynNope') + 1 && /'F_SynNope'/.test(le[0].message),
             'LIB: an unknown name behind a library qualifier is reported, at its column in the pane (the qualifier is blanked, not removed)');
         const noDump = await runSynth({ withDump: false });
         for (const d of [...noDump.result.diagnostics, ...noDump.result.general]) console.log(`    ${show(d)}`);

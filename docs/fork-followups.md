@@ -14,6 +14,12 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
+**Status (paused 2026-12-02 by the user, after batch B):** A merged as #241, B as #242 (development `0ca7eec`).
+Left: **C** (7 checks and messages), **D** (1, a METHOD with an inline ARRAY result) and **E–G**, S18's own follow-ups
+(user 2026-12-02: "add the follow ups to S18"), listed below. Decision made on the way (2026-12-02): an untyped
+constant ROL/ROR or shift in a comparison takes the other operand's width when it is wider than 16 bits. Resume with
+C; re-probe E–G on the development head first (some may close as C/D land).
+
 Scope: the "Found by …" and "Left by …" lists under S17 below, the `start_`/`METHOD start__` note and the #240
 recheck findings. **Triaged 2026-12-02 on development `73aa0ec`** (each item probed in default, iec-3 and --strict,
 with g++ where the check passed): of 47 items, **20 no longer reproduce**, 1 does not reproduce on a minimal case
@@ -70,6 +76,34 @@ rechecked from S17's "new gaps": `Y : LINT := SHL(1, 40) + 1`, `FO(TRUE)` and GT
   - `t AND 16#F0` and `b + t` are refused as "Cannot assign BOOL to TIME" instead of naming the operand types (new).
 - **D — unsupported forms:** a METHOD with an inline ARRAY result does not parse (the FUNCTION form does with
   `inline_array_result`).
+
+S18's own follow-ups (found doing A and B, and S17 leftovers found going back over #237–#242; all already broken on
+development, none a regression; added to S18 by the user 2026-12-02):
+- **E — silent wrong values:**
+  - A wide constant shift divided by a variable gives 0 (`R4 := SHL(1, 30) * 4 / li`).
+  - An untyped constant shift into REAL (not LREAL) is not widened.
+  - The FB_init order check misses a non-constant index (`arr[i]` stored, `arr[0]` read, or the reverse): a stale
+    read with no warning.
+- **F — passes the check, then fails g++:**
+  - MAX/MIN of POINTER TO values (`P3 := MAX(P1, P2)`; `MAX(plt, plt)` and `SEL(TRUE, plt, plt) + 1` stored into an
+    INT; `MAX(plt + 1, plt)` into an LWORD casts to `IEC___XWORD`; `MAX(p, p)` typed as the pointee).
+  - `ADD(b, 1)` of a BOOL in default mode (`b + 1` and `MUL(b, i)` run).
+  - `ROL(1, 20) + 0` as an enum value; a CASE label naming a VAR CONSTANT computed with `ROL`.
+- **G — checks, messages and limits:**
+  - The comparison-width decision does not reach the function forms (`EQ`, `GT`, …) or MAX/MIN/LIMIT/SEL/MUX operands.
+  - A subrange operand is not widened in comparisons (`ROL(1, 20) = s` with `s : DINT (0..2000000)`).
+  - `REF(r)` of a global REFERENCE TO in a body is refused ("Cannot assign REF_TO REFERENCE TO INT to REF_TO INT").
+  - No REAL→DINT narrowing warning (or strict error) on `x := ps^.di + ps^.r`.
+  - The FB_init order warning fires when an earlier instance's partial store already covers the read (v7), and a read
+    through a pointer (only possibly stale) uses the same text as a certain stale read.
+  - A positional argument to a library FUNCTION names the parameter in the archive's upper case (`'P'`).
+  - #242's library-slot error spells names as #238's path does (`'i'`, `'START_'`).
+  - A STRUCT EXTENDS a library STRUCT that has a field renamed in C++ is refused ("not supported yet").
+  - The typed-`p^` re-check (#237) costs time with nesting depth (300 statements under 30 nested `IF plt^`:
+    1.1 s → 3.4 s).
+  - Notes, no change planned: a library interface reached twice stays refused (user 2026-12-02); libraries built
+    since #238/#240 carry `cppName`/`returnArray` manifest fields older compilers ignore — say so in the release note;
+    a library METHOD slot mixing a renamed and an unrenamed name stays parked (no minimal repro).
 
 **Decided (user, 2026-12-02): U1 (a), U2 (a), U3 (a)** — the recommended option each time.
 

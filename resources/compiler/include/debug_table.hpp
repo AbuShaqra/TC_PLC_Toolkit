@@ -120,6 +120,12 @@ constexpr uint8_t LEAF_FLAG_READONLY = 1 << 0;
 // which leaves are retained without cross-referencing a second array.
 constexpr uint8_t LEAF_FLAG_RETAIN = 1 << 1;
 
+// SIZED_STRING marks a STRING or WSTRING leaf declared with another capacity
+// than the dispatch's 254 (`STRING(10)`): a write or force through it stores
+// at most debug_string_capacity(arr, elem) characters, so it stays inside the
+// variable. Reads need no capacity, as the characters end at a NUL.
+constexpr uint8_t LEAF_FLAG_SIZED_STRING = 1 << 2;
+
 // A TAG_BIT leaf carries its bit number (0..7, 0 the least significant bit of
 // the byte `ptr` addresses) in the three high bits of `flags`.
 constexpr uint8_t LEAF_BIT_SHIFT = 5;
@@ -175,6 +181,11 @@ extern const uint8_t      debug_array_count;
 constexpr uint8_t DEBUG_ARRAY_PROGRAM = 0;
 constexpr uint8_t DEBUG_ARRAY_GLOBAL  = 1;
 extern const uint8_t      debug_array_kind[]   STRUCPP_DEBUG_FLASH;
+
+// The capacity in characters (code units for WSTRING) of the
+// LEAF_FLAG_SIZED_STRING leaf (arr, elem); 254 for any other. Generated
+// beside the tables as code, so it needs no flash-table accessor.
+uint16_t debug_string_capacity(uint8_t arr, uint16_t elem) noexcept;
 
 #ifdef STRUCPP_THREADED
 // The lock (a std::mutex) of the shared global leaf (arr, elem) of a

@@ -16,6 +16,7 @@
 
 #include "iec_var.hpp"
 #include "iec_union.hpp"
+#include <utility>
 
 namespace strucpp {
 
@@ -55,6 +56,17 @@ inline T iec_struct_init(Setter&& setter) {
     T value{};
     setter(value);
     return value;
+}
+
+/**
+ * The same for a value that has no default constructor: `value` is built
+ * first (a PROGRAM instance bound to its CONFIGURATION globals), then the
+ * initializer overwrites the elements it names.
+ */
+template <typename T, typename Setter>
+inline T iec_struct_init_from(T&& value, Setter&& setter) {
+    setter(value);
+    return std::move(value);
 }
 
 /*
