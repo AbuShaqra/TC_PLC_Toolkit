@@ -694,9 +694,44 @@ async function buildToolChecks() {
     const declined = ctxFor({ caps: { elicitation: {} }, request: async (method) => (method === 'elicitation/create' ? { action: 'decline' } : null) });
     r = await refusal(toolsFor({}).xae_build, { project: 'TcToolkitSample_PLC' }, declined.ctx);
     assert(r && r.code === 'declined' && fake.calls.length === 0, 'with elicitation, a user who declines stops the build before anything starts');
+    // Every answer but an accept with build: true is refused, each saying what the client answered and
+    // the two ways forward (confirm when asked, or turn the question off in the user settings).
+    const ways = (m) => /tick "Build now", then accept/.test(m) && /turns off tcToolkit\.mcp\.confirmXaeBuild in VS Code's user settings/.test(m);
+    const answers = [
+        [{ action: 'decline' }, 'declined', /declined .*the client answered "decline"/],
+        [{ action: 'cancel' }, 'not-confirmed', /dismissed the confirmation .*the client answered "cancel"/],
+        [{ action: 'accept', content: {} }, 'not-confirmed', /answered "accept" without "Build now" ticked \(no build field\)/],
+        [{ action: 'accept', content: { build: false } }, 'not-confirmed', /answered "accept" without "Build now" ticked \(build = false\)/],
+        [{ action: 'accept', content: { build: 'true' } }, 'not-confirmed', /without "Build now" ticked \(build = "true"\)/],
+        [{ action: 'accept' }, 'not-confirmed', /without "Build now" ticked \(no form content\)/],
+        [null, 'not-confirmed', /no usable answer .*\(action null\)/],
+        [{ action: 'maybe' }, 'not-confirmed', /no usable answer .*\(action "maybe"\)/]
+    ];
+    const texts = new Set();
+    for (const [answer, code, why] of answers) {
+        const c = ctxFor({ caps: { elicitation: {} }, request: async () => answer });
+        r = await refusal(toolsFor({}).xae_build, { project: 'TcToolkitSample_PLC' }, c.ctx);
+        assert(r && r.code === code && why.test(r.message) && ways(r.message) && fake.calls.length === 0,
+            `the answer ${JSON.stringify(answer)} is refused (${code}), says what the client answered and the two ways forward, nothing started`);
+        if (r) texts.add(r.message);
+    }
+    assert(texts.size === answers.length, `the refusals for decline, cancel, accept without the tick and no answer read differently (${texts.size})`);
+    const failing = ctxFor({ caps: { elicitation: {} }, request: async () => { throw new Error('Client does not support forms'); } });
+    r = await refusal(toolsFor({}).xae_build, { project: 'TcToolkitSample_PLC' }, failing.ctx);
+    assert(r && r.code === 'not-confirmed' && /answered with an error: Client does not support forms/.test(r.message) && ways(r.message) && fake.calls.length === 0,
+        'a client that errors on the question is refused, naming the error and the two ways forward');
+    // The setting off: no question, even from a client that can ask.
+    let skipped = 0;
+    const noAsk = ctxFor({ caps: { elicitation: {} }, request: async () => { skipped++; return { action: 'decline' }; } });
+    script = () => ({ fixture: 'build-ok-headless' });
+    const unasked = await toolsFor({ settingsEnv: { TC_TOOLKIT_MCP_ALLOW_XAE_BUILD: '1', TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD: '0' } }).xae_build.run({ project: 'TcToolkitSample_PLC' }, noAsk.ctx);
+    assert(skipped === 0 && fake.calls.length === 1 && /tcToolkit\.mcp\.confirmXaeBuild = false \[environment TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD\]/.test(unasked),
+        'with tcToolkit.mcp.confirmXaeBuild off the build runs without a question, and the result names the setting and its source');
 
     let asked = '';
-    const accepted = ctxFor({ caps: { elicitation: {} }, request: async (method, params) => { asked = params.message; return { action: 'accept', content: {} }; } });
+    /** @type {any} */
+    let schema = null;
+    const accepted = ctxFor({ caps: { elicitation: {} }, request: async (method, params) => { asked = params.message; schema = params.requestedSchema; return { action: 'accept', content: { build: true } }; } });
     const slnDir = path.join(broot, 'TcToolkitSample');
     script = () => {
         // What a build leaves next to the solution.
@@ -707,6 +742,12 @@ async function buildToolChecks() {
     const built = await toolsFor({}).xae_build.run({ project: 'TcToolkitSample_PLC', configuration: 'Debug' }, accepted.ctx);
     const call = fake.calls[fake.calls.length - 1];
     assert(/Build .*TcToolkitSample\.sln \(Debug \| TwinCAT RT \(x64\)\)/.test(asked), `with elicitation the user is asked to confirm each run (${asked})`);
+    const field = schema && schema.properties && schema.properties.build;
+    assert(!!schema && schema.type === 'object' && JSON.stringify(Object.keys(schema.properties)) === '["build"]' && JSON.stringify(schema.required) === '["build"]'
+        && field.type === 'boolean' && field.title === 'Build now' && field.default === false && /TcToolkitSample\.sln \(Debug \| TwinCAT RT \(x64\)\)/.test(field.description)
+        && Object.keys(field).every(k => ['type', 'title', 'description', 'default'].includes(k)),
+        `the question is a one-field form a client can render: a required boolean "build" titled "Build now", default false, naming the solution (${JSON.stringify(schema)})`);
+    assert(/tcToolkit\.mcp\.confirmXaeBuild = true \[default\]/.test(built), 'an accepted build names the confirmation setting and its source');
     assert(call.command === 'powershell.exe' && call.args.includes('-Json') && !call.args.includes('-ShowWindow') && call.args.includes('Debug'),
         'the driver runs headless with the configuration given');
     assert(/XAE build of TcToolkitSample\/TcToolkitSample\.sln \(Debug \| TwinCAT RT \(x64\)\)/.test(built) && /FB_Station\.TcPOU\s+root\s+implementation\s+2:\d+\s+error\s+C0046\s+Identifier 'nNope'/.test(built),

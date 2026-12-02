@@ -29,7 +29,11 @@
 - **Setting `tcToolkit.mcp.allowXaeBuild`** (*Settings → AI Agents*): lets agents build through XAE. **Off by
   default and read from your user settings only** — a workspace's settings cannot turn it on, nor can an
   environment variable once VS Code has written TC Toolkit's config (an agent that can edit its own client
-  configuration can still get around it; see the user guide). Where the agent's client can ask, each build is confirmed by you.
+  configuration can still get around it; see the user guide). Where the agent's client can ask, each build is confirmed by you
+  in a one-field form (**Build now**: tick it and accept); a refusal says what the client answered.
+- **Setting `tcToolkit.mcp.confirmXaeBuild`** (*Settings → AI Agents*): on by default; turn it off in your user
+  settings if your agent's client cannot show the confirmation form. A workspace's settings cannot turn it off,
+  and once VS Code has written TC Toolkit's config an environment variable can only turn it on.
 - **One XAE build per solution, whoever starts it**: a *Build* or *Build and Activate through XAE* from VS
   Code and an agent's build of the same solution never run at once; the second is refused and told who is
   building.

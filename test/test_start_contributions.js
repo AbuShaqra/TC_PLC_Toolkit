@@ -103,8 +103,8 @@ assert((c.views['twincat-references-panel'] || []).find(v => v.id === 'twincatRe
     const { SETTING_RENAMES } = require(path.join(REPO, 'src', 'settingsMigration.js'));
     const live = Object.keys(allProps).filter(k => !allProps[k].deprecationMessage);
     const deprecated = Object.keys(allProps).filter(k => allProps[k].deprecationMessage);
-    assert(live.length === 32 && live.every(k => k.startsWith('tcToolkit.')),
-        `all 32 live settings are tcToolkit.* (got ${JSON.stringify(live)})`);
+    assert(live.length === 33 && live.every(k => k.startsWith('tcToolkit.')),
+        `all 33 live settings are tcToolkit.* (got ${JSON.stringify(live)})`);
     // The ADS DLL locations (user request 2026-11-16): machine-scoped strings, empty = search as before,
     // in their own "ADS DLLs" section; each description names its file, its usual folder and what empty means.
     {
@@ -406,8 +406,16 @@ assert(/^\^1\.66\./.test(pkg.engines.vscode), `engine stays ^1.66 (${pkg.engines
 {
     const sec = sections.find(s => s.id === 'tcToolkit.mcp');
     const gate = allProps['tcToolkit.mcp.allowXaeBuild'];
-    assert(!!sec && sec.title === 'AI Agents' && JSON.stringify(Object.keys(sec.properties)) === JSON.stringify(['tcToolkit.mcp.allowXaeBuild']),
-        'the "AI Agents" section holds exactly tcToolkit.mcp.allowXaeBuild');
+    const confirm = allProps['tcToolkit.mcp.confirmXaeBuild'];
+    assert(!!sec && sec.title === 'AI Agents' && JSON.stringify(Object.keys(sec.properties)) === JSON.stringify(['tcToolkit.mcp.allowXaeBuild', 'tcToolkit.mcp.confirmXaeBuild']),
+        'the "AI Agents" section holds exactly tcToolkit.mcp.allowXaeBuild and tcToolkit.mcp.confirmXaeBuild');
+    assert(!!confirm && confirm.type === 'boolean' && confirm.default === true && confirm.scope === 'application'
+        && /user settings/.test(confirm.markdownDescription) && !/TwinCAT/.test(confirm.markdownDescription),
+        'tcToolkit.mcp.confirmXaeBuild is on by default and application-scoped (a workspace settings file cannot turn the question off)');
+    const { USER_SCOPE_SETTINGS } = require(path.join(REPO, 'src', 'mcp', 'settings.js'));
+    assert(JSON.stringify(USER_SCOPE_SETTINGS) === JSON.stringify({ 'tcToolkit.mcp.allowXaeBuild': false, 'tcToolkit.mcp.confirmXaeBuild': true })
+        && Object.keys(USER_SCOPE_SETTINGS).every(k => allProps[k].scope === 'application' && allProps[k].default === USER_SCOPE_SETTINGS[k]),
+        'each user-scope MCP setting defaults to its safe value (the gate off, the confirmation on)');
     assert(!!gate && gate.type === 'boolean' && gate.default === false && gate.scope === 'application',
         'tcToolkit.mcp.allowXaeBuild is off by default and application-scoped (a workspace settings file, which an agent can edit, cannot turn it on)');
     const { SETTINGS } = require(path.join(REPO, 'src', 'mcp', 'settings.js'));

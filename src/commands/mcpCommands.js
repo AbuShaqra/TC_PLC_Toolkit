@@ -5,8 +5,8 @@
  *   - **config.json and the launcher.** On activation, on every `tcToolkit.*` setting change and when
  *     the workspace folders change, the shared folder (`core/mcpConfig.mcpDir`, `~/.tc-toolkit/mcp`)
  *     gets the launcher `launch.js` and `config.json`: this install's path and version, this window,
- *     and the settings the server reads (`core/mcpConfig.settingsForConfig`: the XAE gate from the user
- *     settings only). The last window to write wins; results name it.
+ *     and the settings the server reads (`core/mcpConfig.settingsForConfig`: the XAE gate and the XAE
+ *     confirmation from the user settings only). The last window to write wins; results name it.
  *   - **"TC Toolkit: Connect AI Agent…"** (`twincat.mcp.connect`): a pick of MCP clients
  *     (`src/mcp/clientConfig.js`), a modal naming every file it is about to change, then the
  *     `tc-toolkit` entry merged into each — no other server's entry touched, a file it cannot parse
@@ -29,7 +29,7 @@ const os = require('os');
 const path = require('path');
 const { mcpDir, writeMcpConfig, installLauncher, launcherPath, serverEntryOf, settingsForConfig, MIN_SERVER_NODE_MAJOR } = require('../core/mcpConfig');
 const { writeUserFileAtomic } = require('../core/fsio');
-const { configKeys, ALLOW_XAE_BUILD } = require('../mcp/settings');
+const { configKeys, USER_SCOPE_SETTINGS } = require('../mcp/settings');
 const { CLIENTS, clientConfigPath, serverEntry, mergeClientConfig, entrySnippet, chooseLaunch, ENTRY_NAME } = require('../mcp/clientConfig');
 
 /** The provider id, as package.json's `mcpServerDefinitionProviders` declares it. */
@@ -96,7 +96,7 @@ function registerMcpCommands(context, deps = {}) {
                 window: windowName(),
                 pid: process.pid,
                 written: new Date().toISOString(),
-                settings: settingsForConfig(configKeys(), ALLOW_XAE_BUILD, (k) => /** @type {any} */ (cfg.inspect(k)), (k) => cfg.get(k)),
+                settings: settingsForConfig(configKeys(), USER_SCOPE_SETTINGS, (k) => /** @type {any} */ (cfg.inspect(k)), (k) => cfg.get(k)),
                 diagnostics: {
                     memberAccess: diag.get('memberAccess', true),
                     callArguments: diag.get('callArguments', true),

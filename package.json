@@ -1218,6 +1218,12 @@
             "default": false,
             "scope": "application",
             "markdownDescription": "**Allow AI agents to build through XAE.** Off by default, and only in your user settings: a workspace's settings cannot turn it on. When on, an agent connected to the TC Toolkit MCP server (see *TC Toolkit: Connect AI Agent…*) may run its `xae_build` tool: a headless build of the solution in the XAE Shell (Windows with TwinCAT XAE only; never activation). Where the agent's client can ask you, each build is still confirmed. TC Toolkit passes this setting to the server through its `config.json`; the server's environment cannot turn it on while that file exists."
+          },
+          "tcToolkit.mcp.confirmXaeBuild": {
+            "type": "boolean",
+            "default": true,
+            "scope": "application",
+            "markdownDescription": "**Ask before each XAE build by an AI agent.** On by default: where the agent's client can ask, each `xae_build` shows a one-field form (*Build now*) and builds only when you tick it and accept. Turn it off, in your user settings only, if your client cannot show that form; `#tcToolkit.mcp.allowXaeBuild#` still decides whether agents may build at all. A workspace's settings cannot turn the question off, and while TC Toolkit's `config.json` exists the server's environment can only turn it on."
           }
         }
       }

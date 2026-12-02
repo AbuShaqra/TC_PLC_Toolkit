@@ -7,7 +7,9 @@
  *   - `xae_build`: a headless build of a project's solution through the XAE Shell
  *     (`core/xaeBuild.runDriver` + `assessRun`, and `runCompileFallback` when XAE brings back no error
  *     details). Windows only; gated by `tcToolkit.mcp.allowXaeBuild` (default off) and, when the client
- *     supports MCP elicitation, by the user's yes to each run. Build only: never activation.
+ *     supports MCP elicitation and `tcToolkit.mcp.confirmXaeBuild` is on (the default), by the user's
+ *     yes to each run: a one-field form (a required boolean `build`, "Build now"); only an accept with
+ *     `build: true` builds. Build only: never activation.
  *     One run per server at a time, and never while VS Code (or another server) runs XAE on the same
  *     solution: the per-solution lock of core/xaeLock.js, which the extension's XAE commands also take.
  *
@@ -39,7 +41,7 @@ const { readTextFile } = require('../core/fsio');
 const { readLiveStates, findUnsaved, stateDir } = require('../core/unsavedEdits');
 const { normalizeProjectPath } = require('../lsp/projectMap');
 const { displayPath, selectProjects, outsideNotice, isInsideRoot } = require('./scope');
-const { readServerSettings, ALLOW_XAE_BUILD } = require('./settings');
+const { readServerSettings, ALLOW_XAE_BUILD, CONFIRM_XAE_BUILD } = require('./settings');
 const { mcpDir, readMcpConfig } = require('../core/mcpConfig');
 const { acquireXaeLock, lockHolder, describeHolder } = require('../core/xaeLock');
 
@@ -51,11 +53,52 @@ const EXTENSION_ROOT = path.join(__dirname, '..', '..');
 
 /** The settings each tool names in its result. */
 const COMPILE_KEYS = ['tcToolkit.compiler.path', 'tcToolkit.compiler.nodePath'];
-const XAE_KEYS = [ALLOW_XAE_BUILD, 'tcToolkit.xaeBuild.configuration', 'tcToolkit.xaeBuild.platform', 'tcToolkit.xaeBuild.showWindow',
+const XAE_KEYS = [ALLOW_XAE_BUILD, CONFIRM_XAE_BUILD, 'tcToolkit.xaeBuild.configuration', 'tcToolkit.xaeBuild.platform', 'tcToolkit.xaeBuild.showWindow',
     'tcToolkit.xaeBuild.timeoutMinutes', 'tcToolkit.xaeBuild.stallMinutes', 'tcToolkit.adsDll.nativeDllFolder'];
 
 /** What an elicitation that a cancel ended resolves to. */
 const CANCELLED = Symbol('cancelled');
+
+/** The two ways past a refused confirmation, for the agent to tell the user. */
+const CONFIRM_WAYS = 'To build, the user either confirms it when the client asks (tick "Build now", then accept), or turns off '
+    + `${CONFIRM_XAE_BUILD} in VS Code's user settings so builds are not asked about; do not change that setting yourself.`;
+
+/**
+ * The confirmation form of one XAE build (MCP 2025-06-18 elicitation: a flat object of primitive
+ * properties): one required boolean the client renders as a checkbox.
+ * @param {string} what The solution and its configuration, as results name it.
+ * @returns {{type: 'object', properties: {build: {type: 'boolean', title: string, description: string, default: boolean}}, required: string[]}}
+ */
+function confirmSchema(what) {
+    return {
+        type: 'object',
+        properties: {
+            build: { type: 'boolean', title: 'Build now', description: `Build ${what} in the XAE Shell, headless. It may take several minutes; it never activates.`, default: false }
+        },
+        required: ['build']
+    };
+}
+
+/**
+ * Why an elicitation answer is not a yes, in words that say what the client answered.
+ * @param {unknown} answer The `elicitation/create` result.
+ * @param {string} what
+ * @returns {{code: string, message: string}|null} null for an accept with `build: true`.
+ */
+function confirmRefusal(answer, what) {
+    const a = /** @type {any} */ (answer);
+    const action = a && typeof a === 'object' ? a.action : undefined;
+    if (action === 'accept') {
+        const content = a.content && typeof a.content === 'object' ? a.content : null;
+        if (content && content.build === true) return null;
+        const shown = !content ? 'no form content' : (Object.prototype.hasOwnProperty.call(content, 'build') ? `build = ${JSON.stringify(content.build)}` : 'no build field');
+        return { code: 'not-confirmed', message: `The client answered "accept" without "Build now" ticked (${shown}), so the XAE build of ${what} was not started.` };
+    }
+    if (action === 'decline') return { code: 'declined', message: `The user declined the XAE build of ${what} (the client answered "decline"). Nothing was started.` };
+    if (action === 'cancel') return { code: 'not-confirmed', message: `The user dismissed the confirmation of the XAE build of ${what} (the client answered "cancel"). Nothing was started.` };
+    const got = a && typeof a === 'object' && action !== undefined ? `"${String(action)}"` : JSON.stringify(answer === undefined ? null : answer);
+    return { code: 'not-confirmed', message: `The client gave no usable answer to the confirmation of the XAE build of ${what} (action ${got}). Nothing was started.` };
+}
 
 /** Folders the generated-files scan never enters (vendor archives, VCS and tooling folders). */
 const SCAN_SKIP_DIRS = new Set(['.git', 'node_modules', '.vscode', '_libraries']);
@@ -351,6 +394,7 @@ function createBuildTools(env) {
             name: 'xae_build',
             description: 'Builds the solution of a PLC project in the XAE Shell, headless (Windows with TwinCAT XAE only). ONLY when the user asked '
                 + 'for an XAE build: it starts the XAE Shell, takes minutes, and is off unless the user turned on the tcToolkit.mcp.allowXaeBuild setting. '
+                + 'Where the client can ask, the user confirms each run in a one-field form ("Build now") unless they turned off tcToolkit.mcp.confirmXaeBuild. '
                 + 'It never activates or downloads to a PLC. For checking code, use compile.',
             inputSchema: {
                 type: 'object',
@@ -416,26 +460,26 @@ function createBuildTools(env) {
      * @returns {Promise<string>}
      */
     async function buildSolution({ root, slnPath, solutionProjects, settings, xs, configuration, pform, what }, ctx) {
-        // The user's yes to this run, where the client can ask.
+        // The user's yes to this run, where the client can ask and the user has not turned the question off.
         const caps = ctx.clientCapabilities || {};
-        if (/** @type {any} */ (caps).elicitation) {
+        const confirm = settings.value(CONFIRM_XAE_BUILD);
+        if (/** @type {any} */ (caps).elicitation && confirm.value !== false) {
             let answer;
             try {
                 // A cancel while the question is open ends the call; a late answer is ignored.
                 answer = await Promise.race([
                     ctx.request('elicitation/create', {
-                        message: `Build ${what} in the XAE Shell (headless; it may take several minutes)?`,
-                        requestedSchema: { type: 'object', properties: {} }
+                        message: `Build ${what} in the XAE Shell (headless; it may take several minutes)? Tick "Build now" to start it.`,
+                        requestedSchema: confirmSchema(what)
                     }),
                     new Promise((resolve) => ctx.onCancelled(() => resolve(CANCELLED)))
                 ]);
             } catch (e) {
-                throw new CoreError('not-confirmed', `The user could not be asked to confirm the XAE build (${e.message}). Nothing was started.`);
+                throw new CoreError('not-confirmed', `The user could not be asked to confirm the XAE build of ${what} (the client answered with an error: ${e.message}). Nothing was started. ${CONFIRM_WAYS}`);
             }
             if (answer === CANCELLED || ctx.cancelled()) return 'Cancelled.';
-            if (!answer || answer.action !== 'accept') {
-                throw new CoreError('declined', `The user did not confirm the XAE build of ${what}. Nothing was started.`);
-            }
+            const no = confirmRefusal(answer, what);
+            if (no) throw new CoreError(no.code, `${no.message} ${CONFIRM_WAYS}`);
         }
         if (ctx.cancelled()) return 'Cancelled.';
         // Taken after the user's yes (which may take a while) and held for the whole run.
@@ -560,4 +604,4 @@ function createBuildTools(env) {
  */
 const xaeBuildListed = (platform = process.platform) => platform === 'win32';
 
-module.exports = { createBuildTools, xaeBuildListed, scanFiles, unsavedNote, redactPaths, showPath, OUTSIDE, LOG_TAIL, SCAN_SKIP_DIRS, EXTENSION_ROOT };
+module.exports = { confirmSchema, confirmRefusal, createBuildTools, xaeBuildListed, scanFiles, unsavedNote, redactPaths, showPath, OUTSIDE, LOG_TAIL, SCAN_SKIP_DIRS, EXTENSION_ROOT };
