@@ -14,10 +14,75 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
-The "Found by …" and "Left by …" lists under S17 below are S18's scope: gaps S17's reviews found and left, all
-already broken on development before S17. Triage them on the development head after S17's batch D (#240) merges:
-silent wrong values first, then forms that pass the check and fail g++, then false refusals and missing diagnostics.
-Also from #240: a member renamed into a METHOD's written name (`start_` beside `METHOD start__`) still fails g++.
+Scope: the "Found by …" and "Left by …" lists under S17 below, the `start_`/`METHOD start__` note and the #240
+recheck findings. **Triaged 2026-12-02 on development `73aa0ec`** (each item probed in default, iec-3 and --strict,
+with g++ where the check passed): of 47 items, **20 no longer reproduce**, 1 does not reproduce on a minimal case
+(a library METHOD slot mixing a renamed and an unrenamed C++ name; needs a library that already fails g++ — parked),
+and **26 are open**; the triage found 2 more (the last two under C), so **28 open**: A 8, B 12, C 7, D 1. The listed
+items were all broken before S17.
+
+Closed: index order `a[g] := FG()`, `b[fb.k] := fb.M()` and `p(q => D[g])` match the 2026-12-01 decision (call
+first); subrange vs TIME/DATE, `STRING(N)` alias of a local constant, `(r := x)` on a REFERENCE field, `t AND 16#F0`
+and BOOL + TIME are now errors; POINTER TO a STRING alias vs 0, in-out in a PROPERTY GET, library STRUCT field `TON`
+through an inherited library member, `ADR(f.r)` of an FB_init-bound reference (body; the initial value now warns),
+`sp.q^ + li`, INT in-out given a DINT (copy with a warning), `pd^ := ROL(1, 31)`, `ROL(1, 31)` into DWORD,
+`(SHL(1, 40) OR 1) + d` into LINT, `LN.NEG` in a bound, `c2 : Cnt` under a base member `Cnt`, a VAR_OUTPUT ARRAY[*]
+before the inputs, and a property setter or VAR_EXTERNAL store in FB_init (creation order) all run right. Also
+rechecked from S17's "new gaps": `Y : LINT := SHL(1, 40) + 1`, `FO(TRUE)` and GT/EQ/MAX of INT with TIME are fixed.
+
+- **A — silent wrong values:**
+  - ROL/ROR of an untyped constant inside arithmetic or logic, or through a conversion or MOVE, still rotates as WORD
+    (`lw := ROL(16#1, 40) + 1` 257; `d := ROL(1, 31) + 0` 32768; `ROR(1, 1) OR 0` into LWORD 0;
+    `DWORD_TO_LWORD(ROL(1, 31))` and `MOVE(ROR(1, 1))` into DWORD 32768).
+  - A negative untyped ROL/ROR input rotates as WORD (`ROL(-2, 1)` into DWORD 65533) — user's call U1.
+  - An untyped constant shift into LREAL, or nested in a shift or a multiplication, stays 32-bit
+    (`LREAL := SHL(1, 40) + 1` 1; `SHR(SHL(1, 40), 1) + 1` 1; `LINT := SHL(1, 30) * 4` 0).
+  - `ADR(r)` in a body, of a global REFERENCE TO, is the reference object's address (`p^` reads garbage).
+  - `ps^.r + li` (field of a dereferenced STRUCT pointer, plus a LINT) computes in the integer type: 7, not 7.5
+    (a DINT operand and the plain `s.r + li` give 7.5).
+  - An FB's VAR_EXTERNAL `start_` beside a member `start` renamed for `METHOD Start` reads the member (151, not 154).
+  - An FB_init reading a global that a later-declared instance's FB_init stores sees the old value — user's call U2.
+  - A global initial value reading what a PROGRAM instance member's FB_init stores (under a CONFIGURATION) keeps the
+    old value with no diagnostic in default mode (#235 refuses the other impossible orders).
+- **B — passes the check, then fails g++:**
+  - A global FB instance `ge` (C++ `GE_`) with an FB_init.
+  - A member renamed onto a METHOD's written name (`start`, `start_`, `METHOD Start`, `METHOD start__`).
+  - An interface call to a METHOD the interface only inherits under its own name (`I_X EXTENDS I_B`, `I_B` has
+    `METHOD I_X`, `i.I_X()`).
+  - `k := MAX(plt + 1, plt) + 0 * pi^` (`IEC___XWORD`); it also stores an address into an INT with no diagnostic.
+  - FOR with a TIME, DATE, LTIME or STRING end value (a warning only; Table 72).
+  - SQRT of an integer variable — user's call U3.
+  - SEL/MUX/LIMIT of STRINGs into an LREAL; `lt := s` (STRING into LTIME).
+  - ABS of a BOOL (default and iec-3; --strict refuses).
+  - SEL/MUX of a TIME with an LTIME.
+  - An in-out bound to a dereference, `F_IO(pi^)`.
+  - A VAR_INPUT ARRAY[*] given an array of another element type (DINT for INT) or rank (2-D for 1-D).
+  - A FUNCTION with an input `p : ARRAY[..] OF P` and a local of type P (the FB, PROGRAM and STRUCT forms run).
+- **C — false refusals and missing or wrong diagnostics:**
+  - `GT(x, 5)` with a subrange `x` (named or inline) refused ("expects ANY_ELEMENTARY").
+  - A METHOD call result into a VAR_INPUT ARRAY[*] refused ("cannot take a call result"); a FUNCTION result works.
+  - `x : INT := f.r.v` as an FB member, `r` never bound: faults at start-up with no diagnostic.
+  - The initial-value warning says "only an FB_init binds" when the FB_init binds nothing; the start-up fault text
+    spells the path upper-case (`F.R`).
+  - Assigning between two library STRUCTs related by EXTENDS: "Cannot assign LB to LS" does not name the relation
+    (the local form does).
+  - --strict refuses `(SHL(1, 4) OR 1) + d` as "Arithmetic on BOOL" (new; default and iec-3 give 17).
+  - `t AND 16#F0` and `b + t` are refused as "Cannot assign BOOL to TIME" instead of naming the operand types (new).
+- **D — unsupported forms:** a METHOD with an inline ARRAY result does not parse (the FUNCTION form does with
+  `inline_array_result`).
+
+**User's call:**
+- **U1 — negative untyped ROL/ROR input** (Table 30 takes ANY_BIT). (a) two's complement in the target's width, like
+  the 2026-11-30 decision, a warning by default and an error under iec-3/--strict; (b) an error in every mode; (c) keep
+  WORD. Recommended: (a).
+- **U2 — FB_init order** (FB_init is a vendor feature; IEC sets no order). (a) keep declaration order and warn when an
+  FB_init reads a global a later instance's FB_init stores (an error under --strict); (b) reorder instances by
+  dependency, as #235 does for initial values, refusing cycles; (c) keep and document. Recommended: (a).
+- **U3 — numeric functions of an integer** (`SQRT(i)`; IEC types the input ANY_REAL). (a) accept by default,
+  converting to LREAL, an error under iec-3/--strict; (b) an error in every mode. Recommended: (a), checked against a
+  real XAE first.
+
+Probes: session scratchpad `s18/p/` (runner `s18/run.mjs`, `s18/all.sh`), not durable.
 
 ## S17 — S16's follow-ups (planned 2026-11-29)
 
