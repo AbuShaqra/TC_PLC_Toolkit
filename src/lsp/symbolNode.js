@@ -36,9 +36,10 @@
  * @property {boolean} [inheritanceUncertain] Set (only when true) by both indexers when the head's
  *                                EXTENDS/IMPLEMENTS sit in a conditional pragma group (conditionals.js):
  *                                the inheritance chain then counts as unresolved.
- * @property {boolean} [qualifiedOnly] GVL nodes from xmlIndexer.js: whether the GVL carries
- *                                `{attribute 'qualified_only'}`. Absent when the indexer did not look
- *                                (parser.js), which online monitoring treats as "may be".
+ * @property {boolean} [qualifiedOnly] GVL and enum DUT nodes from xmlIndexer.js: whether the
+ *                                declaration carries `{attribute 'qualified_only'}`. Absent when the
+ *                                indexer did not look (parser.js), which online monitoring treats as
+ *                                "may be". On an enum, false lets its values be used unprefixed.
  */
 
 /**

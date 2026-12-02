@@ -4,6 +4,7 @@
     "name": "iec-std-functions",
     "version": "1.0.0",
     "namespace": "strucpp",
+    "stNamespace": "iec_std_functions",
     "functions": [
       {
         "name": "ABS",
@@ -242,7 +243,7 @@
           },
           {
             "name": "IN2",
-            "type": "ANY_REAL",
+            "type": "ANY_NUM",
             "direction": "input"
           }
         ],
@@ -1013,6 +1014,18 @@
         "category": "TypeConversion"
       },
       {
+        "name": "TO_DATE_AND_TIME",
+        "returnType": "DT",
+        "parameters": [
+          {
+            "name": "IN",
+            "type": "ANY",
+            "direction": "input"
+          }
+        ],
+        "category": "TypeConversion"
+      },
+      {
         "name": "TO_DINT",
         "returnType": "DINT",
         "parameters": [
@@ -1073,6 +1086,18 @@
         "category": "TypeConversion"
       },
       {
+        "name": "TO_LDATE_AND_TIME",
+        "returnType": "LDT",
+        "parameters": [
+          {
+            "name": "IN",
+            "type": "ANY",
+            "direction": "input"
+          }
+        ],
+        "category": "TypeConversion"
+      },
+      {
         "name": "TO_LDT",
         "returnType": "LDT",
         "parameters": [
@@ -1111,6 +1136,18 @@
       {
         "name": "TO_LTIME",
         "returnType": "LTIME",
+        "parameters": [
+          {
+            "name": "IN",
+            "type": "ANY",
+            "direction": "input"
+          }
+        ],
+        "category": "TypeConversion"
+      },
+      {
+        "name": "TO_LTIME_OF_DAY",
+        "returnType": "LTOD",
         "parameters": [
           {
             "name": "IN",
@@ -1183,6 +1220,18 @@
       {
         "name": "TO_TIME",
         "returnType": "TIME",
+        "parameters": [
+          {
+            "name": "IN",
+            "type": "ANY",
+            "direction": "input"
+          }
+        ],
+        "category": "TypeConversion"
+      },
+      {
+        "name": "TO_TIME_OF_DAY",
+        "returnType": "TOD",
         "parameters": [
           {
             "name": "IN",

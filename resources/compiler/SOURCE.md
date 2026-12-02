@@ -8,8 +8,8 @@ exception `COPYING.RUNTIME`). The extension's own licence does not cover these f
 ## Corresponding source
 
 - Repository: https://github.com/AbuShaqra/STruCpp
-- Commit: `d9b7c01512307a06f1e1d798ef77803109b7934a`
-- Source at that commit: https://github.com/AbuShaqra/STruCpp/tree/d9b7c01512307a06f1e1d798ef77803109b7934a
+- Commit: `0ca7eece88f64fdeefdf70c733b7a035da3a6dd2`
+- Source at that commit: https://github.com/AbuShaqra/STruCpp/tree/0ca7eece88f64fdeefdf70c733b7a035da3a6dd2
 - Compiler version: 0.7.0
 - Built with: `npm ci && npm run build:bundle` (Node.js 22 or newer)
 - `compiler.cjs` is that build's `dist/strucpp-bundle.cjs`, renamed; `libs/` holds two of the
@@ -23,44 +23,45 @@ exception `COPYING.RUNTIME`). The extension's own licence does not cover these f
 The fork's `COPYING` lists `src/runtime/include/*.hpp` as **GPL-3.0-only WITH
 STruCpp-runtime-exception** (`LICENSE` and `COPYING.RUNTIME`): the exception lets C++ generated
 from a user's program include them without the program becoming GPL-licensed.
-27 of the 27 headers carry that SPDX line themselves.
+28 of the 28 headers carry that SPDX line themselves.
 
 ## Files
 
 | File | Bytes | SHA-256 |
 | --- | --- | --- |
-| `compiler.cjs` | 2013483 | `f70de3f1fcbd57a87e70c3160b665387535ed3c359e9dc1258ae335c45dc0e4f` |
-| `libs/iec-standard-fb.stlib` | 109394 | `e8987b45e6a1d334889381ea32eaa4158fd6f63fa28c7e1ff46be681f9c1cde5` |
-| `libs/iec-std-functions.stlib` | 29170 | `dfeb3f77a04ed04d6faef2ca73df39d1d68f156464f5996454a47cb20e1d9e91` |
-| `include/debug_dispatch.hpp` | 43222 | `7d19157473d5e63b089247f1a4d265e122d563a62a651cb66cd65b5febd4e45b` |
-| `include/debug_table.hpp` | 10127 | `3aa4da7a12d49111d3b1d4787eca999a9255df1941674b93ee9e9cec230b7467` |
-| `include/iec_array.hpp` | 24546 | `64b9a865e82d6c77f8813d61c5133b3b8cdc2b02b7bcd97dfbc9834021eadb98` |
+| `compiler.cjs` | 2872415 | `0eb1c2a097cc67093e062b9e3d1c32ccc2a7502ff88ad0fa19e5806247fe503e` |
+| `libs/iec-standard-fb.stlib` | 110999 | `a8f58d2980c21fba9bdc2e9389130ecea486f33ed40577d9d4753f824ac7e55b` |
+| `libs/iec-std-functions.stlib` | 30263 | `0429e8b9c7ecd07708eec7068ac39c04030860cc580dcab51e98bacbd334c624` |
+| `include/debug_dispatch.hpp` | 46943 | `6b375d4956f96f92ac228624ea68d644c2d7a99f7fa85e4a3f641996ac132cba` |
+| `include/debug_table.hpp` | 10755 | `fd9e417ab49cf85eb8b32ee6906f4a542f3813d1b0d3a3e1f22f3a13f94c495f` |
+| `include/iec_array.hpp` | 34737 | `080b5cff483de9ee84ef051e0316b2e42f7c7d6eb42c428e6a2f321003d0c759` |
 | `include/iec_char.hpp` | 6093 | `369f2378cf3e954ceeee3c716d1293913c77b0bfafcb25b45917709a1519f103` |
 | `include/iec_cp1252.hpp` | 5100 | `ffd554ca3b28ad2312eddba086e827980a9eff018b26109a02249d3eaf4c88bd` |
-| `include/iec_date.hpp` | 8021 | `79b74df58e43070a6e61ab544930c04aba268c14cf0912a23715703ec74bb870` |
-| `include/iec_dt.hpp` | 12106 | `156a279f3bcd2b845e325a90e5ab4f530f9f3e6152870927c53d1a53751be4ce` |
-| `include/iec_enum.hpp` | 7070 | `2dd65e74c372ed41ab9177ddf29b10b190f3183a4008fe44ba10c194d72d2b84` |
-| `include/iec_fault.hpp` | 13952 | `308e0f4ddd15089ce8f274f1a6ebe896a61b60ae46262042f3f1444c45fd9a65` |
+| `include/iec_date.hpp` | 8999 | `5d108563e252689b122856f16e622190b7bc5c9006c5b9b04c3a70d835035992` |
+| `include/iec_dt.hpp` | 12130 | `08249cf249d6940489f873020cd6c42a092920b054951911c0307cd532948ae3` |
+| `include/iec_enum.hpp` | 11084 | `89ba2f43094447702a792e33d4bc3ee5465893c225b00a080a6a193f6a07aaec` |
+| `include/iec_fault.hpp` | 14008 | `5a2d79a1fbf5adadb03ab8141ebf57f19897665a6c26bbd9006a013ead541c7d` |
 | `include/iec_force.hpp` | 21772 | `236bc34199deaa6ed0c87a330a4bac318134951dc351f84db749e49fab272211` |
 | `include/iec_global.hpp` | 5973 | `d2704b71e9ef020abc7a291a908eec2529ba1bc229170a76f63d8a8a0555fa79` |
 | `include/iec_located.hpp` | 7767 | `b0977c93a798453c4d2d2c202658a4e70a13aac0c88924c2f9d58a1a6cecdb48` |
 | `include/iec_memory.hpp` | 2488 | `a1f957d08c1ad0b73ee8c13f736bd510b9d43a79e6d4655debcbcfe8ae109d80` |
-| `include/iec_pointer.hpp` | 28312 | `40fc7c79448ab9a5be6b6045262b6304d9607f65470f286ccf3275b38fd2680f` |
-| `include/iec_ptr.hpp` | 12916 | `5fb82eef9dfa7165320e34fc4c7718ad26586881fe0bbefc3d281e1f50d79699` |
+| `include/iec_pointer.hpp` | 35545 | `86360744474f03bc54fa8f0b77d8bac0ca8fd09662b91b10ef8bfac42a1fdb50` |
+| `include/iec_ptr.hpp` | 15315 | `34d01e2c16bf8f4708adc00e1bb4f0a018b974aa2f12414f86ba5f1628c0ede3` |
 | `include/iec_retain.hpp` | 13561 | `50c76344ed8069c9accb948f65187a2497a84d86182307b26fa15e8ef8d89600` |
-| `include/iec_std_lib.hpp` | 87771 | `a31c94334674f1462b237343584240003658e8d9e0b39ba67fa8a28d25b6039e` |
-| `include/iec_string.hpp` | 39685 | `07e139063883be29f073f3fa182227a543e4f97a2b19a87beb7ac23e92ec81ad` |
-| `include/iec_struct.hpp` | 3757 | `5749c578bbf2222408b055df9e02cd6a11fc18a9eb751e12861505c7a9a9f99e` |
+| `include/iec_std_lib.hpp` | 105048 | `cd611da025486dc3d71624f2bbfe3844f9b7f8b637c0a6c58684fb3d210adff6` |
+| `include/iec_string.hpp` | 40793 | `21c34ef8462d127d94f0275e6e4a62ec959b276d173b21d98e2bf5c91b7e080a` |
+| `include/iec_struct.hpp` | 4132 | `9cfa97b745600e15fde1de598ce53b926df86ab6e1e1fc10a10614a09a19e110` |
 | `include/iec_subrange.hpp` | 11126 | `0e4a4a956dd2e017fbb4a9ca8e93a8aa89a5b9c84dae81d3464896c1032ae8d1` |
+| `include/iec_test.hpp` | 22750 | `2c4dedb8836981ae546d46262ffa88fc983905d80d2799e4a709cd1420599452` |
 | `include/iec_time.hpp` | 8046 | `718bd8bd52358596a4b014fb1ef319dd0f965cfbbf2ee1fc15166b73a27a90f2` |
 | `include/iec_tod.hpp` | 6961 | `1d12d0730135bf1e1c1a2c4749bf79679ca1f14b3c3890e677f1c1e7e5068dbf` |
 | `include/iec_traits.hpp` | 24328 | `14bb3437d29dc47efca6ebd3462646edc4cb21c92cdd7662e206b0495f6b9376` |
 | `include/iec_types.hpp` | 19068 | `2857c36904b78104cd1d66cfb4c4f2270bd7214b41a0cdb97c786119c5e18fe8` |
-| `include/iec_union.hpp` | 24516 | `0f2386aed1ec2700aa43aad7bf3cd17949f1f918d44811094a40ad57cb2e0f6d` |
-| `include/iec_var.hpp` | 29216 | `17bf2fe39063a6c5d975a6357ea675d83fb11f15b71cb8ccc2b691a65ba6b633` |
-| `include/iec_wstring.hpp` | 24332 | `0d4207d0dca6b5612efb78e701eac6576ed76ff3f2674ac7304e16e0e52cd2dc` |
+| `include/iec_union.hpp` | 24826 | `2a2a80505fa3b45dcfdcf8e8073722fd29f8403c523057dff7183b291c0bdb1c` |
+| `include/iec_var.hpp` | 30608 | `efb37f425f901a26cc96c0035aa519ad0b1543a07c6f5a0f29f34b9cf84e0fb2` |
+| `include/iec_wstring.hpp` | 25281 | `7377cb8373f59ff635200c9173460852bfcd56a5ee7a9d3ae312b975901a0782` |
 | `LICENSE` | 35149 | `3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986` |
-| `COPYING` | 3031 | `c3aa2fa4d74677e5d8a1a6a87a8b56a48372a751f2d0cb27efc856dc903f5c4e` |
+| `COPYING` | 3000 | `653c4d1a539c26aab9fdaa922a2f57a701ddccfcad23c70402a70f70755babfc` |
 | `COPYING.RUNTIME` | 2410 | `2a130ebb008c28e7aea8e6014295636a14e86fe26295b825a38b5acac65a4916` |
 | `third-party/chevrotain-LICENSE.txt` | 11358 | `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30` |
 | `third-party/lodash-es-LICENSE.txt` | 1952 | `f71e8ed126b46346494aad5486874cd8f0aafe95092ed67d2e3cb6110f939abc` |

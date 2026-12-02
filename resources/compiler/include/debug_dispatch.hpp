@@ -356,6 +356,72 @@ inline uint8_t force_wstring(void* p, const uint8_t* bytes, uint8_t flags,
                                    flags, &apply_wstring, lock));
 }
 
+// --- STRING(n) / WSTRING(n) of another capacity (LEAF_FLAG_SIZED_STRING) ---
+//
+// A STRING(n) variable is its n + 1 characters and nothing else (iec_string.hpp),
+// so its characters are reached at the leaf's address whatever n is; reads go
+// through the 254 views above. Writes and forces store at most `cap` units,
+// NUL-terminated and zero past the NUL, which the 254 forms would overrun.
+
+/** force::ApplyFn for a sized STRING or WSTRING leaf: `size` bytes, NUL included, already cut to its capacity. */
+inline void apply_sized_string(void* dst, const uint8_t* bytes, uint16_t size) noexcept {
+    std::memcpy(dst, bytes, size);
+}
+
+/** Store `n` of `units` (bytes of `unit` each) at `p`, cut to `cap`, then a NUL and zeros up to `cap`. */
+inline void store_sized_units(void* p, const void* units, std::size_t n,
+                              std::size_t unit, uint16_t cap) noexcept {
+    if (n > cap) n = cap;
+    auto* out = static_cast<uint8_t*>(p);
+    std::memcpy(out, units, n * unit);
+    std::memset(out + n * unit, 0, (static_cast<std::size_t>(cap) + 1u - n) * unit);
+}
+
+inline void write_sized_string(void* p, const uint8_t* bytes, uint16_t cap) noexcept {
+    if (force::is_forced(p)) return;
+    char value[DEBUG_STRING_CAP];
+    std::size_t n = 0;
+    if (!decode_string(bytes, value, &n)) return;  // validate_payload refused it
+    store_sized_units(p, value, n, 1, cap);
+}
+
+inline uint8_t force_sized_string(void* p, const uint8_t* bytes, uint8_t flags,
+                                  void* lock, uint16_t cap) noexcept {
+    char value[DEBUG_STRING_CAP + 1];
+    std::size_t n = 0;
+    if (!decode_string(bytes, value, &n)) return STATUS_NOT_ENCODABLE;
+    if (n > cap) n = cap;
+    value[n] = '\0';
+    return force_status(force::set(p, value, static_cast<uint16_t>(n + 1u),
+                                   flags, &apply_sized_string, lock));
+}
+
+inline void write_sized_wstring(void* p, const uint8_t* bytes, uint16_t cap) noexcept {
+    if (force::is_forced(p)) return;
+    const uint8_t wire_len = bytes[0] < DEBUG_STRING_CAP ? bytes[0] : DEBUG_STRING_CAP;
+    char16_t buf[DEBUG_STRING_CAP];
+    decode_wstring(bytes, wire_len, buf);
+    store_sized_units(p, buf, wire_len, sizeof(char16_t), cap);
+}
+
+inline uint8_t force_sized_wstring(void* p, const uint8_t* bytes, uint8_t flags,
+                                   void* lock, uint16_t cap) noexcept {
+    uint8_t wire_len = bytes[0] < DEBUG_STRING_CAP ? bytes[0] : DEBUG_STRING_CAP;
+    if (wire_len > cap) wire_len = static_cast<uint8_t>(cap);
+    char16_t value[DEBUG_STRING_CAP + 1];
+    decode_wstring(bytes, wire_len, value);
+    value[wire_len] = u'\0';
+    return force_status(force::set(p, value,
+                                   static_cast<uint16_t>((wire_len + 1u) * sizeof(char16_t)),
+                                   flags, &apply_sized_string, lock));
+}
+
+/** True for a STRING or WSTRING leaf of another capacity than 254. */
+inline bool sized_string_leaf(const Entry& e) noexcept {
+    return (e.flags & LEAF_FLAG_SIZED_STRING) != 0 &&
+           (e.tag == TAG_STRING || e.tag == TAG_WSTRING);
+}
+
 // The code-unit buffer as it sits in memory, so `len` is BYTES (2 per code
 // unit), not characters. Like ptr_string, NOT capped at DEBUG_STRING_CAP —
 // see the note there; the cap belongs to the Modbus frame, not to a pointer.
@@ -737,6 +803,12 @@ inline uint8_t handle_set(uint8_t arr, uint16_t elem, bool forcing,
         if (e.tag == TAG_BIT) {
             return force_bit(e.ptr, leaf_bit(e.flags), bytes, flags, leaf_lock(arr, elem));
         }
+        if (sized_string_leaf(e)) {
+            const uint16_t cap = debug_string_capacity(arr, elem);
+            return e.tag == TAG_STRING
+                ? force_sized_string(e.ptr, bytes, flags, leaf_lock(arr, elem), cap)
+                : force_sized_wstring(e.ptr, bytes, flags, leaf_lock(arr, elem), cap);
+        }
         return type_ops[e.tag].force(e.ptr, bytes, flags, leaf_lock(arr, elem));
     }
     if (e.tag == TAG_BIT) {
@@ -783,6 +855,15 @@ inline uint8_t handle_write(uint8_t arr, uint16_t elem,
     LeafGuard guard(leaf_lock(arr, elem));
     if (e.tag == TAG_BIT) {
         write_bit(e.ptr, leaf_bit(e.flags), bytes);
+        return STATUS_OK;
+    }
+    if (sized_string_leaf(e)) {
+        const uint16_t cap = debug_string_capacity(arr, elem);
+        if (e.tag == TAG_STRING) {
+            write_sized_string(e.ptr, bytes, cap);
+        } else {
+            write_sized_wstring(e.ptr, bytes, cap);
+        }
         return STATUS_OK;
     }
     type_ops[e.tag].write(e.ptr, bytes);

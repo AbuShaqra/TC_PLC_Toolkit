@@ -4,8 +4,10 @@
  * `twincat.xaeBuild`, `twincat.xaeBuildAndActivate`, `twincat.xaeShowTargets` and the internal
  * `twincat.xaeBuild.goToProblem`, and where a run's results go.
  *
- * A run spawns resources/xae/build-plc-project.ps1 (`powershell.exe -STA -File … -Json`) with the
- * vscode-free helpers of src/xaeBuild.js, reads its event lines as they arrive, and shows:
+ * A run spawns resources/xae/build-plc-project.ps1 (`powershell.exe -STA -File … -Json`) through the
+ * VS Code-free src/core/xaeBuild.js (driver run, cancel/timeout/stall, the run's verdict and placed
+ * problems, the compile fallback loop) over the pure src/xaeBuild.js; this module asks, reads the
+ * settings and shows:
  *   - the **"TC Toolkit XAE Build"** output channel: the driver's own lines, a header that states the
  *     requested UI mode, and after the run the mode that actually ran (read back from DTE) — which is
  *     how a user verifies on Windows that headless works;
@@ -42,6 +44,8 @@
  *     runtime in CONFIG. A shell this run did not start is never killed.
  *   - One run at a time; the context key `twincat.xaeRunning` says when one is in progress, and
  *     package.json disables the two build commands while it is set (`enablement`).
+ *   - Nor while an AI agent builds the same solution through the MCP server (`xae_build`): both take
+ *     the per-solution lock of src/core/xaeLock.js for the driver run, and refuse while the other holds it.
  *   - A Problems entry's code links back into the extension (`/xaeProblem?id=`, through Compile
  *     Project's URI handler), which opens the component, pane and line: a plain click cannot do that
  *     for a custom editor.
@@ -54,20 +58,22 @@ const childProcess = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { runChild, killProcessTree, describeLocation } = require('../compileCheck');
+const { describeLocation } = require('../compileCheck');
 const {
-    EXIT, buildDriverArgs, createLineSplitter, parseLine, createRunState, reduce, describeExit, describeBootProject, describeUiMode,
-    canCancel, isStalled, targetPickItems, confirmationText, reachedBuildResult, missingShell,
-    declaredPairs, activationPlatform, platformNotDeclaredText, pairNotDeclaredText, noErrorDetails, needsCompileFallback, RERUN_WINDOW_SHOWN, SWITCH_AND_REMEMBER,
+    EXIT, describeExit, targetPickItems, confirmationText, missingShell,
+    declaredPairs, activationPlatform, platformNotDeclaredText, pairNotDeclaredText, RERUN_WINDOW_SHOWN, SWITCH_AND_REMEMBER,
     FALLBACK_INTRO, compileFallbackText, RETARGET_BUTTON, refusedTarget, retargetConfirmText, unknownRuntimesText, unknownNeedsAdsDll
 } = require('../xaeBuild');
+const {
+    runDriver: runCoreDriver, assessRun, runCompileFallback, targetListLines, projectTcBuild, LAUNCH_STOP_TEXT, CANCEL_REFUSED_TEXT
+} = require('../core/xaeBuild');
 const { ADS_DLL_SECTION, SETTING_ADS_NATIVE_DLL_FOLDER, readAdsDllSettings, adsDllHint } = require('../adsDllSettings');
 const { checkSolutionTarget, changeSolutionTarget } = require('../tsprojTarget');
-const { placeXaeErrors, placementSummary } = require('../xaeErrorPlacement');
 const { XAE_BUILD_SECTION, readXaeBuildSettings } = require('../xaeBuildSettings');
 const { XAE_SHELL_SECTION, XAE_SHELL_VERSIONS, describeConfiguredShells, detectXaeShells, createRegQuery } = require('../xaeShellDetect');
 const { normalizeFileUri } = require('../fileUri');
 const { memberName } = require('../componentId');
+const { lockDir: xaeLockDir, lockHolder, acquireXaeLock, describeHolder } = require('../core/xaeLock');
 const { problemDiagnostic, openProblem, selectionOf, pickProjectKey, registerProblemLinkResolver, DIAGNOSTIC_SOURCE: COMPILE_DIAGNOSTIC_SOURCE } = require('./compileCommands');
 
 /** The output channel of every XAE build run. */
@@ -84,10 +90,6 @@ const PROBLEM_LINK_PATH = '/xaeProblem';
 const RUNNING_CONTEXT_KEY = 'twincat.xaeRunning';
 /** workspaceState key of the last activation target picked (a preselection only, never a setting). */
 const LAST_TARGET_KEY = 'twincat.xaeBuild.lastTargetNetId';
-/** What a force stop during launch says: a DCOM-launched shell is not in PowerShell's tree. */
-const LAUNCH_STOP_TEXT = 'An XAE Shell may have been started and left running (the run was stopped before it was identified); close TcXaeShell in Task Manager.';
-/** What a cancel during activation says. */
-const CANCEL_REFUSED_TEXT = 'The XAE build is activating the target; cancelling now could leave the runtime in CONFIG. It will finish on its own.';
 /** The refusal off Windows. */
 const PLATFORM_TEXT = 'Building through XAE needs Windows with TwinCAT XAE installed.';
 /** The stall offer's buttons. */
@@ -98,38 +100,7 @@ const STALL_WAIT = 'Keep waiting';
  * @typedef {import('../xaeErrorPlacement').XaeProblem & {id: number}} StoredXaeProblem
  */
 
-/**
- * @typedef {Object} DriverRun What one driver run ended with.
- * @property {number|null} code
- * @property {'exit'|'timeout'|'spawn-error'|'killed'} outcome
- * @property {import('../xaeBuild').RunState} state
- * @property {string} error
- * @property {string[]} stderr PowerShell's error lines.
- * @property {boolean} rerunVisible The user asked (stall offer) to re-run with the window shown, and
- *   the stop was not refused.
- * @property {boolean} shellKilled The XAE Shell this run started was force-stopped.
- * @property {boolean} activationTimedOut The timeout fired during activation (nothing was killed).
- */
-
-/**
- * The project's TwinCAT build number, from the system project the solution references: a `.tsproj`,
- * or a `.tspproj` (a TwinCAT project saved as separate files).
- * @param {string} slnPath
- * @param {{readFileSync: (p: string, enc: 'utf8') => string}} fsx
- * @returns {string|null} e.g. '4026'.
- */
-function projectTcBuild(slnPath, fsx) {
-    try {
-        const sln = fsx.readFileSync(slnPath, 'utf8');
-        const m = /"([^"]+\.tsp?proj)"/i.exec(sln);
-        if (!m) return null;
-        const tsproj = path.join(path.dirname(slnPath), ...m[1].split(/[\\/]/));
-        const v = /TcVersion="3\.1\.(\d+)\.\d+"/.exec(fsx.readFileSync(tsproj, 'utf8'));
-        return v ? v[1] : null;
-    } catch (e) {
-        return null;
-    }
-}
+/** @typedef {import('../core/xaeBuild').DriverRun} DriverRun */
 
 /**
  * Registers the XAE build commands.
@@ -148,6 +119,7 @@ function projectTcBuild(slnPath, fsx) {
  * @param {number} [deps.stallCheckMs] How often the stall watchdog looks (30 s).
  * @param {number} [deps.listTimeoutMs] The `-ListTargets` run's timeout (60 s).
  * @param {string} [deps.tmpDir] Where cancel files are created.
+ * @param {string} [deps.lockDir] The shared XAE lock folder (`core/xaeLock.lockDir`, the default).
  * @param {() => Promise<Record<string, any>|null>} [deps.detectShells] Which XAE Shells this machine has
  *   (registry and default paths; `detectXaeShells`), for the pre-run shell check.
  * @returns {{xaeOptions: () => {available: boolean, showWindow: boolean, running: boolean, configuration: string, platform: string},
@@ -314,193 +286,36 @@ function registerXaeBuildCommands(context, deps) {
         }, 'xae');
     }
 
-    // ── One driver run ─────────────────────────────────────────────────────────────────────────
+    // ── One driver run (src/core/xaeBuild.js) ───────────────────────────────────────────────────
+    /** The run's environment, and its ways to talk to the user: the channel, a warning, the stall offer. */
+    /** @type {import('../core/xaeBuild').DriverEnv} */
+    const driverEnv = {
+        spawn, execFile, platform, scriptPath, tmpDir, minuteMs, graceMs, stallCheckMs, adsDllDir, stamp,
+        log: (line) => channel().appendLine(line),
+        warn: (text) => { vscode.window.showWarningMessage(text); },
+        askStall: (message) => Promise.resolve(vscode.window.showWarningMessage(message, STALL_RERUN, STALL_WAIT)).then((choice) => choice === STALL_RERUN)
+    };
     /**
      * Spawns the driver and follows it to its end: progress, cancel, timeout, stall.
-     * @param {{mode: 'build'|'activate'|'listTargets', slnPath?: string, showWindow?: boolean, configuration?: string,
-     *   platform?: string, targetNetId?: string, shellOverride?: string, timeoutMs: number, stallMs?: number,
-     *   token?: {isCancellationRequested: boolean, onCancellationRequested: (fn: () => void) => any},
-     *   progress?: {report: (v: {message?: string}) => void}}} o
+     * @param {Parameters<typeof runCoreDriver>[0]} o
      * @returns {Promise<DriverRun>}
      */
-    async function runDriver(o) {
-        const state = createRunState({ expectedNetId: o.targetNetId });
-        const cancelFile = o.mode === 'listTargets' ? '' : path.join(tmpDir, `tc-toolkit-xae-cancel-${process.pid}-${Date.now()}-${++cancelSeq}`);
-        if (cancelFile) { try { fs.unlinkSync(cancelFile); } catch (e) { /* not there: good */ } }
-        const args = buildDriverArgs({
-            scriptPath, slnPath: o.slnPath, mode: o.mode, showWindow: o.showWindow, configuration: o.configuration,
-            platform: o.platform, targetNetId: o.targetNetId, shellOverride: o.shellOverride, cancelFile, adsDllDir: adsDllDir()
-        });
-        const ch = channel();
-        /** @type {any} */
-        let child = null;
-        const spawnCapture = (/** @type {string} */ c, /** @type {string[]} */ a, /** @type {Object} */ opt) => { child = spawn(c, a, opt); return child; };
-        let lastPhase = '';
-        const splitter = createLineSplitter((line) => {
-            const item = parseLine(line);
-            reduce(state, item, Date.now());
-            if (item.kind === 'log') {
-                if (item.text.trim()) ch.appendLine(item.text);
-            } else if (item.event.t === 'phase' && state.phase !== lastPhase) {
-                lastPhase = state.phase || '';
-                if (o.progress) o.progress.report({ message: lastPhase });
-            }
-        });
-        /** @type {(() => void)|null} */
-        let forceResolve = null;
-        let exited = false;
-        let stopping = false;
-        let timedOut = false;
-        let shellKilled = false;
-        let rerunVisible = false;
-        /** The user pressed Cancel: no stall re-run follows, whichever came first. */
-        let userCancelled = false;
-        let activationTimedOut = false;
-        let extended = false;
-        /** @type {string[]} */
-        const stderrLines = [];
-        // Decoded across chunk boundaries like stdout: a UTF-8 character or a line split between two
-        // chunks stays whole.
-        const stderrSplitter = createLineSplitter((line) => {
-            if (!line.trim()) return;
-            stderrLines.push(line);
-            ch.appendLine(line);
-        });
-        /** @type {any[]} */
-        const timers = [];
-        const finished = runChild(/** @type {any} */ (spawnCapture), 'powershell.exe', args, {
-            // The real timeout is handled below (graceful first); this is only a backstop.
-            timeoutMs: 2147483647,
-            onStdout: (chunk) => splitter.push(chunk),
-            onStderr: (chunk) => stderrSplitter.push(chunk),
-            onCancel: (cancel) => { forceResolve = cancel; }
-        }).then((r) => { exited = true; return r; });
-
-        const delay = (/** @type {number} */ ms) => new Promise((resolve) => { timers.push(setTimeout(resolve, ms)); });
-        function forceStop() {
-            if (child) killProcessTree(child, { platform, execFile: /** @type {any} */ (execFile) });
-            const sh = state.shell;
-            if (sh && sh.ours && sh.pid) {
-                shellKilled = true;
-                // The PID was reported long ago and may have been reused: the image filter makes
-                // taskkill touch it only while it is still an XAE Shell.
-                execFile('taskkill', ['/PID', String(sh.pid), '/FI', 'IMAGENAME eq TcXaeShell*', '/T', '/F'], { windowsHide: true },
-                    () => { /* gone or already gone */ });
-                ch.appendLine(`${stamp()} Force-stopped the XAE Shell this run started (PID ${sh.pid}).`);
-            } else if (sh && sh.pid === null) {
-                ch.appendLine(`${stamp()} The XAE Shell could not be identified as this run's, so it was left running; close it yourself.`);
-            } else if (!sh && state.phase === 'launch') {
-                ch.appendLine(`${stamp()} ${LAUNCH_STOP_TEXT}`);
-            }
-            if (forceResolve) forceResolve();
-        }
-        /**
-         * Cancel file, grace period, then the force stop — never once activation has begun.
-         * @returns {Promise<'stopped'|'refused'>}
-         */
-        async function requestStop() {
-            if (stopping || exited) return 'stopped';
-            if (!canCancel(state)) return 'refused';
-            stopping = true;
-            if (cancelFile) {
-                try { fs.writeFileSync(cancelFile, 'cancel'); } catch (e) { ch.appendLine(`${stamp()} Could not write the cancel file: ${e}`); }
-                ch.appendLine(`${stamp()} Cancel requested; waiting up to ${Math.round(graceMs / 1000)} s for the driver to close the XAE Shell.`);
-                await Promise.race([finished, delay(graceMs)]);
-            }
-            // The grace timer fires before pending output is read: let the driver's last lines (an
-            // 'activate' phase, say) reach the state before deciding on a force stop.
-            await new Promise((resolve) => setImmediate(resolve));
-            if (exited) return 'stopped';
-            if (!canCancel(state)) {
-                // It entered activation during the grace period: let it finish.
-                stopping = false;
-                ch.appendLine(`${stamp()} ${CANCEL_REFUSED_TEXT}`);
-                return 'refused';
-            }
-            forceStop();
-            return 'stopped';
-        }
-        if (o.token) {
-            o.token.onCancellationRequested(() => {
-                // A Cancel withdraws a stall re-run chosen before it, and blocks one chosen after it.
-                userCancelled = true;
-                rerunVisible = false;
-                requestStop().then((r) => {
-                    if (r === 'refused') vscode.window.showWarningMessage(CANCEL_REFUSED_TEXT);
-                });
-            });
-        }
-        /** The timeout fell in a phase that is never stopped: wait 5 more minutes once, then only warn. */
-        const onActivationTimeout = () => {
-            if (exited) return;
-            if (!extended) {
-                extended = true;
-                ch.appendLine(`${stamp()} The timeout fell during activation; waiting 5 more minutes.`);
-                timers.push(setTimeout(onTimeout, 5 * minuteMs));
-            } else {
-                activationTimedOut = true;
-                ch.appendLine(`${stamp()} Timed out during activation; check the target. The run was not stopped.`);
-                vscode.window.showWarningMessage('The XAE build timed out during activation; check the target. It was not stopped.');
-            }
-        };
-        function onTimeout() {
-            if (exited) return;
-            if (!canCancel(state)) { onActivationTimeout(); return; }
-            // Set before the stop so a run that honours the cancel file (exit 4) is judged a timeout.
-            timedOut = true;
-            ch.appendLine(`${stamp()} The run timed out; stopping it.`);
-            requestStop().then((r) => {
-                if (r !== 'refused') return;
-                // It entered activation during the grace period: not a timeout (yet), and still watched.
-                timedOut = false;
-                onActivationTimeout();
-            });
-        }
-        timers.push(setTimeout(onTimeout, o.timeoutMs));
-        if (o.stallMs && o.mode !== 'listTargets') {
-            let offered = false;
-            const watch = setInterval(() => {
-                // Not while a stop is under way (a Cancel, a timeout, an earlier re-run): it is ending anyway.
-                if (offered || exited || stopping || userCancelled
-                    || !isStalled(state, Date.now(), { showWindow: o.showWindow, stallMs: /** @type {number} */ (o.stallMs) })) return;
-                offered = true;
-                const minutes = Math.round(/** @type {number} */ (o.stallMs) / minuteMs);
-                ch.appendLine(`${stamp()} No output from the headless XAE build for ${minutes} minute(s) (phase: ${state.phase || 'starting'}).`);
-                Promise.resolve(vscode.window.showWarningMessage(
-                    `The headless XAE build has shown no progress for ${minutes} minute(s); it may be waiting on a dialog nobody can see.`,
-                    STALL_RERUN, STALL_WAIT)).then((choice) => {
-                    if (choice === STALL_RERUN) {
-                        // The offer stayed on screen while the user pressed Cancel: that Cancel wins.
-                        if (userCancelled || (o.token && o.token.isCancellationRequested)) return;
-                        // Tentative: withdrawn when the stop is refused (activation began meanwhile).
-                        rerunVisible = true;
-                        requestStop().then((r) => { if (r === 'refused') rerunVisible = false; });
-                    } else {
-                        state.lastEventAt = Date.now();
-                        offered = false;
-                    }
-                });
-            }, stallCheckMs);
-            timers.push({ interval: watch });
-        }
-
-        const r = await finished;
-        splitter.end();
-        stderrSplitter.end();
-        for (const t of timers) { if (t && t.interval) clearInterval(t.interval); else clearTimeout(t); }
-        if (cancelFile) { try { fs.unlinkSync(cancelFile); } catch (e) { /* never written */ } }
-        // runChild's 'cancelled' is this module's force stop: a timeout's, or a user's.
-        /** @type {DriverRun['outcome']} */
-        let outcome = r.outcome === 'cancelled' ? (timedOut ? 'timeout' : 'killed') : r.outcome;
-        // A timeout that the driver honoured through the cancel file (exit 4) is still a timeout.
-        if (timedOut && r.outcome === 'exit' && r.code === EXIT.CANCELLED) outcome = 'timeout';
-        // A re-run only follows a run that really stopped (not one that finished on its own meanwhile).
-        const stopped = outcome !== 'exit' || r.code === EXIT.CANCELLED;
-        return {
-            code: r.code, outcome, state, error: r.error, stderr: stderrLines,
-            rerunVisible: rerunVisible && stopped && !userCancelled, shellKilled, activationTimedOut
-        };
+    function runDriver(o) {
+        return runCoreDriver(o, driverEnv, ++cancelSeq);
     }
+
+    /** The most a lock step may block the extension host waiting for the lock's guard. */
+    const EXTENSION_GUARD_WAIT_MS = 40;
+    /** The shared XAE lock folder (`core/xaeLock`; tests point it elsewhere). */
+    const lockDirOf = () => deps.lockDir || xaeLockDir();
+    /**
+     * The message while someone else runs XAE on a solution.
+     * @param {string} slnPath
+     * @param {import('../core/xaeLock').XaeLockEntry} holder
+     * @returns {string}
+     */
+    const lockedText = (slnPath, holder) => `An XAE build of ${path.basename(slnPath)} is already running, started by ${describeHolder(holder)}. `
+        + 'Nothing was started; try again when it has finished.';
 
     // ── Shared steps of a command ──────────────────────────────────────────────────────────────
     /**
@@ -640,49 +455,14 @@ function registerXaeBuildCommands(context, deps) {
     async function report(run, slnPath, rerunWindowShown, compileFallback, retarget) {
         const ch = channel();
         const { state } = run;
-        const uiMode = describeUiMode(state);
-        if (state.mode) ch.appendLine(`${stamp()} ${uiMode}`);
-        if (state.protocolWarnings > 0) ch.appendLine(`${stamp()} ${state.protocolWarnings} driver line(s) were not readable events of this version.`);
-        // A run that did not get to a build result says nothing about the code: the previous problems stay.
-        const built = reachedBuildResult(run.code, run.outcome, state);
-        const placement = placeXaeErrors(state.errorItems, state.panes, {
-            readFile: (p) => fs.readFileSync(p, 'utf8'), exists: (p) => fs.existsSync(p), slnDir: path.dirname(slnPath),
-            canonical: (p) => fs.realpathSync.native(p)
+        // The verdict, the placed problems and the log lines are src/core/xaeBuild.js's.
+        const assessed = assessRun(run, slnPath, {
+            adsDllConfigured: !!adsDllDir(), retargetProblem: retarget ? retarget.problem : '', channelName: OUTPUT_CHANNEL_NAME, stamp
         });
-        const d = describeExit(run.code, run.outcome, state, {
-            error: run.error, stderr: run.stderr, solutionName: path.basename(slnPath, path.extname(slnPath)),
-            errorCount: placement.errors, retargetProblem: retarget ? retarget.problem : '', adsDllConfigured: !!adsDllDir()
-        });
+        const { built, placement, missingDetails, runFallback, errorsLine, title, severity, boot, errorRoute, uiMode } = assessed;
+        const d = assessed.exit;
         if (built) publishProblems(placement.byFile);
-        for (const g of placement.general) ch.appendLine(`  ${g.severity} (not placed): ${g.description}${g.file ? ` [${g.file}${g.line ? `:${g.line}` : ''}]` : ''}`);
-        // A file-less "build ... failed" item is XAE's summary: one line, never a problem or a count.
-        for (const n of placement.notes) ch.appendLine(`  XAE: ${n.description}`);
-        // Nothing to place and nothing to read: say why (the driver's per-step reasons), never guess.
-        const missingDetails = built ? noErrorDetails(run.code, run.outcome, state) : null;
-        // A confirmed compile failure with nothing placed in Problems: TC Toolkit's own check stands in.
-        const runFallback = built && needsCompileFallback(run.code, run.outcome, state, placement.placed);
-        const errorsLine = missingDetails ? `${missingDetails.text} See '${OUTPUT_CHANNEL_NAME}'.`
-            : (built ? placementSummary(placement, run.code === null ? -1 : run.code, OUTPUT_CHANNEL_NAME) : '');
-        let title = d.title;
-        let severity = d.severity;
-        if (state.targetMismatch) {
-            title = `The driver activated ${state.target ? state.target.netId : 'another target'}, not the confirmed ${state.expectedNetId}. ${title}`;
-            severity = 'error';
-        }
-        if (run.activationTimedOut) title = `Timed out during activation; check the target. ${title}`;
-        ch.appendLine(`${stamp()} ${title}${errorsLine ? ' ' + errorsLine : ''}`);
-        if (d.detail) ch.appendLine(`  ${d.detail}`);
-        // The boot project of an activation, per PLC project, and each PLC's state after the restart.
-        const boot = describeBootProject(state);
-        if (boot) for (const line of boot.lines) ch.appendLine(`  ${line}`);
-        if (state.shell && !state.shell.ours && run.outcome !== 'exit') {
-            ch.appendLine('  The XAE Shell was not started by this run (or could not be identified), so it was left running.');
-        }
-        const errorRoute = state.errorDetails ? state.errorDetails.route : null;
-        if (built && errorRoute) {
-            ch.appendLine(`  Error details read: ${errorRoute === 'typed' ? 'through the typed EnvDTE reader'
-                : (errorRoute === 'late-bound' ? 'through the late-bound COM reads' : 'by no route')}.`);
-        }
+        for (const line of assessed.lines) ch.appendLine(line);
         /** @type {{ran: number, skipped: boolean, results: import('../xaeBuild').FallbackResult[]}|null} */
         let fallback = null;
         let fallbackText = '';
@@ -808,6 +588,12 @@ function registerXaeBuildCommands(context, deps) {
             const resolved = await resolveSolution(a, title);
             if (!('slnPath' in resolved)) return { ok: false, reason: resolved.reason };
             const { slnPath } = resolved;
+            // An AI agent's build of this solution (the MCP server's xae_build) holds the shared lock.
+            const holder = lockHolder(lockDirOf(), slnPath);
+            if (holder) {
+                vscode.window.showInformationMessage(lockedText(slnPath, holder));
+                return { ok: false, reason: 'locked' };
+            }
             const solutionName = path.basename(slnPath, path.extname(slnPath));
             // A re-run (stall offer, configuration pick, shell offer) was already checked.
             /** @type {string|undefined} */
@@ -913,13 +699,28 @@ function registerXaeBuildCommands(context, deps) {
             ch.appendLine(`  Requested: ${shellOverride && !settings.showWindow ? 'XAE window shown for the whole run (another XAE Shell than the project\'s: XAE may show dialogs to answer)' : showWindow ? 'XAE window shown for the whole run (tcToolkit.xaeBuild.showWindow)' : 'headless (XAE window hidden, UI suppressed)'}` +
                 (activate ? '; the window is shown during activation in either case.' : '.'));
             setRunning(true);
-            const run = await vscode.window.withProgress(
-                { location: vscode.ProgressLocation.Notification, title: `${title}: ${solutionName}`, cancellable: true },
-                (progress, token) => runDriver({
-                    mode: activate ? 'activate' : 'build', slnPath, showWindow, configuration, platform: pform,
-                    targetNetId: target ? target.netId : undefined, shellOverride, timeoutMs: settings.timeoutMinutes * minuteMs,
-                    stallMs: settings.stallMinutes * minuteMs, token, progress
-                }));
+            // Held for the driver run only: the questions before it may wait on the user for long.
+            // The guard wait blocks this (the extension host's) thread: a few tens of ms at most.
+            const lock = acquireXaeLock(lockDirOf(), { slnPath, owner: 'vscode', what: (vscode.workspace.workspaceFolders || []).map(f => f.uri.fsPath).join(', ') },
+                { guardWaitMs: EXTENSION_GUARD_WAIT_MS });
+            if (!lock.ok) {
+                const text = lockedText(slnPath, /** @type {{holder: import('../core/xaeLock').XaeLockEntry}} */ (lock).holder);
+                ch.appendLine(`${stamp()} ${title}: ${text}`);
+                vscode.window.showInformationMessage(text);
+                return { ok: false, reason: 'locked' };
+            }
+            let run;
+            try {
+                run = await vscode.window.withProgress(
+                    { location: vscode.ProgressLocation.Notification, title: `${title}: ${solutionName}`, cancellable: true },
+                    (progress, token) => runDriver({
+                        mode: activate ? 'activate' : 'build', slnPath, showWindow, configuration, platform: pform,
+                        targetNetId: target ? target.netId : undefined, shellOverride, timeoutMs: settings.timeoutMinutes * minuteMs,
+                        stallMs: settings.stallMinutes * minuteMs, token, progress
+                    }));
+            } finally {
+                /** @type {{release: () => void}} */ (lock).release();
+            }
             // The project's XAE Shell is missing and the pre-check could not tell: the driver names the
             // installed ones. One question per build: never after the pre-check asked, never for activation.
             const fatal = run.state.fatal;
@@ -945,26 +746,12 @@ function registerXaeBuildCommands(context, deps) {
                 confirmedActivation: carryConfirmation()
             }, activate);
             // TC Toolkit's own check on the solution's PLC projects, when XAE returned no error details.
-            const compileFallback = async () => {
+            const compileFallback = () => {
                 const projectMap = deps.getProjectMap();
-                /** @type {import('../xaeBuild').FallbackResult[]} */
-                const results = [];
-                for (const projectKey of resolved.projectKeys) {
-                    const name = projectMap && typeof projectMap.displayName === 'function' ? projectMap.displayName(projectKey) : projectKey;
-                    /** @type {any} */
-                    let r;
-                    try {
-                        r = await vscode.commands.executeCommand('twincat.compileProject', { projectKey, fromXae: true, append: results.some(x => x.ok) });
-                    } catch (err) {
-                        r = { ok: false, reason: 'failed', message: err && /** @type {any} */ (err).message ? /** @type {any} */ (err).message : String(err) };
-                    }
-                    const one = r && typeof r === 'object' ? r : { ok: false, reason: 'failed' };
-                    results.push({ name, ok: one.ok === true, reason: one.reason, message: one.message, errors: one.errors, warnings: one.warnings });
-                    // No compiler, a run already in progress, or the user's cancel: the same for every
-                    // project after this one, so it is said once.
-                    if (one.reason === 'setup' || one.reason === 'running' || one.reason === 'cancelled') break;
-                }
-                return results;
+                return runCompileFallback(resolved.projectKeys, {
+                    displayName: (k) => (projectMap && typeof projectMap.displayName === 'function' ? projectMap.displayName(k) : k),
+                    check: (projectKey, append) => Promise.resolve(vscode.commands.executeCommand('twincat.compileProject', { projectKey, fromXae: true, append }))
+                });
             };
             // Refused because the solution targets a runtime that is not on this PC (gate 3): offer to
             // change the solution's target to one that is, then run this activation again.
@@ -1049,22 +836,7 @@ function registerXaeBuildCommands(context, deps) {
             ch.appendLine(`${stamp()} Activation targets (runtimes of this machine; read-only)${slnPath ? ` for ${slnPath}` : ''}:`);
             const run = await listTargets(slnPath);
             const t = run.state.targets;
-            if (t && (t.local.length > 0 || t.unknown.length > 0)) {
-                for (const r of t.local) {
-                    ch.appendLine(`  ${r.netId.padEnd(20)} ${r.kind.padEnd(10)} ${r.name}  ${r.platform || 'platform unknown'}${t.projectNetId === r.netId ? '  (project)' : ''}` +
-                        (r.netIdSource === 'ads' ? '  AmsNetId confirmed over ADS' : (r.netIdSource === 'file-time' ? '  AmsNetId from its configuration, instance running' : '')));
-                }
-                for (const u of t.unknown) {
-                    ch.appendLine(`  ${'AmsNetId unknown'.padEnd(20)} ${u.kind.padEnd(10)} ${u.name}  not offered: ${u.reason}` +
-                        (u.fileNetId ? ` (its configuration file names ${u.fileNetId})` : ''));
-                }
-                if (t.unknown.length > 0) ch.appendLine(`  ${unknownRuntimesText(t.unknown, { adsDllConfigured: !!adsDllDir() })}`);
-            } else {
-                ch.appendLine(`  none found. ${describeExit(run.code, run.outcome, run.state).title}`);
-            }
-            if (t && t.projectNetId && !t.local.some(r => r.netId === t.projectNetId)) {
-                ch.appendLine(`  The project names ${t.projectNetId}, which is not a runtime of this machine: activation onto it is refused.`);
-            }
+            for (const line of targetListLines(run, { adsDllConfigured: !!adsDllDir() })) ch.appendLine(line);
             ch.show(true);
             // A runtime left out for want of TcAdsDll.dll: the one thing here the user can fix from VS Code.
             if (t && unknownNeedsAdsDll(t.unknown)) {

@@ -15,6 +15,7 @@ const {
     isAssignable,
     isRelatedAssignable,
     findNode,
+    isEnumNode,
     getCallParams,
     getInitParams
 } = require('../types');
@@ -22,6 +23,7 @@ const { inferType } = require('../exprParser');
 const { blockSelections, suppressionSpans, isSuppressed, outermostGroup, SELECTION_CAP } = require('../conditionals');
 const log = require('../log');
 const { isLibraryNamespace } = require('../libraries');
+const { isTypeSystemEnumValue } = require('../libsymbols');
 const {
     prevMeaningful,
     nextMeaningful,
@@ -466,6 +468,12 @@ function provideDiagnostics(code, symbolIndex, fileUri) {
                 node.variables.forEach(gv => declaredNames.add(gv.name.toLowerCase()));
             } else {
                 declaredNames.add(key.toLowerCase());
+                // An enum value may be used without its type prefix unless the enum is
+                // `{attribute 'qualified_only'}`. Only a known `true` keeps the prefix required; two
+                // enums sharing a value name are both added (no guess at which one is meant).
+                if (node.type === 'DUT' && node.qualifiedOnly !== true && isEnumNode(node)) {
+                    node.variables.forEach(ev => declaredNames.add(ev.name.toLowerCase()));
+                }
             }
         }
 
@@ -519,6 +527,10 @@ function provideDiagnostics(code, symbolIndex, fileUri) {
             // Scoped to the undeclared check: member chains rooted at a namespace are already safe
             // because checkMemberAccess only flags members of a type it could resolve.
             if (isLibraryNamespace(tok.value, symbolIndex)) return;
+
+            // A value of a library enum (`.tmc`) used without its type prefix: whether that enum is
+            // qualified_only is unknown, so the name cannot be proved undeclared.
+            if (isTypeSystemEnumValue(tok.value, symbolIndex)) return;
 
             // If the identifier is a declaration itself, skip
             const isDecl = fileDeclRanges.some(r => 

@@ -22,7 +22,8 @@ const {
     renameRootObjectInXml,
     regenerateObjectIdsInXml
 } = require('../xmlParser');
-const { registerInPlcProj } = require('../plcProjHelper');
+const { createVscodeIo, showStructureWarnings } = require('../plcProjHelper');
+const { addObjectFile, identifierProblem, mustChange } = require('../core/objects');
 
 /** contextValues classified as file paste targets; planPaste applies the member-target gates. */
 const FILE_CONTEXT_VALUES = new Set([
@@ -191,8 +192,10 @@ function registerClipboardCommands(context, { treeView, treeProvider, applyXmlEd
                 ignoreFocusOut: true,
                 prompt: `"${plan.componentName}" already exists in ${path.basename(targetUri.fsPath)} — name for the pasted copy`,
                 value: firstFreeName(plan.componentName, (cand) => taken.has(cand.toLowerCase())),
+                // The create rules (src/core/objects.js), plus the target's names.
                 validateInput: (val) => {
-                    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(val || '')) return 'Invalid identifier';
+                    const problem = identifierProblem(val, false);
+                    if (problem) return problem;
                     if (taken.has(val.toLowerCase())) return `"${val}" already exists in the target`;
                     return null;
                 }
@@ -200,13 +203,15 @@ function registerClipboardCommands(context, { treeView, treeProvider, applyXmlEd
             if (!newName) return; // Esc aborts silently
         }
 
-        await applyXmlEdit(targetUri, (xml) =>
+        // A paste that inserts nothing (no place for the block in the target) is an error, not a
+        // silent success: the core's nothing-changed guard, as on every create.
+        await applyXmlEdit(targetUri, (xml) => mustChange(
             insertComponentBlockIntoXml(xml, block, {
                 oldName: plan.componentName,
                 newName,
                 newFolderPath: plan.newFolderPath,
                 isItf: plan.targetIsItf
-            }));
+            }), xml, targetUri.fsPath, `no place for the ${plan.componentType.toLowerCase()} "${newName}" was found`));
         treeProvider.refresh();
     }
 
@@ -229,8 +234,10 @@ function registerClipboardCommands(context, { treeView, treeProvider, applyXmlEd
             ignoreFocusOut: true,
             prompt: `Name for the copy of ${path.basename(plan.sourceFsPath)}`,
             value: firstFreeName(stem, isTaken),
+            // The create rules (an identifier, not a Windows device name), plus the folder's files.
             validateInput: (val) => {
-                if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(val || '')) return 'Invalid identifier';
+                const problem = identifierProblem(val, true);
+                if (problem) return problem;
                 if (isTaken(val)) return `"${val}${ext}" already exists there`;
                 return null;
             }
@@ -250,10 +257,15 @@ function registerClipboardCommands(context, { treeView, treeProvider, applyXmlEd
             // regenerate them itself.
             const xml = Buffer.from(bytes).toString('utf8');
             const rewritten = regenerateObjectIdsInXml(renameRootObjectInXml(xml, newName));
-            await vscode.workspace.fs.writeFile(newUri, Buffer.from(rewritten, 'utf8'));
             // The workspace watcher indexes the new file, but it does NOT touch the .plcproj —
-            // registration is this command's job, same as file creation in objectCommands.js.
-            await registerInPlcProj(newUri, false);
+            // registration is this command's job, same as file creation in objectCommands.js. One
+            // staged core edit: the copy and its <Compile> entry land together or not at all.
+            try {
+                showStructureWarnings(await addObjectFile(createVscodeIo(), { file: newUri.fsPath, text: rewritten }));
+            } catch (err) {
+                vscode.window.showErrorMessage(`Failed to paste "${path.basename(newUri.fsPath)}": ${err.message}`);
+                return;
+            }
         }
         treeProvider.refresh();
     }

@@ -926,6 +926,66 @@ function assert(cond, msg) {
         }
         await page.setViewportSize(viewport);
 
+        // 7c. Pending edits after an outside change (R16 phase 3): the host's `pendingState` resets the
+        //     components, the stash and the conflict mark; the panes show the kept edits.
+        await page.evaluate(() => window.postMessage({ type: 'selectComponent', id: 'root' }, '*'));
+        await settle(300);
+        const pending = await page.evaluate(async () => {
+            const data = window.__harness.fixture.init.data;
+            const rootComp = data.components.find(c => c.id === 'root');
+            const declText = () => {
+                const e = monaco.editor.getEditors().find(x => x.getModel() && /FUNCTION_BLOCK|MY EDIT/.test(x.getModel().getLineContent(1)));
+                return e ? e.getValue() : null;
+            };
+            const status = () => document.getElementById('save-status').textContent;
+            const edits = { root_Declaration: { context: rootComp.xmlContext, blockType: 'Declaration', content: 'MY EDIT\nVAR\nEND_VAR\n' } };
+            window.postMessage({ type: 'pendingState', data, edits, conflict: true }, '*');
+            await new Promise(r => setTimeout(r, 200));
+            const conflict = { status: status(), decl: declText() };
+            window.postMessage({ type: 'pendingState', data, edits, conflict: false }, '*');
+            await new Promise(r => setTimeout(r, 200));
+            const applied = { status: status() };
+            // An outside change elsewhere (an ordinary update): the kept edit stays in the pane, the mark goes.
+            window.postMessage({ type: 'pendingState', data, edits, conflict: true }, '*');
+            await new Promise(r => setTimeout(r, 100));
+            window.postMessage({ type: 'update', data: JSON.parse(JSON.stringify(data)), isSelfEdit: false, conflict: false, version: 99 }, '*');
+            await new Promise(r => setTimeout(r, 200));
+            const updated = { status: status(), decl: declText() };
+            // A host state without the edit does not drop what the webview holds (an unsent keystroke)...
+            window.postMessage({ type: 'pendingState', data, edits: {}, conflict: false }, '*');
+            await new Promise(r => setTimeout(r, 200));
+            const merged = { status: status(), decl: declText() };
+            // ...a discard (replace) does.
+            window.postMessage({ type: 'pendingState', data, edits: {}, conflict: false, replace: true }, '*');
+            await new Promise(r => setTimeout(r, 200));
+            return { conflict, applied, updated, merged, discarded: { status: status(), decl: declText(), original: rootComp.declaration } };
+        });
+        assert(/Changed on Disk/.test(pending.conflict.status) && /^MY EDIT/.test(pending.conflict.decl || ''),
+            `pendingState with a conflict: the pane shows the kept edit, the status says the file changed (${pending.conflict.status})`);
+        assert(pending.applied.status === 'Unsaved Changes (1)', `applied: an ordinary pending edit again (${pending.applied.status})`);
+        assert(pending.updated.status === 'Unsaved Changes (1)' && /^MY EDIT/.test(pending.updated.decl || ''),
+            `an ordinary update keeps the pending edit in the pane and clears the conflict mark (${pending.updated.status})`);
+        assert(pending.merged.status === 'Unsaved Changes (1)' && /^MY EDIT/.test(pending.merged.decl || ''), `a host state without the edit keeps the webview's own (${pending.merged.status})`);
+        assert(pending.discarded.status === 'Synced' && pending.discarded.decl === pending.discarded.original,
+            `discarded: the pane shows the file again (${pending.discarded.status})`);
+
+        // 7d. A Manual Sync edit goes to the host with the version of the text the panes were built from.
+        const sentVersion = await page.evaluate(async () => {
+            const data = window.__harness.fixture.init.data;
+            window.postMessage({ type: 'setSyncMode', isAutoSync: false }, '*');
+            window.postMessage({ type: 'pendingState', data, edits: {}, conflict: false, replace: true, version: 4242 }, '*');
+            await new Promise(r => setTimeout(r, 200));
+            const e = monaco.editor.getEditors().find(x => x.getModel() && /FUNCTION_BLOCK/.test(x.getModel().getLineContent(1)));
+            e.executeEdits('harness', [{ range: new monaco.Range(1, 1, 1, 1), text: '(* typed *)' }]);
+            await new Promise(r => setTimeout(r, 300));
+            const sent = window.__harness.sent.filter(m => m.type === 'updatePendingEdits').pop();
+            window.postMessage({ type: 'pendingState', data, edits: {}, conflict: false, replace: true }, '*');
+            window.postMessage({ type: 'setSyncMode', isAutoSync: true }, '*');
+            await new Promise(r => setTimeout(r, 200));
+            return sent ? sent.version : null;
+        });
+        assert(sentVersion === 4242, `a pending edit is sent with the version of the text it was made on (${sentVersion})`);
+
         // 8. Nothing may have thrown along the way — "Model not found" is the failure this whole
         //    design exists to make unreachable, and it surfaces as a console error.
         assert(consoleErrors.length === 0,

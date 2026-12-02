@@ -4,7 +4,7 @@ The order of planned work for the extension. **This file is the source of truth*
 (<https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv>) is rendered from it by hand out of `docs/roadmap.html`.
 Keep both current in the same change — rules in [CLAUDE.md](CLAUDE.md) ("Keep the roadmap current").
 
-**Last updated:** 2026-12-01 · **Current release:** v0.11.1 · **Re-measured:** 2026-11-11 · **Next:** fork S17, S16's follow-ups (in progress); toolkit R11, the marketplace uploads · **Lanes:** 2
+**Last updated:** 2026-12-02 · **Current release:** v0.11.1 · **Re-measured:** 2026-11-11 · **Next:** fork S18 (paused after batches A–B), S17's follow-ups; toolkit release 0.12.0 (R16, R17 and the compiler pin), then R11's marketplace uploads · **Lanes:** 2
 
 How to read it: items run top to bottom in the **Order** column. IDs are stable names and do not change
 when the order does. Estimates are working days for one developer; start and end dates are **forecasts**
@@ -33,6 +33,8 @@ table, marked **Done**, until the next prune.
 | 14 | R14 | Build and activate through XAE's Automation Interface | 3 d | ~2 h + your check | 2026-11-12 | 2026-11-14 | **Done** 2026-11-13 — PR #38 |
 | 15 | R15 | ADS online monitoring: watch and write variables of the running PLC from the editor | 3 d | ~2 h + 1.5 d | 2026-11-16 | 2026-11-18 | **Done** 2026-11-16 — PR #41, released in v0.11.0 |
 | 16 | R11 | Publish to the VS Code Marketplace (and Open VSX) | 0.5 d | ~1 h + your account step | 2026-11-17 | 2026-11-17 | **In progress** (started 2026-11-17 10:12 UTC): our part merged (PR #48 into dev, PR #49 into main, version 0.11.1). **VS Code Marketplace live** since 2026-11-17 15:25 UTC with 0.11.0 (uploaded by the user; [listing](https://marketplace.visualstudio.com/items?itemName=a-abushaqra.twincat-plc-toolkit)); **v0.11.1 released on GitHub** 2026-11-17 16:32 UTC (Release run 44126083730; the publish jobs skipped both marketplaces: no `VSCE_PAT`/`OVSX_PAT` secrets yet). Open: 0.11.1 on the Marketplace (upload the VSIX or add the secret and run *Publish* with tag `v0.11.1`) and Open VSX. S12 and S13 do not hold it. Then your step: add `VSCE_PAT` / `OVSX_PAT` and run *Release* on `main` |
+| 17 | R16 | MCP server: coding agents work on a TwinCAT project through the toolkit's engine (design approved 2026-12-01, [spec](docs/superpowers/specs/2026-12-01-mcp-server-design.md)) | ~6–8 d (my sizing) | — | 2026-12-02 | 2026-12-10 | **Done**: phase 1b merged (#54); phase 1 slice 1 merged (#55: `src/core/` object and `.plcproj` edits, all-or-nothing, errors shown); slice 2 merged (#56: compile and XAE in the core; paste/rename name rules; duplicate members refused); phase 1 done; phase 2 merged (#57: `src/mcp/` stdio server `tc-toolkit`, 7 read-only tools, guides as resources); phase 3 merged (#58: write tools, unsaved-edit state, pending edits kept as conflicts); phase 4 merged (#59: `compile` and `xae_build`, the latter off by default and Windows-only); phase 5 merged (#60: launcher, `config.json`, **Connect AI Agent…**, Copilot registration, setup tools, shared XAE lock); phase 6 merged (#61: docs). **Done 2026-12-01**; follow-ups from the user's first test merged 2026-12-02 (#62: Connect AI Agent on the Start Page and the PLC Objects title bar; `xae_build` asks with a real one-field form, new setting `tcToolkit.mcp.confirmXaeBuild`); hand checks owed |
+| 18 | R17 | XAE build confirmation asked in the VS Code window (the Claude Code panel declines MCP forms unseen; [spec](docs/superpowers/specs/2026-12-02-xae-confirm-in-vscode-design.md)) | ~1 d (my sizing) | — | 2026-12-02 | 2026-12-03 | **Done** 2026-12-02 — PR #63 (merged into `dev` 12:22 UTC); hand check in real VS Code owed |
 | — | R10 | L1 reverse index for Find References | 2 d | ~1.5 h | — | — | **On trigger only:** past ~1000 files or > 200 ms per search (today 29 ms cold) |
 
 **Forecast (2026-11-17):** the toolkit lane is finished — R15 merged on 2026-11-16 (PR #41) and shipped in v0.11.0 the
@@ -85,7 +87,8 @@ for it where a row says so.
 | 14 | S14 | One-pass diagnostics (coordination row 35, part 1): every error the analysis can find is reported in the same run — the type checker and the later semantic pass no longer stop after earlier errors (without duplicates or cascades), `compile()` stops only before code generation, one failing pass no longer drops the others' errors, and the phases that genuinely cannot run after a broken earlier one are documented. Also: the shared in-out warning (part 2, fork #143) in `analyze()`/`--check` too, and a false "Undeclared variable" for a library base FB's inherited VAR | — | ~2–3 d (investigation's sizing) | 2026-11-24 | 2026-11-27 | **Done** 2026-11-25 — fork [#214](https://github.com/AbuShaqra/STruCpp/pull/214) (`54a617d`); coordination row 35 closed |
 | 15 | S15 | S13's follow-ups (~150 small items from S13's reviews, all already on development, in [docs/fork-followups.md](docs/fork-followups.md) "S15"), in seven batches: (A) silent wrong values, (B) pointers/references/aliases that fail g++, (C) OOP, interfaces, properties, call results, (D) standard functions, strings, test files, (E) libraries and missing checks, (F) debug table, diagnostics, tooling, (G) global initial values. User decisions 2026-11-25: untyped literal that does not fit warns; LTIME→TIME in fields and inputs warns (strict error); namespace-qualified library calls under twincat3; inline REFERENCE TO ARRAY | — | ~5–7 d (my sizing) | 2026-11-25 | 2026-12-02 | **Done** 2026-11-28 — fork #215–#221; follow-ups are S16 |
 | 16 | S16 | S15's follow-ups (~35 items found implementing and reviewing S15, in [docs/fork-followups.md](docs/fork-followups.md) "S16"): forms that pass the check and fail g++, silent acceptances and doubtful values, missing checks, cleanly refused forms, housekeeping; user decision 2026-11-25: a variable named like its FB's method is accepted and renamed in C++. Complete since S15 closed (2026-11-28) | — | ~2–3 d (my sizing) | 2026-11-28 | 2026-12-02 | **Done** 2026-11-29 — fork #222–#232; follow-ups in docs/fork-followups.md "S16" (G's open list) |
-| 17 | S17 | S16's follow-ups (~40 items its reviews found and left, all already broken on development, in [docs/fork-followups.md](docs/fork-followups.md) "S16", G's open list): silent wrong values first, then forms that pass the check and fail g++, then checks, messages and library gaps. User decision 2026-11-29: make them S17 | — | ~2–3 d (my sizing) | 2026-11-29 | 2026-12-02 | **In progress** (resumed 2026-12-01): A and part of B merged (fork #233), C merged (#234); running: `p^` typing, remaining wrong values, g++ failures and checks; then: `p^` typing (in progress), METHOD named like its FB, D, ROL/ROR width (decided), new gaps — see docs/fork-followups.md "S17" |
+| 17 | S17 | S16's follow-ups (~40 items its reviews found and left, all already broken on development, in [docs/fork-followups.md](docs/fork-followups.md) "S16", G's open list): silent wrong values first, then forms that pass the check and fail g++, then checks, messages and library gaps. User decision 2026-11-29: make them S17 | — | ~2–3 d (my sizing) | 2026-11-29 | 2026-12-02 | **Done** 2026-12-02 — fork #233–#240 (development `73aa0ec`); user 2026-12-02: library interface diamonds stay refused, feature `inline_array_result` (add to the toolkit's twincat3 profile with the next compiler pin); leftovers are S18 |
+| 18 | S18 | S17's follow-ups (the gaps S17's reviews found and left, all already broken on development before S17, in [docs/fork-followups.md](docs/fork-followups.md) "S17", the "Found by" and "Left by" lists): silent wrong values first (e.g. `ADR(r)` of a global REFERENCE TO, `ps^.r + li`), then forms that pass the check and fail g++, then false refusals and missing diagnostics. User decision 2026-12-02: make them S18 | — | ~2–3 d (my sizing) | 2026-12-02 | 2026-12-05 | **Paused** (user, 2026-12-02, after batch B): A merged (#241), B merged (#242), development `0ca7eec`; left C (7 checks and messages), D (1 design) and E–G, S18's own follow-ups added by the user 2026-12-02 (~19: E silent wrong values, F g++ failures, G checks, messages and limits). Triaged on `73aa0ec` — 28 open (A 8, B 12, C 7, D 1); user 2026-12-02: U1–U3 as recommended (negative ROL/ROR input in the target's width with a warning; FB_init order kept, with a warning; SQRT etc. of an integer converted to LREAL, error under iec-3/--strict) |
 | 10 | S8 | Flip the no-flag default to the strict dialect, in its own release | 0.5 d | ~20 min | 2026-12-01 | 2026-12-01 | **On hold until S12** (user, 2026-11-15): the default moves to `iec-4` once that dialect exists, not to `iec-3`; until then a build with no flag stays as lenient as today. The toolkit passes `--dialect-file`, so it is unaffected |
 | 11 | S9 | Raw memory layout in the runtime: a variable is just its value, STRING a NUL-terminated `char[N+1]`, forcing in a bounded table | 4 d (3–5) | ~2.5 h | 2026-11-10 | 2026-11-10 | **Done** 2026-11-10 — fork #58–#64, release F |
 | 12 | S10 | Vendor types and forms for the `twincat3` and `codesys3` profiles | 3 d | ~1.5 h | 2026-11-12 | 2026-11-13 | **Done** 2026-11-13 — fork #144–#148, #154–#155, release M |
@@ -221,6 +224,34 @@ README images HTTPS and not SVG; optional `"preview": true` until v1.0; a publis
 only when the secret exists. **Done in PR #33:** the bundled compiler ships with its GPL licence, runtime exception
 and source link (`resources/compiler/`).
 
+### R16 — MCP server (user's ask 2026-12-01; design approved 2026-12-01)
+
+**Goal.** Ship an MCP server inside the VSIX so any coding agent (Claude Code, Cursor, Copilot agent mode, Codex,
+Claude Desktop) works on a TwinCAT 3 PLC project through the toolkit's own engine, never by hand-editing the XML.
+**Design:** [docs/superpowers/specs/2026-12-01-mcp-server-design.md](docs/superpowers/specs/2026-12-01-mcp-server-design.md).
+**User decisions (2026-12-01):** a standalone stdio server over a VS Code-free core shared with the extension
+(approach A); agent writes refused on files with unsaved or pending edits; agent deletes permanent (recovery
+through git). Review amendments folded in the same day: a defined stale-state rule (process id + heartbeat),
+pending edits kept as a conflict after an external write, `xae_build` gated by `tcToolkit.mcp.allowXaeBuild`,
+the Copilot contribution point, the protocol minimum, and the settings source named in results. Also
+2026-12-01: `write_object` requires the version `read_object` printed; pending edits in blocks an outside change
+left untouched are re-applied silently (only overlapping blocks are a conflict).
+**Phases (each a PR into `dev`):** 1 core extraction (no behaviour change); 1b the three diagnostics false alarms
+(Backlog); 2 server + read-only tools; 3 write tools, conflict handling, editor reload; 4 compile and XAE build
+tools; 5 launcher, Connect command, Copilot registration, project and guide installers; 6 docs.
+
+### R17 — XAE build confirmation in the VS Code window (user's ask 2026-12-02; design approved 2026-12-02)
+
+**Why.** `xae_build` asks the user through MCP elicitation, but Claude Code's VS Code chat panel advertises
+elicitation and declines every form without showing it (Claude Code changelog 2.1.333). Three builds came back
+`declined` on 2026-12-02 with no prompt seen; the only way to build was to turn the confirmation off.
+**Design:** [docs/superpowers/specs/2026-12-02-xae-confirm-in-vscode-design.md](docs/superpowers/specs/2026-12-02-xae-confirm-in-vscode-design.md).
+**User decisions (2026-12-02):** the extension asks in the user's VS Code window (not only the client's form);
+a modal dialog, not a notification; request and answer files in the shared folder (approach A), not a socket.
+**User decision (2026-12-02, after the build):** TC Toolkit activates in any folder holding a `.plcproj`
+(`workspaceContains`), so every such window can answer. **My calls (approved with the design):** once a window was chosen the server never builds unasked; a window
+acknowledges a request at once so a queued one does not time out; every window in a trusted workspace takes part.
+
 ### S2 — STruC++ fork: close the gaps the spike found
 
 **Plan:** `docs/s2-strucpp-fork-plan.md` (deleted as finished; in git history at `c021eaa`) — the R3.1 spike, a first S2 design and
@@ -297,6 +328,15 @@ No estimates on purpose. Older reasons and numbers stay in [docs/handoff-finding
 "Deferred work".
 
 **Toolkit**
+- **`diagnostics` misplaces a property accessor's declaration (found in R16 phase 4 review):** a problem in a GET
+  accessor's VAR block is reported one line low and its variable as "not declared" (`compile` places it right), so
+  the language server parses an accessor's declarations as statements.
+- **MCP discovery under a broad implicit root (R16 follow-up):** the implicit-root *check* is bounded, but once a
+  working directory passes it (e.g. a large `~/src` with a `.plcproj` within 6 levels) project discovery walks
+  that whole tree, again each 30 s cache window. Paths stay confined; cost only. `--root` avoids it.
+- **`TC_EVENTS` from the `.tmc`:** R16 phase 1b silences `TC_EVENTS` / `TC_EVENT_CLASSES` (never flagged, members unchecked)
+  rather than resolving them; resolving needs one real `.tmc` export that contains Event Logger classes. Library
+  (`.tmc`) enum values are always accepted unprefixed, since the `.tmc` does not reliably mark `qualified_only`.
 - **Windows checks owed (v0.11.0):** the Start/Stop PLC toggle, the ADS DLL path settings and the new editor header;
   a run of `test-activation-target.ps1` plus one real stale-target refusal (`b5b2544`); the NetId-trust PowerShell test script (`c95d52b`).
 - **Start/Stop in an Error/Exception state:** offer Start or Stop there (disabled today)? The user decides.
@@ -305,11 +345,6 @@ No estimates on purpose. Older reasons and numbers stay in [docs/handoff-finding
 - **Newer elementary types in library declarations** (found by the release N pin): `src/libraryDecls.js` ELEMENTARY lacks
   LTIME, LDATE, LTOD, LDT, CHAR, WCHAR, PVOID, XINT, UXINT, XWORD, __XINT, __UXINT, so library declarations using them are
   left out. Needs the "no usable declaration" fixtures moved to a type still refused (ANY, HRESULT).
-- **Next compiler pin: S7's features in the `twincat3` profile** — release N predates S7, so the profile must list
-  `fb_property`, `st_actions`, `bare_self_caret`, `enum_dot_qualify`, `struct_compare`, `dynamic_memory`, `var_inst` when
-  the toolkit next pins a fork release that contains #188, and `call_result_access` once the pin contains fork #197
-  (user, 2026-11-23: turn it on for TwinCAT), and `library_namespaces` once it contains fork #219 (user, 2026-11-25). Not before: the release-N compiler refuses an unknown feature id, so the
-  profile would stop loading.
 - **R14 phase 2** (each needs a Windows probe): remote targets (routes), build one project of a multi-project solution,
   and the Build-pane line numbering inside methods/actions ("approximate" today). The boot project shipped with R15.
 - **R2 phase 2: Create New Project through XAE** where TwinCAT is installed (as
@@ -360,6 +395,17 @@ Shipped work lives in git history and the [releases](https://github.com/AbuShaqr
 Newest first; details are in each PR.
 
 **Toolkit**
+- **Compiler pinned at fork `0ca7eec`** (user, 2026-12-02) — on `claude/focused-ptolemy-m6acaz`, for v0.12.0: release N
+  (`d9b7c01`) → development `0ca7eec` (S13–S18 A/B); the `twincat3` profile gains S7's seven features plus
+  `call_result_access`, `library_namespaces`, `inline_array_result`; both samples 0/0 and g++-clean; compiler messages now
+  name variables as declared (one test adapted); `CHANGELOG.md` 0.12.0 with a Compiler part; package 0.12.0
+- **R17 XAE confirmation in the VS Code window** (user, 2026-12-02) — [PR #63](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/63) into `dev` (`45b49b2`, 12:22 UTC): an agent's `xae_build` asks in the VS Code window as a modal dialog; TC Toolkit starts in any folder holding a `.plcproj`; hand check owed
+- **R16 follow-ups** (user, 2026-12-02) — [PR #62](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/62) into `dev` (`1d24b5b`): Connect AI Agent entry points; the XAE build confirmation form (a "Build now" checkbox) and the `tcToolkit.mcp.confirmXaeBuild` opt-out
+- **R16 MCP server** (user, 2026-12-01) — PRs #54–#61 into `dev` (phases 1b, 1, 2–6); not yet released; hand checks in a real VS Code owed
+- **Docs cleanup** (user, 2026-12-01) — [PR #50](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/50) into `dev`
+  (`013c3b6`), then [PR #51](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/51) to `main` (`a514d71`), 2026-12-01: finished
+  plans deleted (deepening roadmap, R3.1 spike, S2 fork plan), the R15 decision record folded into DEVELOPMENT.md;
+  docs only, no release.
 - **v0.11.0 released 2026-11-16 23:10 UTC** ([release](https://github.com/AbuShaqra/TC_PLC_Toolkit/releases/tag/v0.11.0);
   dev → main PR #42, `ce688ea`; user: release it, 1.0.0 later) — everything since 0.10.1, with a `CHANGELOG.md`:
   - **R15 ADS online monitoring** — [PR #41](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/41), squash `fbf2bdd`
@@ -398,6 +444,7 @@ Newest first; details are in each PR.
 - **Roadmap set-up** (housekeeping) — [PR #26](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/26), 2026-11-09 (`caa686d`).
 
 **Fork** (`AbuShaqra/STruCpp`, branch `development`)
+- **S17 S16's follow-ups** — fork [#233](https://github.com/AbuShaqra/STruCpp/pull/233)–[#240](https://github.com/AbuShaqra/STruCpp/pull/240) (development `73aa0ec`), 2026-11-29 – 2026-12-02: batches A–F (silent wrong values incl. ROL/ROR width and FB_init order; `p^` typed as its pointee; METHOD named like its FB; g++ failures and checks; unsupported forms: library STRUCT bases, ARRAY results to ARRAY[*] inputs, inline ARRAY results, renamed-name collisions); manual test owed
 - **S16 S15's follow-ups** — fork [#222](https://github.com/AbuShaqra/STruCpp/pull/222)–[#232](https://github.com/AbuShaqra/STruCpp/pull/232) (development `c8b84eb`), 2026-11-28 – 2026-11-29: batches A–G (silent wrong values; passes the check then fails g++; missing checks; debug table and housekeeping; unsupported forms and creation order; evaluation order; types, libraries and checks in five parts, incl. library constants with values, library interfaces and runtime-name renaming); manual test owed
 - **S15 S13's follow-ups** — fork [#215](https://github.com/AbuShaqra/STruCpp/pull/215)–[#221](https://github.com/AbuShaqra/STruCpp/pull/221) (development `35c4e76`), 2026-11-25 – 2026-11-28: seven batches (silent wrong values; pointers and references; OOP and call results; standard functions and test files; libraries, missing checks and `library_namespaces`; debug table and diagnostics; global initial values); manual test owed
 - **S14 one-pass diagnostics** — fork [#214](https://github.com/AbuShaqra/STruCpp/pull/214) (`54a617d`), 2026-11-24

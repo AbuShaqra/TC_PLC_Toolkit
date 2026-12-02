@@ -57,7 +57,8 @@ const ICON_PATHS = Object.freeze({
     gettingStarted: '<path d="M4 2.5h6.5L12 4v9.5H4z"/><path d="M6 6.5h4M6 9h4M6 11.5h2.5"/>',
     roadmap: '<path d="M2 12.5 6 3.5l4 6 4-4"/><circle cx="14" cy="5.5" r=".6"/>',
     releaseNotes: '<path d="M8 2v8M5 7l3 3 3-3M3 13.5h10"/>',
-    reportIssue: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.5M8 10.8v.2"/>'
+    reportIssue: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.5M8 10.8v.2"/>',
+    agent: '<path d="M8 1.5 9.3 6.7 14.5 8 9.3 9.3 8 14.5 6.7 9.3 1.5 8 6.7 6.7z"/><path d="M13 1.5v2.5M11.75 2.75h2.5"/>'
 });
 
 /**
@@ -180,6 +181,12 @@ function renderStartPageHtml(o) {
         `<span class="option-detail">Build with the XAE Shell window visible instead of headless (it is always shown during activation)</span></span></label>` +
         `</div></div></li>${runTiles}
                 </ul>
+            </section>
+            <section class="card" id="agents" aria-labelledby="agents-title">
+                <h2 id="agents-title"><span class="badge">${icon('agent')}</span>AI agents</h2>
+                <button type="button" class="tile" id="connect-agent" data-command="twincat.mcp.connect">` +
+        `<span class="action-text"><span class="action-label">Connect AI Agent…</span><span class="action-detail">Let a coding agent work on this project through TC Toolkit</span></span>` +
+        `${icon('chevron', 'icon chevron')}</button>
             </section>
             <section class="card" id="help" aria-labelledby="help-title">
                 <h2 id="help-title"><span class="badge">${icon('help')}</span>Help and links</h2>

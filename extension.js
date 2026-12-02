@@ -19,6 +19,7 @@ const { registerXaeShellCommands } = require('./src/commands/xaeShellCommands');
 const { registerXaeBuildCommands } = require('./src/commands/xaeBuildCommands');
 const { registerGppCommands } = require('./src/commands/gppCommands');
 const { registerOnlineCommands } = require('./src/commands/onlineCommands');
+const { registerMcpCommands } = require('./src/commands/mcpCommands');
 const { defaultMsys2RootCache } = require('./src/msys2Detect');
 const { registerCppToolsProvider } = require('./src/commands/cppToolsCommands');
 const { migrateSettings } = require('./src/settingsMigration');
@@ -32,7 +33,12 @@ const { TwinCatLibraryTreeDataProvider } = require('./src/libraryTreeProvider');
 const stFolding = require('./media/stFolding');
 const { createDebouncer } = require('./src/util/debounce');
 const { isIndexInputFile, createOwnWriteGate } = require('./src/indexInputs');
-const { TWINCAT_EDITOR_EXTS, TWINCAT_WATCH_EXTS, isWatchEventRelevant, isGeneratedOutputEvent } = require('./src/twincatWorkspace');
+const { TWINCAT_EDITOR_EXTS, TWINCAT_WATCH_EXTS, TWINCAT_XML_EXTS, isWatchEventRelevant, isGeneratedOutputEvent } = require('./src/twincatWorkspace');
+const { stateDir: unsavedStateDir, pruneDeadStates } = require('./src/core/unsavedEdits');
+const { createUnsavedEditsPublisher } = require('./src/unsavedEditsPublisher');
+const { presenceDir, prunePresence, createPresencePublisher } = require('./src/core/windowPresence');
+const { confirmDir } = require('./src/core/xaeConfirm');
+const { createXaeConfirmResponder } = require('./src/xaeConfirmResponder');
 const { LanguageClient, TransportKind, State } = require('vscode-languageclient/node');
 
 let client;
@@ -209,8 +215,11 @@ function activate(context) {
         revealUri(vscode.window.activeTextEditor.document.uri);
     }
 
+    /** This window's unsaved edits, published for the MCP server (created below, after the provider). */
+    let unsavedPublisher = null;
     const provider = new TwinCatCustomEditorProvider(context, {
         showReferences,
+        onPendingEditsChanged: () => { if (unsavedPublisher) unsavedPublisher.changed(); },
         onActiveFileChange: revealUri,
         // Re-read on every call: a `.plcproj` edit rebuilds the map (same contract as the tree/status bar).
         getProjectMap: () => hostProjectMap,
@@ -377,6 +386,40 @@ function activate(context) {
         }).catch(e => console.error('Failed to trigger LSP re-index:', e));
     }
 
+    // The files with unsaved edits in this window (pending Manual Sync edits, dirty PLC object and
+    // .plcproj documents), published for the MCP server, which refuses to write them (R16, phase 3).
+    // Written only while something is unsaved; src/core/unsavedEdits.js has the format and stale rule.
+    const unsavedDir = unsavedStateDir();
+    try { pruneDeadStates(unsavedDir); } catch (e) { /* best effort */ }
+    const isProtectedFile = (fsPath) => TWINCAT_XML_EXTS.has(path.extname(fsPath).toLowerCase()) || /\.plcproj$/i.test(fsPath);
+    unsavedPublisher = createUnsavedEditsPublisher({
+        dir: unsavedDir,
+        window: () => (vscode.workspace.workspaceFolders || []).map(f => f.uri.fsPath).join(', ') || 'a window with no folder open',
+        collect: () => {
+            /** @type {Map<string, 'pending'|'dirty'>} */
+            const files = new Map();
+            for (const u of provider.pendingEditsStore.uris()) {
+                const uri = vscode.Uri.parse(u);
+                if (uri.scheme === 'file') files.set(uri.fsPath, 'pending');
+            }
+            for (const d of vscode.workspace.textDocuments) {
+                if (d.isDirty && d.uri.scheme === 'file' && isProtectedFile(d.uri.fsPath) && !files.has(d.uri.fsPath)) files.set(d.uri.fsPath, 'dirty');
+            }
+            return [...files].map(([p, reason]) => ({ path: p, reason }));
+        },
+        log: (line) => console.warn(line)
+    });
+    const publishUnsaved = () => { if (unsavedPublisher) unsavedPublisher.changed(); };
+    context.subscriptions.push(
+        vscode.workspace.onDidChangeTextDocument(publishUnsaved),
+        vscode.workspace.onDidSaveTextDocument(publishUnsaved),
+        vscode.workspace.onDidCloseTextDocument(publishUnsaved),
+        { dispose: () => { if (unsavedPublisher) unsavedPublisher.dispose(); unsavedPublisher = null; } }
+    );
+    publishUnsaved();
+
+    try { startXaeConfirmation(context); } catch (e) { console.warn(`XAE confirmation could not start: ${e && e.message}`); }
+
     // Register custom editor provider
     context.subscriptions.push(
         vscode.window.registerCustomEditorProvider('twincat.xmlViewer', provider, {
@@ -391,7 +434,7 @@ function activate(context) {
     treeProvider = new TwinCatTreeDataProvider(() => hostProjectMap, () => hostSolutionMap);
     treeView = vscode.window.createTreeView('twincatExplorer', {
         treeDataProvider: treeProvider,
-        dragAndDropController: new TwinCatDragAndDropController({ treeProvider, applyXmlEdit })
+        dragAndDropController: new TwinCatDragAndDropController({ treeProvider })
     });
     context.subscriptions.push(treeView);
     // revealUri skips a hidden view; when the view is shown, bring it to the file (and component)
@@ -606,6 +649,9 @@ function activate(context) {
         provider, getProjectMap: () => hostProjectMap, getSolutionMap: () => hostSolutionMap,
         onSettingsChanged: () => { if (start) start.startPage.postState(); }
     });
+    // AI agents (R16): the MCP launcher and its config.json (this install, this window's settings),
+    // "Connect AI Agent…", and the server for VS Code's own agent mode where that API exists.
+    registerMcpCommands(context);
     // Online monitoring over ADS (R15): Go Online/Offline, inline values, Write value…, PLC Watch.
     // Nothing connects until the user goes online; deactivate() closes whatever is open.
     const onlineCommands = registerOnlineCommands(context, { provider, getProjectMap: () => hostProjectMap });
@@ -637,7 +683,54 @@ function activate(context) {
     defaultMsys2RootCache().load().then((roots) => { if (roots.length && start) start.startPage.postState(); });
 }
 
+/** @type {{dispose: () => void}|null} */
+let windowPresence = null;
+/** @type {{dispose: () => void}|null} */
+let xaeResponder = null;
+
+/**
+ * The window's half of the XAE build confirmation (design 2026-12-02-xae-confirm-in-vscode): publish this
+ * window as one that can be asked, and answer the requests the MCP server addresses to it with a modal.
+ * Only in a trusted workspace; in Restricted Mode it starts when trust is granted.
+ * @param {vscode.ExtensionContext} context
+ */
+function startXaeConfirmation(context) {
+    const start = () => {
+        if (windowPresence || xaeResponder) return;
+        try { prunePresence(presenceDir()); } catch (e) { /* best effort */ }
+        const publisher = createPresencePublisher({
+            dir: presenceDir(),
+            folders: () => (vscode.workspace.workspaceFolders || []).map(f => f.uri.fsPath),
+            log: (line) => console.warn(line)
+        });
+        const responder = createXaeConfirmResponder({
+            dir: confirmDir(),
+            showModal: async (message, detail) => (await vscode.window.showWarningMessage(message, { modal: true, detail }, 'Build')) === 'Build',
+            notify: (message) => { void vscode.window.showInformationMessage(message); },
+            log: (line) => console.warn(line)
+        });
+        windowPresence = publisher;
+        xaeResponder = responder;
+        context.subscriptions.push(
+            vscode.window.onDidChangeWindowState((state) => { if (state.focused) publisher.focused(); }),
+            vscode.workspace.onDidChangeWorkspaceFolders(() => publisher.foldersChanged()),
+            { dispose: stopXaeConfirmation }
+        );
+        if (vscode.window.state.focused) publisher.focused();
+    };
+    if (vscode.workspace.isTrusted) start();
+    else context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => start()));
+}
+
+function stopXaeConfirmation() {
+    if (xaeResponder) xaeResponder.dispose();
+    if (windowPresence) windowPresence.dispose();
+    xaeResponder = null;
+    windowPresence = null;
+}
+
 function deactivate() {
+    stopXaeConfirmation();
     // The ADS connection, its notifications and every poll close first and independently of the
     // language client: no connection may outlive the extension.
     const closing = online ? online.dispose().catch(() => {}) : Promise.resolve();

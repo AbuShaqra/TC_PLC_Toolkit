@@ -4,8 +4,10 @@
  * command, and where its results go — the Problems panel, markers in the open panes, a status-bar
  * item and a summary notification.
  *
- * The work itself (setup check, check units, running the compiler as a child process, reading its
- * report, mapping) is the vscode-free src/compileCheck.js; this module only asks, shows and routes.
+ * The work itself (setup check, check units, library declarations, defines, running the compiler as a
+ * child process, reading its report, mapping) is the vscode-free src/core/compile.js over
+ * src/compileCheck.js; this module only asks, shows and routes. The settings it reads become that
+ * module's parameters. C++ generation and the g++ build stay here (they are not shared).
  *
  * Where a result goes, and why two places:
  *   - **Problems panel** — a DiagnosticCollection on the object's FILE, at the real position of the
@@ -36,15 +38,12 @@
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
-const { parseTwinCatXml, replaceComponentCdata } = require('../xmlParser');
+const { replaceComponentCdata } = require('../xmlParser');
 const { normalizeFileUri } = require('../fileUri');
 const { memberName } = require('../componentId');
 const pendingEditsCore = require('../../media/pendingEdits');
-const {
-    COMPILER_SECTION, isCompilerAvailable, checkSetup, buildCheckInputs, runCheck, summarize, describeLocation, paneRange
-} = require('../compileCheck');
-const { prepareLibraryCheck } = require('../libraryDecls');
-const { projectDefineArgs, fileDefineArgs } = require('../compilerDefines');
+const { COMPILER_SECTION, isCompilerAvailable, summarize, describeLocation, paneRange } = require('../compileCheck');
+const { checkCompileSetup, runProjectCheck, checkNotes, needsLibraryDumpHint } = require('../core/compile');
 const { CPP_SECTION, effectiveOptions, couplingWrites, checkboxWrites, readOptionState } = require('../cppSettings');
 const {
     cppOutputPaths, cppOwnerId, writeOwnedOutputs, recordOwnedFile, claimOutput, runGenerate, gitignoreNote,
@@ -689,7 +688,7 @@ function registerCompileCommands(context, { provider, getProjectMap, onSettingsC
             const tellEditors = (/** @type {boolean} */ on) => { if (provider && typeof provider.setCompileRunning === 'function') provider.setCompileRunning(on); };
             tellEditors(true);
             try {
-                const setup = await checkSetup(readSettings(), { ...(nodeDiscovery || {}), spawn: /** @type {any} */ (spawn), extensionRoot: context.extensionPath });
+                const setup = await checkCompileSetup(readSettings(), { extensionRoot: context.extensionPath, spawn, nodeDiscovery });
                 if (!setup.ok) {
                     return { ok: false, reason: 'setup', message: fromXae ? setup.problems.map(p => p.message).join(' ') : reportSetupProblems(setup.problems) };
                 }
@@ -697,56 +696,30 @@ function registerCompileCommands(context, { provider, getProjectMap, onSettingsC
                 const outcome = await vscode.window.withProgress(
                     { location: vscode.ProgressLocation.Notification, title: `Building ${projectName}…`, cancellable: true },
                     async (progress, token) => {
-                        /** @type {Array<{filePath: string, text: string}>} */
-                        const files = [];
-                        /** @type {string[]} */
-                        const unreadable = [];
-                        for (const filePath of project.objectFiles.values()) {
-                            if (token.isCancellationRequested) return null;
-                            try { files.push({ filePath, text: await currentText(filePath) }); } catch (e) { unreadable.push(filePath); }
-                        }
-                        const built = buildCheckInputs(files, parseTwinCatXml);
-                        if (built.inputs.length === 0) {
-                            return { result: null, built, unreadable, library: null, defines: null };
-                        }
-                        // Library declarations, from this machine's own library files (libraryDecls.js);
-                        // they exist only inside runCheck's temporary directory.
-                        const library = prepareLibraryCheck({
-                            projectDir: project.dir,
-                            roots: (vscode.workspace.workspaceFolders || []).map(f => f.uri.fsPath),
-                            inputs: built.inputs,
-                            compilerPath: setup.compilerPath
-                        });
-                        // The project's compiler defines choose the branches of {IF defined(X)} pragmas;
-                        // an object's own defines apply to the unit built from that object only.
-                        const projectDefines = projectDefineArgs(project.plcprojPath, (p) => {
-                            const doc = (vscode.workspace.textDocuments || []).find(d => keyOf(d.uri.toString()) === keyOf(vscode.Uri.file(p).toString()));
-                            return doc ? doc.getText() : fs.readFileSync(p, 'utf8');
-                        });
-                        const perObject = fileDefineArgs(projectDefines.objects, library.inputs, project.plcprojPath);
-                        const defines = {
-                            defines: projectDefines.defines, objects: projectDefines.objects,
-                            args: [...projectDefines.args, ...perObject.args], notes: [...projectDefines.notes, ...perObject.notes]
-                        };
-                        if (defines.args.length > 0 || defines.notes.length > 0) {
-                            const channel = outputChannel();
-                            channel.appendLine(`[${new Date().toISOString()}] ${projectName}: compiler defines ` +
-                                (defines.args.length > 0 ? defines.args.join(' ') : '(none used)'));
-                            for (const note of defines.notes) channel.appendLine(`  ${note}`);
-                        }
                         const onCancel = (/** @type {() => void} */ cancel) => { token.onCancellationRequested(cancel); if (token.isCancellationRequested) cancel(); };
-                        const compilerRun = {
-                            nodeCommand: setup.nodeCommand,
-                            defineArgs: defines.args,
-                            nodeEnv: setup.nodeEnv,
-                            compilerPath: setup.compilerPath,
-                            dialectFile: path.join(context.extensionPath, 'resources', 'dialects', 'twincat3.json'),
-                            inputs: library.inputs,
-                            extraFiles: library.extraFiles,
-                            spawn: /** @type {any} */ (spawn),
-                            onCancel
-                        };
-                        const result = await runCheck({ ...compilerRun, libraryFilter: library.filter });
+                        // The check itself is src/core/compile.js; the text it reads is the editor's.
+                        const checked = await runProjectCheck({
+                            project, setup, extensionRoot: context.extensionPath,
+                            roots: (vscode.workspace.workspaceFolders || []).map(f => f.uri.fsPath),
+                            readText: currentText,
+                            readPlcproj: (p) => {
+                                const doc = (vscode.workspace.textDocuments || []).find(d => keyOf(d.uri.toString()) === keyOf(vscode.Uri.file(p).toString()));
+                                return doc ? doc.getText() : fs.readFileSync(p, 'utf8');
+                            },
+                            spawn, onCancel,
+                            isCancelled: () => token.isCancellationRequested,
+                            onDefines: (defines) => {
+                                if (defines.args.length > 0 || defines.notes.length > 0) {
+                                    const channel = outputChannel();
+                                    channel.appendLine(`[${new Date().toISOString()}] ${projectName}: compiler defines ` +
+                                        (defines.args.length > 0 ? defines.args.join(' ') : '(none used)'));
+                                    for (const note of defines.notes) channel.appendLine(`  ${note}`);
+                                }
+                            }
+                        });
+                        if (!checked) return null;
+                        const { result, library, compilerRun } = checked;
+                        if (!result || !library) return { ...checked, cpp: null };
                         // C++ (R13): only after a finished check with no errors, and only when switched on.
                         const options = compileOptions();
                         /** @type {CppOutcome|null} */
@@ -762,7 +735,7 @@ function registerCompileCommands(context, { provider, getProjectMap, onSettingsC
                                 ? { status: 'skipped', message: 'C++ was not generated: the project has errors.' }
                                 : await generateAndBuild({ project, compilerRun, build: options.buildWithGpp, progress, onCancel, libraries });
                         }
-                        return { result, built, unreadable, library, defines, cpp };
+                        return { ...checked, cpp };
                     });
 
                 if (!outcome || (outcome.result && outcome.result.status === 'cancelled')) {
@@ -772,7 +745,7 @@ function registerCompileCommands(context, { provider, getProjectMap, onSettingsC
                     if (!fromXae) vscode.window.showWarningMessage(`Build Project: ${projectName} has no TwinCAT objects to compile.`);
                     return { ok: false, reason: 'empty' };
                 }
-                const { result, built, unreadable, library, defines, cpp } = outcome;
+                const { result, library, defines, cpp } = outcome;
                 if (result.status !== 'done') {
                     // The previous results stay: a run that did not finish says nothing about the code.
                     if (!fromXae) vscode.window.showErrorMessage(`Build Project did not finish. ${result.message}`);
@@ -793,29 +766,9 @@ function registerCompileCommands(context, { provider, getProjectMap, onSettingsC
                 const gppCounts = publishGpp(cpp);
                 showStatus(fromXae && a.append === true ? refreshStatus() : { errors: result.errors, warnings: result.warnings }, cpp, gppCounts);
 
-                // Diagnostics that name no object cannot be placed; they are shown, never dropped.
-                const notes = [];
-                if (result.general.length > 0) {
-                    notes.push(`${result.general.length} message(s) not tied to an object: ` +
-                        result.general.slice(0, 3).map(g => g.message).join('; ') + (result.general.length > 3 ? '; …' : '') + '.');
-                }
-                const left = unreadable.length + built.unparsed.length;
-                if (left > 0) notes.push(`${left} file(s) could not be read as TwinCAT objects and were not compiled.`);
-                if (built.skipped.length > 0) notes.push(`${built.skipped.length} SFC transition(s) were not compiled.`);
-                if (result.filteredLibraryDiagnostics > 0) {
-                    notes.push(`${result.filteredLibraryDiagnostics} error(s) on library symbols with no declaration available were not shown.`);
-                }
-                if (result.libraryMessages.length > 0) {
-                    notes.push(`${result.libraryMessages.length} message(s) about the generated library declarations (not your code) were not shown: ` +
-                        result.libraryMessages.slice(0, 2).map(m => m.message).join('; ') + (result.libraryMessages.length > 2 ? '; …' : '') + '.');
-                }
-                if (defines && defines.notes.length > 0) {
-                    notes.push(`${defines.notes.length} note(s) on the project's compiler defines: see the "${OUTPUT_CHANNEL_NAME}" output.`);
-                }
-                if (library && !library.hasSignatures && library.referencesLibraries && !dumpHintGiven) {
-                    dumpHintGiven = true;
-                    notes.push('Run "TC Toolkit: Update Library Definitions" to check calls into libraries too.');
-                }
+                const dumpHint = !dumpHintGiven && needsLibraryDumpHint(library);
+                if (dumpHint) dumpHintGiven = true;
+                const notes = checkNotes(outcome, { definesWhere: `the "${OUTPUT_CHANNEL_NAME}" output`, dumpHint });
                 const cppNotes = describeCpp(cpp);
                 if (cpp && cpp.status === 'done' && cpp.libraries && cpp.libraries.length > 0) {
                     const channel = outputChannel();

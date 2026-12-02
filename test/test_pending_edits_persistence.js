@@ -7,11 +7,13 @@
  *
  * Pins the behaviour the fix turns on: the entry survives a NEW store instance over the SAME
  * memento (that is the reload — the store object dies, the memento does not), a stale entry
- * (the document changed underneath it) is dropped rather than restored, entries are isolated
+ * (the document changed underneath it) is kept as a conflict rather than restored or dropped, entries are isolated
  * per URI, an empty edits object removes the entry, an unknown URI reads without writing, and
  * the stored value survives the JSON round trip `workspaceState` puts it through.
  */
 
+const fs = require('fs');
+const path = require('path');
 const { createPendingEditsStore } = require('../src/pendingEditsStore');
 
 const KEY = 'twincat.pendingEdits';
@@ -52,12 +54,12 @@ function createFakeMemento() {
 function sampleEdits(marker) {
     return {
         'root_Declaration': {
-            context: { subType: 'root', subName: '', accessorType: '' },
+            context: { rootType: 'POU', subType: null, subName: null, accessorType: null },
             blockType: 'Declaration',
             content: `FUNCTION_BLOCK FB_X\n(* ${marker} *)\nEND_FUNCTION_BLOCK`
         },
         'prop_State_get_ST': {
-            context: { subType: 'property', subName: 'State', accessorType: 'Get' },
+            context: { rootType: 'POU', subType: 'Property', subName: 'State', accessorType: 'Get' },
             blockType: 'ST',
             content: `State := ${marker};`
         }
@@ -67,8 +69,10 @@ function sampleEdits(marker) {
 async function main() {
     const URI_A = 'file:///c%3A/proj/FB_Station.TcPOU';
     const URI_B = 'file:///c%3A/proj/FB_Other.TcPOU';
-    const TEXT_A = '<TcPlcObject><POU Name="FB_Station"/></TcPlcObject>';
-    const TEXT_B = '<TcPlcObject><POU Name="FB_Other"/></TcPlcObject>';
+    // Real object text: an edit is only current while its component and block exist (R16 phase 3).
+    const fb = fs.readFileSync(path.join(__dirname, '..', 'sample', 'TcToolkitSample', 'TcToolkitSample_PLC', 'POUs', 'Machine', 'FB_Station.TcPOU'), 'utf8').replace(/^\uFEFF/, '');
+    const TEXT_A = fb;
+    const TEXT_B = fb.replace(/FB_Station/g, 'FB_Other');
 
     // ---- Group 1: the reload case — a NEW store over the SAME memento still has the edits ----
     {
@@ -86,21 +90,20 @@ async function main() {
             'the xmlContext triple (subType/subName/accessorType) survives storage');
     }
 
-    // ---- Group 2: a changed document discards the entry AND clears it from the memento ----
+    // ---- Group 2: a changed document KEEPS the entry as a conflict (R16 phase 3; it used to be dropped) ----
     {
         const memento = createFakeMemento();
         const store = createPendingEditsStore(memento);
         await store.set(URI_A, sampleEdits('two'), TEXT_A);
         assert(!!memento._raw(KEY) && !!memento._raw(KEY)[URI_A], 'precondition: the entry is stored');
 
-        const got = store.get(URI_A, TEXT_A + '\n(* changed on disk *)');
-        assert(JSON.stringify(got) === '{}', 'a fingerprint mismatch returns {} rather than stale edits');
-
-        // Fire-and-forget: the clearing update is not awaited by `get` (init needs a sync value),
-        // so let the microtask queue drain before inspecting the memento.
+        const changed = TEXT_A.replace('FUNCTION_BLOCK FB_Station', 'FUNCTION_BLOCK FB_Station (* changed on disk *)');
+        const got = store.get(URI_A, changed);
+        assert(JSON.stringify(got) === '{}', 'a conflicting entry is not handed out as current edits');
         await Promise.resolve();
         const raw = memento._raw(KEY);
-        assert(!raw || !raw[URI_A], 'the stale entry is REMOVED from the memento, not just ignored');
+        assert(!!raw && !!raw[URI_A], 'the conflicting entry is KEPT in the memento, not dropped (test_pending_conflict.js has the rules)');
+        assert(store.conflict(URI_A, changed) !== null, 'and conflict() returns it');
     }
 
     // ---- Group 3: delete is per-URI — a second file's entry survives ----
@@ -163,7 +166,8 @@ async function main() {
         assert(Object.keys(store.get(URI_A, sameText)).length === 2,
             'an equal-content document text matches the fingerprint');
         // Same length, different content: the length half alone must not be what matches.
-        const sameLength = TEXT_A.slice(0, TEXT_A.length - 1) + 'X';
+        const sameLength = TEXT_A.replace('FUNCTION_BLOCK FB_Station', 'FUNCTION_BLOCK FB_StatioX');
+        assert(sameLength.length === TEXT_A.length, 'precondition: same length');
         assert(JSON.stringify(store.get(URI_A, sameLength)) === '{}',
             'a same-length but different document text does NOT match the fingerprint');
     }

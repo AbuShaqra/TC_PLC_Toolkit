@@ -543,6 +543,45 @@ inline IECVar<T> operator~(const IECVar<T>& a) noexcept {
 // IEC Type Aliases
 // =============================================================================
 
+namespace detail {
+template<typename V>
+inline auto iec_value_ref_of(V& v, int) noexcept -> decltype(*v.raw_ptr()) {
+    return *v.raw_ptr();
+}
+template<typename V>
+inline V& iec_value_ref_of(V& v, long) noexcept {
+    return v;
+}
+}  // namespace detail
+
+/**
+ * The value a variable wrapper (IECVar, IECStringVar, IECWStringVar) stores,
+ * as a reference; a plain value (a pointer's target) is returned as it is.
+ * Binds a VAR_IN_OUT of a TYPE alias of T to a variable of T.
+ */
+template<typename V>
+inline auto iec_value_ref(V& v) noexcept
+    -> decltype(detail::iec_value_ref_of(v, 0)) {
+    return detail::iec_value_ref_of(v, 0);
+}
+
+/**
+ * The variable a pointer's elementary target is, as the IECVar a VAR_IN_OUT
+ * binds by reference (`F(p^)`): IECVar<T> holds only its T, so the storage
+ * is the same. A target that is an IECVar already is returned as it is.
+ */
+template<typename T, std::enable_if_t<!std::is_enum<T>::value, int> = 0>
+inline IECVar<T>& iec_var_at(T& target) noexcept {
+    static_assert(sizeof(IECVar<T>) == sizeof(T) && alignof(IECVar<T>) == alignof(T),
+                  "IECVar<T> must have the layout of T");
+    static_assert(std::is_standard_layout<IECVar<T>>::value, "IECVar<T> must be standard layout");
+    return reinterpret_cast<IECVar<T>&>(target);
+}
+template<typename T>
+inline IECVar<T>& iec_var_at(IECVar<T>& target) noexcept {
+    return target;
+}
+
 // Boolean
 using IEC_BOOL = IECVar<BOOL_t>;
 

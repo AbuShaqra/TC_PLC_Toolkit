@@ -2,22 +2,20 @@
  * @file objectCommands.js
  * @description Registers the "PLC Objects" explorer create/delete commands: methods, properties and
  * actions on a POU; re-adding a property's missing Get/Set accessor; new FB/PRG/FUN/ITF/GVL files;
- * physical folders; and virtual (in-XML) folders and components. Every structural edit goes through applyXmlEdit so TwinCAT's XML is preserved byte-for-byte
- * outside the edited region, and through plcProjHelper so the nearest .plcproj stays in sync.
+ * physical folders; and virtual (in-XML) folders and components. These are thin adapters: the UI
+ * (prompts, pickers, confirmations, messages) lives here, the edit itself in the VS Code-free core
+ * (src/core/objects.js), which stages the object file and `.plcproj` changes and applies them
+ * together, through the extension's CoreIo (src/plcProjHelper.js: text documents, OS trash).
  */
 
 const vscode = require('vscode');
 const path = require('path');
-const { registerInPlcProj, unregisterFromPlcProj } = require('../plcProjHelper');
-const {
-    parseTwinCatXml,
-    getFoldersDetailedFromXml,
-    insertFolderIntoXml,
-    insertComponentIntoXml,
-    insertPropertyAccessorIntoXml,
-    deleteComponentFromXml,
-    deleteFolderTagFromXml
-} = require('../xmlParser');
+const { createVscodeIo, readDocumentText, writeDocumentText, showStructureWarnings } = require('../plcProjHelper');
+const { getFoldersDetailedFromXml } = require('../xmlParser');
+const core = require('../core/objects');
+
+/** The CoreIo every command here hands to the core. */
+const io = createVscodeIo();
 
 /**
  * Registers the PLC Objects explorer create/delete commands.
@@ -104,20 +102,14 @@ function registerObjectCommands(context, { treeProvider }) {
                 ignoreFocusOut: true,
                 prompt: 'Enter Folder Name',
                 placeHolder: 'e.g. MyFolder',
-                validateInput: val => {
-                    if (!val || val.trim().length === 0) return 'Folder name cannot be empty';
-                    if (val.includes('/') || val.includes('\\') || val.includes(':') || val.includes('*') || val.includes('?') || val.includes('"') || val.includes('<') || val.includes('>') || val.includes('|')) {
-                        return 'Folder name contains invalid characters';
-                    }
-                    return null;
-                }
+                // The core's rule (Windows' file-name rules: no `.`/`..`, no trailing dot or space, no
+                // reserved characters or device names), so the prompt refuses what the edit would.
+                validateInput: val => core.folderNameProblem(val)
             });
             if (!folderName) return;
 
-            const newFolderUri = vscode.Uri.joinPath(node.resourceUri, folderName);
             try {
-                await vscode.workspace.fs.createDirectory(newFolderUri);
-                await registerInPlcProj(newFolderUri, true);
+                showStructureWarnings(await core.createFolder(io, { parentDir: node.resourceUri.fsPath, name: folderName }));
                 treeProvider.refresh();
             } catch (err) {
                 vscode.window.showErrorMessage(`Failed to create folder: ${err.message}`);
@@ -142,8 +134,7 @@ function registerObjectCommands(context, { treeProvider }) {
             if (answer !== 'Yes') return;
 
             try {
-                await unregisterFromPlcProj(node.resourceUri, isDir);
-                await vscode.workspace.fs.delete(node.resourceUri, { recursive: true, useTrash: true });
+                await core.deletePath(io, { target: node.resourceUri.fsPath, isFolder: isDir });
                 treeProvider.refresh();
             } catch (err) {
                 vscode.window.showErrorMessage(`Failed to delete ${itemType}: ${err.message}`);
@@ -161,22 +152,17 @@ function registerObjectCommands(context, { treeProvider }) {
                 ignoreFocusOut: true,
                 prompt: 'Enter Folder Name',
                 placeHolder: 'e.g. Internal',
-                validateInput: val => {
-                    if (!val || val.trim().length === 0) return 'Folder name cannot be empty';
-                    if (val.includes('\\') || val.includes('/')) return 'Folder name cannot contain slashes';
-                    return null;
-                }
+                validateInput: val => core.virtualFolderNameProblem(val)
             });
             if (!folderName) return;
 
-            const fileUri = node.resourceUri;
             const parentFolderPath = (node && node.contextValue && node.contextValue.startsWith('pouVirtualFolder')) ? node.folderPath : '';
-
-            await applyXmlEdit(fileUri, (xmlText) => {
-                const uuid = `{${require('crypto').randomUUID()}}`;
-                return insertFolderIntoXml(xmlText, parentFolderPath, folderName, uuid);
-            });
-
+            try {
+                await core.createVirtualFolder(io, { file: node.resourceUri.fsPath, parentPath: parentFolderPath, name: folderName });
+            } catch (err) {
+                vscode.window.showErrorMessage(`Failed to create virtual folder: ${err.message}`);
+                return;
+            }
             treeProvider.refresh();
         })
     );
@@ -193,23 +179,12 @@ function registerObjectCommands(context, { treeProvider }) {
             );
             if (answer !== 'Yes') return;
 
-            const fileUri = node.resourceUri;
-
-            await applyXmlEdit(fileUri, (xmlText) => {
-                const parsed = parseTwinCatXml(xmlText);
-                if (!parsed) return xmlText;
-
-                const comp = parsed.components.find(c => c.id === node.componentId);
-                if (!comp) return xmlText;
-
-                const componentType = comp.xmlContext.subType || comp.type;
-                const componentName = comp.xmlContext.subName || comp.name;
-                const accessorType = comp.xmlContext.accessorType;
-                if (!componentType || !componentName) return xmlText;
-
-                return deleteComponentFromXml(xmlText, parsed.rootName, componentType, componentName, accessorType);
-            });
-
+            try {
+                await core.deleteMember(io, { file: node.resourceUri.fsPath, componentId: node.componentId });
+            } catch (err) {
+                vscode.window.showErrorMessage(`Failed to delete "${node.label}": ${err.message}`);
+                return;
+            }
             treeProvider.refresh();
         })
     );
@@ -238,56 +213,25 @@ function registerObjectCommands(context, { treeProvider }) {
             );
             if (answer !== 'Yes') return;
 
-            const fileUri = node.resourceUri;
-            const targetFolder = node.folderPath;
-
-            await applyXmlEdit(fileUri, (xmlText) => {
-                const parsed = parseTwinCatXml(xmlText);
-                if (!parsed) return xmlText;
-
-                let cleanedText = xmlText;
-
-                // 1. Delete all sub-components inside this folder
-                parsed.components.forEach(c => {
-                    if (c.id === 'root') return;
-                    if (c.folderPath && c.folderPath.startsWith(targetFolder)) {
-                        const componentType = c.xmlContext.subType;
-                        const componentName = c.xmlContext.subName;
-                        if (componentType && componentName) {
-                            cleanedText = deleteComponentFromXml(cleanedText, parsed.rootName, componentType, componentName);
-                        }
-                    }
-                });
-
-                // 2. Delete the Folder tag in the XML matching the folder label
-                cleanedText = deleteFolderTagFromXml(cleanedText, targetFolder);
-
-                return cleanedText;
-            });
-
+            try {
+                await core.deleteVirtualFolder(io, { file: node.resourceUri.fsPath, folderPath: node.folderPath });
+            } catch (err) {
+                vscode.window.showErrorMessage(`Failed to delete virtual folder "${node.label}": ${err.message}`);
+                return;
+            }
             treeProvider.refresh();
         })
     );
 
     /**
-     * Adds a missing Get or Set accessor to the property a tree node stands for. Same read/modify/
-     * write path as Delete Component (applyXmlEdit through the text document, so an open editor's
-     * content is never bypassed); accessors live inside the property's XML, so the .plcproj has
-     * nothing to sync.
+     * Adds a missing Get or Set accessor to the property a tree node stands for. Accessors live
+     * inside the property's XML, so the .plcproj has nothing to sync.
      * @param {vscode.TreeItem & {componentId?: string}} node The property tree item.
      * @param {'Get'|'Set'} accessorType The accessor to add.
      */
     async function handleAccessorCreation(node, accessorType) {
-        const fileUri = node.resourceUri;
-        const isItf = path.extname(fileUri.fsPath).toLowerCase() === '.tcio';
         try {
-            await applyXmlEdit(fileUri, (xmlText) => {
-                const parsed = parseTwinCatXml(xmlText);
-                if (!parsed) return xmlText;
-                const prop = parsed.components.find(c => c.id === node.componentId);
-                if (!prop || prop.type !== 'Property' || !prop.xmlContext.subName) return xmlText;
-                return insertPropertyAccessorIntoXml(xmlText, prop.xmlContext.subName, accessorType, isItf);
-            });
+            await core.addAccessor(io, { file: node.resourceUri.fsPath, componentId: node.componentId, accessorType });
         } catch (err) {
             vscode.window.showErrorMessage(`Failed to add ${accessorType} accessor: ${err.message}`);
             return;
@@ -302,23 +246,19 @@ function registerObjectCommands(context, { treeProvider }) {
      */
     async function handleComponentCreation(node, componentType) {
         const fileUri = node.resourceUri;
-        const isItf = path.extname(fileUri.fsPath).toLowerCase() === '.tcio';
 
-        let document;
+        let xmlText;
         try {
-            document = await vscode.workspace.openTextDocument(fileUri);
+            xmlText = await readDocumentText(fileUri);
         } catch (err) {
             vscode.window.showErrorMessage(`Failed to open document: ${err.message}`);
             return;
         }
-        const xmlText = document.getText();
 
         if (componentType === 'Property') {
-            const parsed = parseTwinCatXml(xmlText);
-            if (!parsed) return;
-            const rootComp = parsed.components.find(c => c.id === 'root');
-            if (rootComp && /\bFUNCTION\b(?!\s*BLOCK)/i.test(rootComp.declaration || '')) {
-                vscode.window.showWarningMessage(`Properties cannot be created under Functions (FUN) like "${rootComp.name}".`);
+            const refusal = core.propertyRefusal(xmlText);
+            if (refusal) {
+                vscode.window.showWarningMessage(refusal);
                 return;
             }
         }
@@ -331,7 +271,9 @@ function registerObjectCommands(context, { treeProvider }) {
             validateInput: val => {
                 if (!val || val.trim().length === 0) return `${componentType} name cannot be empty`;
                 if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(val)) return 'Invalid identifier';
-                return null;
+                // Methods, properties and actions share one name space (the core refuses a duplicate too).
+                const taken = core.existingMember(xmlText, val);
+                return taken ? `A ${taken.type.toLowerCase()} named "${taken.name}" already exists` : null;
             }
         });
         if (!name) return;
@@ -398,11 +340,7 @@ function registerObjectCommands(context, { treeProvider }) {
                 ignoreFocusOut: true,
                 prompt: 'Enter New Folder Name',
                 placeHolder: 'e.g. Internal',
-                validateInput: val => {
-                    if (!val || val.trim().length === 0) return 'Folder name cannot be empty';
-                    if (val.includes('\\') || val.includes('/')) return 'Folder name cannot contain slashes';
-                    return null;
-                }
+                validateInput: val => core.virtualFolderNameProblem(val)
             });
             if (!newFolderName) return;
 
@@ -447,20 +385,22 @@ function registerObjectCommands(context, { treeProvider }) {
             if (!selectedParent) return;
 
             parentPath = selectedParent.folderPath;
-            targetFolderPath = parentPath ? `${parentPath}${newFolderName}\\` : `${newFolderName}\\`;
             isNewFolder = true;
         } else {
             targetFolderPath = selectedItem.folderPath;
         }
 
-        await applyXmlEdit(fileUri, (currentXml) => {
-            let updatedXml = currentXml;
-            if (isNewFolder) {
-                const folderUuid = `{${require('crypto').randomUUID()}}`;
-                updatedXml = insertFolderIntoXml(updatedXml, parentPath, newFolderName, folderUuid);
-            }
-            return insertComponentIntoXml(updatedXml, fileUri, isItf, name, componentType, targetFolderPath);
-        });
+        try {
+            await core.createMember(io, {
+                file: fileUri.fsPath,
+                type: /** @type {'Method'|'Property'|'Action'} */ (componentType),
+                name,
+                folderPath: targetFolderPath,
+                newFolder: isNewFolder ? { parentPath, name: newFolderName } : undefined
+            });
+        } catch (err) {
+            vscode.window.showErrorMessage(`Failed to create ${componentType}: ${err.message}`);
+        }
     }
 
     /**
@@ -478,97 +418,21 @@ function registerObjectCommands(context, { treeProvider }) {
             validateInput: val => {
                 if (!val || val.trim().length === 0) return `${fileType} name cannot be empty`;
                 if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(val)) return 'Invalid identifier';
-                return null;
+                return core.identifierProblem(val, true);
             }
         });
         if (!name) return;
 
-        const isItf = fileType === 'ITF';
-        const isGvl = fileType === 'GVL';
-        const ext = isItf ? '.TcIO' : (isGvl ? '.TcGVL' : '.TcPOU');
-        const fileName = name + ext;
-        const fileUri = vscode.Uri.joinPath(dirUri, fileName);
-
         try {
-            await vscode.workspace.fs.stat(fileUri);
-            vscode.window.showErrorMessage(`File "${fileName}" already exists.`);
-            return;
-        } catch (err) {
-            // File does not exist, safe to create
-        }
-
-        const uuid = `{${require('crypto').randomUUID()}}`;
-        let xmlContent = '';
-        if (fileType === 'FB') {
-            xmlContent = `<?xml version="1.0" encoding="utf-8"?>
-<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
-  <POU Name="${name}" Id="${uuid}">
-    <Declaration><![CDATA[FUNCTION_BLOCK ${name}
-VAR_INPUT
-END_VAR
-VAR_OUTPUT
-END_VAR
-VAR
-END_VAR
-]]></Declaration>
-    <Implementation>
-      <ST><![CDATA[]]></ST>
-    </Implementation>
-  </POU>
-</TcPlcObject>\n`;
-        } else if (fileType === 'PRG') {
-            xmlContent = `<?xml version="1.0" encoding="utf-8"?>
-<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
-  <POU Name="${name}" Id="${uuid}">
-    <Declaration><![CDATA[PROGRAM ${name}
-VAR
-END_VAR
-]]></Declaration>
-    <Implementation>
-      <ST><![CDATA[]]></ST>
-    </Implementation>
-  </POU>
-</TcPlcObject>\n`;
-        } else if (fileType === 'FUN') {
-            xmlContent = `<?xml version="1.0" encoding="utf-8"?>
-<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
-  <POU Name="${name}" Id="${uuid}">
-    <Declaration><![CDATA[FUNCTION ${name} : BOOL
-VAR_INPUT
-END_VAR
-VAR
-END_VAR
-]]></Declaration>
-    <Implementation>
-      <ST><![CDATA[]]></ST>
-    </Implementation>
-  </POU>
-</TcPlcObject>\n`;
-        } else if (fileType === 'ITF') {
-            xmlContent = `<?xml version="1.0" encoding="utf-8"?>
-<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
-  <Itf Name="${name}" Id="${uuid}">
-    <Declaration><![CDATA[INTERFACE ${name}]]></Declaration>
-  </Itf>
-</TcPlcObject>\n`;
-        } else if (fileType === 'GVL') {
-            xmlContent = `<?xml version="1.0" encoding="utf-8"?>
-<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
-  <GVL Name="${name}" Id="${uuid}">
-    <Declaration><![CDATA[{attribute 'qualified_only'}
-VAR_GLOBAL
-END_VAR
-]]></Declaration>
-  </GVL>
-</TcPlcObject>\n`;
-        }
-
-        try {
-            await vscode.workspace.fs.writeFile(fileUri, Buffer.from(xmlContent, 'utf8'));
-            await registerInPlcProj(fileUri, false);
+            showStructureWarnings(await core.createObject(io, {
+                dir: dirUri.fsPath,
+                kind: /** @type {import('../core/objects').ObjectKind} */ (fileType),
+                name
+            }));
             treeProvider.refresh();
         } catch (err) {
-            vscode.window.showErrorMessage(`Failed to create file: ${err.message}`);
+            if (err && err.code === 'exists') vscode.window.showErrorMessage(err.message);
+            else vscode.window.showErrorMessage(`Failed to create file: ${err.message}`);
         }
     }
 }
@@ -579,33 +443,16 @@ END_VAR
  * @param {vscode.Uri} fileUri File URI.
  * @returns {Promise<string>} The document's current text (BOM-stripped, as VS Code supplies it).
  */
-async function readXmlText(fileUri) {
-    const document = await vscode.workspace.openTextDocument(fileUri);
-    return document.getText();
-}
+const readXmlText = readDocumentText;
 
 /**
- * Replaces a file's whole text through a WorkspaceEdit and saves it. Unchanged text is a no-op.
- * A rejected edit THROWS: applyEdit resolving false means the write silently did not happen, and a
- * caller that believes a file changed when it did not is exactly the failure this must not hide.
+ * Replaces a file's whole text through a WorkspaceEdit and saves it. Unchanged text is a no-op; a
+ * rejected edit throws (src/plcProjHelper.js writeDocumentText).
  * @param {vscode.Uri} fileUri File URI.
  * @param {string} newText The full replacement text.
  * @returns {Promise<void>}
  */
-async function writeXmlText(fileUri, newText) {
-    const document = await vscode.workspace.openTextDocument(fileUri);
-    const originalText = document.getText();
-    if (newText === originalText) return;
-
-    const edit = new vscode.WorkspaceEdit();
-    const lastLine = document.lineAt(document.lineCount - 1);
-    const range = new vscode.Range(new vscode.Position(0, 0), lastLine.range.end);
-    edit.replace(fileUri, range, newText);
-
-    const applied = await vscode.workspace.applyEdit(edit);
-    if (!applied) throw new Error(`the edit to "${path.basename(fileUri.fsPath)}" was not applied`);
-    await document.save();
-}
+const writeXmlText = writeDocumentText;
 
 /**
  * Applies an XML edit to a file Uri by reading it, modifying it, and writing it back to disk.
@@ -614,12 +461,11 @@ async function writeXmlText(fileUri, newText) {
  * @returns {Promise<void>}
  */
 async function applyXmlEdit(fileUri, xmlModifier) {
-    const originalText = await readXmlText(fileUri);
-    await writeXmlText(fileUri, xmlModifier(originalText));
+    await core.editObjectXml(io, fileUri.fsPath, xmlModifier);
 }
 
-// applyXmlEdit is exported for the drag & drop controller (extension.js injects it), so every
-// structural XML edit — menu command or drop — goes through the one byte-preserving write path.
+// applyXmlEdit is exported for paste and rename (extension.js injects it), so their XML edits go
+// through the same core write path as the menu commands and drops.
 // readXmlText/writeXmlText are the same path split in two, for the rename transaction: it has to
 // read and write at separate moments (stage, then apply) without giving up that single writer.
 module.exports = { registerObjectCommands, applyXmlEdit, readXmlText, writeXmlText };

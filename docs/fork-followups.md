@@ -12,6 +12,114 @@ program, the generated C++ does not compile (nothing wrong runs, but the error c
 
 Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 on 2026-11-23 (`e179e2c`). Re-check each item before fixing it.
 
+## S18 — S17's follow-ups (user 2026-12-02)
+
+**Status (paused 2026-12-02 by the user, after batch B):** A merged as #241, B as #242 (development `0ca7eec`).
+Left: **C** (7 checks and messages), **D** (1, a METHOD with an inline ARRAY result) and **E–G**, S18's own follow-ups
+(user 2026-12-02: "add the follow ups to S18"), listed below. Decision made on the way (2026-12-02): an untyped
+constant ROL/ROR or shift in a comparison takes the other operand's width when it is wider than 16 bits. Resume with
+C; re-probe E–G on the development head first (some may close as C/D land).
+
+Scope: the "Found by …" and "Left by …" lists under S17 below, the `start_`/`METHOD start__` note and the #240
+recheck findings. **Triaged 2026-12-02 on development `73aa0ec`** (each item probed in default, iec-3 and --strict,
+with g++ where the check passed): of 47 items, **20 no longer reproduce**, 1 does not reproduce on a minimal case
+(a library METHOD slot mixing a renamed and an unrenamed C++ name; needs a library that already fails g++ — parked),
+and **26 are open**; the triage found 2 more (the last two under C), so **28 open**: A 8, B 12, C 7, D 1. The listed
+items were all broken before S17.
+
+Closed: index order `a[g] := FG()`, `b[fb.k] := fb.M()` and `p(q => D[g])` match the 2026-12-01 decision (call
+first); subrange vs TIME/DATE, `STRING(N)` alias of a local constant, `(r := x)` on a REFERENCE field, `t AND 16#F0`
+and BOOL + TIME are now errors; POINTER TO a STRING alias vs 0, in-out in a PROPERTY GET, library STRUCT field `TON`
+through an inherited library member, `ADR(f.r)` of an FB_init-bound reference (body; the initial value now warns),
+`sp.q^ + li`, INT in-out given a DINT (copy with a warning), `pd^ := ROL(1, 31)`, `ROL(1, 31)` into DWORD,
+`(SHL(1, 40) OR 1) + d` into LINT, `LN.NEG` in a bound, `c2 : Cnt` under a base member `Cnt`, a VAR_OUTPUT ARRAY[*]
+before the inputs, and a property setter or VAR_EXTERNAL store in FB_init (creation order) all run right. Also
+rechecked from S17's "new gaps": `Y : LINT := SHL(1, 40) + 1`, `FO(TRUE)` and GT/EQ/MAX of INT with TIME are fixed.
+
+- **A — silent wrong values:**
+  - ROL/ROR of an untyped constant inside arithmetic or logic, or through a conversion or MOVE, still rotates as WORD
+    (`lw := ROL(16#1, 40) + 1` 257; `d := ROL(1, 31) + 0` 32768; `ROR(1, 1) OR 0` into LWORD 0;
+    `DWORD_TO_LWORD(ROL(1, 31))` and `MOVE(ROR(1, 1))` into DWORD 32768).
+  - A negative untyped ROL/ROR input rotates as WORD (`ROL(-2, 1)` into DWORD 65533) — user's call U1.
+  - An untyped constant shift into LREAL, or nested in a shift or a multiplication, stays 32-bit
+    (`LREAL := SHL(1, 40) + 1` 1; `SHR(SHL(1, 40), 1) + 1` 1; `LINT := SHL(1, 30) * 4` 0).
+  - `ADR(r)` in a body, of a global REFERENCE TO, is the reference object's address (`p^` reads garbage).
+  - `ps^.r + li` (field of a dereferenced STRUCT pointer, plus a LINT) computes in the integer type: 7, not 7.5
+    (a DINT operand and the plain `s.r + li` give 7.5).
+  - An FB's VAR_EXTERNAL `start_` beside a member `start` renamed for `METHOD Start` reads the member (151, not 154).
+  - An FB_init reading a global that a later-declared instance's FB_init stores sees the old value — user's call U2.
+  - A global initial value reading what a PROGRAM instance member's FB_init stores (under a CONFIGURATION) keeps the
+    old value with no diagnostic in default mode (#235 refuses the other impossible orders).
+- **B — passes the check, then fails g++:**
+  - A global FB instance `ge` (C++ `GE_`) with an FB_init.
+  - A member renamed onto a METHOD's written name (`start`, `start_`, `METHOD Start`, `METHOD start__`).
+  - An interface call to a METHOD the interface only inherits under its own name (`I_X EXTENDS I_B`, `I_B` has
+    `METHOD I_X`, `i.I_X()`).
+  - `k := MAX(plt + 1, plt) + 0 * pi^` (`IEC___XWORD`); it also stores an address into an INT with no diagnostic.
+  - FOR with a TIME, DATE, LTIME or STRING end value (a warning only; Table 72).
+  - SQRT of an integer variable — user's call U3.
+  - SEL/MUX/LIMIT of STRINGs into an LREAL; `lt := s` (STRING into LTIME).
+  - ABS of a BOOL (default and iec-3; --strict refuses).
+  - SEL/MUX of a TIME with an LTIME.
+  - An in-out bound to a dereference, `F_IO(pi^)`.
+  - A VAR_INPUT ARRAY[*] given an array of another element type (DINT for INT) or rank (2-D for 1-D).
+  - A FUNCTION with an input `p : ARRAY[..] OF P` and a local of type P (the FB, PROGRAM and STRUCT forms run).
+- **C — false refusals and missing or wrong diagnostics:**
+  - `GT(x, 5)` with a subrange `x` (named or inline) refused ("expects ANY_ELEMENTARY").
+  - A METHOD call result into a VAR_INPUT ARRAY[*] refused ("cannot take a call result"); a FUNCTION result works.
+  - `x : INT := f.r.v` as an FB member, `r` never bound: faults at start-up with no diagnostic.
+  - The initial-value warning says "only an FB_init binds" when the FB_init binds nothing; the start-up fault text
+    spells the path upper-case (`F.R`).
+  - Assigning between two library STRUCTs related by EXTENDS: "Cannot assign LB to LS" does not name the relation
+    (the local form does).
+  - --strict refuses `(SHL(1, 4) OR 1) + d` as "Arithmetic on BOOL" (new; default and iec-3 give 17).
+  - `t AND 16#F0` and `b + t` are refused as "Cannot assign BOOL to TIME" instead of naming the operand types (new).
+- **D — unsupported forms:** a METHOD with an inline ARRAY result does not parse (the FUNCTION form does with
+  `inline_array_result`).
+
+S18's own follow-ups (found doing A and B, and S17 leftovers found going back over #237–#242; all already broken on
+development, none a regression; added to S18 by the user 2026-12-02):
+- **E — silent wrong values:**
+  - A wide constant shift divided by a variable gives 0 (`R4 := SHL(1, 30) * 4 / li`).
+  - An untyped constant shift into REAL (not LREAL) is not widened.
+  - The FB_init order check misses a non-constant index (`arr[i]` stored, `arr[0]` read, or the reverse): a stale
+    read with no warning.
+- **F — passes the check, then fails g++:**
+  - MAX/MIN of POINTER TO values (`P3 := MAX(P1, P2)`; `MAX(plt, plt)` and `SEL(TRUE, plt, plt) + 1` stored into an
+    INT; `MAX(plt + 1, plt)` into an LWORD casts to `IEC___XWORD`; `MAX(p, p)` typed as the pointee).
+  - `ADD(b, 1)` of a BOOL in default mode (`b + 1` and `MUL(b, i)` run).
+  - `ROL(1, 20) + 0` as an enum value; a CASE label naming a VAR CONSTANT computed with `ROL`.
+- **G — checks, messages and limits:**
+  - The comparison-width decision does not reach the function forms (`EQ`, `GT`, …) or MAX/MIN/LIMIT/SEL/MUX operands.
+  - A subrange operand is not widened in comparisons (`ROL(1, 20) = s` with `s : DINT (0..2000000)`).
+  - `REF(r)` of a global REFERENCE TO in a body is refused ("Cannot assign REF_TO REFERENCE TO INT to REF_TO INT").
+  - No REAL→DINT narrowing warning (or strict error) on `x := ps^.di + ps^.r`.
+  - The FB_init order warning fires when an earlier instance's partial store already covers the read (v7), and a read
+    through a pointer (only possibly stale) uses the same text as a certain stale read.
+  - A positional argument to a library FUNCTION names the parameter in the archive's upper case (`'P'`).
+  - #242's library-slot error spells names as #238's path does (`'i'`, `'START_'`).
+  - A STRUCT EXTENDS a library STRUCT that has a field renamed in C++ is refused ("not supported yet").
+  - The typed-`p^` re-check (#237) costs time with nesting depth (300 statements under 30 nested `IF plt^`:
+    1.1 s → 3.4 s).
+  - Notes, no change planned: a library interface reached twice stays refused (user 2026-12-02); libraries built
+    since #238/#240 carry `cppName`/`returnArray` manifest fields older compilers ignore — say so in the release note;
+    a library METHOD slot mixing a renamed and an unrenamed name stays parked (no minimal repro).
+
+**Decided (user, 2026-12-02): U1 (a), U2 (a), U3 (a)** — the recommended option each time.
+
+**User's call:**
+- **U1 — negative untyped ROL/ROR input** (Table 30 takes ANY_BIT). (a) two's complement in the target's width, like
+  the 2026-11-30 decision, a warning by default and an error under iec-3/--strict; (b) an error in every mode; (c) keep
+  WORD. Recommended: (a).
+- **U2 — FB_init order** (FB_init is a vendor feature; IEC sets no order). (a) keep declaration order and warn when an
+  FB_init reads a global a later instance's FB_init stores (an error under --strict); (b) reorder instances by
+  dependency, as #235 does for initial values, refusing cycles; (c) keep and document. Recommended: (a).
+- **U3 — numeric functions of an integer** (`SQRT(i)`; IEC types the input ANY_REAL). (a) accept by default,
+  converting to LREAL, an error under iec-3/--strict; (b) an error in every mode. Recommended: (a), checked against a
+  real XAE first.
+
+Probes: session scratchpad `s18/p/` (runner `s18/run.mjs`, `s18/all.sh`), not durable.
+
 ## S17 — S16's follow-ups (planned 2026-11-29)
 
 Triaged on development `c8b84eb` (after #222–#232): of the ~70 items under S16 batch G, 43 no longer reproduce, 26
@@ -68,6 +176,37 @@ The probe for each item was in the triage table (session scratchpad `s17-triage.
   after the call while the FUNCTION form reads it before; a subrange compared with TIME/DATE/TOD/DT passes and fails
   g++; a POINTER TO a STRING alias compared with 0 fails g++; an in-out inside a PROPERTY GET fails g++; a STRING(N)
   alias with a local constant N fails g++.
+- Found by S17 batch E (also on development): a global FB instance named like a runtime function (`ge`, emitted as
+  `GE_`) with an FB_init fails g++ (the start-up call names `GE`). Left by #235: ROL/ROR nested inside arithmetic still
+  rotates as WORD; negative untyped ROL/ROR inputs unchanged; a constant shift in arithmetic into an LREAL is still 32-bit.
+- Found by the #236 review (also on development): `ADR(r)` in a body, of a global REFERENCE TO, takes the reference
+  object's address instead of its target's (wrong value).
+- Decided (user, 2026-12-01, PR #235): where development's evaluation order is the C++ compiler's choice — `a[FH()] := FG()`,
+  `a[g] := FG()`, `b[fb.k] := fb.M()`, and an FB/PROGRAM call's output into an indexed target `p(q => D[g])` — keep
+  development's value (the right side, or the call, first), made explicit in the C++. `a[i] := FR(io := i)` keeps
+  reading the index first, as development does.
+- Left by #236 (development failed g++ or faulted the same way): a library STRUCT field renamed in its library
+  (`TON_`) reached through an inherited library member (`D EXTENDS LM`, `s.TON`) still fails g++; the FB_init-only
+  warning says "only an FB_init binds" when the FB_init binds nothing else, and spells members upper-case ('f.R'); an FB
+  member initial value read through an unbound reference (`x : INT := f.r.v` inside an FB) faults with no diagnostic
+  (the new warnings cover globals and PROGRAMs only); `gp := ADR(r)` of a reference only an FB_init binds reads the
+  reference object (F6 kind).
+- Found by the #239, #236 and #238 reviews (also on development): `k := MAX(plt + 1, plt) + 0 * pi^` stores an address into
+  an INT with no diagnostic; `GT(x_subrange, 5)` is refused ("expects ANY_ELEMENTARY, got __INLINE_SUBRANGE…") though valid;
+  a call through an interface receiver to a METHOD that interface only inherits under its own name still fails g++; a
+  library METHOD slot mixing a renamed C++ name with another library's unrenamed one has no forwarder (only with a
+  library that already holds a block failing g++).
+- Found by the #237 review (also on development): a dereferenced pointer to a STRUCT read by field (`ps^.r + li`
+  gives 7, should be 7.5) and a STRUCT member that is a pointer (`sp.q^ + li`, 7 instead of 7.25) still compute in
+  the integer type; #237 types only a pointer variable declared inline. Pointers in initial values not tested.
+- Found by S17 batch B's matrix (also on development, the plain variable fails the same way): FOR with a TIME, DATE,
+  STRING or LTIME end value; SQRT of an integer; SEL/MUX/LIMIT of STRINGs into an LREAL; `lt := s`; `t AND 16#F0`;
+  ABS of a BOOL; BOOL + TIME; SEL/MUX of TIME with LTIME; an INT in-out bound to another type; an in-out bound to
+  `pi^` (`F_IO(pi^)`) fails g++ while the plain form runs.
+- Found by the #235 review (also on development or partial coverage): ROL not widened through `DWORD_TO_LWORD(ROL(1,31))`,
+  `MOVE(ROR(1,1))` or `pd^ := ROL(1,31)`; `ROL(-2,1)` into DWORD still rotates as WORD; `(SHL(1,40) OR 1) + d` into LINT,
+  `SHR(SHL(1,40),1)+1`, `LREAL := SHL(1,40)+1` and `LINT := SHL(1,30)*4` still in 32 bits; an FB_init reading what an
+  earlier FB_init stores is still stale; a CONFIGURATION-instance writer is not ordered.
 - Found by the #234 review (also on development): `ROL(1, 31)` into DWORD gives 32768; a qualified `LN.NEG` bound is
   "not a constant"; a struct initialiser `(r := x)` on a REFERENCE field aborts; `c2 : Cnt` in a derived FB whose base
   has a member `Cnt` fails g++; a positional call to a FUNCTION whose VAR_OUTPUT ARRAY[*] comes before its inputs

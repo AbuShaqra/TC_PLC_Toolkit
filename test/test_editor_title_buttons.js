@@ -9,6 +9,7 @@
  * The same four actions sit in the PLC Objects view's title bar (user request 2026-11-16, for when no
  * file is open), shown while the workspace has a PLC project (`twincat.hasPlcProject`, set by
  * extension.js whenever the project map is rebuilt) — Go Offline whenever a session is online.
+ * Connect AI Agent… follows them there (user request 2026-12-02), shown whether or not a project is open.
  *
  * The PLC Watch views' title bar carries Start PLC / Stop PLC (one slot, swapped by the
  * `twincat.plcRunning` context key) right after Go Online / Go Offline, only while online.
@@ -70,7 +71,11 @@ const vOnline = viewByCommand.get('twincat.goOnline');
 const vOffline = viewByCommand.get('twincat.goOffline');
 assert(!!vOnline && /!twincat\.online\b/.test(vOnline.when) && !!vOffline && /&& twincat\.online\b/.test(vOffline.when),
     'the view slot swaps on twincat.online too; Go Offline shows whenever online, project or not');
-assert(viewItems.length === 5, `the PLC Objects view has exactly these five title entries (${viewItems.length})`);
+// Connect AI Agent… (user request 2026-12-02): the last button, shown with or without a project.
+const vAgent = viewByCommand.get('twincat.mcp.connect');
+assert(!!vAgent && vAgent.when === VIEW && vAgent.group === 'navigation@5' && !!(commands.get('twincat.mcp.connect') || {}).icon,
+    'Connect AI Agent… is the last PLC Objects title button (navigation@5), always shown, with an icon');
+assert(viewItems.length === 6, `the PLC Objects view has exactly these six title entries (${viewItems.length})`);
 const ext = fs.readFileSync(path.join(__dirname, '..', 'extension.js'), 'utf8');
 const refresh = /const refreshProjectMap = \(\) => \{[\s\S]*?\n {4}\};/.exec(ext);
 assert(!!refresh && /setContext', 'twincat\.hasPlcProject'/.test(refresh[0]),
