@@ -404,7 +404,7 @@ function createBuildTools(env) {
             name: 'xae_build',
             description: 'Builds the solution of a PLC project in the XAE Shell, headless (Windows with TwinCAT XAE only). ONLY when the user asked '
                 + 'for an XAE build: it starts the XAE Shell, takes minutes, and is off unless the user turned on the tcToolkit.mcp.allowXaeBuild setting. '
-                + 'The user confirms each run in a dialog in their VS Code window, or where only the client can ask, in a one-field form ("Build now"), unless they turned off tcToolkit.mcp.confirmXaeBuild. '
+                + 'Where TC Toolkit or the client can ask, the user confirms each run: in a dialog in their VS Code window, otherwise in a one-field client form ("Build now"); they can turn that off with tcToolkit.mcp.confirmXaeBuild. '
                 + 'It never activates or downloads to a PLC. For checking code, use compile.',
             inputSchema: {
                 type: 'object',
@@ -485,9 +485,12 @@ function createBuildTools(env) {
                 if (asked.outcome === 'cancel') throw new CoreError('declined', `The user declined the XAE build of ${what} in VS Code. Nothing was started.`);
                 if (asked.outcome === 'timeout') throw new CoreError('not-confirmed', `No answer in VS Code within 10 minutes to the XAE build of ${what}. Nothing was started. ${CONFIRM_WAYS}`);
                 if (asked.outcome === 'build') windowYes = true;
-                if (asked.outcome === 'no-response') {
+                else if (asked.outcome === 'no-response') {
                     if (!canElicit) throw new CoreError('not-confirmed', `The VS Code window that has ${what}'s solution open did not respond. Nothing was started. ${CONFIRM_WAYS}`);
                     note = WINDOW_SILENT_NOTE;
+                } else {
+                    // Fail closed: only an explicit Build (or the client's yes) starts a build.
+                    throw new CoreError('not-confirmed', `The VS Code window gave no usable answer to the XAE build of ${what}. Nothing was started. ${CONFIRM_WAYS}`);
                 }
             }
         }

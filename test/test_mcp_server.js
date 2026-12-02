@@ -839,10 +839,18 @@ async function buildToolChecks() {
         out = await toolsFor({ confirmTiming: timing }).xae_build.run({ project: 'TcToolkitSample_PLC' }, ctxFor({ caps: { elicitation: {} }, request: el.request }).ctx);
         assert(el.n === 1 && fake.calls.length === n0 + 1 && out.includes('The VS Code window did not respond, so the client was asked instead.'),
             'a silent window falls back to asking the client, and the result says so');
-        r = await refusal(toolsFor({ confirmTiming: timing }).xae_build, { project: 'TcToolkitSample_PLC' }, ctxFor().ctx);
         n0 = fake.calls.length;
+        r = await refusal(toolsFor({ confirmTiming: timing }).xae_build, { project: 'TcToolkitSample_PLC' }, ctxFor().ctx);
         assert(r && r.code === 'not-confirmed' && /did not respond\. Nothing was started\./.test(r.message) && ways(r.message) && fake.calls.length === n0,
             `a silent window and a client that cannot ask is refused (not-confirmed) with the ways forward (${r && r.message})`);
+
+        // A window that receives the request and never answers: not-confirmed after the answer timeout.
+        responder = window(() => new Promise(() => undefined));
+        n0 = fake.calls.length;
+        r = await refusal(toolsFor({ confirmTiming: { receivedTimeoutMs: 200, answerTimeoutMs: 300, pollMs: 10 } }).xae_build, { project: 'TcToolkitSample_PLC' }, ctxFor().ctx);
+        assert(r && r.code === 'not-confirmed' && /No answer in VS Code within 10 minutes/.test(r.message) && fake.calls.length === n0,
+            `a window that never answers is refused (not-confirmed, no answer within 10 minutes), nothing started (${r && r.message})`);
+        responder.dispose();
 
         // A cancel while the dialog is open: 'Cancelled.', and a Build answered afterwards starts nothing.
         let release = () => undefined;
