@@ -119,7 +119,8 @@ development, none a regression; added to S18 by the user 2026-12-02):
     clause", so a project using the pattern cannot be checked at all. Also "Undeclared function '__QUERYINTERFACE'";
     `__QUERYPOINTER` likewise. To add, behind a dialect feature in the twincat3 profile: (1) `__SYSTEM.IQueryInterface`
     as a built-in base interface (accepted in EXTENDS; an FB implementing a descendant gets the query support);
-    (2) `__QUERYINTERFACE(itfSource, itfDest) : BOOL`, sets `itfDest` and returns TRUE when the instance behind
+    (2) `__QUERYINTERFACE(itfSource, itfDest) : BOOL` (call form confirmed by the user 2026-12-02:
+    `__QUERYINTERFACE(iBase1, iSub1)`, base source first, derived destination second), sets `itfDest` and returns TRUE when the instance behind
     `itfSource` implements `itfDest`'s interface, else FALSE and `itfDest` stays 0; (3) refused when either interface
     does not extend `__SYSTEM.IQueryInterface`, as TwinCAT does; (4) `__QUERYPOINTER` with the same precondition.
 
