@@ -43,6 +43,8 @@ const { normalizeProjectPath } = require('../lsp/projectMap');
 const { displayPath, selectProjects, outsideNotice, isInsideRoot } = require('./scope');
 const { readServerSettings, ALLOW_XAE_BUILD, CONFIRM_XAE_BUILD } = require('./settings');
 const { mcpDir, readMcpConfig } = require('../core/mcpConfig');
+const { readLivePresence, chooseWindow, presenceDir: defaultPresenceDir } = require('../core/windowPresence');
+const { askWindow, confirmDir: defaultConfirmDir } = require('../core/xaeConfirm');
 const { acquireXaeLock, lockHolder, describeHolder } = require('../core/xaeLock');
 
 /** Pane ids → the words results show (as tools.js). */
@@ -60,8 +62,11 @@ const XAE_KEYS = [ALLOW_XAE_BUILD, CONFIRM_XAE_BUILD, 'tcToolkit.xaeBuild.config
 const CANCELLED = Symbol('cancelled');
 
 /** The two ways past a refused confirmation, for the agent to tell the user. */
-const CONFIRM_WAYS = 'To build, the user either confirms it when the client asks (tick "Build now", then accept), or turns off '
+const CONFIRM_WAYS = 'To build, the user either confirms it in the dialog TC Toolkit shows in their VS Code window or when the client asks (tick "Build now", then accept), or turns off '
     + `${CONFIRM_XAE_BUILD} in VS Code's user settings so builds are not asked about; do not change that setting yourself.`;
+
+/** Appended to a build the client confirmed after the VS Code window stayed silent. */
+const WINDOW_SILENT_NOTE = 'The VS Code window did not respond, so the client was asked instead.';
 
 /**
  * The confirmation form of one XAE build (MCP 2025-06-18 elicitation: a flat object of primitive
@@ -121,6 +126,9 @@ const PLACED_IN = 'the list below';
  * @typedef {import('./tools').ToolEnv & {
  *   unsavedDir?: () => string,
  *   configDir?: () => string,
+ *   presenceDir?: () => string,
+ *   confirmDir?: () => string,
+ *   confirmTiming?: {now?: () => number, sleep?: (ms: number) => Promise<void>, receivedTimeoutMs?: number, answerTimeoutMs?: number, pollMs?: number},
  *   platform?: string,
  *   settingsEnv?: Object<string, string|undefined>,
  *   spawn?: Function,
@@ -283,6 +291,8 @@ function createBuildTools(env) {
         const { config, problem } = readMcpConfig(configDir());
         return readServerSettings(env.settingsEnv || process.env, { config, configProblem: problem });
     };
+    const presenceDir = env.presenceDir || (env.configDir ? () => path.join(configDir(), 'windows') : () => defaultPresenceDir());
+    const confirmDir = env.confirmDir || (env.configDir ? () => path.join(configDir(), 'xae-confirm') : () => defaultConfirmDir());
     const xaeLockDir = () => path.join(configDir(), 'xae-locks');
     const track = env.track || (() => undefined);
     let seq = 0;
@@ -394,7 +404,7 @@ function createBuildTools(env) {
             name: 'xae_build',
             description: 'Builds the solution of a PLC project in the XAE Shell, headless (Windows with TwinCAT XAE only). ONLY when the user asked '
                 + 'for an XAE build: it starts the XAE Shell, takes minutes, and is off unless the user turned on the tcToolkit.mcp.allowXaeBuild setting. '
-                + 'Where the client can ask, the user confirms each run in a one-field form ("Build now") unless they turned off tcToolkit.mcp.confirmXaeBuild. '
+                + 'The user confirms each run in a dialog in their VS Code window, or where only the client can ask, in a one-field form ("Build now"), unless they turned off tcToolkit.mcp.confirmXaeBuild. '
                 + 'It never activates or downloads to a PLC. For checking code, use compile.',
             inputSchema: {
                 type: 'object',
@@ -463,7 +473,25 @@ function createBuildTools(env) {
         // The user's yes to this run, where the client can ask and the user has not turned the question off.
         const caps = ctx.clientCapabilities || {};
         const confirm = settings.value(CONFIRM_XAE_BUILD);
-        if (/** @type {any} */ (caps).elicitation && confirm.value !== false) {
+        const canElicit = !!(/** @type {any} */ (caps).elicitation);
+        let note = '';
+        let windowYes = false;
+        if (confirm.value !== false) {
+            // First the VS Code window that has this solution open: its dialog is the one the user sees.
+            const win = chooseWindow(readLivePresence(presenceDir()).entries, slnPath);
+            if (win) {
+                const asked = await askWindow(Object.assign({ dir: confirmDir(), windowPid: win.pid, sln: slnPath, what, cancelled: () => ctx.cancelled() }, env.confirmTiming));
+                if (asked.outcome === 'cancelled') return 'Cancelled.';
+                if (asked.outcome === 'cancel') throw new CoreError('declined', `The user declined the XAE build of ${what} in VS Code. Nothing was started.`);
+                if (asked.outcome === 'timeout') throw new CoreError('not-confirmed', `No answer in VS Code within 10 minutes to the XAE build of ${what}. Nothing was started. ${CONFIRM_WAYS}`);
+                if (asked.outcome === 'build') windowYes = true;
+                if (asked.outcome === 'no-response') {
+                    if (!canElicit) throw new CoreError('not-confirmed', `The VS Code window that has ${what}'s solution open did not respond. Nothing was started. ${CONFIRM_WAYS}`);
+                    note = WINDOW_SILENT_NOTE;
+                }
+            }
+        }
+        if (canElicit && confirm.value !== false && !windowYes) {
             let answer;
             try {
                 // A cancel while the question is open ends the call; a late answer is ignored.
@@ -486,7 +514,9 @@ function createBuildTools(env) {
         const lock = acquireXaeLock(xaeLockDir(), { slnPath, owner: 'mcp', what: 'an AI agent' });
         if (!lock.ok) throw busyElsewhere(root, slnPath, /** @type {{holder: import('../core/xaeLock').XaeLockEntry}} */ (lock).holder);
         try {
-            return await runLocked({ root, slnPath, solutionProjects, settings, xs, configuration, pform, what }, ctx);
+            const result = await runLocked({ root, slnPath, solutionProjects, settings, xs, configuration, pform, what }, ctx);
+            return note ? `${result}
+${note}` : result;
         } finally {
             /** @type {{release: () => void}} */ (lock).release();
         }

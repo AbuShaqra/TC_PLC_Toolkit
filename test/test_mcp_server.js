@@ -45,6 +45,8 @@ const { serveMcp } = require('../src/mcp/protocol');
 const { checkSetup } = require('../src/compileCheck');
 const { FALLBACK_INTRO } = require('../src/xaeBuild');
 const { createFakeXaeSpawn } = require('./_fakeXaeDriver');
+const { writePresence } = require('../src/core/windowPresence');
+const { createXaeConfirmResponder } = require('../src/xaeConfirmResponder');
 const { reportCoverage } = require('./_coverage');
 
 let errors = 0;
@@ -799,6 +801,72 @@ async function buildToolChecks() {
     setTimeout(() => hung.cancel(), 50);
     const hungResult = await Promise.race([hungRun, new Promise(res => setTimeout(() => res('still pending'), 2000))]);
     assert(hungResult === 'Cancelled.' && fake.calls.length === n2, `a cancel during an unanswered elicitation ends the call, nothing started (${hungResult})`);
+
+    // ---- xae_build asks the VS Code window first (design 2026-12-02-xae-confirm-in-vscode) ----
+    {
+        const cfg = path.join(tmp, 'config dir');
+        const presDir = path.join(cfg, 'windows');
+        const confDir = path.join(cfg, 'xae-confirm');
+        const timing = { receivedTimeoutMs: 200, answerTimeoutMs: 5000, pollMs: 10 };
+        const present = () => writePresence(presDir, { pid: process.pid, heartbeat: Date.now(), folders: [broot], focusedAt: Date.now() });
+        const gone = () => { fs.rmSync(presDir, { recursive: true, force: true }); fs.rmSync(confDir, { recursive: true, force: true }); };
+        // Polling only: a real fs.watch on a folder the test then deletes aborts libuv on Windows.
+        const window = (showModal) => createXaeConfirmResponder({ dir: confDir, showModal, notify: () => undefined, pid: process.pid, pollMs: 10, watch: () => ({ close: () => undefined }) });
+        const elicit = () => { const o = { n: 0 }; o.request = async () => { o.n++; return { action: 'accept', content: { build: true } }; }; return o; };
+        script = () => ({ fixture: 'build-ok-headless' });
+
+        // The window says Build: the driver runs once, the client is never asked.
+        present();
+        let modals = 0;
+        let responder = window(async (message) => { modals++; assert(/TcToolkitSample\.sln/.test(message), 'the dialog names the solution'); return true; });
+        let el = elicit();
+        let n0 = fake.calls.length;
+        let out = await toolsFor({ confirmTiming: timing }).xae_build.run({ project: 'TcToolkitSample_PLC' }, ctxFor({ caps: { elicitation: {} }, request: el.request }).ctx);
+        assert(modals === 1 && fake.calls.length === n0 + 1 && el.n === 0 && /succeeded/.test(out.split('\n')[0]) && !/did not respond/.test(out),
+            'a window that answers Build starts the build once and the client is not asked');
+        await responder.idle(); responder.dispose();
+
+        // The window says Cancel: declined, nothing started, the client is not asked.
+        responder = window(async () => false);
+        el = elicit(); n0 = fake.calls.length;
+        r = await refusal(toolsFor({ confirmTiming: timing }).xae_build, { project: 'TcToolkitSample_PLC' }, ctxFor({ caps: { elicitation: {} }, request: el.request }).ctx);
+        assert(r && r.code === 'declined' && /declined the XAE build of .*TcToolkitSample\.sln .* in VS Code\. Nothing was started\./.test(r.message) && fake.calls.length === n0 && el.n === 0,
+            `Cancel in the window is refused (declined), nothing started, the client not asked (${r && r.message})`);
+        await responder.idle(); responder.dispose();
+
+        // A window that stays silent: the client is asked instead (with a note), or the call is refused.
+        el = elicit(); n0 = fake.calls.length;
+        out = await toolsFor({ confirmTiming: timing }).xae_build.run({ project: 'TcToolkitSample_PLC' }, ctxFor({ caps: { elicitation: {} }, request: el.request }).ctx);
+        assert(el.n === 1 && fake.calls.length === n0 + 1 && out.includes('The VS Code window did not respond, so the client was asked instead.'),
+            'a silent window falls back to asking the client, and the result says so');
+        r = await refusal(toolsFor({ confirmTiming: timing }).xae_build, { project: 'TcToolkitSample_PLC' }, ctxFor().ctx);
+        n0 = fake.calls.length;
+        assert(r && r.code === 'not-confirmed' && /did not respond\. Nothing was started\./.test(r.message) && ways(r.message) && fake.calls.length === n0,
+            `a silent window and a client that cannot ask is refused (not-confirmed) with the ways forward (${r && r.message})`);
+
+        // A cancel while the dialog is open: 'Cancelled.', and a Build answered afterwards starts nothing.
+        let release = () => undefined;
+        let opened = false;
+        responder = window(() => new Promise((res) => { opened = true; release = () => res(true); }));
+        const mid = ctxFor();
+        n0 = fake.calls.length;
+        const midRun = toolsFor({ confirmTiming: timing }).xae_build.run({ project: 'TcToolkitSample_PLC' }, mid.ctx);
+        await waitFor(() => opened, 2000);
+        mid.cancel();
+        assert(await midRun === 'Cancelled.', 'a cancel while the dialog is open ends the call');
+        release();
+        await responder.idle(); responder.dispose();
+        assert(fake.calls.length === n0 && (!fs.existsSync(confDir) || fs.readdirSync(confDir).length === 0), 'a late Build starts nothing and leaves no confirm files');
+
+        // Setting off: the window is not asked.
+        modals = 0;
+        responder = window(async () => { modals++; return true; });
+        n0 = fake.calls.length;
+        await toolsFor({ confirmTiming: timing, settingsEnv: { TC_TOOLKIT_MCP_ALLOW_XAE_BUILD: '1', TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD: '0' } }).xae_build.run({ project: 'TcToolkitSample_PLC' }, ctxFor().ctx);
+        await responder.idle(); responder.dispose();
+        assert(modals === 0 && fake.calls.length === n0 + 1, 'with confirmXaeBuild off the window is not asked');
+        gone();
+    }
 
     // Paths outside the root never appear; the log is the tail; the generated-files scan skips
     // vendor and tooling folders and is bounded; unsaved edits are named; the wording is for an agent.
