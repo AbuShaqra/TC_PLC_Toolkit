@@ -49,6 +49,7 @@
   },
   "activationEvents": [
     "onLanguage:twincat-st",
+    "workspaceContains:**/*.plcproj",
     "onView:twincatStart",
     "onView:twincatExplorer",
     "onView:twincatLibraries",

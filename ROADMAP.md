@@ -4,7 +4,7 @@ The order of planned work for the extension. **This file is the source of truth*
 (<https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv>) is rendered from it by hand out of `docs/roadmap.html`.
 Keep both current in the same change — rules in [CLAUDE.md](CLAUDE.md) ("Keep the roadmap current").
 
-**Last updated:** 2026-12-01 · **Current release:** v0.11.1 · **Re-measured:** 2026-11-11 · **Next:** fork S18, S17's follow-ups; toolkit R11, the marketplace uploads (R16 done, unreleased) · **Lanes:** 2
+**Last updated:** 2026-12-02 · **Current release:** v0.11.1 · **Re-measured:** 2026-11-11 · **Next:** fork S18, S17's follow-ups; toolkit R17, then R11's marketplace uploads (R16 done, unreleased) · **Lanes:** 2
 
 How to read it: items run top to bottom in the **Order** column. IDs are stable names and do not change
 when the order does. Estimates are working days for one developer; start and end dates are **forecasts**
@@ -34,6 +34,7 @@ table, marked **Done**, until the next prune.
 | 15 | R15 | ADS online monitoring: watch and write variables of the running PLC from the editor | 3 d | ~2 h + 1.5 d | 2026-11-16 | 2026-11-18 | **Done** 2026-11-16 — PR #41, released in v0.11.0 |
 | 16 | R11 | Publish to the VS Code Marketplace (and Open VSX) | 0.5 d | ~1 h + your account step | 2026-11-17 | 2026-11-17 | **In progress** (started 2026-11-17 10:12 UTC): our part merged (PR #48 into dev, PR #49 into main, version 0.11.1). **VS Code Marketplace live** since 2026-11-17 15:25 UTC with 0.11.0 (uploaded by the user; [listing](https://marketplace.visualstudio.com/items?itemName=a-abushaqra.twincat-plc-toolkit)); **v0.11.1 released on GitHub** 2026-11-17 16:32 UTC (Release run 44126083730; the publish jobs skipped both marketplaces: no `VSCE_PAT`/`OVSX_PAT` secrets yet). Open: 0.11.1 on the Marketplace (upload the VSIX or add the secret and run *Publish* with tag `v0.11.1`) and Open VSX. S12 and S13 do not hold it. Then your step: add `VSCE_PAT` / `OVSX_PAT` and run *Release* on `main` |
 | 17 | R16 | MCP server: coding agents work on a TwinCAT project through the toolkit's engine (design approved 2026-12-01, [spec](docs/superpowers/specs/2026-12-01-mcp-server-design.md)) | ~6–8 d (my sizing) | — | 2026-12-02 | 2026-12-10 | **Done**: phase 1b merged (#54); phase 1 slice 1 merged (#55: `src/core/` object and `.plcproj` edits, all-or-nothing, errors shown); slice 2 merged (#56: compile and XAE in the core; paste/rename name rules; duplicate members refused); phase 1 done; phase 2 merged (#57: `src/mcp/` stdio server `tc-toolkit`, 7 read-only tools, guides as resources); phase 3 merged (#58: write tools, unsaved-edit state, pending edits kept as conflicts); phase 4 merged (#59: `compile` and `xae_build`, the latter off by default and Windows-only); phase 5 merged (#60: launcher, `config.json`, **Connect AI Agent…**, Copilot registration, setup tools, shared XAE lock); phase 6 merged (#61: docs). **Done 2026-12-01**; hand checks owed |
+| 18 | R17 | XAE build confirmation asked in the VS Code window (the Claude Code panel declines MCP forms unseen; [spec](docs/superpowers/specs/2026-12-02-xae-confirm-in-vscode-design.md)) | ~1 d (my sizing) | — | 2026-12-02 | 2026-12-03 | **In progress** (started 2026-12-02 11:16 UTC) on `feat/xae-confirm-in-vscode`: design approved 2026-12-02; built and reviewed (147/150 suites, the 3 failures pre-existing on Windows); PR into `dev` next; hand check in real VS Code owed |
 | — | R10 | L1 reverse index for Find References | 2 d | ~1.5 h | — | — | **On trigger only:** past ~1000 files or > 200 ms per search (today 29 ms cold) |
 
 **Forecast (2026-11-17):** the toolkit lane is finished — R15 merged on 2026-11-16 (PR #41) and shipped in v0.11.0 the
@@ -239,6 +240,18 @@ left untouched are re-applied silently (only overlapping blocks are a conflict).
 (Backlog); 2 server + read-only tools; 3 write tools, conflict handling, editor reload; 4 compile and XAE build
 tools; 5 launcher, Connect command, Copilot registration, project and guide installers; 6 docs.
 
+### R17 — XAE build confirmation in the VS Code window (user's ask 2026-12-02; design approved 2026-12-02)
+
+**Why.** `xae_build` asks the user through MCP elicitation, but Claude Code's VS Code chat panel advertises
+elicitation and declines every form without showing it (Claude Code changelog 2.1.333). Three builds came back
+`declined` on 2026-12-02 with no prompt seen; the only way to build was to turn the confirmation off.
+**Design:** [docs/superpowers/specs/2026-12-02-xae-confirm-in-vscode-design.md](docs/superpowers/specs/2026-12-02-xae-confirm-in-vscode-design.md).
+**User decisions (2026-12-02):** the extension asks in the user's VS Code window (not only the client's form);
+a modal dialog, not a notification; request and answer files in the shared folder (approach A), not a socket.
+**User decision (2026-12-02, after the build):** TC Toolkit activates in any folder holding a `.plcproj`
+(`workspaceContains`), so every such window can answer. **My calls (approved with the design):** once a window was chosen the server never builds unasked; a window
+acknowledges a request at once so a queued one does not time out; every window in a trusted workspace takes part.
+
 ### S2 — STruC++ fork: close the gaps the spike found
 
 **Plan:** `docs/s2-strucpp-fork-plan.md` (deleted as finished; in git history at `c021eaa`) — the R3.1 spike, a first S2 design and
@@ -387,6 +400,7 @@ Shipped work lives in git history and the [releases](https://github.com/AbuShaqr
 Newest first; details are in each PR.
 
 **Toolkit**
+- **R16 follow-ups** (user, 2026-12-02) — [PR #62](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/62) into `dev` (`1d24b5b`): Connect AI Agent entry points; the XAE build confirmation form (a "Build now" checkbox) and the `tcToolkit.mcp.confirmXaeBuild` opt-out
 - **R16 MCP server** (user, 2026-12-01) — PRs #54–#61 into `dev` (phases 1b, 1, 2–6); not yet released; hand checks in a real VS Code owed
 - **Docs cleanup** (user, 2026-12-01) — [PR #50](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/50) into `dev`
   (`013c3b6`), then [PR #51](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/51) to `main` (`a514d71`), 2026-12-01: finished

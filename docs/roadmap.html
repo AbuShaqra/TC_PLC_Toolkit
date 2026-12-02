@@ -145,10 +145,10 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       <div class="eyebrow">VS Code extension · twincat-plc-toolkit</div>
       <h1>TC Toolkit Roadmap</h1>
       <div class="meta">
-        <span>Updated <b>2026-12-01</b></span>
+        <span>Updated <b>2026-12-02</b></span>
         <span>Release <b>v0.11.1</b></span>
         <span>Re-measured <b>Nov 11</b></span>
-        <span>Next <b>fork S18 · R11 uploads</b></span>
+        <span>Next <b>fork S18 · R17 · R11 uploads</b></span>
         <span>Publish date <b>Nov 17</b></span>
         <span>Lanes <b>2</b> (toolkit · STruC++ fork)</span>
       </div>
@@ -449,6 +449,18 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
         <div class="block wide settled"><h4>Your calls (Dec 1)</h4><p>A standalone stdio server over a VS Code-free core shared with the extension; agent writes refused on files with unsaved edits; agent deletes permanent. Approved with the review amendments: a defined stale-state rule, pending edits kept as a conflict, the XAE build behind a setting, the Copilot contribution point, the protocol minimum, the settings source named in results. Later the same day: an agent's write must carry the version it read, and your unsynced edits in blocks an agent did not touch are re-applied without asking.</p></div>
         <div class="block wide"><h4>Progress (Dec 1)</h4><p>Phase 1b merged (<a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/54">PR #54</a>): no false alarms for unprefixed enum values, <code>TC_EVENTS</code> or <code>ANY</code> members. Phase 1, first slice, merged (<a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/55">PR #55</a>): object, folder and <code>.plcproj</code> edits in a shared core, all-or-nothing, with errors shown; a project with no entries now gets them. Slice 2 merged (<a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/56">PR #56</a>): the compile check and the XAE build in the core, paste and folder rename with the create name rules, duplicate members and virtual folders refused. Phase 1 is done. Phase 2 merged (<a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/57">PR #57</a>): the MCP server (<code>tc-toolkit</code>, stdio) with read-only tools — list projects and objects, read an object, diagnostics, find a symbol, references, hover — and the guides as resources; files outside the project folder are never served, and a crashed language server restarts. Phase 3 merged (<a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/58">PR #58</a>): agents write, create and delete objects, members and folders; a write is refused on a file with unsaved edits in the editor and needs the version the agent read; your unsynced edits are kept as a conflict (Keep, Compare, Discard) when an agent changes the file. Phase 4 merged (<a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/59">PR #59</a>): agents compile with the bundled compiler, and build through XAE when the setting allows it (off by default, Windows only); runs report progress and can be cancelled. Phase 5 merged (<a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/60">PR #60</a>): <b>Connect AI Agent…</b> writes the server into Claude Code, Cursor, Windsurf, Claude Desktop or Codex; Copilot finds it on its own; a launcher survives extension updates; the XAE build setting lives in VS Code's user settings, and an agent's build and yours never run at once. Phase 6 merged (<a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/61">PR #61</a>): the user guide's AI agents section, the README and the changelog. <b>R16 is done.</b> Owed by you: the hand checks in a real VS Code (Connect for each client, Copilot, settings follow-up, the XAE lock on Windows, the update message).</p></div>
         <div class="block wide"><h4>Phases</h4><ol><li>Core extraction, no behaviour change</li><li>The three diagnostics false alarms (Backlog)</li><li>Server and read-only tools</li><li>Write tools, conflict handling, editor reload</li><li>Compile and XAE build tools</li><li>Launcher, Connect command, Copilot registration, installers</li><li>Docs</li></ol></div>
+      </div>
+    </details>
+    <details class="card" id="r17">
+      <summary>
+        <div class="card-top"><span>#18</span><span class="id">R17</span><span class="pill progress">In progress</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-title">XAE build confirmation asked in your VS Code window</div>
+        <div class="card-foot"><span>~1 d (my sizing)</span><span>Dec 2 – Dec 3</span></div>
+      </summary>
+      <div class="body">
+        <div class="block wide"><h4>Why</h4><p>An agent's XAE build asks you first, through the agent's chat client. Claude Code's VS Code panel cannot show that question and answers "decline" without showing it, so the only way to build from there was to turn the question off. Design: <code>docs/superpowers/specs/2026-12-02-xae-confirm-in-vscode-design.md</code>.</p></div>
+        <div class="block wide settled"><h4>Your calls (Dec 2)</h4><p>TC Toolkit asks in your VS Code window, as a modal dialog, carried by request and answer files in the shared folder. Approved with the design: once a window is chosen, no build runs without your yes; a second request waits behind an open dialog without timing out; every window in a trusted workspace takes part.</p></div>
+        <div class="block wide"><h4>Progress (Dec 2)</h4><p>Design and plan approved; built and reviewed on <code>feat/xae-confirm-in-vscode</code>. PR into <code>dev</code> next; a hand check in real VS Code is owed. Your call (Dec 2): TC Toolkit now starts on its own in any folder with a <code>.plcproj</code>, so every such window can ask.</p></div>
       </div>
     </details>
 
@@ -804,6 +816,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
         <div class="card-title">Finished items · R16, v0.11.0 (R15 and more), R14, R13, R12, R3.5, R3.3–R9, R3.2, R2, R4, R3.1, R5, R1 · fork S17, S16, S15, S14, S13, S7, release N (S6), M (S10, S5), L (S4), E–K (S3b, S11), F (S9), S3a, S2, S1</div>
       </summary>
       <div class="body">
+        <div class="block wide settled"><h4>R16 follow-ups · Dec 2</h4><p>Connect AI Agent entry points; the XAE build confirmation form ("Build now") and the <code>tcToolkit.mcp.confirmXaeBuild</code> opt-out. <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/62">PR #62</a> into <code>dev</code>.</p></div>
         <div class="block wide settled"><h4>R16 MCP server · Dec 1</h4><p>Coding agents work on a TwinCAT project through TC Toolkit: read, check, write, compile, XAE build (opt-in), project setup, Connect AI Agent…, Copilot. PRs <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/54">#54</a>–<a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/61">#61</a> into <code>dev</code>; not yet released. Hand checks owed.</p></div>
         <div class="block wide settled"><h4>Docs cleanup · Dec 1</h4><p>Finished plans deleted and the R15 decision record folded into DEVELOPMENT.md, at your request: <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/50">PR #50</a> into <code>dev</code>, then <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/51">PR #51</a> to <code>main</code>. Docs only, no release.</p></div>
         <div class="block wide settled"><h4>v0.11.0 released · Nov 16, 23:10 UTC</h4><p>Everything since 0.10.1, with a changelog (<a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/releases/tag/v0.11.0">release</a>; dev → main PR #42, <code>ce688ea</code>; your call: release it, 1.0.0 later).</p>
@@ -888,6 +901,7 @@ var PLAN = [
   { lane: 'TC Toolkit', num: 15, id: 'R15', card: 'r15', name: 'ADS online monitoring', est: '3 d → ~2 h + 1.5 d', start: '2026-11-16', end: '2026-11-18', days: 2.6, offset: 0, status: 'done', actualStart: '2026-11-13T13:20:00Z', actualEnd: '2026-11-16T21:09:00Z' },
   { lane: 'TC Toolkit', num: 16, id: 'R11', card: 'r11', name: 'Marketplace publishing', est: '0.5 d → ~1 h', start: '2026-11-17', end: '2026-11-17', days: 0.3, offset: 0, machine: true, status: 'progress', actualStart: '2026-11-17T10:12:00Z' },
   { lane: 'TC Toolkit', num: 17, id: 'R16', card: 'r16', name: 'MCP server', est: '~6–8 d (my sizing)', start: '2026-12-01', end: '2026-12-10', status: 'done', actualStart: '2026-12-01T16:00:00Z', actualEnd: '2026-12-01T21:12:44Z' },
+  { lane: 'TC Toolkit', num: 18, id: 'R17', card: 'r17', name: 'XAE confirm in VS Code', est: '~1 d (my sizing)', start: '2026-12-02', end: '2026-12-03', status: 'progress', actualStart: '2026-12-02T11:16:00Z' },
   { lane: 'STruC++ fork',   num: 1, id: 'S2',   card: 's2',   name: 'Fork compiler gaps',     est: '27.5 d → ~11.2 h', start: '2026-11-09', end: '2026-11-09', status: 'done', actualStart: '2026-11-09T12:04:17Z', actualEnd: '2026-11-09T23:16:55Z' },
   { lane: 'STruC++ fork',   num: 2, id: 'S3a',  card: 's3a',  name: 'False positives',        est: '3 d → ~1 h',  start: '2026-11-09', end: '2026-11-10', days: 0.3, status: 'done', actualStart: '2026-11-09T23:18:00Z', actualEnd: '2026-11-10T00:12:35Z' },
   { lane: 'STruC++ fork',   num: 3, id: 'S3b',  card: 's3b',  name: 'S2 follow-ups',          est: '7 d → ~3.5 h', start: '2026-11-10', end: '2026-11-12', days: 1.2, offset: 0.3, status: 'done', actualStart: '2026-11-10T00:14:00Z', actualEnd: '2026-11-12T00:20:00Z' },

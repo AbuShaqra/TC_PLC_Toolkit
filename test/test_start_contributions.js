@@ -183,6 +183,7 @@ for (const id of START_COMMANDS) {
     assert(pkg.activationEvents.includes(`onCommand:${id}`), `${id} activates the extension (onCommand, needed on VS Code 1.66)`);
 }
 assert(pkg.activationEvents.includes('onView:twincatStart'), 'opening the Start view activates the extension');
+assert(pkg.activationEvents.includes('workspaceContains:**/*.plcproj'), 'a folder holding a PLC project activates the extension (so its window can answer the XAE build confirmation of an agent)');
 assert(pkg.activationEvents.includes('onWebviewPanel:twincat.startPage'), 'a restored start page activates the extension');
 assert(contributed.has('twincat.updateLibraryDefinitions') && registered.has('twincat.updateLibraryDefinitions'),
     'Update Library Definitions (reused by the start page) is still contributed and registered');
