@@ -146,9 +146,9 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       <h1>TC Toolkit Roadmap</h1>
       <div class="meta">
         <span>Updated <b>2026-12-02</b></span>
-        <span>Release <b>v0.11.1</b></span>
+        <span>Release <b>v0.12.0</b></span>
         <span>Re-measured <b>Nov 11</b></span>
-        <span>Next <b>fork S18 (paused after A–B) · v0.12.0 · R11 uploads</b></span>
+        <span>Next <b>fork S18 (paused after A–B)</b></span>
         <span>Publish date <b>Nov 17</b></span>
         <span>Lanes <b>2</b> (toolkit · STruC++ fork)</span>
       </div>
@@ -424,11 +424,12 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
 
     <details class="card" id="r11">
       <summary>
-        <div class="card-top"><span>#16</span><span class="id">R11</span><span class="pill progress">Marketplace live · Open VSX next</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-top"><span>#16</span><span class="id">R11</span><span class="pill done">Done · Dec 2 · on the Marketplace</span><span class="chev" aria-hidden="true">›</span></div>
         <div class="card-title">Publish to the VS Code Marketplace and Open VSX</div>
         <div class="card-foot"><span>0.5 d → ~1 h</span><span>Nov 17</span></div>
       </summary>
       <div class="body">
+        <div class="block wide settled"><h4>v0.12.0 released · Dec 2</h4><p>On GitHub with its VSIX (<a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/releases/tag/v0.12.0">release</a>; dev → main PR #65): the MCP server (R16), XAE confirmation in your VS Code window (R17) and the compiler pinned at fork <code>0ca7eec</code>. Your call (Dec 2): Open VSX is set aside. With your <code>VSCE_PAT</code> secret added, <i>Publish</i> put 0.12.0 on the VS Code Marketplace (13:08 UTC); future releases publish there by themselves.</p></div>
         <div class="block wide settled"><h4>On the VS Code Marketplace · Nov 17</h4><p>TC Toolkit 0.11.0 is live on the <a href="https://marketplace.visualstudio.com/items?itemName=a-abushaqra.twincat-plc-toolkit">VS Code Marketplace</a> (you uploaded it, 15:25 UTC). v0.11.1 is released on GitHub (Nov 17, 16:32 UTC); its publish jobs skipped both marketplaces because the tokens are not set yet. Still open: 0.11.1 on the Marketplace (fixed README images, licence) and on Open VSX — add the secrets and run <i>Publish</i> with tag <code>v0.11.1</code>, or upload the VSIX by hand.</p></div>
         <div class="block wide settled"><h4>Our part merged · Nov 17</h4><p>Marketplace fields, packaging with the licence, and a Publish workflow for the VS Code Marketplace and Open VSX are on <code>main</code> as version 0.11.1 (PRs #48, #49). Your steps: add the <code>VSCE_PAT</code> and <code>OVSX_PAT</code> secrets, claim the Open VSX namespace <code>a-abushaqra</code>, then run <i>Release</i> on <code>main</code>.</p></div>
         <div class="block wide"><h4>When</h4><p>Last, after the toolkit's items and the fork lane (your call, Nov 10). The toolkit lane is done, and so are S6 and S7; S12 does not hold publishing (your call, Nov 15) and S8 waits on S12; S13 does not hold it either. Planned for today, Nov 17 (your call).</p></div>
@@ -677,7 +678,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       </summary>
       <div class="body">
         <div class="block wide"><h4>Scope</h4><p>The gaps S17's reviews found and left, all already broken on development before S17 — none a regression. Listed in <code>docs/fork-followups.md</code> under "S17". Added Dec 2 at your request.</p></div>
-        <div class="block wide"><h4>Paused Dec 2 (your call)</h4><p>Batch A (silent wrong values) merged as <a href="https://github.com/AbuShaqra/STruCpp/pull/241">#241</a> and batch B (forms that failed g++) as <a href="https://github.com/AbuShaqra/STruCpp/pull/242">#242</a>. Left: C, 7 checks and messages; D, a METHOD with an inline ARRAY result; and E–G, S18's own follow-ups, which you added Dec 2 (about 19: silent wrong values, g++ failures, checks and messages). Your call on the way: a rotated or shifted constant in a comparison takes the other side's width. All listed in <code>docs/fork-followups.md</code> under "S18".</p></div>
+        <div class="block wide"><h4>Paused Dec 2 (your call)</h4><p>Batch A (silent wrong values) merged as <a href="https://github.com/AbuShaqra/STruCpp/pull/241">#241</a> and batch B (forms that failed g++) as <a href="https://github.com/AbuShaqra/STruCpp/pull/242">#242</a>. Left: C, 7 checks and messages; D, a METHOD with an inline ARRAY result; and E–G, S18's own follow-ups, which you added Dec 2 (about 19: silent wrong values, g++ failures, checks and messages); and H, from your report on Dec 2: a derived FB instance for a <code>REFERENCE TO</code> its base (fails g++ as an FB_init argument, refused elsewhere; TwinCAT allows it) and <code>__QUERYINTERFACE</code> for converting to a derived interface. Your call on the way: a rotated or shifted constant in a comparison takes the other side's width. All listed in <code>docs/fork-followups.md</code> under "S18".</p></div>
         <div class="block wide settled"><h4>Triaged and decided Dec 2</h4><p>On development: 20 of the listed items no longer reproduce; 28 are open — 8 silent wrong values, 12 that pass the check and fail g++, 7 checks and messages, 1 that needs design. Your calls: a negative constant into ROL/ROR rotates in the target's width with a warning; FB_init order stays as declared, with a warning where an FB_init reads a later one's store; SQRT and the like accept an integer (converted to LREAL), refused under iec-3 and --strict.</p></div>
         <div class="block wide"><h4>Order</h4><p>Silent wrong values first (for example <code>ADR(r)</code> of a global reference, a pointer to a STRUCT read by field), then forms that pass the check and fail g++, then false refusals and missing diagnostics. Next: S17's last batch (<a href="https://github.com/AbuShaqra/STruCpp/pull/240">#240</a>) merged Dec 2.</p></div>
       </div>
@@ -767,11 +768,12 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
     <details class="card" id="backlog">
       <summary>
         <div class="card-top"><span>Backlog</span><span class="chev" aria-hidden="true">›</span></div>
-        <div class="card-title">Not scheduled · 31 items</div>
+        <div class="card-title">Not scheduled · 32 items</div>
       </summary>
       <div class="body">
         <div class="block wide"><h4>Toolkit</h4>
           <ul>
+            <li><b><code>__QUERYINTERFACE</code> / <code>__QUERYPOINTER</code> refusals not flagged (your XAE probe, Dec 2):</b> the language checks find nothing where XAE refuses a source interface that does not extend <code>__SYSTEM.IQueryInterface</code> (C0239) or a <code>__QUERYPOINTER</code> destination that is <code>PVOID</code> or not a pointer (C0241). The compile check gains them with fork S18 H.</li>
             <li><b>Property accessor diagnostics (R16 follow-up):</b> a problem in a GET accessor's variable block shows one line low, with a false "not declared"; the compile check places it right.</li>
             <li><b>MCP discovery under a broad folder (R16 follow-up):</b> without <code>--root</code>, a large working folder that contains a project is walked in full, again every 30 s. Paths stay inside it; the cost is time only.</li>
             <li><b><code>TC_EVENTS</code> from the <code>.tmc</code>:</b> R16 phase 1b stops flagging <code>TC_EVENTS</code> / <code>TC_EVENT_CLASSES</code> but does not resolve them; that needs one real <code>.tmc</code> export with Event Logger classes. Library enum values are always accepted without their prefix, since the <code>.tmc</code> does not reliably mark <code>qualified_only</code>.</li>
@@ -902,7 +904,7 @@ var PLAN = [
   { lane: 'TC Toolkit', num: 13, id: 'R13', card: 'r13', name: 'C++ generation + g++ check', est: '3 d → ~2.5 h', start: '2026-11-12', end: '2026-11-13', status: 'done', actualStart: '2026-11-12T11:30:00Z', actualEnd: '2026-11-13T08:40:00Z' },
   { lane: 'TC Toolkit', num: 14, id: 'R14', card: 'r14', name: 'Build + run through XAE', est: '3 d → ~2 h', start: '2026-11-12', end: '2026-11-14', status: 'done', actualStart: '2026-11-12T22:30:00Z', actualEnd: '2026-11-13T12:50:00Z' },
   { lane: 'TC Toolkit', num: 15, id: 'R15', card: 'r15', name: 'ADS online monitoring', est: '3 d → ~2 h + 1.5 d', start: '2026-11-16', end: '2026-11-18', days: 2.6, offset: 0, status: 'done', actualStart: '2026-11-13T13:20:00Z', actualEnd: '2026-11-16T21:09:00Z' },
-  { lane: 'TC Toolkit', num: 16, id: 'R11', card: 'r11', name: 'Marketplace publishing', est: '0.5 d → ~1 h', start: '2026-11-17', end: '2026-11-17', days: 0.3, offset: 0, machine: true, status: 'progress', actualStart: '2026-11-17T10:12:00Z' },
+  { lane: 'TC Toolkit', num: 16, id: 'R11', card: 'r11', name: 'Marketplace publishing', est: '0.5 d → ~1 h', start: '2026-11-17', end: '2026-11-17', days: 0.3, offset: 0, machine: true, status: 'done', actualStart: '2026-11-17T10:12:00Z', actualEnd: '2026-12-02T13:08:32Z' },
   { lane: 'TC Toolkit', num: 17, id: 'R16', card: 'r16', name: 'MCP server', est: '~6–8 d (my sizing)', start: '2026-12-01', end: '2026-12-10', status: 'done', actualStart: '2026-12-01T16:00:00Z', actualEnd: '2026-12-01T21:12:44Z' },
   { lane: 'TC Toolkit', num: 18, id: 'R17', card: 'r17', name: 'XAE confirm in VS Code', est: '~1 d (my sizing)', start: '2026-12-02', end: '2026-12-03', status: 'done', actualStart: '2026-12-02T11:16:00Z', actualEnd: '2026-12-02T12:22:25Z' },
   { lane: 'STruC++ fork',   num: 1, id: 'S2',   card: 's2',   name: 'Fork compiler gaps',     est: '27.5 d → ~11.2 h', start: '2026-11-09', end: '2026-11-09', status: 'done', actualStart: '2026-11-09T12:04:17Z', actualEnd: '2026-11-09T23:16:55Z' },
