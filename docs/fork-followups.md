@@ -12,6 +12,13 @@ program, the generated C++ does not compile (nothing wrong runs, but the error c
 
 Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 on 2026-11-23 (`e179e2c`). Re-check each item before fixing it.
 
+## S18 — S17's follow-ups (user 2026-12-02)
+
+The "Found by …" and "Left by …" lists under S17 below are S18's scope: gaps S17's reviews found and left, all
+already broken on development before S17. Triage them on the development head after S17's batch D (#240) merges:
+silent wrong values first, then forms that pass the check and fail g++, then false refusals and missing diagnostics.
+Also from #240: a member renamed into a METHOD's written name (`start_` beside `METHOD start__`) still fails g++.
+
 ## S17 — S16's follow-ups (planned 2026-11-29)
 
 Triaged on development `c8b84eb` (after #222–#232): of the ~70 items under S16 batch G, 43 no longer reproduce, 26
