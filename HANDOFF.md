@@ -15,13 +15,18 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   owed by the user; From-tab row 49 summarises batches 1–4. S14 DONE 2026-11-25 (fork #214, row 35 closed).
   **S15 (S13's follow-ups):** plan, batches A–G and 4 user decisions in docs/fork-followups.md "S15"; **S15 done 2026-11-28**: A–G merged (#215–#221; development `35c4e76`). Manual test of S13–S15 owed. S16 (S15's follow-ups) **done 2026-11-29**: A–G merged (#222–#232; development `c8b84eb`); G's open list is S17 (user 2026-11-29). **S17 resumed 2026-12-01:** merged #233 (`c3a95d9`), #234, #237 (`p^` typing), #239 (its follow-up), #235 (values, ROL/ROR width, FB_init order; user 2026-12-01 ×3: an indexed target whose index a call on the right (or an FB/PROGRAM output capture) may change keeps development's value, order made explicit in C++; `1342770`), #238 (METHOD named like its FB: renamed only where its own block declares it, inherited case via a base-class cast; `7d52837`), #236 (g++ failures and checks; `d102d2a`, development head). Batches A, B, C, E, F done. **S17 done 2026-12-02:** batch D merged as #240 (`73aa0ec`, development head); user 2026-12-02: library interface diamonds stay refused; new feature `inline_array_result` silences the inline ARRAY result warning — NOT yet in `resources/dialects/twincat3.json`: the bundled compiler (pinned at release N) rejects unknown features, so add it in the same change that re-pins `resources/compiler/`. **S18 = S17's leftovers** (user 2026-12-02): triaged on `73aa0ec`, 28 open in batches A–D (docs/fork-followups.md "S18"); U1–U3 decided as recommended (2026-12-02). Gaps the reviews found: docs/fork-followups.md "S17". Fork PR flow now uses `gh api` REST only (GitHub MCP retired): open with body "x" then PATCH the body, review, fix, recheck, `gh api .../pulls/N/merge -X PUT -f merge_method=squash -f sha=<40-char>`. Session scratchpad (probes, worktrees) is not durable. Manual test of S13–S16 owed. Scheduled task checks the For tab
   every 2 h (last answered: For row 48, For-tab rev 51; From-tab rev 39).
-- **R17 XAE confirmation in the VS Code window: IN PROGRESS 2026-12-02** on `feat/xae-confirm-in-vscode` (worktree
-  `../TC_PLC_Toolkit-xae-confirm`). Root cause: Claude Code's VS Code chat panel advertises MCP elicitation but answers
-  `{"action":"decline"}` without showing the form (Claude Code changelog 2.1.333), so `xae_build` could only run with
-  `tcToolkit.mcp.confirmXaeBuild` off (verified 2026-12-02: 3 declines unseen; with it off, sample 1 built 0 errors / 0 warnings).
-  Spec `docs/superpowers/specs/2026-12-02-xae-confirm-in-vscode-design.md`, plan in `docs/superpowers/plans/`.
-  **Roadmap page not republished** for R17: the Artifact tool refused the update (page owned outside the current org); ROADMAP.md
-  and `docs/roadmap.html` are updated — ask the user how to republish.
+- **R17 XAE confirmation in the VS Code window: BUILT 2026-12-02** on `feat/xae-confirm-in-vscode` (worktree
+  `../TC_PLC_Toolkit-xae-confirm`, 9 commits on `1d24b5b`); PR into `dev` next. Root cause: Claude Code's VS Code chat panel
+  advertises MCP elicitation but answers `{"action":"decline"}` without showing the form (Claude Code changelog 2.1.333).
+  Now the TC Toolkit window that has the solution open shows a modal (DEVELOPMENT.md "The MCP server"); spec
+  `docs/superpowers/specs/2026-12-02-xae-confirm-in-vscode-design.md`. Verified on Windows 2026-12-02: lint + typecheck 0;
+  `REQUIRE_FULL_SUITE=1 npm test` 147/150 FULL — the 3 failures (`test_core_objects` symlink EPERM, `test_cpp_real`,
+  `test_gpp_commands`) fail identically on `1d24b5b` (pre-existing on this machine, not investigated).
+  **Owed:** the hand check in real VS Code + Claude panel (modal appears; Build builds; Cancel → declined; agent cancel →
+  "withdrawn" notice; window closed mid-dialog → not-confirmed). **Open, user's call:** a `workspaceContains:**/*.plcproj`
+  activation event (today a window takes part only once TC Toolkit activated in it; else the client's form is asked —
+  the original silent decline). **Roadmap page not republished:** the Artifact tool refused the update (page owned outside
+  the current org); ROADMAP.md and `docs/roadmap.html` are current.
 - **Last verified:** 2026-12-01 (Linux container, R16 phase 6 docs on `claude/focused-ptolemy-m6acaz`) — `REQUIRE_FULL_SUITE=1
   npm test` green (**148/148, Coverage: FULL**; compile-real, mcp-compile-real, cpp-real, gpp-real ran), `npm run typecheck` and
   `npm run lint` exit 0. Last VSIX check 2026-11-17: `vsce@4.1.1 package` (no flags) 772 files / 5.08 MB; browser harnesses (2026-11-16) `run.js` 135, `run_online.js` 53, `run_pragmas.js` 47,
