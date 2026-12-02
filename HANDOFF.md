@@ -24,9 +24,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   appears; Build builds; Cancel → declined; agent cancel → "withdrawn" notice; window closed mid-dialog →
   not-confirmed). **Stale, not fixed:** the `tcToolkit.mcp.confirmXaeBuild` setting description in `package.json`
   still mentions only the client's form, not the VS Code dialog.
-- **v0.12.0 prepared (2026-12-02), on `claude/focused-ptolemy-m6acaz`, committed locally, NOT pushed** (held by the
-  coordinator while `dev`'s history was rewritten): compiler at fork `0ca7eec`, package 0.12.0, `CHANGELOG.md`
-  "## 0.12.0" (R16, R17, a Compiler part). The release (dev → main PR, *Release* workflow) is the coordinator's.
+- **v0.12.0 released 2026-12-02** (GitHub release `v0.12.0` with its VSIX; dev → main #65, prep #64): R16, R17, compiler at
+  fork `0ca7eec`. Marketplace upload is the user's (manual; no `VSCE_PAT` yet); Open VSX set aside (user 2026-12-02).
 - **Last verified:** 2026-12-02 (Linux container, the 0ca7eec pin on `claude/focused-ptolemy-m6acaz`) — `REQUIRE_FULL_SUITE=1
   npm test` green (**150/150, Coverage: FULL**; compile-real, mcp-compile-real, cpp-real, gpp-real ran), `npm run typecheck` and
   `npm run lint` exit 0. Last VSIX check 2026-11-17: `vsce@4.1.1 package` (no flags) 772 files / 5.08 MB; browser harnesses (2026-11-16) `run.js` 135, `run_online.js` 53, `run_pragmas.js` 47,
