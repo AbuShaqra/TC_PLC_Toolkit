@@ -328,6 +328,10 @@ No estimates on purpose. Older reasons and numbers stay in [docs/handoff-finding
 "Deferred work".
 
 **Toolkit**
+- **`__QUERYINTERFACE` / `__QUERYPOINTER` refusals not flagged (user's XAE probe, 2026-12-02):** the language
+  checks report 0 findings where XAE refuses: a source interface not extending `__SYSTEM.IQueryInterface` (C0239) and
+  a `__QUERYPOINTER` destination that is `PVOID` or not a pointer (C0241). The compile check gains them with fork S18 H;
+  the language server needs its own check (conservative: only when both types resolve).
 - **`diagnostics` misplaces a property accessor's declaration (found in R16 phase 4 review):** a problem in a GET
   accessor's VAR block is reported one line low and its variable as "not declared" (`compile` places it right), so
   the language server parses an accessor's declarations as statements.

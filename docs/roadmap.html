@@ -768,11 +768,12 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
     <details class="card" id="backlog">
       <summary>
         <div class="card-top"><span>Backlog</span><span class="chev" aria-hidden="true">›</span></div>
-        <div class="card-title">Not scheduled · 31 items</div>
+        <div class="card-title">Not scheduled · 32 items</div>
       </summary>
       <div class="body">
         <div class="block wide"><h4>Toolkit</h4>
           <ul>
+            <li><b><code>__QUERYINTERFACE</code> / <code>__QUERYPOINTER</code> refusals not flagged (your XAE probe, Dec 2):</b> the language checks find nothing where XAE refuses a source interface that does not extend <code>__SYSTEM.IQueryInterface</code> (C0239) or a <code>__QUERYPOINTER</code> destination that is <code>PVOID</code> or not a pointer (C0241). The compile check gains them with fork S18 H.</li>
             <li><b>Property accessor diagnostics (R16 follow-up):</b> a problem in a GET accessor's variable block shows one line low, with a false "not declared"; the compile check places it right.</li>
             <li><b>MCP discovery under a broad folder (R16 follow-up):</b> without <code>--root</code>, a large working folder that contains a project is walked in full, again every 30 s. Paths stay inside it; the cost is time only.</li>
             <li><b><code>TC_EVENTS</code> from the <code>.tmc</code>:</b> R16 phase 1b stops flagging <code>TC_EVENTS</code> / <code>TC_EVENT_CLASSES</code> but does not resolve them; that needs one real <code>.tmc</code> export with Event Logger classes. Library enum values are always accepted without their prefix, since the <code>.tmc</code> does not reliably mark <code>qualified_only</code>.</li>

@@ -127,7 +127,16 @@ development, none a regression; added to S18 by the user 2026-12-02):
     the user can run a probe on a PLC if wanted); (3) a **source** that does not extend `__SYSTEM.IQueryInterface` is
     refused by TwinCAT whatever the destination (`C0239: Interface I_Plain does not extend __System.IQueryInterface`)
     → an error in every mode; a **destination** that does not extend it builds on XAE although Beckhoff's page says both
-    must → a warning by default, an error under --strict (user's XAE probe, 2026-12-02). Interfaces that never meet `__QUERYINTERFACE` are unaffected; (4) `__QUERYPOINTER` with the same precondition.
+    must → a warning by default, an error under --strict (user's XAE probe, 2026-12-02). Interfaces that never meet `__QUERYINTERFACE` are unaffected; (4) `__QUERYPOINTER(itfSource, pDest) : BOOL`, from the user's XAE probe
+    (3.1.4026.28, UmRT, 2026-12-02): the source must extend `__SYSTEM.IQueryInterface` (same C0239); `pDest` must be
+    a typed pointer — `PVOID` and a non-pointer are refused (`C0241: Second operand of __QueryInterface must be a
+    pointer`, the text naming `__QueryInterface` for both operators); the pointee type is NOT checked (`POINTER TO`
+    an unrelated FB, INT or a base FB all build with no warning). Online: success → TRUE and `pDest = ADR(fb)`, also
+    through `POINTER TO <base FB>` (same address); a null source → FALSE and `pDest` set to 0 even when it held a
+    valid address. Fork plan: C0239 and C0241 as errors in every mode (TwinCAT refuses them); a pointee type that is
+    neither the instance's FB, nor a base of it, nor matches anything → a warning by default and an error under
+    --strict (XAE accepts it, but it yields a wrongly typed pointer). TwinCAT's message names an internal
+    `<interface>__Union` type; the fork names the interface as written.
 
 **Decided (user, 2026-12-02): U1 (a), U2 (a), U3 (a)** — the recommended option each time.
 
