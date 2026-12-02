@@ -77,6 +77,12 @@ The probe for each item was in the triage table (session scratchpad `s17-triage.
   `a[g] := FG()`, `b[fb.k] := fb.M()`, and an FB/PROGRAM call's output into an indexed target `p(q => D[g])` — keep
   development's value (the right side, or the call, first), made explicit in the C++. `a[i] := FR(io := i)` keeps
   reading the index first, as development does.
+- Left by #236 (development failed g++ or faulted the same way): a library STRUCT field renamed in its library
+  (`TON_`) reached through an inherited library member (`D EXTENDS LM`, `s.TON`) still fails g++; the FB_init-only
+  warning says "only an FB_init binds" when the FB_init binds nothing else, and spells members upper-case ('f.R'); an FB
+  member initial value read through an unbound reference (`x : INT := f.r.v` inside an FB) faults with no diagnostic
+  (the new warnings cover globals and PROGRAMs only); `gp := ADR(r)` of a reference only an FB_init binds reads the
+  reference object (F6 kind).
 - Found by the #239, #236 and #238 reviews (also on development): `k := MAX(plt + 1, plt) + 0 * pi^` stores an address into
   an INT with no diagnostic; `GT(x_subrange, 5)` is refused ("expects ANY_ELEMENTARY, got __INLINE_SUBRANGE…") though valid;
   a call through an interface receiver to a METHOD that interface only inherits under its own name still fails g++; a
