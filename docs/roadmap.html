@@ -658,12 +658,13 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
 
     <details class="card" id="s18">
       <summary>
-        <div class="card-top"><span>#18</span><span class="id">S18</span><span class="pill">Next</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-top"><span>#18</span><span class="id">S18</span><span class="pill progress">In progress</span><span class="chev" aria-hidden="true">›</span></div>
         <div class="card-title">S17's follow-ups</div>
-        <div class="card-foot"><span>~25 items → ~2–3 d</span><span>Dec 2 – Dec 5</span></div>
+        <div class="card-foot"><span>28 items → ~2–3 d</span><span>Dec 2 – Dec 5</span></div>
       </summary>
       <div class="body">
         <div class="block wide"><h4>Scope</h4><p>The gaps S17's reviews found and left, all already broken on development before S17 — none a regression. Listed in <code>docs/fork-followups.md</code> under "S17". Added Dec 2 at your request.</p></div>
+        <div class="block wide settled"><h4>Triaged and decided Dec 2</h4><p>On development: 20 of the listed items no longer reproduce; 28 are open — 8 silent wrong values, 12 that pass the check and fail g++, 7 checks and messages, 1 that needs design. Your calls: a negative constant into ROL/ROR rotates in the target's width with a warning; FB_init order stays as declared, with a warning where an FB_init reads a later one's store; SQRT and the like accept an integer (converted to LREAL), refused under iec-3 and --strict.</p></div>
         <div class="block wide"><h4>Order</h4><p>Silent wrong values first (for example <code>ADR(r)</code> of a global reference, a pointer to a STRUCT read by field), then forms that pass the check and fail g++, then false refusals and missing diagnostics. Next: S17's last batch (<a href="https://github.com/AbuShaqra/STruCpp/pull/240">#240</a>) merged Dec 2.</p></div>
       </div>
     </details>
@@ -900,7 +901,7 @@ var PLAN = [
   { lane: 'STruC++ fork',   num: 15, id: 'S15', card: 's15', name: "S13's follow-ups", est: '~150 items → ~5–7 d', start: '2026-11-25', end: '2026-12-02', status: 'done', actualStart: '2026-11-25T03:00:00Z', actualEnd: '2026-11-28T08:30:00Z' },
   { lane: 'STruC++ fork',   num: 16, id: 'S16', card: 's16', name: "S15's follow-ups", est: '~70 items → ~4 d', start: '2026-11-28', end: '2026-12-02', status: 'done', actualStart: '2026-11-28T11:00:00Z', actualEnd: '2026-11-29T15:30:00Z' },
   { lane: 'STruC++ fork',   num: 17, id: 'S17', card: 's17', name: "S16's follow-ups", est: '~40 items → ~2–3 d', start: '2026-11-29', end: '2026-12-02', status: 'done', actualStart: '2026-11-29T15:40:00Z', actualEnd: '2026-12-02T07:11:07Z' },
-  { lane: 'STruC++ fork',   num: 18, id: 'S18', card: 's18', name: "S17's follow-ups", est: '~25 items → ~2–3 d', start: '2026-12-02', end: '2026-12-05' },
+  { lane: 'STruC++ fork',   num: 18, id: 'S18', card: 's18', name: "S17's follow-ups", est: '28 items → ~2–3 d', start: '2026-12-02', end: '2026-12-05', status: 'progress', actualStart: '2026-12-02T07:40:00Z' },
   { lane: 'STruC++ fork',   num: 10, id: 'S8',   card: 's8',   name: 'Default → iec-4 (on hold)', est: '0.5 d → ~20 min', start: '2026-12-01', end: '2026-12-01', days: 0.2, offset: 0.5 },
   { lane: 'STruC++ fork',   num: 11, id: 'S9',   card: 's9',   name: 'Raw memory layout',      est: '4 d → ~2.5 h',  start: '2026-11-10', end: '2026-11-10', days: 1.0, offset: 0, status: 'done', actualStart: '2026-11-10T09:40:00Z', actualEnd: '2026-11-10T12:07:39Z' },
   { lane: 'STruC++ fork',   num: 12, id: 'S10', card: 's10',  name: 'Vendor types + forms',           est: '3 d → ~1.5 h', start: '2026-11-12', end: '2026-11-13', status: 'done', actualStart: '2026-11-12T17:10:00Z', actualEnd: '2026-11-13T13:53:07Z' },

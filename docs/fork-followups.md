@@ -71,6 +71,8 @@ rechecked from S17's "new gaps": `Y : LINT := SHL(1, 40) + 1`, `FO(TRUE)` and GT
 - **D — unsupported forms:** a METHOD with an inline ARRAY result does not parse (the FUNCTION form does with
   `inline_array_result`).
 
+**Decided (user, 2026-12-02): U1 (a), U2 (a), U3 (a)** — the recommended option each time.
+
 **User's call:**
 - **U1 — negative untyped ROL/ROR input** (Table 30 takes ANY_BIT). (a) two's complement in the target's width, like
   the 2026-11-30 decision, a warning by default and an error under iec-3/--strict; (b) an error in every mode; (c) keep
