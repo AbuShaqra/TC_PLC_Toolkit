@@ -122,11 +122,12 @@ development, none a regression; added to S18 by the user 2026-12-02):
     as a built-in base interface (accepted in EXTENDS; an FB implementing a descendant gets the query support);
     (2) `__QUERYINTERFACE(itfSource, itfDest) : BOOL` (call form confirmed by the user 2026-12-02:
     `__QUERYINTERFACE(iBase1, iSub1)`, base source first, derived destination second): sets `itfDest` and returns
-    TRUE when the instance behind `itfSource` implements `itfDest`'s interface, else FALSE and sets `itfDest` to 0
-    (Beckhoff's sample, per the user 2026-12-02); (3) a destination that does not extend `__SYSTEM.IQueryInterface`:
-    Beckhoff's docs forbid it, but an XAE build accepts it (user 2026-12-02), so by the standing rule a warning by
-    default and an error under --strict, not a refusal (its runtime result on XAE unknown; a source that has not opted
-    in is untested). Interfaces that never meet `__QUERYINTERFACE` are unaffected; (4) `__QUERYPOINTER` with the same precondition.
+    TRUE when the instance behind `itfSource` implements `itfDest`'s interface, else FALSE and sets `itfDest` to 0 even when it
+    held a valid interface (Beckhoff's own example, `bResult2 = FALSE ... => iSub2 = 0`; not observed on a runtime —
+    the user can run a probe on a PLC if wanted); (3) a **source** that does not extend `__SYSTEM.IQueryInterface` is
+    refused by TwinCAT whatever the destination (`C0239: Interface I_Plain does not extend __System.IQueryInterface`)
+    → an error in every mode; a **destination** that does not extend it builds on XAE although Beckhoff's page says both
+    must → a warning by default, an error under --strict (user's XAE probe, 2026-12-02). Interfaces that never meet `__QUERYINTERFACE` are unaffected; (4) `__QUERYPOINTER` with the same precondition.
 
 **Decided (user, 2026-12-02): U1 (a), U2 (a), U3 (a)** — the recommended option each time.
 
