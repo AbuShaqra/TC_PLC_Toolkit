@@ -244,7 +244,8 @@ function installLauncher(dir) {
  */
 function settingsForConfig(keys, userScope, inspect, get) {
     /** @type {Readonly<Record<string, boolean>>} */
-    const safe = typeof userScope === 'string' ? { [userScope]: false } : userScope;
+    // A bare key (the old form) still keeps the XAE confirmation user-scope, on unless the user turns it off.
+    const safe = typeof userScope === 'string' ? { [userScope]: false, 'tcToolkit.mcp.confirmXaeBuild': true } : userScope;
     /** @type {Object<string, string|boolean|number>} */
     const out = {};
     for (const key of keys) {

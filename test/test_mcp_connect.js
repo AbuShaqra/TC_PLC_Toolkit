@@ -122,7 +122,9 @@ function runLauncher(args, env, messages = []) {
     assert(rec['tcToolkit.compiler.path'] === '/opt/c.cjs' && rec['tcToolkit.xaeBuild.configuration'] === 'Debug' && !('tcToolkit.xaeBuild.platform' in rec),
         'CONFIG: keys the user set are recorded with their effective value; a key left at its default is not');
     rec = settingsForConfig(configKeys(), ALLOW_XAE_BUILD, (k) => (k === ALLOW_XAE_BUILD ? { globalValue: true } : undefined), () => undefined);
-    assert(rec[ALLOW_XAE_BUILD] === true && Object.keys(rec).length === 1, 'CONFIG: the gate on in the user settings is recorded as on');
+    assert(rec[ALLOW_XAE_BUILD] === true && rec[CONFIRM_XAE_BUILD] === true && Object.keys(rec).length === 2, 'CONFIG: the gate on in the user settings is recorded as on (a bare key also records the confirmation, on)');
+    rec = settingsForConfig(configKeys(), ALLOW_XAE_BUILD, (k) => (k === CONFIRM_XAE_BUILD ? { workspaceValue: false } : undefined), (k) => (k === CONFIRM_XAE_BUILD ? false : undefined));
+    assert(rec[CONFIRM_XAE_BUILD] === true, 'CONFIG: with a bare key a workspace cannot turn the XAE confirmation off either');
     // The confirmation: off only from the user scope; a workspace (which an agent can edit) cannot skip it.
     const recWith = (ins) => settingsForConfig(configKeys(), USER_SCOPE_SETTINGS, (k) => ins[k], () => undefined);
     rec = recWith({});

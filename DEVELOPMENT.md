@@ -2858,7 +2858,7 @@ a launcher message changes.
   builds; `decline` is `declined`, `cancel`, an accept without the tick, a missing/odd answer or a client
   error are `not-confirmed`, each saying what the client answered and the two ways forward (confirm when
   asked, or turn the setting off in the user settings). A cancel while the question is open ends the
-  call. (An empty form, `properties: {}`, was what clients rejected or auto-declined without asking.) Nobody can answer the stall offer, so it
+  call. (The form used to have no fields, `properties: {}` — valid under the spec, but a client was seen answering it without asking the user; the suspected cause, not proven.) Nobody can answer the stall offer, so it
   keeps waiting (the timeout still ends the run); there is no XAE Shell pre-check and no shell
   substitution (the driver's `progid-not-registered` says what is installed); never activation. The result
   lists the files the build created or changed under the solution folder (a size+mtime comparison, at most
