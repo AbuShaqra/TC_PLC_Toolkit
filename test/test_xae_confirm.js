@@ -152,6 +152,30 @@ function opts(dir, c, extra) {
             assert(calls.length === 1, 'responder: a request is shown once across scans');
             r.dispose();
         }
+        // a second scan picks up a later request; the open one is not shown again
+        {
+            const dir = fresh(); put(dir, 'a'); const notes = []; const shownIds = []; const rel = [];
+            const r = make(dir, (m) => new Promise(res => { shownIds.push(shownIds.length); rel.push(res); }), notes);
+            await r.scan();
+            await new Promise(res => setImmediate(res));
+            put(dir, 'b', { createdAt: NOW + 1 });
+            await r.scan();
+            assert(has(dir, 'b', 'received') && shownIds.length === 1, 'responder: later request received by a second scan; first not shown again');
+            rel[0](true);
+            for (let i = 0; i < 20 && rel.length < 2; i++) await new Promise(res => setImmediate(res));
+            assert(rel.length === 2 && has(dir, 'b', 'shown'), 'responder: later request shown after the first');
+            rel[1](true); await r.idle();
+            assert(answerOf(dir, 'b') === 'build', 'responder: later request answered');
+            r.dispose();
+        }
+        // timer trigger
+        {
+            const dir = fresh(); put(dir, 'a');
+            const r = make(dir, async () => true, [], { pollMs: 20 });
+            for (let i = 0; i < 100 && !has(dir, 'a', 'answer'); i++) await new Promise(res => setTimeout(res, 20));
+            assert(has(dir, 'a', 'answer'), 'responder: the poll timer picks a request up without scan()');
+            r.dispose();
+        }
         // withdrawn while open
         {
             const dir = fresh(); put(dir, 'a'); const notes = []; let release;

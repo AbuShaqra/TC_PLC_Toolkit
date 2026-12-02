@@ -42,11 +42,9 @@ function createXaeConfirmResponder(o) {
     const seen = new Set();
     /** @type {import('./core/xaeConfirm').ConfirmRequest[]} */
     const queue = [];
-    /** @type {Promise<void> | null} */
-    let pumping = null;
-    /** @type {Promise<void> | null} */
-    let scanning = null;
-    let again = false;
+    /** @type {Promise<void>} */
+    let pumping = Promise.resolve();
+    let running = false;
 
     /** @param {import('./core/xaeConfirm').ConfirmRequest} req */
     const ask = async (req) => {
@@ -65,15 +63,16 @@ function createXaeConfirmResponder(o) {
     };
 
     const pump = () => {
-        if (pumping || !queue.length) return;
-        const run = (async () => {
-            while (queue.length && !disposed) {
-                const req = /** @type {import('./core/xaeConfirm').ConfirmRequest} */ (queue.shift());
-                try { await ask(req); } catch (e) { log(`XAE confirmation: ${e && /** @type {Error} */ (e).message}`); }
-            }
+        if (running || !queue.length) return;
+        running = true;
+        pumping = (async () => {
+            try {
+                while (queue.length && !disposed) {
+                    const req = /** @type {import('./core/xaeConfirm').ConfirmRequest} */ (queue.shift());
+                    try { await ask(req); } catch (e) { log(`XAE confirmation: ${e && /** @type {Error} */ (e).message}`); }
+                }
+            } finally { running = false; }
         })();
-        pumping = run;
-        void run.then(() => { if (pumping === run) pumping = null; });
     };
 
     const pass = () => {
@@ -95,15 +94,8 @@ function createXaeConfirmResponder(o) {
         pump();
     };
 
-    const scan = () => {
-        if (scanning) { again = true; return scanning; }
-        scanning = (async () => {
-            try {
-                do { again = false; pass(); } while (again && !disposed);
-            } finally { scanning = null; }
-        })();
-        return scanning;
-    };
+    /** One synchronous pass; it cannot be re-entered, so there is nothing to coalesce. */
+    const scan = () => { pass(); return Promise.resolve(); };
 
     /** @type {{close: () => void} | null} */
     let watcher = null;
@@ -121,7 +113,7 @@ function createXaeConfirmResponder(o) {
 
     return {
         scan,
-        idle: async () => { while (pumping) { const p = pumping; await p; if (pumping === p) pumping = null; } },
+        idle: async () => { while (running) await pumping; },
         dispose: () => {
             if (disposed) return;
             disposed = true;
