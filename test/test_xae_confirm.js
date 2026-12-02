@@ -126,6 +126,82 @@ function opts(dir, c, extra) {
         assert(n === 4, `prune count 4 (got ${n})`);
     }
 
+    // responder
+    {
+        const { createXaeConfirmResponder } = require('../src/xaeConfirmResponder');
+        const NOW = 5_000_000;
+        const MSG = 'An AI agent asks to build the solution with the XAE Shell.';
+        const DETAIL = 'Headless; it may take several minutes. It never activates or downloads to a PLC.';
+        const WITHDRAWN = 'That build request was already withdrawn; nothing was built.';
+        const put = (dir, id, over) => fs.writeFileSync(path.join(dir, `${id}.request.json`), JSON.stringify(Object.assign(
+            { version: 1, id, serverPid: process.pid, windowPid: WIN, sln: 'S.sln', what: 'the solution', createdAt: NOW, expiresAt: NOW + 600000 }, over)));
+        const has = (dir, id, kind) => fs.existsSync(path.join(dir, `${id}.${kind}.json`));
+        const answerOf = (dir, id) => JSON.parse(fs.readFileSync(path.join(dir, `${id}.answer.json`), 'utf8')).answer;
+        const make = (dir, showModal, notes, extra) => createXaeConfirmResponder(Object.assign({
+            dir, showModal, notify: m => notes.push(m), pid: WIN, now: () => NOW, pollMs: 3600000,
+            watch: () => ({ close() {}, on() {} }) }, extra));
+
+        // build / cancel, exact copy
+        for (const [ret, want] of [[true, 'build'], [false, 'cancel']]) {
+            const dir = fresh(); put(dir, 'a'); const calls = []; const notes = [];
+            const r = make(dir, async (m, d) => { calls.push([m, d]); return ret; }, notes);
+            await r.scan(); await r.idle();
+            assert(calls.length === 1 && calls[0][0] === MSG && calls[0][1] === DETAIL, 'responder: exact modal copy');
+            assert(has(dir, 'a', 'received') && has(dir, 'a', 'shown') && answerOf(dir, 'a') === want, `responder: ${ret} -> ${want}`);
+            await r.scan(); await r.idle();
+            assert(calls.length === 1, 'responder: a request is shown once across scans');
+            r.dispose();
+        }
+        // withdrawn while open
+        {
+            const dir = fresh(); put(dir, 'a'); const notes = []; let release;
+            const r = make(dir, () => new Promise(res => { release = res; }), notes);
+            await r.scan();
+            fs.rmSync(path.join(dir, 'a.request.json'));
+            release(true); await r.idle();
+            assert(!has(dir, 'a', 'answer') && notes.length === 1 && notes[0] === WITHDRAWN, 'responder: withdrawn -> notice, no answer');
+            r.dispose();
+        }
+        // queued
+        {
+            const dir = fresh(); put(dir, 'a'); put(dir, 'b', { createdAt: NOW + 1 }); const notes = []; const rel = []; let n = 0;
+            const r = make(dir, () => new Promise(res => { n++; rel.push(res); }), notes);
+            await r.scan();
+            assert(has(dir, 'a', 'received') && has(dir, 'b', 'received'), 'responder: queued request is received at once');
+            await new Promise(res => setImmediate(res));
+            assert(n === 1 && !has(dir, 'b', 'shown'), 'responder: second not shown while first is open');
+            rel[0](true);
+            for (let i = 0; i < 20 && n < 2; i++) await new Promise(res => setImmediate(res));
+            assert(n === 2 && has(dir, 'b', 'shown'), 'responder: second asked after the first resolves');
+            rel[1](false); await r.idle();
+            assert(answerOf(dir, 'a') === 'build' && answerOf(dir, 'b') === 'cancel', 'responder: both answered');
+            r.dispose();
+        }
+        // other pid, expired
+        {
+            const dir = fresh(); put(dir, 'o', { windowPid: WIN + 1 }); put(dir, 'e', { expiresAt: NOW - 1 }); let n = 0;
+            const r = make(dir, async () => { n++; return true; }, []);
+            await r.scan(); await r.idle();
+            assert(n === 0 && !has(dir, 'o', 'received') && !has(dir, 'e', 'received'), 'responder: other pid and expired ignored');
+            r.dispose();
+        }
+        // showModal throws -> cancel
+        {
+            const dir = fresh(); put(dir, 'a'); const logs = [];
+            const r = make(dir, async () => { throw new Error('boom'); }, [], { log: l => logs.push(l) });
+            await r.scan(); await r.idle();
+            assert(answerOf(dir, 'a') === 'cancel' && logs.length >= 1, 'responder: showModal throw -> cancel, logged');
+            r.dispose();
+        }
+        // dispose: no answer written afterwards
+        {
+            const dir = fresh(); put(dir, 'a'); let release;
+            const r = make(dir, () => new Promise(res => { release = res; }), []);
+            await r.scan(); r.dispose(); release(true); await r.idle();
+            assert(!has(dir, 'a', 'answer'), 'responder: no answer after dispose');
+        }
+    }
+
     fs.rmSync(tmp, { recursive: true, force: true });
     if (errors) { console.error(`${errors} failure(s)`); process.exit(1); }
     console.log('All xae confirm tests passed.');
