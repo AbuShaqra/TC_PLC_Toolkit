@@ -30,7 +30,7 @@ function clock(onTick) {
 
 function opts(dir, c, extra) {
     return Object.assign({ dir, windowPid: WIN, sln: 'C:/p/S.sln', what: 'build', cancelled: () => false,
-        serverPid: process.pid, newId: () => 'id1', now: c.now, sleep: c.sleep }, extra);
+        serverPid: process.pid, newId: () => 'id1', now: c.now, sleep: c.sleep, isAlive: () => true }, extra);
 }
 
 (async () => {
@@ -61,6 +61,16 @@ function opts(dir, c, extra) {
         const r = await x.askWindow(opts(dir, c));
         assert(r.outcome === 'cancel' && r.shown === false, 'answer cancel -> cancel, not shown');
         assert(fs.readdirSync(dir).length === 0, 'dir empty after cancel');
+    }
+    // a window that dies after `received`
+    {
+        const dir = fresh(); let alive = true; const checks = [];
+        const c = clock((t) => { if (t === 1_000_250) x.writeReceived(dir, 'id1', WIN); if (t >= 1_005_000) alive = false; });
+        const r = await x.askWindow(opts(dir, c, { isAlive: (pid) => { checks.push([pid, c.now()]); return alive; } }));
+        assert(r.outcome === 'window-gone' && r.shown === false, 'window pid dead after received -> window-gone');
+        assert(c.now() - 1_000_000 < 8000 && checks.every(([p]) => p === WIN), 'window-gone is noticed within seconds, on the window pid');
+        assert(checks.length >= 2 && checks[1][1] - checks[0][1] >= 2000, 'liveness is checked on a slow cadence (2 s)');
+        assert(fs.readdirSync(dir).length === 0, 'dir empty after window-gone');
     }
     // no-response
     {
@@ -147,6 +157,7 @@ function opts(dir, c, extra) {
             await r.scan(); await r.idle();
             assert(calls.length === 1 && calls[0][0] === MSG && calls[0][1] === DETAIL, 'responder: exact modal copy');
             assert(has(dir, 'a', 'received') && has(dir, 'a', 'shown') && answerOf(dir, 'a') === want, `responder: ${ret} -> ${want}`);
+            for (const k of ['received', 'shown', 'answer']) assert(Number.isFinite(JSON.parse(fs.readFileSync(path.join(dir, `a.${k}.json`), 'utf8')).at), `responder: ${k} file carries at`);
             await r.scan(); await r.idle();
             assert(calls.length === 1, 'responder: a request is shown once across scans');
             r.dispose();
@@ -165,6 +176,14 @@ function opts(dir, c, extra) {
             assert(rel.length === 2 && has(dir, 'b', 'shown'), 'responder: later request shown after the first');
             rel[1](true); await r.idle();
             assert(answerOf(dir, 'b') === 'build', 'responder: later request answered');
+            r.dispose();
+        }
+        // a request whose server is dead is not shown
+        {
+            const dir = fresh(); put(dir, 'a', { serverPid: 999999 }); const calls = [];
+            const r = make(dir, async () => { calls.push(1); return true; }, [], { isAlive: (pid) => pid !== 999999 });
+            await r.scan(); await r.idle();
+            assert(calls.length === 0 && !has(dir, 'a', 'shown') && !has(dir, 'a', 'answer'), 'responder: a request of a dead server is not shown');
             r.dispose();
         }
         // timer trigger

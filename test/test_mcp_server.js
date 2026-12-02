@@ -844,6 +844,20 @@ async function buildToolChecks() {
         assert(r && r.code === 'not-confirmed' && /did not respond\. Nothing was started\./.test(r.message) && ways(r.message) && fake.calls.length === n0,
             `a silent window and a client that cannot ask is refused (not-confirmed) with the ways forward (${r && r.message})`);
 
+        // A window that receives the request and then dies: not-confirmed at once, nothing started.
+        responder = window(() => new Promise(() => undefined));
+        n0 = fake.calls.length;
+        r = await refusal(toolsFor({ confirmTiming: { receivedTimeoutMs: 200, answerTimeoutMs: 5000, pollMs: 10, aliveCheckMs: 20, isAlive: () => false } }).xae_build, { project: 'TcToolkitSample_PLC' }, ctxFor().ctx);
+        assert(r && r.code === 'not-confirmed' && /closed before answering. Nothing was started./.test(r.message) && ways(r.message) && fake.calls.length === n0,
+            `a window that dies after receiving is refused (not-confirmed), nothing started (${r && r.message})`);
+        responder.dispose();
+        responder = window(() => new Promise(() => undefined));
+        el = elicit(); n0 = fake.calls.length;
+        out = await toolsFor({ confirmTiming: { receivedTimeoutMs: 200, answerTimeoutMs: 5000, pollMs: 10, aliveCheckMs: 20, isAlive: () => false } }).xae_build.run({ project: 'TcToolkitSample_PLC' }, ctxFor({ caps: { elicitation: {} }, request: el.request }).ctx);
+        assert(el.n === 1 && fake.calls.length === n0 + 1 && out.includes('The VS Code window closed before answering, so the client was asked instead.'),
+            'a window that dies falls back to asking the client, and the result says so');
+        responder.dispose();
+
         // A window that receives the request and never answers: not-confirmed after the answer timeout.
         responder = window(() => new Promise(() => undefined));
         n0 = fake.calls.length;

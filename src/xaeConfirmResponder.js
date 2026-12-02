@@ -13,6 +13,7 @@
 
 const fs = require('fs');
 const x = require('./core/xaeConfirm');
+const { isProcessAlive } = require('./core/unsavedEdits');
 
 const MESSAGE = (/** @type {string} */ what) => `An AI agent asks to build ${what} with the XAE Shell.`;
 const DETAIL = 'Headless; it may take several minutes. It never activates or downloads to a PLC.';
@@ -24,6 +25,7 @@ const WITHDRAWN = 'That build request was already withdrawn; nothing was built.'
  * @property {(message: string, detail: string) => Promise<boolean>} showModal True when the user chose to build.
  * @property {(message: string) => void} notify
  * @property {number} [pid] Defaults to this process.
+ * @property {(pid: number) => boolean} [isAlive] Defaults to a process check; a request whose server is gone is skipped.
  * @property {() => number} [now] Defaults to `Date.now`.
  * @property {number} [pollMs] Defaults to 1000.
  * @property {(line: string) => void} [log]
@@ -36,6 +38,7 @@ const WITHDRAWN = 'That build request was already withdrawn; nothing was built.'
 function createXaeConfirmResponder(o) {
     const pid = o.pid || process.pid;
     const now = o.now || Date.now;
+    const isAlive = o.isAlive || isProcessAlive;
     const log = o.log || (() => undefined);
     let disposed = false;
     /** Ids this responder has received (so each is received and shown once). */
@@ -49,6 +52,7 @@ function createXaeConfirmResponder(o) {
     /** @param {import('./core/xaeConfirm').ConfirmRequest} req */
     const ask = async (req) => {
         if (disposed || !x.requestExists(o.dir, req.id) || now() >= req.expiresAt) return;
+        if (!isAlive(req.serverPid)) return;
         x.writeShown(o.dir, req.id, pid);
         /** @type {'build'|'cancel'} */
         let answer = 'cancel';

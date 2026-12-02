@@ -2840,14 +2840,15 @@ a launcher message changes.
   machine sees neither, so it is not protected; a server started inside the same remote sees it.
 - **XAE build confirmation in VS Code** (design `docs/superpowers/specs/2026-12-02-xae-confirm-in-vscode-design.md`).
   Some clients (Claude Code's VS Code panel) decline elicitation without showing it, so with
-  `tcToolkit.mcp.confirmXaeBuild` on, `xae_build` first asks a VS Code window. Each trusted window with TC
-  Toolkit active publishes `windows/<pid>.json` (`core/windowPresence`; extension.js starts it, with the
+  `tcToolkit.mcp.confirmXaeBuild` on, `xae_build` first asks a VS Code window. Each trusted window in which TC
+  Toolkit has activated (package.json has no `workspaceContains` / `onStartupFinished` activation, so a window
+  takes part only after the sidebar or a PLC file activated it) publishes `windows/<pid>.json` (`core/windowPresence`; extension.js starts it, with the
   responder, in `startXaeConfirmation`, or on `onDidGrantWorkspaceTrust` in Restricted Mode). The server picks the one
   live window whose folder is equal to or above the `.sln`'s folder, latest focus first, and writes
   `xae-confirm/<id>.request.json` (`core/xaeConfirm`). The window answers `received` (stops the server's 15 s
   clock), `shown` (just before the modal), then `answer` `build` or `cancel`; the server polls every 250 ms,
   gives up after 10 minutes, and deletes the four files when it stops waiting. Decision tree: a window found
-  -> only its answer decides (`build` builds, `cancel` is `declined`, no `received` in 15 s falls back to
+  -> only its answer decides (`build` builds, `cancel` is `declined`, no `received` in 15 s, or the window's pid dying after `received` (`window-gone`, checked every 2 s), falls back to
   elicitation if the client has it, else `not-confirmed`; never a build nobody was asked about); no window and
   elicitation -> the form; neither -> build without a question. A modal answered after the request was withdrawn
   writes nothing and shows an information message. **Trust limit:** whoever can write the shared folder can write

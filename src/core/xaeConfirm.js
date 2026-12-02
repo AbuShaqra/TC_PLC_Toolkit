@@ -26,6 +26,7 @@ const CONFIRM_VERSION = 1;
 const RECEIVED_TIMEOUT_MS = 15000;
 const ANSWER_TIMEOUT_MS = 600000;
 const POLL_MS = 250;
+const ALIVE_CHECK_MS = 2000;
 
 /** @typedef {{version:1, id:string, serverPid:number, windowPid:number, sln:string, what:string, createdAt:number, expiresAt:number}} ConfirmRequest */
 
@@ -70,8 +71,9 @@ function removeAll(dir, id) {
  * Asks a window to confirm, and waits.
  * @param {{dir: string, windowPid: number, sln: string, what: string, cancelled: () => boolean,
  *   serverPid?: number, newId?: () => string, now?: () => number, sleep?: (ms: number) => Promise<void>,
- *   receivedTimeoutMs?: number, answerTimeoutMs?: number, pollMs?: number}} o
- * @returns {Promise<{outcome: 'build'|'cancel'|'no-response'|'timeout'|'cancelled', shown: boolean}>}
+ *   receivedTimeoutMs?: number, answerTimeoutMs?: number, pollMs?: number,
+ *   isAlive?: (pid: number) => boolean, aliveCheckMs?: number}} o
+ * @returns {Promise<{outcome: 'build'|'cancel'|'no-response'|'window-gone'|'timeout'|'cancelled', shown: boolean}>}
  */
 async function askWindow(o) {
     const now = o.now || Date.now;
@@ -79,6 +81,9 @@ async function askWindow(o) {
     const receivedTimeoutMs = o.receivedTimeoutMs === undefined ? RECEIVED_TIMEOUT_MS : o.receivedTimeoutMs;
     const answerTimeoutMs = o.answerTimeoutMs === undefined ? ANSWER_TIMEOUT_MS : o.answerTimeoutMs;
     const pollMs = o.pollMs || POLL_MS;
+    const isAlive = o.isAlive || isProcessAlive;
+    const aliveCheckMs = o.aliveCheckMs === undefined ? ALIVE_CHECK_MS : o.aliveCheckMs;
+    let lastAliveCheck = now();
     const id = (o.newId || crypto.randomUUID)();
     const createdAt = now();
     /** @type {ConfirmRequest} */
@@ -101,6 +106,11 @@ async function askWindow(o) {
             const t = now();
             if (!received && t - createdAt >= receivedTimeoutMs) return { outcome: 'no-response', shown };
             if (t >= request.expiresAt) return { outcome: 'timeout', shown };
+            // A window that received the request and then died would otherwise be waited on until expiresAt.
+            if (received && t - lastAliveCheck >= aliveCheckMs) {
+                lastAliveCheck = t;
+                if (!isAlive(o.windowPid)) return { outcome: 'window-gone', shown };
+            }
             await sleep(pollMs);
         }
     } finally {
@@ -144,7 +154,7 @@ function requestExists(dir, id) {
  */
 function writeReply(dir, id, kind, body) {
     fs.mkdirSync(dir, { recursive: true });
-    writeFileAtomic(fileOf(dir, id, kind), JSON.stringify(Object.assign({ version: CONFIRM_VERSION, id }, body), null, 2));
+    writeFileAtomic(fileOf(dir, id, kind), JSON.stringify(Object.assign({ version: CONFIRM_VERSION, id, at: Date.now() }, body), null, 2));
 }
 
 /**
@@ -203,7 +213,7 @@ function pruneConfirm(dir, opts = {}) {
 }
 
 module.exports = {
-    CONFIRM_VERSION, RECEIVED_TIMEOUT_MS, ANSWER_TIMEOUT_MS, POLL_MS,
+    CONFIRM_VERSION, RECEIVED_TIMEOUT_MS, ANSWER_TIMEOUT_MS, POLL_MS, ALIVE_CHECK_MS,
     confirmDir, askWindow, listRequestsFor, requestExists,
     writeReceived, writeShown, writeAnswer, pruneConfirm
 };

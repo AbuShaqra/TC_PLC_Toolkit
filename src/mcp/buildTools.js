@@ -66,6 +66,7 @@ const CONFIRM_WAYS = 'To build, the user either confirms it in the dialog TC Too
     + `${CONFIRM_XAE_BUILD} in VS Code's user settings so builds are not asked about; do not change that setting yourself.`;
 
 /** Appended to a build the client confirmed after the VS Code window stayed silent. */
+const WINDOW_GONE_NOTE = 'The VS Code window closed before answering, so the client was asked instead.';
 const WINDOW_SILENT_NOTE = 'The VS Code window did not respond, so the client was asked instead.';
 
 /**
@@ -128,7 +129,7 @@ const PLACED_IN = 'the list below';
  *   configDir?: () => string,
  *   presenceDir?: () => string,
  *   confirmDir?: () => string,
- *   confirmTiming?: {now?: () => number, sleep?: (ms: number) => Promise<void>, receivedTimeoutMs?: number, answerTimeoutMs?: number, pollMs?: number},
+ *   confirmTiming?: {now?: () => number, sleep?: (ms: number) => Promise<void>, receivedTimeoutMs?: number, answerTimeoutMs?: number, pollMs?: number, isAlive?: (pid: number) => boolean, aliveCheckMs?: number},
  *   platform?: string,
  *   settingsEnv?: Object<string, string|undefined>,
  *   spawn?: Function,
@@ -488,6 +489,9 @@ function createBuildTools(env) {
                 else if (asked.outcome === 'no-response') {
                     if (!canElicit) throw new CoreError('not-confirmed', `The VS Code window that has ${what}'s solution open did not respond. Nothing was started. ${CONFIRM_WAYS}`);
                     note = WINDOW_SILENT_NOTE;
+                } else if (asked.outcome === 'window-gone') {
+                    if (!canElicit) throw new CoreError('not-confirmed', `The VS Code window that had ${what}'s solution open closed before answering. Nothing was started. ${CONFIRM_WAYS}`);
+                    note = WINDOW_GONE_NOTE;
                 } else {
                     // Fail closed: only an explicit Build (or the client's yes) starts a build.
                     throw new CoreError('not-confirmed', `The VS Code window gave no usable answer to the XAE build of ${what}. Nothing was started. ${CONFIRM_WAYS}`);

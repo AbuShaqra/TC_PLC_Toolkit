@@ -418,7 +418,7 @@ function activate(context) {
     );
     publishUnsaved();
 
-    startXaeConfirmation(context);
+    try { startXaeConfirmation(context); } catch (e) { console.warn(`XAE confirmation could not start: ${e && e.message}`); }
 
     // Register custom editor provider
     context.subscriptions.push(
