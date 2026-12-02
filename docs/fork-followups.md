@@ -113,9 +113,15 @@ development, none a regression; added to S18 by the user 2026-12-02):
     `rb REF= motor`, an FB input `fi(r := motor)`). **TwinCAT allows it (user, 2026-12-02)**, so support a derived
     instance for a `REFERENCE TO <base>` in every form, not refuse it.
   - Interfaces: `ib := id` (derived → base) works and `id := ib` is refused, as in TwinCAT. TwinCAT converts base →
-    derived through `__QUERYINTERFACE` with interfaces extending `__SYSTEM.IQueryInterface` (user, 2026-12-02); the
-    fork has none of it ("Undeclared function '__QUERYINTERFACE'", "Undeclared variable '__SYSTEM'"; `__QUERYPOINTER`
-    too). A feature to add, behind a dialect feature in the twincat3 profile.
+    derived only through `__QUERYINTERFACE`, and **every interface taking part must extend `__SYSTEM.IQueryInterface`**
+    (user, 2026-12-02). The fork has none of it, and the declaration itself already fails the check:
+    `INTERFACE I_Base EXTENDS __SYSTEM.IQueryInterface` → "Undefined type '__SYSTEM.IQUERYINTERFACE' in EXTENDS
+    clause", so a project using the pattern cannot be checked at all. Also "Undeclared function '__QUERYINTERFACE'";
+    `__QUERYPOINTER` likewise. To add, behind a dialect feature in the twincat3 profile: (1) `__SYSTEM.IQueryInterface`
+    as a built-in base interface (accepted in EXTENDS; an FB implementing a descendant gets the query support);
+    (2) `__QUERYINTERFACE(itfSource, itfDest) : BOOL`, sets `itfDest` and returns TRUE when the instance behind
+    `itfSource` implements `itfDest`'s interface, else FALSE and `itfDest` stays 0; (3) refused when either interface
+    does not extend `__SYSTEM.IQueryInterface`, as TwinCAT does; (4) `__QUERYPOINTER` with the same precondition.
 
 **Decided (user, 2026-12-02): U1 (a), U2 (a), U3 (a)** — the recommended option each time.
 
