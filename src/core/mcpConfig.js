@@ -52,7 +52,8 @@ const MIN_SERVER_NODE_MAJOR = 18;
  * @property {number} pid The writing extension host's process id.
  * @property {string} written ISO timestamp.
  * @property {Object<string, string|boolean|number>} settings `tcToolkit.*` key → value: the gate
- *   `tcToolkit.mcp.allowXaeBuild` always (from the user settings), every other key only when the user
+ *   `tcToolkit.mcp.allowXaeBuild` and the confirmation `tcToolkit.mcp.confirmXaeBuild` always (from the
+ *   user settings), every other key only when the user
  *   set it in VS Code (so a key left at its default does not hide the server's environment).
  * @property {{memberAccess: boolean, callArguments: boolean, declarationTypes: boolean, typeCompatibility: boolean}} [diagnostics]
  *   What the extension pushes to its language server (`custom/setDiagnosticsConfig`).
@@ -229,22 +230,28 @@ function installLauncher(dir) {
 }
 
 /**
- * The `settings` object of `config.json`, from VS Code's configuration: the gate always, from the user
- * (global) scope alone and only when it is `true` (a workspace's settings, which an agent can edit,
- * never open it); every other key only when the user set it somewhere, with its effective value.
+ * The `settings` object of `config.json`, from VS Code's configuration: each user-scope key always,
+ * from the user (global) scope alone — its safe value unless that scope holds the other boolean (a
+ * workspace's settings, which an agent can edit, never loosen it): the gate `tcToolkit.mcp.allowXaeBuild`
+ * is on only for a user `true`, the confirmation `tcToolkit.mcp.confirmXaeBuild` off only for a user
+ * `false`. Every other key only when the user set it somewhere, with its effective value.
  * @param {string[]} keys The keys the server reads (`src/mcp/settings.js` `configKeys`).
- * @param {string} gateKey `tcToolkit.mcp.allowXaeBuild`.
+ * @param {string|Readonly<Record<string, boolean>>} userScope The user-scope keys with their safe values
+ *   (`src/mcp/settings.js` `USER_SCOPE_SETTINGS`); a single key name means that key, safe value `false`.
  * @param {(key: string) => ({globalValue?: unknown, workspaceValue?: unknown, workspaceFolderValue?: unknown}|undefined)} inspect
  * @param {(key: string) => unknown} get The effective value.
  * @returns {Object<string, string|boolean|number>}
  */
-function settingsForConfig(keys, gateKey, inspect, get) {
+function settingsForConfig(keys, userScope, inspect, get) {
+    /** @type {Readonly<Record<string, boolean>>} */
+    // A bare key (the old form) still keeps the XAE confirmation user-scope, on unless the user turns it off.
+    const safe = typeof userScope === 'string' ? { [userScope]: false, 'tcToolkit.mcp.confirmXaeBuild': true } : userScope;
     /** @type {Object<string, string|boolean|number>} */
     const out = {};
     for (const key of keys) {
         const ins = inspect(key) || {};
-        if (key === gateKey) {
-            out[key] = ins.globalValue === true;
+        if (Object.prototype.hasOwnProperty.call(safe, key)) {
+            out[key] = ins.globalValue === !safe[key] ? !safe[key] : safe[key];
             continue;
         }
         if (ins.globalValue === undefined && ins.workspaceValue === undefined && ins.workspaceFolderValue === undefined) continue;

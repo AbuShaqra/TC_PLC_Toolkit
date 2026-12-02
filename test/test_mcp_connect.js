@@ -5,15 +5,16 @@
  *     `settingsForConfig` records the gate from the user scope only and other keys only when set;
  *   - settings precedence (src/mcp/settings.js): config.json > environment > default, and the XAE gate
  *     from config.json alone whenever one exists (an environment `TC_TOOLKIT_MCP_ALLOW_XAE_BUILD=1`
- *     cannot open it), the origin named;
+ *     cannot open it), the origin named; the XAE confirmation likewise from the user scope only, and
+ *     the environment able only to turn it on once a config.json exists;
  *   - the launcher: it starts the server of the recorded install (a real MCP handshake over stdio,
  *     then create_project and list_projects through it); a recorded install that is gone, or no
  *     config.json, is one clear message and exit 1;
  *   - the Connect config writer (src/mcp/clientConfig.js): merges into existing JSON keeping every
  *     other server and key, idempotent, keeps indent / CRLF / BOM, refuses invalid JSON and leaves it
  *     as it is; the Codex TOML table added, replaced in place, idempotent, odd shapes refused;
- *   - the XAE lock shared with the extension (src/core/xaeLock.js), and `xae_build` honouring it and
- *     the config.json gate;
+ *   - the XAE lock shared with the extension (src/core/xaeLock.js), and `xae_build` honouring it, the
+ *     config.json gate and the confirmation setting (off: no question; the environment cannot skip it);
  *   - the setup tools (src/mcp/setupTools.js): create_project, install_agent_guide, install_build_script
  *     never overwrite and stay inside the root.
  */
@@ -29,7 +30,7 @@ const {
 } = require('../src/core/mcpConfig');
 const { stateDir } = require('../src/core/unsavedEdits');
 const { acquireXaeLock, lockHolder, lockFile, lockDir } = require('../src/core/xaeLock');
-const { readServerSettings, configKeys, ALLOW_XAE_BUILD } = require('../src/mcp/settings');
+const { readServerSettings, configKeys, ALLOW_XAE_BUILD, CONFIRM_XAE_BUILD, USER_SCOPE_SETTINGS } = require('../src/mcp/settings');
 const { CLIENTS, clientConfigPath, serverEntry, mergeJsonConfig, mergeTomlConfig, mergeClientConfig, chooseLaunch, ENTRY_NAME } = require('../src/mcp/clientConfig');
 const { writeUserFileAtomic } = require('../src/core/fsio');
 const { createBuildTools } = require('../src/mcp/buildTools');
@@ -121,7 +122,20 @@ function runLauncher(args, env, messages = []) {
     assert(rec['tcToolkit.compiler.path'] === '/opt/c.cjs' && rec['tcToolkit.xaeBuild.configuration'] === 'Debug' && !('tcToolkit.xaeBuild.platform' in rec),
         'CONFIG: keys the user set are recorded with their effective value; a key left at its default is not');
     rec = settingsForConfig(configKeys(), ALLOW_XAE_BUILD, (k) => (k === ALLOW_XAE_BUILD ? { globalValue: true } : undefined), () => undefined);
-    assert(rec[ALLOW_XAE_BUILD] === true && Object.keys(rec).length === 1, 'CONFIG: the gate on in the user settings is recorded as on');
+    assert(rec[ALLOW_XAE_BUILD] === true && rec[CONFIRM_XAE_BUILD] === true && Object.keys(rec).length === 2, 'CONFIG: the gate on in the user settings is recorded as on (a bare key also records the confirmation, on)');
+    rec = settingsForConfig(configKeys(), ALLOW_XAE_BUILD, (k) => (k === CONFIRM_XAE_BUILD ? { workspaceValue: false } : undefined), (k) => (k === CONFIRM_XAE_BUILD ? false : undefined));
+    assert(rec[CONFIRM_XAE_BUILD] === true, 'CONFIG: with a bare key a workspace cannot turn the XAE confirmation off either');
+    // The confirmation: off only from the user scope; a workspace (which an agent can edit) cannot skip it.
+    const recWith = (ins) => settingsForConfig(configKeys(), USER_SCOPE_SETTINGS, (k) => ins[k], () => undefined);
+    rec = recWith({});
+    assert(rec[ALLOW_XAE_BUILD] === false && rec[CONFIRM_XAE_BUILD] === true && Object.keys(rec).length === 2,
+        'CONFIG: with nothing set, both user-scope keys are recorded at their safe values (gate off, confirmation on)');
+    rec = recWith({ [CONFIRM_XAE_BUILD]: { workspaceValue: false, workspaceFolderValue: false } });
+    assert(rec[CONFIRM_XAE_BUILD] === true, 'CONFIG: the confirmation turned off only in a workspace is recorded as on');
+    rec = recWith({ [CONFIRM_XAE_BUILD]: { globalValue: false }, [ALLOW_XAE_BUILD]: { globalValue: true } });
+    assert(rec[CONFIRM_XAE_BUILD] === false && rec[ALLOW_XAE_BUILD] === true, 'CONFIG: the confirmation off in the user settings is recorded as off');
+    rec = recWith({ [CONFIRM_XAE_BUILD]: { globalValue: 'no' } });
+    assert(rec[CONFIRM_XAE_BUILD] === true, 'CONFIG: a user value that is not the boolean false keeps the confirmation on');
 
     // ── precedence: config.json > environment > default; the gate from config.json alone ────────
     const cfg = baseConfig({ settings: { [ALLOW_XAE_BUILD]: false, 'tcToolkit.compiler.nodePath': '/usr/bin/node22' } });
@@ -143,6 +157,28 @@ function runLauncher(args, env, messages = []) {
     st = readServerSettings(env, { config: null });
     assert(st.get(ALLOW_XAE_BUILD) === true && /no TC Toolkit config\.json/.test(st.origin),
         'PRECEDENCE: with no config.json at all, the environment decides (phase 4 behaviour), and the origin says there is none');
+    // The confirmation: config.json wins; the environment can only turn it on once config.json exists.
+    const confOff = baseConfig({ settings: { [CONFIRM_XAE_BUILD]: false } });
+    st = readServerSettings({ TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD: '0' }, { config: baseConfig({ settings: { [CONFIRM_XAE_BUILD]: true } }) });
+    assert(st.get(CONFIRM_XAE_BUILD) === true && /VS Code \(config\.json\); environment TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD ignored/.test(st.value(CONFIRM_XAE_BUILD).source),
+        'PRECEDENCE: the confirmation on in config.json stays on with TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD=0, and says the variable was ignored');
+    st = readServerSettings({ TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD: 'off' }, { config: baseConfig({ settings: {} }) });
+    assert(st.get(CONFIRM_XAE_BUILD) === true && /config\.json holds no value; environment TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD ignored/.test(st.value(CONFIRM_XAE_BUILD).source),
+        'PRECEDENCE: a config.json without the confirmation keeps it on; the environment cannot turn it off');
+    st = readServerSettings({ TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD: '0' }, { config: null, configProblem: 'not valid JSON' });
+    assert(st.get(CONFIRM_XAE_BUILD) === true && /config\.json cannot be used/.test(st.value(CONFIRM_XAE_BUILD).source),
+        'PRECEDENCE: a broken config.json keeps the confirmation on, whatever the environment says');
+    st = readServerSettings({}, { config: confOff });
+    assert(st.get(CONFIRM_XAE_BUILD) === false && st.value(CONFIRM_XAE_BUILD).source === 'VS Code (config.json)',
+        'PRECEDENCE: the confirmation off in config.json is off');
+    st = readServerSettings({ TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD: '1' }, { config: confOff });
+    assert(st.get(CONFIRM_XAE_BUILD) === true && /environment TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD \(it can only turn this on; config\.json holds false\)/.test(st.value(CONFIRM_XAE_BUILD).source),
+        'PRECEDENCE: the environment can turn the confirmation back on over a config.json that turned it off');
+    st = readServerSettings({ TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD: '0' }, { config: null });
+    assert(st.get(CONFIRM_XAE_BUILD) === false && st.value(CONFIRM_XAE_BUILD).source === 'environment TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD',
+        'PRECEDENCE: with no config.json at all, the environment decides the confirmation too');
+    st = readServerSettings({}, { config: null });
+    assert(st.get(CONFIRM_XAE_BUILD) === true && st.value(CONFIRM_XAE_BUILD).source === 'default', 'PRECEDENCE: the confirmation is on by default');
     st = readServerSettings({}, { config: baseConfig({ settings: { 'tcToolkit.compiler.path': 'tools/c.cjs', 'tcToolkit.xaeBuild.timeoutMinutes': 'soon', 'tcToolkit.compiler.nodePath': '' } }) });
     assert(st.problems(['tcToolkit.compiler.path']).length === 1 && /is not a number/.test(st.value('tcToolkit.xaeBuild.timeoutMinutes').source)
         && st.get('tcToolkit.compiler.nodePath') === '' && st.problems(['tcToolkit.compiler.nodePath']).length === 0,
@@ -333,7 +369,7 @@ function runLauncher(args, env, messages = []) {
         const slnPath = path.join(broot, 'TcToolkitSample', 'TcToolkitSample.sln');
         const vs = acquireXaeLock(path.join(bdir, 'xae-locks'), { slnPath, owner: 'vscode', what: '/p/plant' });
         let asked = 0;
-        const askingCtx = Object.assign({}, ctx, { clientCapabilities: { elicitation: {} }, request: async () => { asked++; return { action: 'accept', content: {} }; } });
+        const askingCtx = Object.assign({}, ctx, { clientCapabilities: { elicitation: {} }, request: async () => { asked++; return { action: 'accept', content: { build: true } }; } });
         r = await (async () => { try { return { text: await xae({}).run({ project: 'TcToolkitSample_PLC' }, askingCtx) }; } catch (e) { return { err: e }; } })();
         assert(r.err && r.err.code === 'busy' && /started by VS Code \(the window on \/p\/plant\)/.test(r.err.message) && fake.calls.length === 0 && asked === 0,
             'XAE: while VS Code builds the solution, xae_build is refused up front (the user is not even asked) and names the window');
@@ -343,7 +379,7 @@ function runLauncher(args, env, messages = []) {
         let late = null;
         const lateCtx = Object.assign({}, ctx, {
             clientCapabilities: { elicitation: {} },
-            request: async () => { late = acquireXaeLock(path.join(bdir, 'xae-locks'), { slnPath, owner: 'vscode', what: '/p/late' }); return { action: 'accept', content: {} }; }
+            request: async () => { late = acquireXaeLock(path.join(bdir, 'xae-locks'), { slnPath, owner: 'vscode', what: '/p/late' }); return { action: 'accept', content: { build: true } }; }
         });
         r = await (async () => { try { return { text: await xae({}).run({ project: 'TcToolkitSample_PLC' }, lateCtx) }; } catch (e) { return { err: e }; } })();
         assert(late && late.ok && r.err && r.err.code === 'busy' && /\/p\/late/.test(r.err.message) && fake.calls.length === 0,
@@ -353,6 +389,22 @@ function runLauncher(args, env, messages = []) {
         assert(r.text && fake.calls.length === 1 && /tcToolkit\.mcp\.allowXaeBuild = true \[VS Code \(config\.json\)\]/.test(r.text)
             && /config\.json, written by the VS Code window on \/projects\/plant/.test(r.text) && !fs.existsSync(lockFile(path.join(bdir, 'xae-locks'), slnPath)),
             'XAE: config.json says on: the build runs, its settings line names config.json\'s window, and the lock is released');
+        // The confirmation setting: off in config.json skips the question; the environment cannot skip it.
+        let questions = 0;
+        const askCtx = Object.assign({}, ctx, { clientCapabilities: { elicitation: {} }, request: async () => { questions++; return { action: 'decline' }; } });
+        writeMcpConfig(bdir, baseConfig({ settings: { [ALLOW_XAE_BUILD]: true, [CONFIRM_XAE_BUILD]: false } }));
+        const n0 = fake.calls.length;
+        r = await (async () => { try { return { text: await xae({}).run({ project: 'TcToolkitSample_PLC' }, askCtx) }; } catch (e) { return { err: e }; } })();
+        assert(r.text && questions === 0 && fake.calls.length === n0 + 1 && /tcToolkit\.mcp\.confirmXaeBuild = false \[VS Code \(config\.json\)\]/.test(r.text),
+            'XAE: the confirmation off in the user settings: no question is asked, the build runs, and the result names the setting and its source');
+        writeMcpConfig(bdir, baseConfig({ settings: { [ALLOW_XAE_BUILD]: true } }));
+        r = await (async () => { try { return { text: await xae({ TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD: '0' }).run({ project: 'TcToolkitSample_PLC' }, askCtx) }; } catch (e) { return { err: e }; } })();
+        assert(r.err && r.err.code === 'declined' && questions === 1 && fake.calls.length === n0 + 1,
+            'XAE: TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD=0 cannot skip the question once config.json exists (asked, declined, nothing started)');
+        writeMcpConfig(bdir, baseConfig({ settings: { [ALLOW_XAE_BUILD]: true, [CONFIRM_XAE_BUILD]: false } }));
+        r = await (async () => { try { return { text: await xae({ TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD: '1' }).run({ project: 'TcToolkitSample_PLC' }, askCtx) }; } catch (e) { return { err: e }; } })();
+        assert(r.err && r.err.code === 'declined' && questions === 2 && fake.calls.length === n0 + 1,
+            'XAE: TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD=1 asks even when the user turned the question off');
     } else {
         console.log('[SKIP] xae_build against the sample: the committed sample is absent');
     }

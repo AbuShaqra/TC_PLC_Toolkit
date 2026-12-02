@@ -9,7 +9,8 @@
  * detected, not found, or unusable with the same warning; Change… and Detect again, keyboard-operable), enables Compile project
  * only while the compiler file exists (by default the bundled one) and a project is open, shows and
  * posts the Compile dropdown's two C++ switches (R13, keyboard-operable), shows the Build through XAE,
- * Go Online / Go Offline and Show Activation Targets tiles (R14/R15), and has no horizontal
+ * Go Online / Go Offline and Show Activation Targets tiles (R14/R15), runs Connect AI Agent… from the
+ * AI agents card, and has no horizontal
  * scroll at 360 px.
  *
  * Only `acquireVsCodeApi()` is stubbed (through Playwright's init script, which the CSP does not
@@ -78,7 +79,7 @@ const { TEMPLATE_VERSIONS } = require(path.join(REPO, 'src', 'projectTemplate.js
     }
     const browser = await chromium.launch(
         process.env.HARNESS_CHROMIUM ? { executablePath: process.env.HARNESS_CHROMIUM } : {});
-    const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+    const context = await browser.newContext({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: Number(process.env.HARNESS_DSF || 1) });
     await context.addInitScript(() => {
         const w = /** @type {any} */ (window);
         w.__posted = [];
@@ -171,6 +172,26 @@ const { TEMPLATE_VERSIONS } = require(path.join(REPO, 'src', 'projectTemplate.js
         assert(JSON.stringify(types) === JSON.stringify(['browseLocation', 'openProject', 'openRecent', 'removeRecent', 'link:roadmap', 'link:reportIssue', 'command:twincat.openSettings']),
             `controls post browse/open/recent/remove/link/settings (${types.join(', ')})`);
         assert(msgs[2].slnPath.endsWith('Plant_42.sln') && msgs[3].slnPath.endsWith('Line_A.sln'), 'recent entries carry their own .sln path');
+
+        // AI agents card: Connect AI Agent… runs twincat.mcp.connect, with or without an open project.
+        assert(await visible('#agents') && !(await disabled('#connect-agent')) && /Connect AI Agent…/.test(await text('#connect-agent')),
+            'the AI agents card shows a usable Connect AI Agent… tile while no project is open');
+        await clearPosted();
+        await page.click('#connect-agent');
+        msgs = await posted();
+        assert(msgs.length === 1 && msgs[0].type === 'command' && msgs[0].command === 'twincat.mcp.connect',
+            `clicking Connect AI Agent… posts the command twincat.mcp.connect (${JSON.stringify(msgs)})`);
+        await clearPosted();
+        await page.focus('#connect-agent');
+        await page.keyboard.press('Enter');
+        msgs = await posted();
+        assert(msgs.length === 1 && msgs[0].command === 'twincat.mcp.connect', 'the tile is keyboard-operable (Enter)');
+        if (process.env.HARNESS_AGENT_SHOT) {
+            await page.mouse.move(0, 0);
+            await page.waitForTimeout(300);
+            await page.screenshot({ path: process.env.HARNESS_AGENT_SHOT, fullPage: true });
+            console.log('start page screenshot (AI agents card) written to ' + process.env.HARNESS_AGENT_SHOT);
+        }
         await send({ type: 'location', location: 'E:\\Other' });
         assert((await page.$eval('#location', el => /** @type {any} */ (el).value)) === 'E:\\Other', 'a picked folder replaces the location');
 

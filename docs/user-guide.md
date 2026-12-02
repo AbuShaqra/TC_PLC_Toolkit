@@ -599,7 +599,8 @@ whether or not VS Code is open.
 
 ### Connect an agent
 
-Run **TC Toolkit: Connect AI Agent…** (Command Palette), pick one or more clients, and confirm the dialog
+Run **Connect AI Agent…** — the sparkle button in the **PLC Objects** view's title bar, the tile in the Start
+Page's **AI agents** card, or **TC Toolkit: Connect AI Agent…** in the Command Palette — pick one or more clients, and confirm the dialog
 that lists each file and whether the entry is added or updated. TC Toolkit adds a `tc-toolkit` entry to
 each client's MCP configuration and leaves the other servers there alone; if a `tc-toolkit` entry is
 already there, only its command and arguments are updated and anything you added to it is kept. What it
@@ -699,12 +700,17 @@ toolkit's rename would have followed.
 
 **XAE builds by an agent are off by default.** Turn on `tcToolkit.mcp.allowXaeBuild` in your **user**
 settings to allow them (*Settings → AI Agents*); a workspace's settings cannot turn it on, and neither can
-the agent's own server configuration once TC Toolkit has written `config.json`. Even when it is on:
+an environment variable once TC Toolkit has written `config.json` — though an agent able to edit its own
+client configuration can still get around it (see below). Even when it is on:
 
 - the build runs only on Windows with TwinCAT XAE (elsewhere `xae_build` is not offered), builds the whole
   solution, and never activates;
-- where the agent's client can ask you (MCP elicitation), each build is confirmed by you; where it cannot,
-  the setting alone decides — a tool description cannot make an agent wait for you;
+- where the agent's client can ask you (MCP elicitation), each build is confirmed by you: the client shows
+  a one-field form, **Build now**, and the build starts only when you tick it and accept. Where it cannot
+  ask, the setting alone decides — a tool description cannot make an agent wait for you. If your client
+  shows no usable form (the build comes back *not confirmed* without you having been asked), turn off
+  `tcToolkit.mcp.confirmXaeBuild` in your **user** settings to skip the question; like the gate, a
+  workspace's settings cannot turn it off, and an environment variable can only turn it back on;
 - an agent's build and a *Build* or *Build and Activate through XAE* from VS Code never run on the same
   solution at once: the second is refused and told who is building (`An XAE build of … is already running,
   started by …`);
@@ -774,6 +780,7 @@ The launcher and the server write their messages to the client's MCP log (stderr
 | A tool answers `No project root. Start the server with --root <dir> …` | The client's folder holds no TwinCAT project within reach. Start the client in the project folder, or add `--root <folder>` to the entry's arguments. |
 | A write answers `… (unsaved changes, in the VS Code window of …)` | Save or discard your edits in that window, then let the agent try again. |
 | `xae_build` answers `XAE builds are off …` | Expected: turn on `tcToolkit.mcp.allowXaeBuild` in your user settings if you want agents to build. |
+| `xae_build` answers `… not confirmed …`, `… declined …` or `… dismissed the confirmation …` | The message says what your client answered. If you were asked, tick **Build now** and accept. If you were never asked, your client cannot show the form: turn off `tcToolkit.mcp.confirmXaeBuild` in your user settings (the agent may then build without asking each time). |
 | Copilot does not list **TC Toolkit** | Your VS Code is older than 1.101 (it has no MCP server providers). |
 
 After changing the entry, restart the client's MCP server. A compiler or XAE build setting changed in VS Code
@@ -822,6 +829,7 @@ old entry is removed from your `settings.json`.
 | `tcToolkit.adsDll.dotNetLibrary` | *(empty)* | Full path to `TwinCAT.Ads.dll`, Beckhoff's .NET ADS library (usually `C:\Program Files (x86)\Beckhoff\TwinCAT\3.1\Components\Base\v170\TwinCAT.Ads.dll`), loaded by the online monitoring fallback. Empty = search the TwinCAT install folders. Per machine. |
 | `tcToolkit.adsDll.nativeDllFolder` | *(empty)* | Folder holding `TcAdsDll.dll`, Beckhoff's native ADS DLL (usually `C:\Program Files (x86)\Beckhoff\TwinCAT\Common64`), used by the online monitoring fallback and by Build and Activate through XAE (the RUN check, confirming a user-mode runtime's AmsNetId). Empty = search the usual folders. Per machine. |
 | `tcToolkit.mcp.allowXaeBuild` | `false` | Allow AI agents connected to the TC Toolkit MCP server to build through XAE (its `xae_build` tool; Windows with TwinCAT XAE only, never activation). User settings only. |
+| `tcToolkit.mcp.confirmXaeBuild` | `true` | Ask before each XAE build by an agent, where its client can ask (a *Build now* form). Turn off only if your client cannot show the form. User settings only. |
 
 **XAE Shell paths.** On Windows the two `tcToolkit.xaeShell.*` settings are filled automatically with the
 installation found on your machine: first from the shell's COM registration, then from the default

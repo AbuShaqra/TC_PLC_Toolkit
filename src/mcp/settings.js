@@ -22,6 +22,11 @@
  * from the user scope only). Only with no `config.json` file at all (no VS Code window with this TC
  * Toolkit has started on this machine) does the environment decide, as in phase 4.
  *
+ * **The XAE confirmation** `tcToolkit.mcp.confirmXaeBuild` follows the same rule, in the safe direction:
+ * once a `config.json` file exists it is on unless a valid config holds the JSON value `false`, and the
+ * environment can only turn it on (a `TC_TOOLKIT_MCP_CONFIRM_XAE_BUILD=0` is ignored, a `=1` asks even
+ * when the user turned it off). With no `config.json` file the environment decides.
+ *
  * Limits of that protection: `TC_TOOLKIT_MCP_DIR` (an environment variable, so also settable from a
  * `.mcp.json`) moves the whole shared folder — config.json, but also the unsaved-edit state and the XAE
  * locks — so pointing it at an empty folder turns those protections off too; and whoever can write
@@ -59,6 +64,7 @@ const SETTINGS = Object.freeze({
     'tcToolkit.compiler.path': { type: 'path', default: '' },
     'tcToolkit.compiler.nodePath': { type: 'command', default: '' },
     'tcToolkit.mcp.allowXaeBuild': { type: 'boolean', default: false },
+    'tcToolkit.mcp.confirmXaeBuild': { type: 'boolean', default: true },
     'tcToolkit.xaeBuild.showWindow': { type: 'boolean', default: XAE_BUILD_DEFAULTS.showWindow },
     'tcToolkit.xaeBuild.configuration': { type: 'string', default: XAE_BUILD_DEFAULTS.configuration },
     'tcToolkit.xaeBuild.platform': { type: 'string', default: XAE_BUILD_DEFAULTS.platform },
@@ -69,6 +75,17 @@ const SETTINGS = Object.freeze({
 
 /** The gate of `xae_build`. */
 const ALLOW_XAE_BUILD = 'tcToolkit.mcp.allowXaeBuild';
+
+/** Whether `xae_build` asks the user to confirm each run (where the client can ask). */
+const CONFIRM_XAE_BUILD = 'tcToolkit.mcp.confirmXaeBuild';
+
+/**
+ * The settings only the user's VS Code settings may loosen, each with its safe value: recorded in
+ * `config.json` from the user (global) scope alone, and the safe value whenever that scope does not
+ * hold the other one (`core/mcpConfig.settingsForConfig`).
+ * @type {Readonly<Record<string, boolean>>}
+ */
+const USER_SCOPE_SETTINGS = Object.freeze({ [ALLOW_XAE_BUILD]: false, [CONFIRM_XAE_BUILD]: true });
 
 /**
  * The environment variable that sets a key.
@@ -167,6 +184,24 @@ function readServerSettings(env = process.env, opts = {}) {
             }
             continue;
         }
+        if (key === CONFIRM_XAE_BUILD && present) {
+            // Once a config.json file exists, only VS Code's user settings turn the confirmation off; the
+            // environment may only turn it on.
+            const has = !!fromConfig && Object.prototype.hasOwnProperty.call(fromConfig, key);
+            const raw = has ? /** @type {any} */ (fromConfig)[key] : undefined;
+            const envRaw = env[name];
+            const envSet = envRaw !== undefined && envRaw !== '';
+            const envOn = envSet && TRUE_WORDS.includes(String(envRaw).trim().toLowerCase());
+            if (raw === false && envOn) {
+                values.set(key, { value: true, source: `environment ${name} (it can only turn this on; config.json holds false)`, fromDefault: false });
+            } else if (raw === true || raw === false) {
+                values.set(key, { value: raw, source: `VS Code (config.json)${envSet ? `; environment ${name} ignored` : ''}`, fromDefault: false });
+            } else {
+                const why = !config ? 'config.json cannot be used' : (has ? `config.json holds ${JSON.stringify(raw)}, not true or false` : 'config.json holds no value');
+                values.set(key, { value: true, source: `default (${why}${envSet ? `; environment ${name} ignored` : ''})`, fromDefault: true });
+            }
+            continue;
+        }
         if (fromConfig && Object.prototype.hasOwnProperty.call(fromConfig, key)) {
             values.set(key, parseValue(key, spec, fromConfig[key], 'VS Code (config.json)', isAbsolute));
             continue;
@@ -217,4 +252,4 @@ function readServerSettings(env = process.env, opts = {}) {
  */
 const configKeys = () => Object.keys(SETTINGS);
 
-module.exports = { readServerSettings, parseValue, envName, configKeys, SETTINGS, ALLOW_XAE_BUILD };
+module.exports = { readServerSettings, parseValue, envName, configKeys, SETTINGS, ALLOW_XAE_BUILD, CONFIRM_XAE_BUILD, USER_SCOPE_SETTINGS };
