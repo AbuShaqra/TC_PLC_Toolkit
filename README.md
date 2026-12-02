@@ -100,7 +100,8 @@ and replace declarations and implementations, create and delete objects, members
 `.plcproj` kept in step, run the language checks and the bundled compiler's check, and — only if you allow
 it — build through XAE.
 
-Run **TC Toolkit: Connect AI Agent…**, pick your clients and restart them; VS Code's agent mode needs no
+Click **Connect AI Agent…** (the sparkle button in the PLC Objects title bar, or the Start Page's AI agents
+card; also **TC Toolkit: Connect AI Agent…** in the Command Palette), pick your clients and restart them; VS Code's agent mode needs no
 setup. An agent never writes a file you have unsaved edits in, its deletes are permanent (use version
 control), it cannot rename, and XAE builds by an agent stay off unless you turn on
 `tcToolkit.mcp.allowXaeBuild` in your user settings. Details, safety and troubleshooting:

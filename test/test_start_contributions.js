@@ -417,6 +417,18 @@ assert(/^\^1\.66\./.test(pkg.engines.vscode), `engine stays ^1.66 (${pkg.engines
     assert(!!cmd && cmd.category === 'TC Toolkit' && !/TwinCAT/i.test(cmd.title) && pkg.activationEvents.includes('onCommand:twincat.mcp.connect'),
         'TC Toolkit: Connect AI Agent… is contributed under TC Toolkit and activates the extension');
     assert(!(c.menus.commandPalette || []).some(m => m.command === 'twincat.mcp.connect'), 'Connect AI Agent… is in the Command Palette everywhere');
+    // Visible entry points (user report 2026-12-02: the palette alone was not found): the PLC Objects
+    // title bar and the start page's AI agents card.
+    const titleEntries = (c.menus['view/title'] || []).filter(m => m.command === 'twincat.mcp.connect');
+    assert(cmd.icon === '$(sparkle)' && titleEntries.length === 1 && titleEntries[0].when === 'view == twincatExplorer'
+        && /^navigation@\d+$/.test(titleEntries[0].group),
+        'Connect AI Agent… has a $(sparkle) button in the PLC Objects title bar, shown with or without a project');
+    assert(!(c.menus['view/item/context'] || []).some(m => m.command === 'twincat.mcp.connect'), 'and only there: no context-menu entry clutters the tree');
+    assert(ALLOWED_COMMANDS.has('twincat.mcp.connect'), 'the start page may run Connect AI Agent…');
+    const startHtml = require(path.join(REPO, 'src', 'startPageHtml.js')).renderStartPageHtml({ cspSource: 'x', nonce: 'n', styleUri: 's', scriptUri: 'j', nameScriptUri: 'p', versions: [] });
+    assert(/<section class="card" id="agents"[\s\S]*?id="connect-agent" data-command="twincat\.mcp\.connect"[\s\S]*?Connect AI Agent…[\s\S]*?<\/section>/.test(startHtml)
+        && !/id="connect-agent"[^>]*data-needs-project/.test(startHtml),
+        'the start page has an AI agents card whose Connect AI Agent… tile runs twincat.mcp.connect, usable without an open project');
     const src = fs.readFileSync(path.join(REPO, 'src', 'commands', 'mcpCommands.js'), 'utf8');
     assert(/registerCommand\('twincat\.mcp\.connect'/.test(src), 'the Connect command is registered');
     const { PROVIDER_ID } = (() => { const M = require('module'); const load = M._load; M._load = function (r) { return r === 'vscode' ? {} : load.apply(this, arguments); };

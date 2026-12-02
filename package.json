@@ -503,7 +503,8 @@
       {
         "command": "twincat.mcp.connect",
         "title": "Connect AI Agent…",
-        "category": "TC Toolkit"
+        "category": "TC Toolkit",
+        "icon": "$(sparkle)"
       }
     ],
     "keybindings": [
@@ -551,6 +552,11 @@
           "command": "twincat.xaeShowTargets",
           "when": "view == twincatExplorer && twincat.hasPlcProject && isWindows",
           "group": "navigation@4"
+        },
+        {
+          "command": "twincat.mcp.connect",
+          "when": "view == twincatExplorer",
+          "group": "navigation@5"
         },
         {
           "command": "twincat.openStartPage",

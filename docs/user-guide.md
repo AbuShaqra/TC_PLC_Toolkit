@@ -599,7 +599,8 @@ whether or not VS Code is open.
 
 ### Connect an agent
 
-Run **TC Toolkit: Connect AI Agent…** (Command Palette), pick one or more clients, and confirm the dialog
+Run **Connect AI Agent…** — the sparkle button in the **PLC Objects** view's title bar, the tile in the Start
+Page's **AI agents** card, or **TC Toolkit: Connect AI Agent…** in the Command Palette — pick one or more clients, and confirm the dialog
 that lists each file and whether the entry is added or updated. TC Toolkit adds a `tc-toolkit` entry to
 each client's MCP configuration and leaves the other servers there alone; if a `tc-toolkit` entry is
 already there, only its command and arguments are updated and anything you added to it is kept. What it
