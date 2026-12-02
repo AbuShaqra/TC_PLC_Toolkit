@@ -15,8 +15,9 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
 **Status (paused 2026-12-02 by the user, after batch B):** A merged as #241, B as #242 (development `0ca7eec`).
-Left: **C** (7 checks and messages), **D** (1, a METHOD with an inline ARRAY result) and **E–G**, S18's own follow-ups
-(user 2026-12-02: "add the follow ups to S18"), listed below. Decision made on the way (2026-12-02): an untyped
+Left: **C** (7 checks and messages), **D** (1, a METHOD with an inline ARRAY result), **E–G**, S18's own follow-ups
+(user 2026-12-02: "add the follow ups to S18"), and **H** (derived types and `__QUERYINTERFACE`, user report
+2026-12-02), listed below. Decision made on the way (2026-12-02): an untyped
 constant ROL/ROR or shift in a comparison takes the other operand's width when it is wider than 16 bits. Resume with
 C; re-probe E–G on the development head first (some may close as C/D land).
 
@@ -104,6 +105,17 @@ development, none a regression; added to S18 by the user 2026-12-02):
   - Notes, no change planned: a library interface reached twice stays refused (user 2026-12-02); libraries built
     since #238/#240 carry `cppName`/`returnArray` manifest fields older compilers ignore — say so in the release note;
     a library METHOD slot mixing a renamed and an unrenamed name stays parked (no minimal repro).
+- **H — derived types and interface queries (user report 2026-12-02; probed on the 0ca7eec pin, toolkit 0.12.0):**
+  - A derived FB instance passed to an FB_init `REFERENCE TO <base FB>` input passes the check and fails g++
+    (`u : FB_User(m := motor)` with `FB_Motor EXTENDS FB_Base` → `FB_INIT(false, false, ref_bind(MOTOR))`: "cannot
+    convert 'IEC_REFERENCE_TO<FB_MOTOR>' to 'IEC_REFERENCE_TO<FB_BASE>'"). The same FB type works.
+  - The same binding is refused everywhere else ("REFERENCE TO FB_BASE cannot refer to a FB_MOTOR variable":
+    `rb REF= motor`, an FB input `fi(r := motor)`). **TwinCAT allows it (user, 2026-12-02)**, so support a derived
+    instance for a `REFERENCE TO <base>` in every form, not refuse it.
+  - Interfaces: `ib := id` (derived → base) works and `id := ib` is refused, as in TwinCAT. TwinCAT converts base →
+    derived through `__QUERYINTERFACE` with interfaces extending `__SYSTEM.IQueryInterface` (user, 2026-12-02); the
+    fork has none of it ("Undeclared function '__QUERYINTERFACE'", "Undeclared variable '__SYSTEM'"; `__QUERYPOINTER`
+    too). A feature to add, behind a dialect feature in the twincat3 profile.
 
 **Decided (user, 2026-12-02): U1 (a), U2 (a), U3 (a)** — the recommended option each time.
 
