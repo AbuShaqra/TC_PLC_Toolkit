@@ -76,6 +76,14 @@ public:
     explicit IEC_Ptr(std::uintptr_t addr) noexcept
         : ptr_(reinterpret_cast<void*>(addr)) {}
 
+    // An `int` address; the literal 0 (`p := 0`, `p : PINT := 0`) is NULL.
+    // Deduced, so only an int matches it: 0 is no longer ambiguous between
+    // nullptr_t and uintptr_t, and any other integer resolves as before.
+    template<typename I,
+             typename std::enable_if<std::is_same<I, int>::value, int>::type = 0>
+    explicit IEC_Ptr(I addr) noexcept
+        : ptr_(reinterpret_cast<void*>(static_cast<std::uintptr_t>(addr))) {}
+
     // Assignment from any raw pointer
     template<typename U>
     IEC_Ptr& operator=(U* p) noexcept {
@@ -100,6 +108,13 @@ public:
     // pointer; the source integer carries a pointer-width value.
     IEC_Ptr& operator=(std::uintptr_t addr) noexcept {
         ptr_ = reinterpret_cast<void*>(addr);
+        return *this;
+    }
+
+    template<typename I,
+             typename std::enable_if<std::is_same<I, int>::value, int>::type = 0>
+    IEC_Ptr& operator=(I addr) noexcept {
+        ptr_ = reinterpret_cast<void*>(static_cast<std::uintptr_t>(addr));
         return *this;
     }
 
@@ -270,7 +285,36 @@ public:
     bool operator!=(IECVar<U> other) const noexcept {
         return reinterpret_cast<uintptr_t>(ptr_) != static_cast<uintptr_t>(other.get());
     }
+
+    // Ordering against a computed integer (`FOR p := ADR(x) TO n + 1`)
+    template<typename N, std::enable_if_t<std::is_integral<N>::value, int> = 0>
+    bool operator<(N n) const noexcept { return to_addr() < static_cast<uintptr_t>(n); }
+    template<typename N, std::enable_if_t<std::is_integral<N>::value, int> = 0>
+    bool operator>(N n) const noexcept { return to_addr() > static_cast<uintptr_t>(n); }
+    template<typename N, std::enable_if_t<std::is_integral<N>::value, int> = 0>
+    bool operator<=(N n) const noexcept { return to_addr() <= static_cast<uintptr_t>(n); }
+    template<typename N, std::enable_if_t<std::is_integral<N>::value, int> = 0>
+    bool operator>=(N n) const noexcept { return to_addr() >= static_cast<uintptr_t>(n); }
+
+    // A step held in an integer variable (`FOR p := ... BY n`), in bytes
+    template<typename U, std::enable_if_t<std::is_integral<U>::value, int> = 0>
+    IEC_Ptr& operator+=(const IECVar<U>& n) noexcept {
+        ptr_ = bytes(static_cast<std::ptrdiff_t>(n.get()));
+        return *this;
+    }
+    template<typename U, std::enable_if_t<std::is_integral<U>::value, int> = 0>
+    IEC_Ptr& operator-=(const IECVar<U>& n) noexcept {
+        ptr_ = bytes(-static_cast<std::ptrdiff_t>(n.get()));
+        return *this;
+    }
 };
+
+// A STRUCT member POINTER TO is an IEC_Ptr: it must lay out as the raw pointer it replaced.
+static_assert(sizeof(IEC_Ptr<int>) == sizeof(void*) &&
+                  alignof(IEC_Ptr<int>) == alignof(void*) &&
+                  std::is_standard_layout<IEC_Ptr<int>>::value &&
+                  std::is_trivially_copyable<IEC_Ptr<int>>::value,
+              "IEC_Ptr must be a pointer-sized, trivially copyable wrapper");
 
 /**
  * After a function block is copied: when `src` (of `other`) points into

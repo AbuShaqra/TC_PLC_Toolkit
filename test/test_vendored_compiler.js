@@ -90,6 +90,23 @@ const profile = JSON.parse(fs.readFileSync(path.join(REPO, 'resources', 'dialect
 assert(Array.isArray(profile.features) && profile.features.includes('conditional_pragmas'), 'the TwinCAT profile turns on conditional_pragmas');
 // A STRING written without a length holds 80 characters on the PLC (fork release N, d9b7c01 or later).
 assert(profile.features.includes('string_default_80'), 'the TwinCAT profile turns on string_default_80');
+// From fork 0ca7eec on, a profile that extends iec-3 refuses these vendor forms unless it lists them
+// (S7's seven), and the last three are the user's calls (2026-11-23, 11-25, 12-02).
+const PINNED_FEATURES = ['fb_property', 'st_actions', 'bare_self_caret', 'enum_dot_qualify', 'struct_compare',
+    'dynamic_memory', 'var_inst', 'call_result_access', 'library_namespaces', 'inline_array_result'];
+const absent = PINNED_FEATURES.filter(f => !profile.features.includes(f));
+assert(absent.length === 0, `the TwinCAT profile lists the vendor forms TwinCAT accepts (missing: ${absent.join(', ') || 'none'})`);
+// The bundle itself resolves the profile: an unknown feature id would stop every compile.
+try {
+    const printed = JSON.parse(require('child_process').execFileSync(process.execPath,
+        [path.join(DIR, 'compiler.cjs'), '--dialect-file', path.join(REPO, 'resources', 'dialects', 'twincat3.json'), '--print-dialect'],
+        { encoding: 'utf8' }));
+    const unresolved = profile.features.filter(f => !printed.features.includes(f));
+    assert(printed.id === 'twincat3' && unresolved.length === 0,
+        `the bundled compiler resolves the TwinCAT profile with every listed feature (unresolved: ${unresolved.join(', ') || 'none'})`);
+} catch (e) {
+    assert(false, `the bundled compiler accepts the TwinCAT profile (${e instanceof Error ? e.message.split('\n')[0] : e})`);
+}
 
 // Self-contained: the bundle requires Node built-ins only.
 const bundle = fs.readFileSync(path.join(DIR, 'compiler.cjs'), 'utf8');

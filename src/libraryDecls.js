@@ -484,7 +484,8 @@ function gatherLibraryKnowledge(o) {
  * @param {Map<string, RawDecl>} decls
  * @returns {{libraryOf: (name: string) => string, spellingOf: (name: string) => string}} `libraryOf`:
  *   '' when the name cannot be attributed; `spellingOf`: the library's own spelling of a name (the
- *   compiler reports names upper-cased), else the name as given.
+ *   compiler upper-cased names up to fork release N, and spells them as the source does since), else
+ *   the name as given.
  */
 function libraryAttribution(index, decls) {
     /** @type {Map<string, string>} lower-cased namespace → the .plcproj's library name */

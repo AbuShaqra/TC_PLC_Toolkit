@@ -13,59 +13,50 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 - **Fork follow-ups (S13) DONE 2026-11-24:** fork #190–#213 (development `56a51c3`). User decisions and the open
   "Found in #…" follow-ups (unscheduled, user's call) are in [docs/fork-followups.md](docs/fork-followups.md); manual test
   owed by the user; From-tab row 49 summarises batches 1–4. S14 DONE 2026-11-25 (fork #214, row 35 closed).
-  **S15 (S13's follow-ups):** plan, batches A–G and 4 user decisions in docs/fork-followups.md "S15"; **S15 done 2026-11-28**: A–G merged (#215–#221; development `35c4e76`). Manual test of S13–S15 owed. S16 (S15's follow-ups) **done 2026-11-29**: A–G merged (#222–#232; development `c8b84eb`); G's open list is S17 (user 2026-11-29). **S17 resumed 2026-12-01:** merged #233 (`c3a95d9`), #234, #237 (`p^` typing), #239 (its follow-up), #235 (values, ROL/ROR width, FB_init order; user 2026-12-01 ×3: an indexed target whose index a call on the right (or an FB/PROGRAM output capture) may change keeps development's value, order made explicit in C++; `1342770`), #238 (METHOD named like its FB: renamed only where its own block declares it, inherited case via a base-class cast; `7d52837`), #236 (g++ failures and checks; `d102d2a`, development head). Batches A, B, C, E, F done. **S17 done 2026-12-02:** batch D merged as #240 (`73aa0ec`, development head); user 2026-12-02: library interface diamonds stay refused; new feature `inline_array_result` silences the inline ARRAY result warning — NOT yet in `resources/dialects/twincat3.json`: the bundled compiler (pinned at release N) rejects unknown features, so add it in the same change that re-pins `resources/compiler/`. **S18 = S17's leftovers** (user 2026-12-02): triaged on `73aa0ec`, 28 open in batches A–D (docs/fork-followups.md "S18"); U1–U3 decided as recommended (2026-12-02). Gaps the reviews found: docs/fork-followups.md "S17". Fork PR flow now uses `gh api` REST only (GitHub MCP retired): open with body "x" then PATCH the body, review, fix, recheck, `gh api .../pulls/N/merge -X PUT -f merge_method=squash -f sha=<40-char>`. Session scratchpad (probes, worktrees) is not durable. Manual test of S13–S16 owed. Scheduled task checks the For tab
+  **S15 (S13's follow-ups):** plan, batches A–G and 4 user decisions in docs/fork-followups.md "S15"; **S15 done 2026-11-28**: A–G merged (#215–#221; development `35c4e76`). Manual test of S13–S15 owed. S16 (S15's follow-ups) **done 2026-11-29**: A–G merged (#222–#232; development `c8b84eb`); G's open list is S17 (user 2026-11-29). **S17 resumed 2026-12-01:** merged #233 (`c3a95d9`), #234, #237 (`p^` typing), #239 (its follow-up), #235 (values, ROL/ROR width, FB_init order; user 2026-12-01 ×3: an indexed target whose index a call on the right (or an FB/PROGRAM output capture) may change keeps development's value, order made explicit in C++; `1342770`), #238 (METHOD named like its FB: renamed only where its own block declares it, inherited case via a base-class cast; `7d52837`), #236 (g++ failures and checks; `d102d2a`, development head). Batches A, B, C, E, F done. **S17 done 2026-12-02:** batch D merged as #240 (`73aa0ec`, development head); user 2026-12-02: library interface diamonds stay refused; new feature `inline_array_result` silences the inline ARRAY result warning — NOT yet in `resources/dialects/twincat3.json`: the bundled compiler (pinned at release N) rejects unknown features, so add it in the same change that re-pins `resources/compiler/`. **S18 = S17's leftovers — PAUSED by the user 2026-12-02 after batch B.** A merged #241, B merged #242 (development `0ca7eec`). **Resume with batch C** (7 checks and messages), then D (METHOD inline ARRAY result; may need a user call like `inline_array_result`), then E–G (S18's own follow-ups, added by the user 2026-12-02). Decisions: U1–U3 as recommended; comparisons take the other operand's width (all 2026-12-02). The status, decisions and new gaps are at the top of docs/fork-followups.md "S18". Triage probes in the session scratchpad are not durable — re-probe C on the development head before starting. Gaps the reviews found: docs/fork-followups.md "S17". Fork PR flow now uses `gh api` REST only (GitHub MCP retired): open with body "x" then PATCH the body, review, fix, recheck, `gh api .../pulls/N/merge -X PUT -f merge_method=squash -f sha=<40-char>`. Session scratchpad (probes, worktrees) is not durable. Manual test of S13–S16 owed. Scheduled task checks the For tab
   every 2 h (last answered: For row 48, For-tab rev 51; From-tab rev 39).
-- **R17 XAE confirmation in the VS Code window: BUILT 2026-12-02** on `feat/xae-confirm-in-vscode` (worktree
-  `../TC_PLC_Toolkit-xae-confirm`, 9 commits on `1d24b5b`); PR into `dev` next. Root cause: Claude Code's VS Code chat panel
-  advertises MCP elicitation but answers `{"action":"decline"}` without showing the form (Claude Code changelog 2.1.333).
-  Now the TC Toolkit window that has the solution open shows a modal (DEVELOPMENT.md "The MCP server"); spec
-  `docs/superpowers/specs/2026-12-02-xae-confirm-in-vscode-design.md`. Verified on Windows 2026-12-02: lint + typecheck 0;
-  `REQUIRE_FULL_SUITE=1 npm test` 147/150 FULL — the 3 failures (`test_core_objects` symlink EPERM, `test_cpp_real`,
-  `test_gpp_commands`) fail identically on `1d24b5b` (pre-existing on this machine, not investigated).
-  **Owed:** the hand check in real VS Code + Claude panel (modal appears; Build builds; Cancel → declined; agent cancel →
-  "withdrawn" notice; window closed mid-dialog → not-confirmed). **User decision 2026-12-02:** `workspaceContains:**/*.plcproj`
-  activation added, so every trusted window on a PLC project can answer (it also starts the language server there). **Roadmap page not republished:** the Artifact tool refused the update (page owned outside
-  the current org); ROADMAP.md and `docs/roadmap.html` are current.
-- **Last verified:** 2026-12-01 (Linux container, R16 phase 6 docs on `claude/focused-ptolemy-m6acaz`) — `REQUIRE_FULL_SUITE=1
-  npm test` green (**148/148, Coverage: FULL**; compile-real, mcp-compile-real, cpp-real, gpp-real ran), `npm run typecheck` and
+- **R17 XAE confirmation in the VS Code window: MERGED** into `dev` as PR #63 (2026-12-02 12:22 UTC). Its commits
+  carried a private author email, so `dev` was rewritten (user-approved) to `45b49b2` = `1d24b5b` + #63 as one commit
+  under the live.com identity, same tree. Root cause it fixes: Claude Code's VS Code chat panel advertises MCP
+  elicitation but answers `{"action":"decline"}` without showing the form; now the TC Toolkit window that has the
+  solution open shows a modal (DEVELOPMENT.md "The MCP server"). TC Toolkit now activates on
+  `workspaceContains:**/*.plcproj` (user decision). **Owed:** the hand check in real VS Code + Claude panel (modal
+  appears; Build builds; Cancel → declined; agent cancel → "withdrawn" notice; window closed mid-dialog →
+  not-confirmed). **Stale, not fixed:** the `tcToolkit.mcp.confirmXaeBuild` setting description in `package.json`
+  still mentions only the client's form, not the VS Code dialog.
+- **v0.12.0 prepared (2026-12-02), on `claude/focused-ptolemy-m6acaz`, committed locally, NOT pushed** (held by the
+  coordinator while `dev`'s history was rewritten): compiler at fork `0ca7eec`, package 0.12.0, `CHANGELOG.md`
+  "## 0.12.0" (R16, R17, a Compiler part). The release (dev → main PR, *Release* workflow) is the coordinator's.
+- **Last verified:** 2026-12-02 (Linux container, the 0ca7eec pin on `claude/focused-ptolemy-m6acaz`) — `REQUIRE_FULL_SUITE=1
+  npm test` green (**150/150, Coverage: FULL**; compile-real, mcp-compile-real, cpp-real, gpp-real ran), `npm run typecheck` and
   `npm run lint` exit 0. Last VSIX check 2026-11-17: `vsce@4.1.1 package` (no flags) 772 files / 5.08 MB; browser harnesses (2026-11-16) `run.js` 135, `run_online.js` 53, `run_pragmas.js` 47,
   `run_start_page.js` 126 (browsers in `/opt/pw-browsers`). Dev-host last run 2026-11-12 (103 pass / 1 known P8 fail).
-- **Native editor header, start page and logo (user decisions 2026-11-16): BUILT on `claude/focused-ptolemy-m6acaz`**
-  (DEVELOPMENT.md "The editor header", "The Actions menu"): mark `#hdr-brand` (`src/brandMark.js`), breadcrumb from
-  `init.breadcrumb` (`src/editorBreadcrumb.js`), #E2001A type tag, dot status items, hammer `#build-btn`, "Actions ▾"
-  (secondary button; folds to "⋯" when narrow), version in the menu's foot; red only as a marker. Fixed the user's
-  bare-dots bug (collapse measured while the webview was hidden; now never at width 0, plus ResizeObserver, fonts,
-  hysteresis). Start page restyled the same way (`run_start_page.js` fails on any reddish colour other than #E2001A);
-  new mark `scripts/logo/tc-toolkit-mark.svg` → `media/marketplace-icon.png` (`scripts/make-icon.js`, Playwright);
-  Activity Bar SVG is its one-colour form. **Left stale:** `media/icon.png` (social preview: old mark and old name; its
-  generator needs Windows' Segoe UI). **Not run yet:** the dev-host pass (`test:clickCompile` / `test:toggleSync`
-  click hidden menu items by id: expected to work) and a look in real VS Code themes (shots used hand-set values).
-- **Sample 1 XAE warnings (user, 2026-11-13; XAE Shell 64):** 0 errors, 3 warnings: C0564 x2 (GVL_System's
-  `fbCylinder(refExtendOut := GVL_Io.bExtendOut, refRetractOut := GVL_Io.bRetractOut)`: "reference to uninitialized
-  variable") and C0195 (FB_Station.Cyclic line 28, INT into WORD). **User: fix the sample.** Done in the generator
-  and the committed sample: `GVL_Io` BOOLs get `:= FALSE` (my guess for C0564 — unverified), line 28 uses
-  `INT_TO_WORD(...)`. **Awaiting the user's XAE re-build** to confirm 0 warnings; if C0564 stays, the next
-  candidate is binding the references in code instead of the FB_init arguments (changes what the sample
-  exercises, so ask first).
+- **Native editor header, start page and logo** (user decisions 2026-11-16; shipped in v0.11.0; DEVELOPMENT.md "The
+  editor header"). **Left stale:** `media/icon.png` (social preview: old mark and old name; its generator needs Windows'
+  Segoe UI). **Not run yet:** the dev-host pass (`test:clickCompile` / `test:toggleSync` click hidden menu items by id)
+  and a look in real VS Code themes.
+- **Sample 1 XAE warnings (user, 2026-11-13):** C0564 x2 (GVL_System's `fbCylinder(refExtendOut := …)`, "reference to
+  uninitialized variable") and C0195 (FB_Station.Cyclic line 28). Fixed in generator and sample (`GVL_Io` BOOLs `:= FALSE`,
+  a guess for C0564; `INT_TO_WORD`). **Awaiting the user's XAE re-build**; if C0564 stays, ask before rebinding in code.
 - **R13 C++ generation + g++ build: MERGED** into `dev` as PR #37 (squash `02236c8`, 2026-11-13 08:40 UTC,
   user). Design and rules: DEVELOPMENT.md "C++ generation and the g++ build (roadmap R13)"; the full Windows
   checklist is in the PR body. **Verified on Windows by the user (2026-11-13):** TcToolkitSample2 builds with no
   errors; TcToolkitSample shows only the known `has no member named 'STATE'` g++ error (+ the same error from the
   C/C++ extension). **Not reported back yet:** PR checklist items 1–3 and 5–8 (dropdown sync, g++ row, too-old g++,
   IntelliSense provider, Tc2_* library summary, edited `.hpp` / deleted `.gitignore`, cancel leaves no `cc1plus.exe`).
-  **Compiler pinned at release N** (`d9b7c01`, 2026-11-15; dev PR #40 `3c24371`): both samples check at 0 errors / 0 warnings under the
-  profile and build with g++ cleanly (`KNOWN_GPP_GAPS` empty); `resources/dialects/twincat3.json` gains
-  `string_default_80` (a plain STRING is 80 characters; the fork ships no twincat3 profile, so it was added here).
-  N's `iec-std-functions.stlib` has a FUNCTION `LTIME()`; `libraryDecls.js` had let every manifest name resolve as
-  a type, so LTIME-typed library declarations started being written — fixed: types resolve only to elementary
-  types and manifest types/FBs (`compilerProvidedTypeNames`). **Backlog (separate item):** `ELEMENTARY` in
+  **Compiler pinned at fork `0ca7eec`** (2026-12-02, development head after S18 A/B; was release N `d9b7c01`, PR #40):
+  both samples check at 0 errors / 0 warnings under the profile and build with g++ cleanly (`KNOWN_GPP_GAPS`
+  empty). `twincat3.json` gains `fb_property`, `st_actions`, `bare_self_caret`, `enum_dot_qualify`,
+  `struct_compare`, `dynamic_memory`, `var_inst` (from fork #188 an `extends: "iec-3"` profile refuses them unless
+  listed), `call_result_access`, `library_namespaces`, `inline_array_result` (user calls). The compiler now names
+  variables as declared (`'nSimOff'`, was `'NSIMOFF'`): only `test_compile_real.js` relied on upper case; toolkit code
+  compares case-insensitively. Release N's FUNCTION `LTIME()` fix (`compilerProvidedTypeNames`) still holds.
+  **Backlog (separate item):** `ELEMENTARY` in
   `src/libraryDecls.js` is stale since M — the compiler accepts (and g++ builds) LTIME, LDATE, LTOD, LDT, CHAR,
   WCHAR, PVOID, XINT, UXINT, XWORD, __XINT, __UXINT; only BIT (struct members only), ANY and HRESULT are still
   refused. Declaring them means re-pointing the synthetic "no usable declaration" fixtures off LTIME.
-  **Windows CI** was red since R13's g++ tests landed (tests assumed Linux: shebang fake g++, `:`-split PATH, the
-  runner's real MSYS2 at `C:\msys64` and its unsettled registry cache); fixed in `aa202b0`/`ee02e90`, CI green.
-  Rule for new g++ tests: never let a test reach the host's g++, PATH, MSYS2 or registry: inject `machine`/`gppMachine`,
-  `msys2Root`, `ready` and `registrySettled`.
+  **Rule for g++ tests** (Windows CI was red once for it): never let a test reach the host's g++, PATH, MSYS2 or
+  registry: inject `machine`/`gppMachine`, `msys2Root`, `ready` and `registrySettled`.
 - **R14 Build (and Activate) through XAE: MERGED** into `dev` as PR #38 (squash `64ff7d9`, 2026-11-13 12:50 UTC) after the user's Windows check passed in full (below). Was on `claude/r14-xae` (2026-11-12; based on the R13 branch,
   PR #37 not yet merged; nothing here ever ran PowerShell or COM — every ps1 change is checked as text only, the
   user's Windows run is its parse check). Driver `resources/xae/build-plc-project.ps1` = the builder
@@ -322,7 +313,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   names a private repository the user wants kept out of this repo; the final tree is clean. Delete the branch after.
 
 ## Start here (next session)
-- **MCP server, R16** (spec `docs/superpowers/specs/2026-12-01-mcp-server-design.md`). **Done 2026-12-01:** phases 1b, 1–6 merged (#54–#61; #61 = docs: CHANGELOG Unreleased, README, user guide "AI agents (MCP server)", spec Status). Not yet released. Follow-ups from the user's first test (2026-12-02), on the branch: *Connect AI Agent…* on the Start Page ("AI agents" card) and a sparkle button in the PLC Objects title bar (the command was palette-only); `xae_build` asked with an empty elicitation form and Claude Code declined it without showing the user (cause likely, unproven) — now a one-field "Build now" form, refusals say what the client answered, and new user-scope setting `tcToolkit.mcp.confirmXaeBuild` (default on; env can only turn it on once config.json exists) skips the question. Hand check owed: an agent XAE build from Claude Code with the new form. Design, accepted races and limits live in DEVELOPMENT.md; user-facing behaviour in the guide.
+- **MCP server, R16** (spec `docs/superpowers/specs/2026-12-01-mcp-server-design.md`). **Done 2026-12-01:** phases 1b, 1–6 merged (#54–#61; #61 = docs: CHANGELOG Unreleased, README, user guide "AI agents (MCP server)", spec Status). Not yet released. Follow-ups from the user's first test (2026-12-02), merged as #62: *Connect AI Agent…* on the Start Page ("AI agents" card) and a sparkle button in the PLC Objects title bar (the command was palette-only); `xae_build` asked with an empty elicitation form and Claude Code declined it without showing the user (cause likely, unproven) — now a one-field "Build now" form, refusals say what the client answered, and new user-scope setting `tcToolkit.mcp.confirmXaeBuild` (default on; env can only turn it on once config.json exists) skips the question. Hand check owed: an agent XAE build from Claude Code with the new form. Design, accepted races and limits live in DEVELOPMENT.md; user-facing behaviour in the guide.
   **Decisions taken by Claude, still to flag to the user:** `xae_build` unlisted off Windows but a call refused; no XAE Shell pre-check/substitution, a stall waits for the timeout; `compile`/`xae_build` name unsaved files, not refuse; clients = Claude Code user/project, Cursor, Windsurf, Claude Desktop (`--root`), Codex (line-based TOML merge); config.json holds only keys set in VS Code (gate from user scope only); entry command `node` ≥ 18 else VS Code's exe + `ELECTRON_RUN_AS_NODE`; no `onStartupFinished` (config.json written only when the extension activates); `create_project` may write into the cwd (not home / fs root). **Residual risk (documented in the guide):** an agent that can edit its client entry (`.mcp.json`) can change the launch command or set `TC_TOOLKIT_MCP_DIR` (another folder: no config.json, no unsaved-edit list, no XAE locks, gate from the env); `~/.tc-toolkit` is the user's to protect; a remote extension host's unsaved edits are invisible to a local server.
   **Hand checks owed (real VS Code / Windows):** OS trash, editor follows a drag, failed .plcproj save leaves the doc dirty, tree redraw, the prompts; VS Code reloads a clean custom-editor document on an external write; the conflict notification and diff; Connect writes each client and the client starts the server; Copilot lists "TC Toolkit" (VS Code ≥ 1.101); config.json rewritten on a setting change; one real `xae_build` run, and a VS Code XAE build refused while an agent's runs. **Found, not fixed (backlog):** `diagnostics` on a property GET accessor's declaration pane reports one line low and treats its VAR block as statements (`VAR / q : T_NOPE; / END_VAR` → `3:2 q is not declared`; compile says 2:6). Rename for agents is the first follow-up (spec non-goal). Launcher live-run checks skip on Node < 18 (CI's Node 16 leg).
 - **R3.1 spike findings are DONE** (2026-11-09): `docs/r3.1-strucpp-spike.md` (deleted; git history `c021eaa`). Headline: 27 parse errors as

@@ -207,7 +207,7 @@ inline T iec_abs_impl(T value, V v, std::true_type /*floating*/, std::false_type
 template<typename T, typename V>
 inline T iec_abs_impl(T value, V v, std::false_type, std::true_type /*signed*/) noexcept {
     (void)value;
-    return T(v < 0 ? -v : v);
+    return T(v < 0 ? iec_neg<V>(v) : v);
 }
 template<typename T, typename V>
 inline T iec_abs_impl(T value, V, std::false_type, std::false_type /*unsigned*/) noexcept {
@@ -282,6 +282,54 @@ template<typename T,
     std::enable_if_t<(is_any_int_v<T> || is_any_bit_v<T>) && !is_any_real_v<T>, int> = 0>
 inline IEC_LREAL EXPT(T base, T exponent) noexcept {
     return IEC_LREAL(std::pow(static_cast<double>(iec_unwrap(base)), static_cast<double>(iec_unwrap(exponent))));
+}
+
+namespace detail {
+template<typename V>
+constexpr bool iec_negative(V v, std::true_type /*signed*/) noexcept { return v < 0; }
+template<typename V>
+constexpr bool iec_negative(V, std::false_type) noexcept { return false; }
+}  // namespace detail
+
+/**
+ * `base ** exponent` of integers whose result is an integer of type T: exact,
+ * by repeated squaring in the unsigned type of T's computed width, so it wraps
+ * instead of overflowing. A negative exponent gives the truncated quotient:
+ * 1 for a base of 1, +/-1 for -1, otherwise 0 (0 ** -n faults in the site overload below).
+ */
+template<typename T, typename A, typename E>
+inline detail::iec_arith_t<T> iec_expt(const A& base, const E& exponent) noexcept {
+    using R = detail::iec_arith_t<T>;
+    using U = std::make_unsigned_t<R>;
+    const R b = static_cast<R>(static_cast<T>(iec_unwrap(base)));
+    auto e = iec_unwrap(exponent) + 0;
+    if (detail::iec_negative(e, std::is_signed<decltype(e)>{})) {
+        if (b == 1) return 1;
+        if (std::is_signed<R>::value && b == static_cast<R>(-1)) return (e % 2 == 0) ? 1 : b;
+        return 0;
+    }
+    U result = 1;
+    U square = static_cast<U>(b);
+    while (e != 0) {
+        if (e % 2 != 0) result = static_cast<U>(result * square);
+        square = static_cast<U>(square * square);
+        e /= 2;
+    }
+    return static_cast<R>(result);
+}
+
+/**
+ * iec_expt where the exponent may be negative: 0 to a negative power is a
+ * division by zero, a run-time fault naming the POU and line as for `/`.
+ */
+template<typename T, typename A, typename E>
+inline detail::iec_arith_t<T> iec_expt(const A& base, const E& exponent, iec_site site) {
+    const auto e = iec_unwrap(exponent) + 0;
+    if (detail::iec_negative(e, std::is_signed<decltype(e)>{}) &&
+        static_cast<T>(iec_unwrap(base)) == 0) {
+        iec_site_fault(IecFault::DivideByZero, "Division by zero", site);
+    }
+    return iec_expt<T>(base, exponent);
 }
 
 // =============================================================================
@@ -559,9 +607,110 @@ inline const char16_t* LIMIT(const char16_t* mn, const char16_t* in, const char1
     return in;
 }
 
+namespace detail {
+template<typename...> struct iec_str_voider { using type = void; };
+
+/** The character type of a STRING (char) or WSTRING (char16_t) argument; none for others. */
+template<typename T, typename = void>
+struct iec_str_char {};
+template<typename T>
+struct iec_str_char<T, typename iec_str_voider<
+    decltype(iec_str_text_of(std::declval<const T&>()))>::type> {
+    using type = std::remove_const_t<std::remove_pointer_t<
+        decltype(iec_str_text_of(std::declval<const T&>()).data)>>;
+};
+
+template<typename T, typename = void>
+struct is_iec_str_arg : std::false_type { using char_type = void; };
+template<typename T>
+struct is_iec_str_arg<T, typename iec_str_voider<typename iec_str_char<T>::type>::type>
+    : std::true_type { using char_type = typename iec_str_char<T>::type; };
+
+/** True when every argument is a STRING, or every one a WSTRING, value, variable or literal. */
+template<typename A, typename... Rest>
+struct iec_same_str_args : std::integral_constant<bool, is_iec_str_arg<A>::value> {};
+template<typename A, typename B, typename... Rest>
+struct iec_same_str_args<A, B, Rest...> : std::integral_constant<bool,
+    is_iec_str_arg<A>::value && is_iec_str_arg<B>::value &&
+    std::is_same<typename is_iec_str_arg<A>::char_type,
+                 typename is_iec_str_arg<B>::char_type>::value &&
+    iec_same_str_args<B, Rest...>::value> {};
+
+/** The declared length of a string argument; a literal counts as STRING / WSTRING (254). */
+template<typename T, typename = void>
+struct iec_str_cap : std::integral_constant<size_t, 254> {};
+template<size_t N>
+struct iec_str_cap<IECString<N>, void> : std::integral_constant<size_t, N> {};
+template<size_t N>
+struct iec_str_cap<IECWString<N>, void> : std::integral_constant<size_t, N> {};
+template<typename T>
+struct iec_str_cap<T, typename iec_str_voider<decltype(std::declval<const T&>().get())>::type>
+    : iec_str_cap<std::decay_t<decltype(std::declval<const T&>().get())>> {};
+
+template<size_t A, size_t... Rest>
+struct iec_max_size : std::integral_constant<size_t, A> {};
+template<size_t A, size_t B, size_t... Rest>
+struct iec_max_size<A, B, Rest...>
+    : iec_max_size<(A > B ? A : B), Rest...> {};
+
+template<typename C, size_t N> struct iec_str_value_type;
+template<size_t N> struct iec_str_value_type<char, N> { using type = IECString<N>; };
+template<size_t N> struct iec_str_value_type<char16_t, N> { using type = IECWString<N>; };
+
+/** The STRING or WSTRING value type holding any of the arguments: the longest declared length. */
+template<typename A, typename... Rest>
+using iec_str_common_t = typename iec_str_value_type<typename iec_str_char<A>::type,
+    iec_max_size<iec_str_cap<std::decay_t<A>>::value,
+                 iec_str_cap<std::decay_t<Rest>>::value...>::value>::type;
+
+/** Some argument is not a raw literal (a literal-only call takes the pointer overloads). */
+template<typename... Ts>
+struct iec_any_str_object : std::false_type {};
+template<typename T, typename... Rest>
+struct iec_any_str_object<T, Rest...> : std::integral_constant<bool,
+    !std::is_pointer<std::decay_t<T>>::value || iec_any_str_object<Rest...>::value> {};
+
+/** The text of a string argument as the value type R. */
+template<typename R, typename T>
+inline R iec_str_as(const T& v) noexcept {
+    const auto t = iec_str_text_of(v);
+    return R(t.data, t.length);
+}
+}  // namespace detail
+
+/** Enables a STRING (or WSTRING) form of MAX, MIN, LIMIT, SEL or MUX: one string type, not all literals. */
+template<typename... Ts>
+using enable_if_str_selection = std::enable_if_t<
+    detail::iec_same_str_args<Ts...>::value && detail::iec_any_str_object<Ts...>::value, int>;
+
+/** Disables the numeric mixed-type forms for strings, which have their own. */
+template<typename... Ts>
+using enable_if_not_all_str = std::enable_if_t<!detail::iec_same_str_args<Ts...>::value, int>;
+
+// MAX, MIN and LIMIT of STRING or WSTRING variables, values and literals of
+// any declared lengths: compared by text, the result as long as the longest
+template<typename A, typename B, enable_if_str_selection<A, B> = 0>
+inline detail::iec_str_common_t<A, B> MAX(const A& a, const B& b) noexcept {
+    using R = detail::iec_str_common_t<A, B>;
+    return iec_str_cmp(a, b) >= 0 ? detail::iec_str_as<R>(a) : detail::iec_str_as<R>(b);
+}
+template<typename A, typename B, enable_if_str_selection<A, B> = 0>
+inline detail::iec_str_common_t<A, B> MIN(const A& a, const B& b) noexcept {
+    using R = detail::iec_str_common_t<A, B>;
+    return iec_str_cmp(a, b) <= 0 ? detail::iec_str_as<R>(a) : detail::iec_str_as<R>(b);
+}
+template<typename A, typename B, typename C, enable_if_str_selection<A, B, C> = 0>
+inline detail::iec_str_common_t<A, B, C> LIMIT(const A& mn, const B& in, const C& mx) noexcept {
+    using R = detail::iec_str_common_t<A, B, C>;
+    if (iec_str_cmp(in, mn) < 0) return detail::iec_str_as<R>(mn);
+    if (iec_str_cmp(in, mx) > 0) return detail::iec_str_as<R>(mx);
+    return detail::iec_str_as<R>(in);
+}
+
 // Mixed-type MIN/MAX/LIMIT/SEL overloads (OSCAT mixes e.g. INT with DINT)
 template<typename T, typename U,
-    std::enable_if_t<!std::is_same<std::decay_t<T>, std::decay_t<U>>::value, int> = 0>
+    std::enable_if_t<!std::is_same<std::decay_t<T>, std::decay_t<U>>::value, int> = 0,
+    enable_if_not_all_str<T, U> = 0>
 inline auto MAX(T a, U b) noexcept {
     using CT = std::common_type_t<decltype(iec_unwrap(a)), decltype(iec_unwrap(b))>;
     auto va = static_cast<CT>(iec_unwrap(a));
@@ -570,7 +719,8 @@ inline auto MAX(T a, U b) noexcept {
 }
 
 template<typename T, typename U,
-    std::enable_if_t<!std::is_same<std::decay_t<T>, std::decay_t<U>>::value, int> = 0>
+    std::enable_if_t<!std::is_same<std::decay_t<T>, std::decay_t<U>>::value, int> = 0,
+    enable_if_not_all_str<T, U> = 0>
 inline auto MIN(T a, U b) noexcept {
     using CT = std::common_type_t<decltype(iec_unwrap(a)), decltype(iec_unwrap(b))>;
     auto va = static_cast<CT>(iec_unwrap(a));
@@ -578,7 +728,7 @@ inline auto MIN(T a, U b) noexcept {
     return va < vb ? va : vb;
 }
 
-template<typename T1, typename T2, typename T3>
+template<typename T1, typename T2, typename T3, enable_if_not_all_str<T1, T2, T3> = 0>
 inline auto LIMIT(T1 mn, T2 in, T3 mx) noexcept
     -> std::enable_if_t<
         !(std::is_same<std::decay_t<T1>, std::decay_t<T2>>::value &&
@@ -594,10 +744,20 @@ inline auto LIMIT(T1 mn, T2 in, T3 mx) noexcept
 }
 
 template<typename T, typename U,
-    std::enable_if_t<!std::is_same<std::decay_t<T>, std::decay_t<U>>::value, int> = 0>
+    std::enable_if_t<!std::is_same<std::decay_t<T>, std::decay_t<U>>::value, int> = 0,
+    enable_if_not_all_str<T, U> = 0>
 inline auto SEL(IEC_BOOL g, T in0, U in1) noexcept {
     using CT = std::common_type_t<decltype(iec_unwrap(in0)), decltype(iec_unwrap(in1))>;
     return iec_unwrap(g) ? static_cast<CT>(iec_unwrap(in1)) : static_cast<CT>(iec_unwrap(in0));
+}
+
+// SEL of two strings of different declared lengths (or a string and a literal)
+template<typename T, typename U,
+    std::enable_if_t<!std::is_same<std::decay_t<T>, std::decay_t<U>>::value, int> = 0,
+    enable_if_str_selection<T, U> = 0>
+inline detail::iec_str_common_t<T, U> SEL(IEC_BOOL g, const T& in0, const U& in1) noexcept {
+    using R = detail::iec_str_common_t<T, U>;
+    return iec_unwrap(g) ? detail::iec_str_as<R>(in1) : detail::iec_str_as<R>(in0);
 }
 
 /**
@@ -628,12 +788,25 @@ inline T MUX(IEC_INT k, T in0, T in1, Args... rest) noexcept {
 // Inputs of different C++ types (an enumeration variable next to a literal
 // of its enumeration): selected as their common raw type.
 template<typename T, typename U, typename... Args,
-    std::enable_if_t<!std::is_same<std::decay_t<T>, std::decay_t<U>>::value, int> = 0>
+    std::enable_if_t<!std::is_same<std::decay_t<T>, std::decay_t<U>>::value, int> = 0,
+    enable_if_not_all_str<T, U, Args...> = 0>
 inline auto MUX(IEC_INT k, T in0, U in1, Args... rest) noexcept {
     using CT = std::common_type_t<decltype(iec_unwrap(in0)),
         decltype(iec_unwrap(in1)), decltype(iec_unwrap(rest))...>;
     return MUX(k, static_cast<CT>(iec_unwrap(in0)),
         static_cast<CT>(iec_unwrap(in1)), static_cast<CT>(iec_unwrap(rest))...);
+}
+
+// String inputs of different declared lengths (or with literals): selected as
+// the string value type holding the longest
+template<typename T, typename U, typename... Args,
+    std::enable_if_t<!std::is_same<std::decay_t<T>, std::decay_t<U>>::value, int> = 0,
+    enable_if_str_selection<T, U, Args...> = 0>
+inline detail::iec_str_common_t<T, U, Args...> MUX(
+    IEC_INT k, const T& in0, const U& in1, const Args&... rest) noexcept {
+    using R = detail::iec_str_common_t<T, U, Args...>;
+    return MUX(k, detail::iec_str_as<R>(in0), detail::iec_str_as<R>(in1),
+        detail::iec_str_as<R>(rest)...);
 }
 
 // =============================================================================
@@ -727,6 +900,23 @@ inline IEC_BOOL NE(A a, B b) noexcept {
     return IEC_BOOL(iec_unwrap(a) != iec_unwrap(b));
 }
 
+// GT, GE, EQ, LE, LT and NE of STRING or WSTRING arguments compare their text
+template<typename A, typename B>
+using enable_if_two_str = std::enable_if_t<detail::iec_same_str_args<A, B>::value, int>;
+
+template<typename A, typename B, enable_if_two_str<A, B> = 0>
+inline IEC_BOOL GT(const A& a, const B& b) noexcept { return IEC_BOOL(iec_str_cmp(a, b) > 0); }
+template<typename A, typename B, enable_if_two_str<A, B> = 0>
+inline IEC_BOOL GE(const A& a, const B& b) noexcept { return IEC_BOOL(iec_str_cmp(a, b) >= 0); }
+template<typename A, typename B, enable_if_two_str<A, B> = 0>
+inline IEC_BOOL EQ(const A& a, const B& b) noexcept { return IEC_BOOL(iec_str_cmp(a, b) == 0); }
+template<typename A, typename B, enable_if_two_str<A, B> = 0>
+inline IEC_BOOL LE(const A& a, const B& b) noexcept { return IEC_BOOL(iec_str_cmp(a, b) <= 0); }
+template<typename A, typename B, enable_if_two_str<A, B> = 0>
+inline IEC_BOOL LT(const A& a, const B& b) noexcept { return IEC_BOOL(iec_str_cmp(a, b) < 0); }
+template<typename A, typename B, enable_if_two_str<A, B> = 0>
+inline IEC_BOOL NE(const A& a, const B& b) noexcept { return IEC_BOOL(iec_str_cmp(a, b) != 0); }
+
 // ---------------------------------------------------------------------------
 // Variadic chain forms for GT / GE / EQ / LE / LT / NE
 // ---------------------------------------------------------------------------
@@ -779,6 +969,38 @@ template<typename A, typename B, typename C, typename... Rest,
          enable_if_two_elementary<A, B> = 0>
 inline IEC_BOOL NE(A a, B b, C c, Rest... rest) noexcept {
     if (!(iec_unwrap(a) != iec_unwrap(b))) return IEC_BOOL(false);
+    return NE(b, c, rest...);
+}
+
+// String chains: each adjacent pair compared by text
+template<typename A, typename B, typename C, typename... Rest, enable_if_two_str<A, B> = 0>
+inline IEC_BOOL GT(const A& a, const B& b, const C& c, const Rest&... rest) noexcept {
+    if (!(iec_str_cmp(a, b) > 0)) return IEC_BOOL(false);
+    return GT(b, c, rest...);
+}
+template<typename A, typename B, typename C, typename... Rest, enable_if_two_str<A, B> = 0>
+inline IEC_BOOL GE(const A& a, const B& b, const C& c, const Rest&... rest) noexcept {
+    if (!(iec_str_cmp(a, b) >= 0)) return IEC_BOOL(false);
+    return GE(b, c, rest...);
+}
+template<typename A, typename B, typename C, typename... Rest, enable_if_two_str<A, B> = 0>
+inline IEC_BOOL EQ(const A& a, const B& b, const C& c, const Rest&... rest) noexcept {
+    if (!(iec_str_cmp(a, b) == 0)) return IEC_BOOL(false);
+    return EQ(b, c, rest...);
+}
+template<typename A, typename B, typename C, typename... Rest, enable_if_two_str<A, B> = 0>
+inline IEC_BOOL LE(const A& a, const B& b, const C& c, const Rest&... rest) noexcept {
+    if (!(iec_str_cmp(a, b) <= 0)) return IEC_BOOL(false);
+    return LE(b, c, rest...);
+}
+template<typename A, typename B, typename C, typename... Rest, enable_if_two_str<A, B> = 0>
+inline IEC_BOOL LT(const A& a, const B& b, const C& c, const Rest&... rest) noexcept {
+    if (!(iec_str_cmp(a, b) < 0)) return IEC_BOOL(false);
+    return LT(b, c, rest...);
+}
+template<typename A, typename B, typename C, typename... Rest, enable_if_two_str<A, B> = 0>
+inline IEC_BOOL NE(const A& a, const B& b, const C& c, const Rest&... rest) noexcept {
+    if (!(iec_str_cmp(a, b) != 0)) return IEC_BOOL(false);
     return NE(b, c, rest...);
 }
 
@@ -1732,7 +1954,8 @@ inline double TIME_TO_S(const IECVar<L_>& t) noexcept { return static_cast<doubl
  */
 template<typename T, enable_if_any_num<T> = 0>
 inline T NEG(T value) noexcept {
-    return T(-iec_unwrap(value));
+    using V = decltype(iec_unwrap(value));
+    return T(iec_neg<V>(iec_unwrap(value)));
 }
 
 /**
@@ -1742,12 +1965,13 @@ inline T NEG(T value) noexcept {
  */
 template<typename T, enable_if_any_num<T> = 0>
 inline T ADD(T a, T b) noexcept {
-    return T(iec_unwrap(a) + iec_unwrap(b));
+    using V = decltype(iec_unwrap(a));
+    return T(iec_add<V>(iec_unwrap(a), iec_unwrap(b)));
 }
 
 template<typename T, typename... Args, enable_if_any_num<T> = 0>
 inline T ADD(T first, T second, Args... rest) noexcept {
-    return ADD(T(iec_unwrap(first) + iec_unwrap(second)), rest...);
+    return ADD(ADD(first, second), rest...);
 }
 
 /**
@@ -1757,12 +1981,13 @@ inline T ADD(T first, T second, Args... rest) noexcept {
  */
 template<typename T, enable_if_any_num<T> = 0>
 inline T MUL(T a, T b) noexcept {
-    return T(iec_unwrap(a) * iec_unwrap(b));
+    using V = decltype(iec_unwrap(a));
+    return T(iec_mul<V>(iec_unwrap(a), iec_unwrap(b)));
 }
 
 template<typename T, typename... Args, enable_if_any_num<T> = 0>
 inline T MUL(T first, T second, Args... rest) noexcept {
-    return MUL(T(iec_unwrap(first) * iec_unwrap(second)), rest...);
+    return MUL(MUL(first, second), rest...);
 }
 
 /**
@@ -1772,7 +1997,8 @@ inline T MUL(T first, T second, Args... rest) noexcept {
  */
 template<typename T, enable_if_any_num<T> = 0>
 inline T SUB(T a, T b) noexcept {
-    return T(iec_unwrap(a) - iec_unwrap(b));
+    using V = decltype(iec_unwrap(a));
+    return T(iec_sub<V>(iec_unwrap(a), iec_unwrap(b)));
 }
 
 /**
@@ -1848,6 +2074,44 @@ inline T iec_subrange_store(const V& value, T lo, T hi, const char* name, iec_si
 }
 
 /**
+ * The value of an operand evaluated before a call later in the same
+ * expression may write the variable it reads: a copy, so the call's write
+ * does not show through. A function block (polymorphic) is kept by reference.
+ */
+template<typename T, std::enable_if_t<!std::is_polymorphic<T>::value, int> = 0>
+inline T iec_snapshot(const T& v) { return v; }
+
+template<typename T, std::enable_if_t<std::is_polymorphic<T>::value, int> = 0>
+inline const T& iec_snapshot(const T& v) noexcept { return v; }
+
+namespace detail {
+template<typename A>
+constexpr auto subrange_array_count(int) -> decltype(A::total_size, size_t()) { return A::total_size; }
+template<typename A>
+constexpr size_t subrange_array_count(long) { return A::size; }
+}  // namespace detail
+
+/**
+ * A whole-array store into an ARRAY OF a subrange from an array of another
+ * element type: the source, or a run-time fault at the first element outside `lo..hi`.
+ */
+template<typename T, typename A>
+inline const A& iec_subrange_store_each(const A& src, T lo, T hi, const char* name, iec_site site) {
+#ifndef STRUCPP_NO_BOUNDS_CHECK
+    const auto* p = src.data();
+    for (size_t i = 0; i < detail::subrange_array_count<A>(0); ++i) {
+        const auto v = iec_unwrap(p[i]);
+        if (detail::subrange_below(v, lo) || detail::subrange_below(hi, v)) {
+            detail::subrange_fault(v, lo, hi, name, site);
+        }
+    }
+#else
+    (void)lo; (void)hi; (void)name; (void)site;
+#endif
+    return src;
+}
+
+/**
  * Integer `/` whose divisor may be 0: a division by zero is a run-time fault
  * naming the POU, line and task; the minimum value / -1 wraps instead of trapping.
  */
@@ -1883,6 +2147,35 @@ inline auto iec_temporal_div(const A& a, const N& n, iec_site site)
     const auto d = iec_unwrap(n);
     if (detail::temporal_zero(d)) iec_site_fault(IecFault::DivideByZero, "Division by zero", site);
     return iec_unwrap(a) / d;
+}
+
+namespace detail {
+/** A REAL result in ns: truncated toward zero, modulo 2^64 (not finite: 0), as a TIME wraps modulo 2^32. */
+inline int64_t ltime_from_double(double v) noexcept {
+    if (!std::isfinite(v)) return 0;
+    const double t = std::trunc(v);
+    if (t >= -9223372036854775808.0 && t < 9223372036854775808.0) return static_cast<int64_t>(t);
+    const double two64 = 18446744073709551616.0;
+    const double m = std::fmod(t, two64);
+    const double p = m < 0 ? m + two64 : m;
+    if (p >= two64) return 0;
+    return static_cast<int64_t>(static_cast<uint64_t>(p));
+}
+}  // namespace detail
+
+/** An LTIME times a REAL or LREAL (either order): in double, truncated toward zero, modulo 2^64. */
+template<typename A, typename N>
+inline IEC_LTIME iec_ltime_scale(const A& a, const N& n) noexcept {
+    return IEC_LTIME(detail::ltime_from_double(
+        static_cast<double>(iec_unwrap(a)) * static_cast<double>(iec_unwrap(n))));
+}
+
+/** An LTIME divided by a REAL or LREAL: a zero divisor is a run-time fault, as for a TIME. */
+template<typename A, typename N>
+inline IEC_LTIME iec_ltime_div_real(const A& a, const N& n, iec_site site) {
+    const double d = static_cast<double>(iec_unwrap(n));
+    if (d == 0.0) iec_site_fault(IecFault::DivideByZero, "Division by zero", site);
+    return IEC_LTIME(detail::ltime_from_double(static_cast<double>(iec_unwrap(a)) / d));
 }
 
 /** A TIME, DATE, TOD or DT MOD an integer or a duration: unsigned 32-bit; MOD 0 gives 0. */
@@ -1989,6 +2282,60 @@ inline T XOR(T first, T second, Args... rest) noexcept {
     return XOR(T(iec_unwrap(first) ^ iec_unwrap(second)), rest...);
 }
 
+/**
+ * NOT where the operand's type is known only at C++ time (a test body):
+ * logical on a BOOL, the bitwise complement in the operand's C++ type on an
+ * integer or bit string.
+ */
+template<typename T,
+    std::enable_if_t<std::is_same<std::decay_t<decltype(iec_unwrap(std::declval<T>()))>, bool>::value, int> = 0>
+inline bool iec_not(const T& value) noexcept {
+    return !iec_unwrap(value);
+}
+
+template<typename T,
+    std::enable_if_t<!std::is_same<std::decay_t<decltype(iec_unwrap(std::declval<T>()))>, bool>::value &&
+                     std::is_integral<std::decay_t<decltype(iec_unwrap(std::declval<T>()))>>::value, int> = 0>
+inline auto iec_not(const T& value) noexcept -> std::decay_t<decltype(iec_unwrap(value))> {
+    using V = std::decay_t<decltype(iec_unwrap(value))>;
+    return static_cast<V>(~iec_unwrap(value));
+}
+
+// AND/OR/XOR on a signed integer (CODESYS extension, as for SHL/SHR and the
+// infix operators): two's complement bits, the result in the same type.
+template<typename T, std::enable_if_t<is_any_int_v<T> && !is_any_bit_v<T>, int> = 0>
+inline T AND(T a, T b) noexcept {
+    return T(static_cast<iec_underlying_type_t<T>>(iec_unwrap(a) & iec_unwrap(b)));
+}
+
+template<typename T, typename... Args,
+    std::enable_if_t<is_any_int_v<T> && !is_any_bit_v<T>, int> = 0>
+inline T AND(T first, T second, Args... rest) noexcept {
+    return AND(AND(first, second), rest...);
+}
+
+template<typename T, std::enable_if_t<is_any_int_v<T> && !is_any_bit_v<T>, int> = 0>
+inline T OR(T a, T b) noexcept {
+    return T(static_cast<iec_underlying_type_t<T>>(iec_unwrap(a) | iec_unwrap(b)));
+}
+
+template<typename T, typename... Args,
+    std::enable_if_t<is_any_int_v<T> && !is_any_bit_v<T>, int> = 0>
+inline T OR(T first, T second, Args... rest) noexcept {
+    return OR(OR(first, second), rest...);
+}
+
+template<typename T, std::enable_if_t<is_any_int_v<T> && !is_any_bit_v<T>, int> = 0>
+inline T XOR(T a, T b) noexcept {
+    return T(static_cast<iec_underlying_type_t<T>>(iec_unwrap(a) ^ iec_unwrap(b)));
+}
+
+template<typename T, typename... Args,
+    std::enable_if_t<is_any_int_v<T> && !is_any_bit_v<T>, int> = 0>
+inline T XOR(T first, T second, Args... rest) noexcept {
+    return XOR(XOR(first, second), rest...);
+}
+
 // =============================================================================
 // Variadic Selection Functions (ANY_ELEMENTARY)
 // =============================================================================
@@ -2019,6 +2366,24 @@ inline auto MAX(T first, T second, U third, Args... rest) noexcept {
 template<typename T, typename U, typename... Args, enable_if_any_elementary<T> = 0>
 inline auto MIN(T first, T second, U third, Args... rest) noexcept {
     return MIN(MIN(first, second), third, rest...);
+}
+
+// Three or more STRING (or WSTRING) arguments, literals included: compared by
+// text, the result as long as the longest argument
+template<typename A, typename B, typename C, typename... Rest,
+    std::enable_if_t<detail::iec_same_str_args<A, B, C, Rest...>::value, int> = 0>
+inline detail::iec_str_common_t<A, B, C, Rest...> MAX(
+    const A& first, const B& second, const C& third, const Rest&... rest) noexcept {
+    using R = detail::iec_str_common_t<A, B, C, Rest...>;
+    return detail::iec_str_as<R>(MAX(detail::iec_str_as<R>(MAX(first, second)), third, rest...));
+}
+
+template<typename A, typename B, typename C, typename... Rest,
+    std::enable_if_t<detail::iec_same_str_args<A, B, C, Rest...>::value, int> = 0>
+inline detail::iec_str_common_t<A, B, C, Rest...> MIN(
+    const A& first, const B& second, const C& third, const Rest&... rest) noexcept {
+    using R = detail::iec_str_common_t<A, B, C, Rest...>;
+    return detail::iec_str_as<R>(MIN(detail::iec_str_as<R>(MIN(first, second)), third, rest...));
 }
 
 /**

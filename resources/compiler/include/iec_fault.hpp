@@ -359,9 +359,12 @@ inline P&& iec_deref(P&& p, iec_site site) {
     return std::forward<P>(p);
 }
 
-/** The object a REFERENCE TO is bound to; an unbound one is a fault naming the reference and the site. */
+/**
+ * The object a REFERENCE TO is bound to; an unbound one is a fault naming the
+ * reference and the site. Also a reference a call returns (a property's).
+ */
 template<typename R>
-inline auto iec_ref(R& r, const char* name, iec_site site) -> decltype(r.target()) {
+inline auto iec_ref(R&& r, const char* name, iec_site site) -> decltype(r.target()) {
 #ifndef STRUCPP_NO_BOUNDS_CHECK
     if (r.is_null()) {
         detail::fault_text text;
