@@ -711,6 +711,13 @@ client configuration can still get around it (see below). Even when it is on:
   shows no usable form (the build comes back *not confirmed* without you having been asked), turn off
   `tcToolkit.mcp.confirmXaeBuild` in your **user** settings to skip the question; like the gate, a
   workspace's settings cannot turn it off, and an environment variable can only turn it back on;
+- **where the question appears:** when a VS Code window has the solution's folder open (trusted workspace),
+  the question is a modal dialog in that window, **Build** / Cancel: "An AI agent asks to build … with the XAE
+  Shell." If several windows have it open, the one you used last is asked. Cancel or closing the dialog
+  refuses the build; no answer within 10 minutes refuses it too, and a window that does not respond within
+  15 seconds is given up on (the client's own form is then used where it has one, otherwise nothing is
+  built). With no such window open, the client's form is used where it can ask, and where it cannot the
+  setting alone decides. `tcToolkit.mcp.confirmXaeBuild` off skips the question entirely;
 - an agent's build and a *Build* or *Build and Activate through XAE* from VS Code never run on the same
   solution at once: the second is refused and told who is building (`An XAE build of … is already running,
   started by …`);
@@ -763,6 +770,8 @@ folder:
 - The **unsaved-edit protection does not reach a server on your own machine**: it cannot see the remote
   window's list. A server started inside the same remote (an agent run in its terminal, or Copilot) does.
   Save before letting a local agent write to a remote project.
+- The **build confirmation dialog does not reach a server on your own machine** either (the window and the
+  server must share a machine's home folder): the client's own form is used where it has one.
 
 ### Troubleshooting the connection
 

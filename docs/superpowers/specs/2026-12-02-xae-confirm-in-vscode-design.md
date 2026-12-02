@@ -128,8 +128,9 @@ Order, when `confirmXaeBuild` is on:
 
 ### 4. Extension side (new `src/xaeConfirmResponder.js`, vscode-free; wired in `extension.js`)
 
-- Watches `<mcpDir>/xae-confirm/` (`fs.watch`, plus a 1 s poll as a fallback because `fs.watch` misses
-  events on some network and synced folders) for requests whose `windowPid` is this extension host.
+- Polls `<mcpDir>/xae-confirm/` every 1 s for requests whose `windowPid` is this extension host. Polling only, no `fs.watch` (build-time
+  ruling, 2026-12-02): a real watcher on a folder that is later deleted aborts libuv on Windows, which would
+  take the extension host down.
 - One dialog at a time; a second request for this window waits until the first is answered (requests are
   rare; queueing beats two stacked modals).
 - Before opening: re-read the request; skip it if expired or its server is dead. Writes `shown`, then

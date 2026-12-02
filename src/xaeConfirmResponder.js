@@ -1,7 +1,8 @@
 /**
  * @file xaeConfirmResponder.js
  * @description This window's side of the XAE build confirmation (design 2026-12-02-xae-confirm-in-vscode,
- * section 4). It watches the shared confirm folder for requests addressed to this window's pid, writes
+ * section 4). It polls the shared confirm folder (1 s; no fs.watch: a real watcher on a folder that is later
+ * deleted aborts libuv on Windows and would take the extension host down) for requests addressed to this window's pid, writes
  * `received` for each at once, then asks the user one dialog at a time (oldest first) and writes `shown`
  * and the `answer` (src/core/xaeConfirm.js).
  *
@@ -25,7 +26,6 @@ const WITHDRAWN = 'That build request was already withdrawn; nothing was built.'
  * @property {number} [pid] Defaults to this process.
  * @property {() => number} [now] Defaults to `Date.now`.
  * @property {number} [pollMs] Defaults to 1000.
- * @property {typeof fs.watch} [watch] Defaults to `fs.watch`.
  * @property {(line: string) => void} [log]
  */
 
@@ -97,16 +97,8 @@ function createXaeConfirmResponder(o) {
     /** One synchronous pass; it cannot be re-entered, so there is nothing to coalesce. */
     const scan = () => { pass(); return Promise.resolve(); };
 
-    /** @type {{close: () => void} | null} */
-    let watcher = null;
-    try {
-        fs.mkdirSync(o.dir, { recursive: true });
-        watcher = (o.watch || fs.watch)(o.dir, () => { void scan(); });
-        if (watcher && typeof (/** @type {any} */ (watcher)).on === 'function') {
-            /** @type {any} */ (watcher).on('error', (/** @type {Error} */ e) => log(`XAE confirmation watch: ${e && e.message}`));
-        }
-    } catch (e) {
-        log(`XAE confirmation watch: ${e && /** @type {Error} */ (e).message}`);
+    try { fs.mkdirSync(o.dir, { recursive: true }); } catch (e) {
+        log(`XAE confirmation folder: ${e && /** @type {Error} */ (e).message}`);
     }
     const timer = setInterval(() => { void scan(); }, o.pollMs || 1000);
     if (timer && typeof timer.unref === 'function') timer.unref();
@@ -118,7 +110,6 @@ function createXaeConfirmResponder(o) {
             if (disposed) return;
             disposed = true;
             clearInterval(timer);
-            try { if (watcher) watcher.close(); } catch (_) { /* already closed */ }
         }
     };
 }

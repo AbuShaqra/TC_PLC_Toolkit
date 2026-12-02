@@ -796,6 +796,10 @@ src/
                         deleted) is orphaned (`orphanedEdits`): always a conflict, and `afterSave` keeps
                         it pending when a save folds the others. `onChange` runs after every write (the unsaved-edit publisher).
                         vscode-free (it takes any Memento-shaped `{get, update}`), harness-testable.
+  xaeConfirmResponder   This window's side of the XAE build confirmation (vscode-free; extension.js injects
+                        `showModal` and `notify`): polls the confirm folder every 1 s (no `fs.watch`: a real
+                        watcher on a folder that is later deleted aborts libuv on Windows), writes `received`
+                        at once, asks one modal at a time, writes `shown` and the `answer`
   unsavedEditsPublisher This window's unsaved edits for the MCP server (R16 phase 3): the pending
                         Manual Sync files and dirty PLC object / .plcproj documents, written as this
                         window's entry of core/unsavedEdits when the set changes and every 30 s while it
@@ -920,6 +924,14 @@ src/
                         whole; a dead owner's guard is moved away, checked, then removed) and touch only
                         the entry they judged (its token); `guardWaitMs` caps the blocking wait (40 ms on
                         the extension host)
+    windowPresence      XAE confirmation, window side of the directory: `<mcpDir>/windows/<pid>.json` (pid,
+                        heartbeat, folders, focusedAt, `confirms: 1`); createPresencePublisher (written at
+                        start, on a folder or focus change, every 30 s; removed on dispose), prunePresence,
+                        readLivePresence (alive pid + heartbeat under 2 min, `confirms` required),
+                        chooseWindow (folder equal to or above the .sln's; latest focusedAt, then heartbeat)
+    xaeConfirm          XAE confirmation exchange files in `<mcpDir>/xae-confirm/`: `<id>.request.json` (server) and
+                        `.received` / `.shown` / `.answer.json` (window), all atomic; confirmDir, listRequestsFor,
+                        pruneConfirm (dead server or expired)
     unsavedEdits        The unsaved-edit state (R16 phase 3): one JSON file per window,
                         `~/.tc-toolkit/mcp/unsaved-edits/<pid>.json` (TC_TOOLKIT_MCP_DIR moves the
                         folder), listing files with pending or dirty edits. An entry counts only while
@@ -2826,6 +2838,24 @@ a launcher message changes.
 - **Limit: remote extension hosts.** The unsaved-edit state is written by the extension host, under ITS
   home folder and with ITS process ids. With a remote window (WSL, SSH, dev container) a server on the local
   machine sees neither, so it is not protected; a server started inside the same remote sees it.
+- **XAE build confirmation in VS Code** (design `docs/superpowers/specs/2026-12-02-xae-confirm-in-vscode-design.md`).
+  Some clients (Claude Code's VS Code panel) decline elicitation without showing it, so with
+  `tcToolkit.mcp.confirmXaeBuild` on, `xae_build` first asks a VS Code window. Each trusted window with TC
+  Toolkit active publishes `windows/<pid>.json` (`core/windowPresence`; extension.js starts it, with the
+  responder, in `startXaeConfirmation`, or on `onDidGrantWorkspaceTrust` in Restricted Mode). The server picks the one
+  live window whose folder is equal to or above the `.sln`'s folder, latest focus first, and writes
+  `xae-confirm/<id>.request.json` (`core/xaeConfirm`). The window answers `received` (stops the server's 15 s
+  clock), `shown` (just before the modal), then `answer` `build` or `cancel`; the server polls every 250 ms,
+  gives up after 10 minutes, and deletes the four files when it stops waiting. Decision tree: a window found
+  -> only its answer decides (`build` builds, `cancel` is `declined`, no `received` in 15 s falls back to
+  elicitation if the client has it, else `not-confirmed`; never a build nobody was asked about); no window and
+  elicitation -> the form; neither -> build without a question. A modal answered after the request was withdrawn
+  writes nothing and shows an information message. **Trust limit:** whoever can write the shared folder can write
+  an answer, as with `config.json`; this guards against an agent's mistake, not a hostile local process.
+  **Remote limit:** the window and the server must share a machine's home folder (and pids); a remote window
+  is not seen by a local server, which then falls back to elicitation or no question. Tests:
+  `test_window_presence.js`, `test_xae_confirm.js`, `test_mcp_server.js`; no harness stubs `vscode` and runs
+  `activate()`, so the wiring in `extension.js` is checked by hand in a real window.
 - **The editor after an outside write.** VS Code reloads a clean document and the webview gets `update`.
   Manual Sync edits are kept: on edits whose blocks are untouched the entry is rebased; under an edited
   block the host posts `pendingState` (conflict) and offers Keep My Edits / Compare / Discard My Edits, and a save in

@@ -810,8 +810,8 @@ async function buildToolChecks() {
         const timing = { receivedTimeoutMs: 200, answerTimeoutMs: 5000, pollMs: 10 };
         const present = () => writePresence(presDir, { pid: process.pid, heartbeat: Date.now(), folders: [broot], focusedAt: Date.now() });
         const gone = () => { fs.rmSync(presDir, { recursive: true, force: true }); fs.rmSync(confDir, { recursive: true, force: true }); };
-        // Polling only: a real fs.watch on a folder the test then deletes aborts libuv on Windows.
-        const window = (showModal) => createXaeConfirmResponder({ dir: confDir, showModal, notify: () => undefined, pid: process.pid, pollMs: 10, watch: () => ({ close: () => undefined }) });
+        // The responder polls only (no fs.watch: a watcher on a folder that is later deleted aborts libuv on Windows).
+        const window = (showModal) => createXaeConfirmResponder({ dir: confDir, showModal, notify: () => undefined, pid: process.pid, pollMs: 10 });
         const elicit = () => { const o = { n: 0 }; o.request = async () => { o.n++; return { action: 'accept', content: { build: true } }; }; return o; };
         script = () => ({ fixture: 'build-ok-headless' });
 

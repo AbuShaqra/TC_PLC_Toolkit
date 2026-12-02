@@ -138,8 +138,7 @@ function opts(dir, c, extra) {
         const has = (dir, id, kind) => fs.existsSync(path.join(dir, `${id}.${kind}.json`));
         const answerOf = (dir, id) => JSON.parse(fs.readFileSync(path.join(dir, `${id}.answer.json`), 'utf8')).answer;
         const make = (dir, showModal, notes, extra) => createXaeConfirmResponder(Object.assign({
-            dir, showModal, notify: m => notes.push(m), pid: WIN, now: () => NOW, pollMs: 3600000,
-            watch: () => ({ close() {}, on() {} }) }, extra));
+            dir, showModal, notify: m => notes.push(m), pid: WIN, now: () => NOW, pollMs: 3600000 }, extra));
 
         // build / cancel, exact copy
         for (const [ret, want] of [[true, 'build'], [false, 'cancel']]) {

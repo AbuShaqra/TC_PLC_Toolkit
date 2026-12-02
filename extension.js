@@ -36,6 +36,9 @@ const { isIndexInputFile, createOwnWriteGate } = require('./src/indexInputs');
 const { TWINCAT_EDITOR_EXTS, TWINCAT_WATCH_EXTS, TWINCAT_XML_EXTS, isWatchEventRelevant, isGeneratedOutputEvent } = require('./src/twincatWorkspace');
 const { stateDir: unsavedStateDir, pruneDeadStates } = require('./src/core/unsavedEdits');
 const { createUnsavedEditsPublisher } = require('./src/unsavedEditsPublisher');
+const { presenceDir, prunePresence, createPresencePublisher } = require('./src/core/windowPresence');
+const { confirmDir } = require('./src/core/xaeConfirm');
+const { createXaeConfirmResponder } = require('./src/xaeConfirmResponder');
 const { LanguageClient, TransportKind, State } = require('vscode-languageclient/node');
 
 let client;
@@ -415,6 +418,8 @@ function activate(context) {
     );
     publishUnsaved();
 
+    startXaeConfirmation(context);
+
     // Register custom editor provider
     context.subscriptions.push(
         vscode.window.registerCustomEditorProvider('twincat.xmlViewer', provider, {
@@ -678,7 +683,54 @@ function activate(context) {
     defaultMsys2RootCache().load().then((roots) => { if (roots.length && start) start.startPage.postState(); });
 }
 
+/** @type {{dispose: () => void}|null} */
+let windowPresence = null;
+/** @type {{dispose: () => void}|null} */
+let xaeResponder = null;
+
+/**
+ * The window's half of the XAE build confirmation (design 2026-12-02-xae-confirm-in-vscode): publish this
+ * window as one that can be asked, and answer the requests the MCP server addresses to it with a modal.
+ * Only in a trusted workspace; in Restricted Mode it starts when trust is granted.
+ * @param {vscode.ExtensionContext} context
+ */
+function startXaeConfirmation(context) {
+    const start = () => {
+        if (windowPresence || xaeResponder) return;
+        try { prunePresence(presenceDir()); } catch (e) { /* best effort */ }
+        const publisher = createPresencePublisher({
+            dir: presenceDir(),
+            folders: () => (vscode.workspace.workspaceFolders || []).map(f => f.uri.fsPath),
+            log: (line) => console.warn(line)
+        });
+        const responder = createXaeConfirmResponder({
+            dir: confirmDir(),
+            showModal: async (message, detail) => (await vscode.window.showWarningMessage(message, { modal: true, detail }, 'Build')) === 'Build',
+            notify: (message) => { void vscode.window.showInformationMessage(message); },
+            log: (line) => console.warn(line)
+        });
+        windowPresence = publisher;
+        xaeResponder = responder;
+        context.subscriptions.push(
+            vscode.window.onDidChangeWindowState((state) => { if (state.focused) publisher.focused(); }),
+            vscode.workspace.onDidChangeWorkspaceFolders(() => publisher.foldersChanged()),
+            { dispose: stopXaeConfirmation }
+        );
+        if (vscode.window.state.focused) publisher.focused();
+    };
+    if (vscode.workspace.isTrusted) start();
+    else context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => start()));
+}
+
+function stopXaeConfirmation() {
+    if (xaeResponder) xaeResponder.dispose();
+    if (windowPresence) windowPresence.dispose();
+    xaeResponder = null;
+    windowPresence = null;
+}
+
 function deactivate() {
+    stopXaeConfirmation();
     // The ADS connection, its notifications and every poll close first and independently of the
     // language client: no connection may outlive the extension.
     const closing = online ? online.dispose().catch(() => {}) : Promise.resolve();
