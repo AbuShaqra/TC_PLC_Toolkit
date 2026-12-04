@@ -51682,11 +51682,14 @@ var SemanticAnalyzer = class {
    */
   /** The dialect a test file was parsed under, for the profiles a refusal names. */
   testFileDialect;
+  /** A TEST/SETUP/TEARDOWN body may reach same-project POUs' internal storage, as upstream does. */
+  testInternalAccess = false;
   /** The test file being analyzed, for names as written in its messages. */
   testFileSource;
   analyzeTestFile(testFile, sourceSymbolTables, sourceAst) {
     this.errors = [];
     this.warnings = [];
+    this.testInternalAccess = true;
     this.testFileDialect = testFile.dialect;
     this.testFileSource = testFile.source !== void 0 ? { file: testFile.fileName, text: testFile.source } : void 0;
     this.symbolTables = sourceSymbolTables;
@@ -52057,7 +52060,8 @@ var SemanticAnalyzer = class {
             return;
           path.push(step.name.toUpperCase());
           const write = writes.has(expr);
-          const refused2 = !onMockPath(path) && found.access !== "PUBLIC" && !(found.kind === "input" && write) && !(found.kind === "output" && !write);
+          const internalStorage = found.kind === "internal" && found.library !== true;
+          const refused2 = !onMockPath(path) && found.access !== "PUBLIC" && !(internalStorage && this.testInternalAccess) && !(found.kind === "input" && write) && !(found.kind === "output" && !write);
           if (refused2) {
             const fbText = `FUNCTION_BLOCK '${found.owner}'`;
             const message = {
@@ -52365,7 +52369,8 @@ function testMemberOf(tables, fbName, member) {
         owner: fb.name,
         kind,
         type: decl.type.name,
-        ...access !== void 0 ? { access } : {}
+        ...access !== void 0 ? { access } : {},
+        ...fb.libraryName !== void 0 ? { library: true } : {}
       };
     }
     const lib = [
@@ -52380,7 +52385,8 @@ function testMemberOf(tables, fbName, member) {
         owner: fb.name,
         kind: lib.kind,
         type: lib.hit.declaration.type.name,
-        ...lib.hit.access !== void 0 ? { access: lib.hit.access } : {}
+        ...lib.hit.access !== void 0 ? { access: lib.hit.access } : {},
+        ...fb.libraryName !== void 0 ? { library: true } : {}
       };
     }
     current = fb.declaration.extends;
@@ -73659,7 +73665,8 @@ function emitTestMain(testFiles, options) {
       registrations.push({
         fileName: testFile.fileName,
         name: tc.name,
-        funcName
+        funcName,
+        line: tc.sourceSpan.startLine
       });
     }
   }
@@ -73681,7 +73688,7 @@ function emitTestMain(testFiles, options) {
     lines.push(`    strucpp::TestRunner runner("${escapeString(fileName)}");`);
     lines.push("    runner.set_json_mode(json_mode);");
     for (const reg of regs) {
-      lines.push(`    runner.add("${escapeString(reg.name)}", ${reg.funcName});`);
+      lines.push(`    runner.add("${escapeString(reg.name)}", ${reg.funcName}, ${reg.line});`);
     }
     lines.push("    return runner.run();");
   } else {
@@ -73691,7 +73698,7 @@ function emitTestMain(testFiles, options) {
       lines.push(`        strucpp::TestRunner runner("${escapeString(fileName)}");`);
       lines.push("        runner.set_json_mode(json_mode);");
       for (const reg of regs) {
-        lines.push(`        runner.add("${escapeString(reg.name)}", ${reg.funcName});`);
+        lines.push(`        runner.add("${escapeString(reg.name)}", ${reg.funcName}, ${reg.line});`);
       }
       lines.push("        if (runner.run() != 0) exit_code = 1;");
       lines.push("    }");
@@ -75783,6 +75790,7 @@ function parseArgs(args) {
     libVersion: "1.0.0",
     noSource: false,
     builtin: false,
+    listTests: false,
     test: [],
     defines: {},
     pragmaDefines: {},
@@ -75830,6 +75838,8 @@ function parseArgs(args) {
       options.printDialect = true;
     } else if (arg === "--check") {
       options.check = true;
+    } else if (arg === "--list-tests") {
+      options.listTests = true;
     } else if (arg === "--json") {
       options.json = true;
     } else if (arg === "--no-line-mapping") {
@@ -76062,7 +76072,8 @@ Options:
   --check                   Parse and analyse only: no C++ output, no g++.
                             Exit 0 = no errors, 1 = errors, 2 = usage,
                             unreadable file or dialect problem
-  --json                    With --check: print one JSON report on stdout
+  --json                    With --check or --test: print one JSON report on stdout
+  --list-tests              List the TEST cases of --test files (no g++, no run)
   --no-line-mapping         Disable line mapping
   --line-directives         Include #line directives in output
   --source-comments         Include ST source as comments
@@ -76352,12 +76363,9 @@ function compileLibraryMode(options) {
   console.log(`Library archive written to ${stlibPath}`);
   console.log("Library compilation successful!");
 }
-function runTestMode(options) {
-  ensureCompilersAvailable(options, false);
+function prepareTestRun(options) {
   if (options.inputs.length === 0) {
-    console.error("Error: No source files specified for testing");
-    console.error("Usage: strucpp <source.st> --test <test.st>");
-    process.exit(1);
+    failTestMode(options, "Error: No source files specified for testing\nUsage: strucpp <source.st> --test <test.st>");
   }
   const primaryInput = options.inputs[0];
   const inputPath = (0, import_path2.resolve)(primaryInput);
@@ -76365,8 +76373,7 @@ function runTestMode(options) {
   try {
     source = (0, import_fs2.readFileSync)(inputPath, "utf-8");
   } catch {
-    console.error(`Error: Cannot read source file: ${inputPath}`);
-    process.exit(1);
+    failTestMode(options, `Error: Cannot read source file: ${inputPath}`);
   }
   const additionalSources = [];
   for (const extra of options.inputs.slice(1)) {
@@ -76377,8 +76384,7 @@ function runTestMode(options) {
         fileName: (0, import_path2.basename)(extraPath)
       }));
     } catch {
-      console.error(`Error: Cannot read source file: ${extraPath}`);
-      process.exit(1);
+      failTestMode(options, `Error: Cannot read source file: ${extraPath}`);
     }
   }
   const effectiveLibPaths = getEffectiveLibraryPaths(options);
@@ -76405,11 +76411,16 @@ function runTestMode(options) {
     { fileName: (0, import_path2.basename)(inputPath), source },
     ...additionalSources
   ];
+  const sourcePaths = new Map([
+    [(0, import_path2.basename)(inputPath), primaryInput],
+    ...options.inputs.slice(1).map((given, i) => [additionalSources[i]?.fileName ?? (0, import_path2.basename)(given), given])
+  ]);
+  const withPaths = (errors) => errors.map((e) => {
+    const given = e.file === void 0 ? void 0 : sourcePaths.get(e.file);
+    return given === void 0 ? e : { ...e, file: given };
+  });
   if (!result.success) {
-    console.error("Error compiling source files:\n");
-    printDiagnostics(result.errors, sourceDiagSources);
-    printDiagnostics(result.warnings, sourceDiagSources, "warn");
-    process.exit(1);
+    failTestMode(options, "Error compiling source files:\n", withPaths(result.errors), sourceDiagSources);
   }
   printDiagnostics(result.warnings, sourceDiagSources, "warn");
   const { pous } = result.ast ? buildPOUInfoFromAST(result.ast) : { pous: [] };
@@ -76421,42 +76432,171 @@ function runTestMode(options) {
     try {
       testSource = (0, import_fs2.readFileSync)(resolvedPath, "utf-8");
     } catch {
-      console.error(`Error: Cannot read test file: ${resolvedPath}`);
-      process.exit(1);
+      failTestMode(options, `Error: Cannot read test file: ${resolvedPath}`);
     }
-    testSources.push({ fileName: (0, import_path2.basename)(testPath), source: testSource });
-    const parseResult = parseTestFile(testSource, (0, import_path2.basename)(testPath), dialectCompileOptions(options));
+    testSources.push({ fileName: testPath, source: testSource });
+    const parseResult = parseTestFile(testSource, testPath, dialectCompileOptions(options));
     if (parseResult.errors.length > 0) {
-      console.error(`Error parsing ${(0, import_path2.basename)(testPath)}:
-`);
-      printDiagnostics(parseResult.errors, testSources);
-      process.exit(1);
+      failTestMode(options, `Error parsing ${testPath}:
+`, parseResult.errors, testSources);
     }
     if (parseResult.testFile) {
       testFiles.push(parseResult.testFile);
     }
   }
   if (testFiles.length === 0) {
-    console.error("Error: No test cases found in test files");
-    process.exit(1);
+    failTestMode(options, "Error: No test cases found in test files");
   }
   if (result.symbolTables) {
-    let hasTestErrors = false;
+    const testErrors = [];
     const testDialect = resolveDialect(dialectCompileOptions(options), nodeDialectIO.readFile, nodeDialectIO.listDir, nodeDialectIO.realPath, nodeDialectIO.foldCase);
     for (const tf of testFiles) {
       const analysisResult = analyzeTestFile(tf, result.symbolTables, result.ast, testDialect, options.strict);
-      if (analysisResult.errors.length > 0) {
-        hasTestErrors = true;
-        console.error(`Error in test file '${tf.fileName}':
-`);
-        printDiagnostics(analysisResult.errors, testSources);
-      }
+      testErrors.push(...analysisResult.errors);
       printDiagnostics(analysisResult.warnings, testSources, "warn");
     }
-    if (hasTestErrors) {
-      process.exit(1);
+    if (testErrors.length > 0) {
+      failTestMode(options, "Error in test files:\n", testErrors, testSources);
     }
   }
+  return { result, testFiles, testSources, pous };
+}
+function failTestMode(options, message, errors = [], sources = []) {
+  if (options.json) {
+    console.log(JSON.stringify({
+      version: 2,
+      files: [],
+      diagnostics: errors.length > 0 ? errors.map((e) => ({
+        file: e.file ?? null,
+        line: e.line ?? 0,
+        column: e.column ?? 1,
+        severity: e.severity,
+        message: e.message
+      })) : [
+        {
+          file: null,
+          line: 0,
+          column: 1,
+          severity: "error",
+          message
+        }
+      ],
+      summary: {
+        files: 0,
+        tests: 0,
+        passed: 0,
+        failed: 0,
+        skipped: 0,
+        faulted: 0
+      }
+    }, null, 2));
+  } else {
+    console.error(message);
+    if (errors.length > 0)
+      printDiagnostics(errors, sources);
+  }
+  process.exit(options.json || options.listTests ? 2 : 1);
+}
+function testJsonReport(testFiles, stdout) {
+  const runs = [];
+  for (const line of stdout.split(/\r?\n/)) {
+    const text = line.trim();
+    if (!text.startsWith("{"))
+      continue;
+    try {
+      runs.push(JSON.parse(text));
+    } catch {
+    }
+  }
+  if (runs.length === 0) {
+    console.log(JSON.stringify({
+      version: 2,
+      files: [],
+      diagnostics: [
+        {
+          severity: "error",
+          message: "the test runner produced no report"
+        }
+      ],
+      summary: {
+        files: 0,
+        tests: 0,
+        passed: 0,
+        failed: 0,
+        skipped: 0,
+        faulted: 0
+      }
+    }, null, 2));
+    return false;
+  }
+  const files = testFiles.map((tf) => {
+    const run = runs.find((r) => r.file === tf.fileName);
+    const tests = (run?.results ?? []).map((result) => {
+      const declared = tf.testCases.find((tc) => tc.name === result.name);
+      return {
+        name: result.name,
+        line: result.line ?? declared?.sourceSpan.startLine ?? 0,
+        status: result.status ?? (result.passed === true ? "passed" : "failed"),
+        durationMs: 0,
+        failures: (result.failures ?? []).map((f) => {
+          const text = [f.detail, f.message].filter((x) => x).join(": ");
+          const faultLine = /line (\d+)/.exec(text);
+          return {
+            line: f.line || (faultLine ? Number(faultLine[1]) : 0),
+            message: text,
+            assertion: f.assertType ?? ""
+          };
+        })
+      };
+    });
+    return { path: tf.fileName, tests };
+  });
+  const all = files.flatMap((f) => f.tests);
+  const count = (status) => all.filter((t) => t.status === status).length;
+  console.log(JSON.stringify({
+    version: 2,
+    files,
+    summary: {
+      files: files.length,
+      tests: all.length,
+      passed: count("passed"),
+      failed: count("failed"),
+      skipped: count("skipped"),
+      faulted: count("faulted")
+    }
+  }, null, 2));
+  return true;
+}
+function runListTestsMode(options) {
+  const { testFiles } = prepareTestRun(options);
+  const files = testFiles.map((tf) => ({
+    path: tf.fileName,
+    tests: tf.testCases.map((tc) => ({
+      name: tc.name,
+      line: tc.sourceSpan.startLine
+    }))
+  }));
+  if (options.json) {
+    console.log(JSON.stringify({
+      version: 2,
+      files,
+      summary: {
+        files: files.length,
+        tests: files.reduce((n, f) => n + f.tests.length, 0)
+      }
+    }, null, 2));
+    return;
+  }
+  for (const file of files) {
+    console.log(file.path);
+    for (const test of file.tests) {
+      console.log(`  ${test.line}: ${test.name}`);
+    }
+  }
+}
+function runTestMode(options) {
+  ensureCompilersAvailable(options, false);
+  const { result, testFiles, testSources, pous } = prepareTestRun(options);
   const testMainOpts = {
     headerFileName: "generated.hpp",
     pous,
@@ -76474,14 +76614,40 @@ function runTestMode(options) {
   } catch (err) {
     if (!(err instanceof TestMainCodegenError))
       throw err;
-    console.error("Error in test files:\n");
-    printDiagnostics(err.errors, testSources);
-    process.exit(1);
+    failTestMode(options, "Error in test files:\n", err.errors, testSources);
   }
   const tempDir = (0, import_fs2.mkdtempSync)((0, import_path2.join)((0, import_os.tmpdir)(), "strucpp-test-"));
   let exitCode = 1;
   try {
-    exitCode = buildAndRunTests(tempDir, result.headerCode, result.cppCode, testMainCpp, options);
+    const outcome = buildAndRunTests(tempDir, result.headerCode, result.cppCode, testMainCpp, options);
+    exitCode = outcome.exitCode;
+    if (options.json) {
+      if (!outcome.built) {
+        console.log(JSON.stringify({
+          version: 2,
+          files: [],
+          diagnostics: [
+            {
+              severity: "error",
+              message: "the test build or run failed; see stderr"
+            }
+          ],
+          summary: {
+            files: 0,
+            tests: 0,
+            passed: 0,
+            failed: 0,
+            skipped: 0,
+            faulted: 0
+          }
+        }, null, 2));
+        exitCode = 2;
+      } else if (!testJsonReport(testFiles, outcome.stdout)) {
+        exitCode = 2;
+      }
+    } else {
+      process.stdout.write(outcome.stdout);
+    }
   } finally {
     try {
       (0, import_fs2.rmSync)(tempDir, { recursive: true, force: true });
@@ -76497,7 +76663,7 @@ function buildAndRunTests(tempDir, headerCode, cppCode, testMainCpp, options) {
   const runtimeIncludeDir = findRuntimeIncludeDir(options.cxxFlags);
   if (!runtimeIncludeDir) {
     console.error('Error: Could not locate runtime include directory.\n  Use --cxx-flags "-I/path/to/runtime/include" to specify it.');
-    return 1;
+    return { exitCode: 1, stdout: "", built: false };
   }
   const binaryPath = (0, import_path2.join)(tempDir, process.platform === "win32" ? "test_runner.exe" : "test_runner");
   try {
@@ -76520,26 +76686,24 @@ function buildAndRunTests(tempDir, headerCode, cppCode, testMainCpp, options) {
     console.error("Error: C++ compilation failed:");
     if (stderr)
       console.error(stderr);
-    return 1;
+    return { exitCode: 1, stdout: "", built: false };
   }
   let exitCode = 0;
+  let stdout = "";
   try {
-    const output = (0, import_child_process.execFileSync)(binaryPath, [], {
+    stdout = (0, import_child_process.execFileSync)(binaryPath, options.json ? ["--json"] : [], {
       encoding: "utf-8",
       timeout: 3e4
     });
-    process.stdout.write(output);
   } catch (err) {
     const execErr = err;
-    if (execErr.stdout) {
-      process.stdout.write(execErr.stdout);
-    }
+    stdout = execErr.stdout ?? "";
     if (execErr.signal) {
       console.error(`Error: Test binary crashed with signal ${execErr.signal}`);
     }
     exitCode = execErr.status ?? 1;
   }
-  return exitCode;
+  return { exitCode, stdout, built: true };
 }
 function decompileLibMode(options) {
   let archive;
@@ -76761,8 +76925,12 @@ async function main() {
   if (options.check && !options.printDialect) {
     checkMode(options);
   }
-  if (options.json && !options.check) {
-    console.error("error: --json is only valid with --check");
+  if (options.listTests && options.test.length === 0) {
+    console.error("error: --list-tests needs --test <test file>");
+    process.exit(2);
+  }
+  if (options.json && !options.check && options.test.length === 0) {
+    console.error("error: --json is only valid with --check or --test");
     process.exit(1);
   }
   checkDialect(options);
@@ -76776,6 +76944,10 @@ async function main() {
   }
   if (options.compileLib) {
     compileLibraryMode(options);
+    return;
+  }
+  if (options.listTests) {
+    runListTestsMode(options);
     return;
   }
   if (options.test.length > 0) {

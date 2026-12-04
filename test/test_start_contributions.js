@@ -3,7 +3,7 @@
  * @description The TwinCAT sidebar and start page as package.json declares them (roadmap R2): the
  * Activity Bar container, its three views in order with their ids unchanged, every start command
  * contributed, registered, reachable from the Command Palette and able to activate the extension on
- * VS Code 1.66, the welcome buttons pointing at real commands, an offline monochrome icon, and an
+ * VS Code 1.67, the welcome buttons pointing at real commands, an offline monochrome icon, and an
  * offline start page (CSP, no remote loads). Also the settings this adds: the recent-list length and
  * the two machine-scoped XAE Shell paths, with the detect command and the page's allow-lists; and
  * Compile Project (R3.2): its command, its two settings, and no compiler product name in anything a
@@ -103,8 +103,8 @@ assert((c.views['twincat-references-panel'] || []).find(v => v.id === 'twincatRe
     const { SETTING_RENAMES } = require(path.join(REPO, 'src', 'settingsMigration.js'));
     const live = Object.keys(allProps).filter(k => !allProps[k].deprecationMessage);
     const deprecated = Object.keys(allProps).filter(k => allProps[k].deprecationMessage);
-    assert(live.length === 33 && live.every(k => k.startsWith('tcToolkit.')),
-        `all 33 live settings are tcToolkit.* (got ${JSON.stringify(live)})`);
+    assert(live.length === 36 && live.every(k => k.startsWith('tcToolkit.')),
+        `all 36 live settings are tcToolkit.* (got ${JSON.stringify(live)})`);
     // The ADS DLL locations (user request 2026-11-16): machine-scoped strings, empty = search as before,
     // in their own "ADS DLLs" section; each description names its file, its usual folder and what empty means.
     {
@@ -180,7 +180,7 @@ for (const id of START_COMMANDS) {
     assert(!!cmd && cmd.category === 'TC Toolkit', `${id} is contributed under the TC Toolkit category`);
     assert(!hidden.has(id), `${id} is in the Command Palette`);
     assert(registered.has(id), `${id} is registered`);
-    assert(pkg.activationEvents.includes(`onCommand:${id}`), `${id} activates the extension (onCommand, needed on VS Code 1.66)`);
+    assert(pkg.activationEvents.includes(`onCommand:${id}`), `${id} activates the extension (onCommand, needed on VS Code 1.67)`);
 }
 assert(pkg.activationEvents.includes('onView:twincatStart'), 'opening the Start view activates the extension');
 assert(pkg.activationEvents.includes('workspaceContains:**/*.plcproj'), 'a folder holding a PLC project activates the extension (so its window can answer the XAE build confirmation of an agent)');
@@ -188,7 +188,7 @@ assert(pkg.activationEvents.includes('onWebviewPanel:twincat.startPage'), 'a res
 assert(contributed.has('twincat.updateLibraryDefinitions') && registered.has('twincat.updateLibraryDefinitions'),
     'Update Library Definitions (reused by the start page) is still contributed and registered');
 for (const a of PROJECT_ACTIONS) assert(registered.has(a.command), `start-page action ${a.command} is a registered command`);
-assert(/^\^1\.66\./.test(pkg.engines.vscode), `engine stays ^1.66 (${pkg.engines.vscode})`);
+assert(/^\^1\.67\./.test(pkg.engines.vscode), `engine stays ^1.67 (${pkg.engines.vscode})`);
 
 // ── Settings: the recent-list length and the XAE Shell paths ─────────────────────────────────────
 {
@@ -444,8 +444,8 @@ assert(/^\^1\.66\./.test(pkg.engines.vscode), `engine stays ^1.66 (${pkg.engines
         try { return require(path.join(REPO, 'src', 'commands', 'mcpCommands.js')); } finally { M._load = load; } })();
     assert(JSON.stringify(c.mcpServerDefinitionProviders) === JSON.stringify([{ id: PROVIDER_ID, label: 'TC Toolkit' }]),
         'mcpServerDefinitionProviders declares the provider id the code registers, labelled TC Toolkit');
-    assert(pkg.engines.vscode === '^1.66.0' && /typeof lm\.registerMcpServerDefinitionProvider === 'function'/.test(src),
-        'the provider is feature-detected; the engine floor stays ^1.66.0');
+    assert(pkg.engines.vscode === '^1.67.0' && /typeof lm\.registerMcpServerDefinitionProvider === 'function'/.test(src),
+        'the provider is feature-detected; the engine floor stays ^1.67.0');
 }
 
 if (errors) {
