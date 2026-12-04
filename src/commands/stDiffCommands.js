@@ -100,6 +100,44 @@ function activeObjectFile(uri) {
     return undefined;
 }
 
+/** Every distinct Git repository root containing a workspace folder. */
+function workspaceRepositoryRoots() {
+    const roots = new Set();
+    for (const folder of vscode.workspace.workspaceFolders || []) {
+        const root = repoRoot(folder.uri.fsPath);
+        if (root !== undefined) roots.add(root);
+    }
+    return [...roots];
+}
+
+/** The root a command without an open object applies to: the workspace's first repository. */
+function workspaceRepositoryRoot() {
+    return workspaceRepositoryRoots()[0];
+}
+
+/**
+ * Apply the `tcToolkit.git.stDiff` setting: `on` enables the filter for every workspace repository,
+ * `off` disables it, and `manual` (the default) leaves the repository to the commands.
+ */
+function applyStDiffMode(context) {
+    const mode = vscode.workspace.getConfiguration('tcToolkit.git').get('stDiff');
+    if (mode !== 'on' && mode !== 'off') return;
+    let failure;
+    for (const root of workspaceRepositoryRoots()) {
+        try {
+            if (mode === 'on') textconvConfig.enable(root, commandOptions(context));
+            else textconvConfig.disable(root);
+        } catch (error) {
+            failure = failure || error;
+        }
+    }
+    if (failure !== undefined) {
+        vscode.window.showErrorMessage(
+            `TC Toolkit: ${failure instanceof Error ? failure.message : String(failure)}`
+        );
+    }
+}
+
 /** The repository refs for the revision picker (HEAD first). */
 function refChoices(root) {
     const refs = ['HEAD'];
@@ -133,7 +171,8 @@ function commandOptions(context) {
  */
 async function enableTextconv(uri, context) {
     const file = activeObjectFile(uri);
-    const root = file === undefined ? undefined : repoRootFor(file);
+    // Without an open object (the start page), the workspace's first repository is the target.
+    const root = file === undefined ? workspaceRepositoryRoot() : repoRootFor(file);
     if (root === undefined) {
         vscode.window.showInformationMessage('TC Toolkit: open a TwinCAT object in a Git repository first.');
         return;
@@ -155,7 +194,7 @@ async function enableTextconv(uri, context) {
 /** Remove only what enable wrote. */
 async function disableTextconv(uri) {
     const file = activeObjectFile(uri);
-    const root = file === undefined ? undefined : repoRootFor(file);
+    const root = file === undefined ? workspaceRepositoryRoot() : repoRootFor(file);
     if (root === undefined) {
         vscode.window.showInformationMessage('TC Toolkit: open a TwinCAT object in a Git repository first.');
         return;
@@ -237,11 +276,16 @@ function registerStDiffCommands(context) {
     watcher.onDidCreate(refresh);
     watcher.onDidChange(refresh);
     watcher.onDidDelete(refresh);
+    applyStDiffMode(context);
     context.subscriptions.push(
         watcher,
         vscode.workspace.onDidSaveTextDocument((document) => {
             if (isObjectFile(document.uri.fsPath)) refresh();
         }),
+        vscode.workspace.onDidChangeConfiguration((event) => {
+            if (event.affectsConfiguration('tcToolkit.git.stDiff')) applyStDiffMode(context);
+        }),
+        vscode.workspace.onDidChangeWorkspaceFolders(() => applyStDiffMode(context)),
         vscode.commands.registerCommand('tcToolkit.refreshStChanges', () => refreshChanges(scm, group)),
         scm,
         vscode.commands.registerCommand('tcToolkit.compareStWithGit', (uri) => open(activeObjectFile(uri), 'HEAD', 'HEAD')),

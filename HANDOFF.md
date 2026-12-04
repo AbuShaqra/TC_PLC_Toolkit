@@ -32,7 +32,13 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   **R19:** compare with Git/index/revision, a Source Control group of changed objects, Git textconv with an
   Electron wrapper and a version token; query tokens are decoded once, absent sides (staged deletion, unborn
   HEAD) read as empty, and the SCM view resolves a deleted directory's repository.
-  **Not in v1:** `tests.globs`, run-on-build, Start Page tile, MCP list/run, debugging, test-file Problems for
+  **Start page and MCP (2026-12-04):** the page has a Unit tests card (open Test Explorer / refresh) and a
+  Git diffs as ST card (enable/disable/refresh), the Settings card opens `tcToolkit.git.stDiff`, and the MCP
+  server gains `list_tests`, gated `run_tests` (`tcToolkit.mcp.allowTestRun`, user scope only),
+  `list_st_changes` and `st_diff`. `tcToolkit.git.stDiff` (manual/on/off) applies the textconv filter to every
+  workspace repository; the enable/disable commands fall back to the workspace's first repository, so the
+  start page works with no object open.
+  **Not in v1:** `tests.globs`, run-on-build, debugging, test-file Problems for
   temp units mapped back to `.TcPOU` panes. A TEST inside a false `{IF …}` block is still listed (conditions
   are not evaluated at discovery) and is reported skipped when the compiler's report omits it; a file whose
   tests are all in false branches produces no report and shows the run's "no report" error. Manual test owed

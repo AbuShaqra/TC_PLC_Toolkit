@@ -73,7 +73,9 @@ case-insensitively), so unrelated XML is never rewritten. `.plcproj` and `.sln` 
   - **"Disable…"** removes exactly those lines and keys, restoring `.gitattributes` byte for byte (including a
     file with no trailing newline).
 - After that `git diff`/`git log -p` show ST only. Documentation states GitHub web still shows XML, line numbers
-  refer to the extracted text, and the command is the only writer of `.gitattributes` (never automatic).
+  refer to the extracted text. Writers are the enable/disable commands and, when the user sets
+  `tcToolkit.git.stDiff` to `on`/`off`, activation and configuration changes (the default `manual` never
+  writes); a workspace's settings file can select `on`.
 
 ## Testing
 

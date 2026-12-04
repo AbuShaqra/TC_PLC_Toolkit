@@ -33,6 +33,22 @@ const PROJECT_ACTIONS = Object.freeze([
 ]);
 
 /**
+ * Unit tests (R18): the Test Explorer is VS Code's, so the card opens it or refreshes what it lists.
+ * A test file is a sidecar `*.test.st`, never a project object.
+ */
+const TESTS_ACTIONS = Object.freeze([
+    Object.freeze({ id: 'tests-open', command: 'tcToolkit.tests.open', label: 'Open Test Explorer', detail: 'List and run the project’s sidecar TEST files' }),
+    Object.freeze({ id: 'tests-refresh', command: 'tcToolkit.tests.refresh', label: 'Refresh tests', detail: 'Re-scan the projects for *.test.st files and their TEST cases' })
+]);
+
+/** Git diffs as ST (R19): the repository configuration and the changed-object review surface. */
+const DIFF_ACTIONS = Object.freeze([
+    Object.freeze({ id: 'st-diff-enable', command: 'tcToolkit.enableStTextconv', label: 'Enable ST diffs in Git', detail: 'Make plain git diff show ST for this workspace’s repository (writes .gitattributes and local Git config)' }),
+    Object.freeze({ id: 'st-diff-disable', command: 'tcToolkit.disableStTextconv', label: 'Disable ST diffs in Git', detail: 'Remove the ST filter TC Toolkit added, restoring .gitattributes' }),
+    Object.freeze({ id: 'st-diff-refresh', command: 'tcToolkit.refreshStChanges', label: 'Refresh ST changes', detail: 'Re-read the changed TwinCAT objects into the Source Control view' })
+]);
+
+/**
  * Build through XAE's tiles (R14), shown below Build project only where XAE is available (the host's
  * `xaeOptions.available`): the same commands as the editor tab's and the PLC Objects view's buttons.
  */
@@ -58,7 +74,9 @@ const ICON_PATHS = Object.freeze({
     roadmap: '<path d="M2 12.5 6 3.5l4 6 4-4"/><circle cx="14" cy="5.5" r=".6"/>',
     releaseNotes: '<path d="M8 2v8M5 7l3 3 3-3M3 13.5h10"/>',
     reportIssue: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.5M8 10.8v.2"/>',
-    agent: '<path d="M8 1.5 9.3 6.7 14.5 8 9.3 9.3 8 14.5 6.7 9.3 1.5 8 6.7 6.7z"/><path d="M13 1.5v2.5M11.75 2.75h2.5"/>'
+    agent: '<path d="M8 1.5 9.3 6.7 14.5 8 9.3 9.3 8 14.5 6.7 9.3 1.5 8 6.7 6.7z"/><path d="M13 1.5v2.5M11.75 2.75h2.5"/>',
+    tests: '<path d="M5 2.5h6M5.5 2.5v8.2L8 13.5l2.5-2.8V2.5"/><path d="M5.5 8.5h5"/>',
+    diff: '<path d="M4 2.5v7a2 2 0 0 0 2 2h4"/><path d="m8 9.5 2 2-2 2"/><path d="M12 13.5v-7a2 2 0 0 0-2-2H6"/><path d="m8 6.5-2-2 2-2"/>'
 });
 
 /**
@@ -99,6 +117,12 @@ function renderStartPageHtml(o) {
         `<li${li}><button type="button" class="action" id="${escapeHtml(a.id)}" data-command="${escapeHtml(a.command)}" data-needs-project disabled>` +
         `<span class="action-text"><span class="action-label">${escapeHtml(a.label)}</span><span class="action-detail">${escapeHtml(a.detail)}</span></span>` +
         `${icon('chevron', 'icon chevron')}</button></li>`;
+    /** A tile that is usable without a project (no disabled/data-needs-project wiring). */
+    const freeTile = (a) => `<li><button type="button" class="action" id="${escapeHtml(a.id)}" data-command="${escapeHtml(a.command)}">` +
+        `<span class="action-text"><span class="action-label">${escapeHtml(a.label)}</span><span class="action-detail">${escapeHtml(a.detail)}</span></span>` +
+        `${icon('chevron', 'icon chevron')}</button></li>`;
+    const testsTiles = TESTS_ACTIONS.map(freeTile).join('');
+    const diffTiles = DIFF_ACTIONS.map(freeTile).join('');
     const xaeTile = (/** @type {typeof XAE_ACTIONS[number]} */ a) => tile(a, ' class="xae-tile" hidden');
     // Order as in the editor tab's title bar: Build, Build and Activate, Go Online / Go Offline, Targets.
     // The online tile is one slot; media/startPage.js swaps its command and label with the state.
@@ -188,6 +212,16 @@ function renderStartPageHtml(o) {
         `<span class="action-text"><span class="action-label">Connect AI Agent…</span><span class="action-detail">Let a coding agent work on this project through TC Toolkit</span></span>` +
         `${icon('chevron', 'icon chevron')}</button>
             </section>
+            <section class="card" id="tests" aria-labelledby="tests-title">
+                <h2 id="tests-title"><span class="badge">${icon('tests')}</span>Unit tests</h2>
+                <p class="hint">Tests live in sidecar <code>*.test.st</code> files next to the project; TwinCAT never compiles them.</p>
+                <ul class="actions">${testsTiles}</ul>
+            </section>
+            <section class="card" id="stdiff" aria-labelledby="stdiff-title">
+                <h2 id="stdiff-title"><span class="badge">${icon('diff')}</span>Git diffs as ST</h2>
+                <p class="hint">Review TwinCAT objects by their Structured Text, without XML metadata. Also a <code>tcToolkit.git.stDiff</code> setting.</p>
+                <ul class="actions">${diffTiles}</ul>
+            </section>
             <section class="card" id="help" aria-labelledby="help-title">
                 <h2 id="help-title"><span class="badge">${icon('help')}</span>Help and links</h2>
                 <ul class="links">${links}</ul>
@@ -215,6 +249,11 @@ function renderStartPageHtml(o) {
                 <div class="row wrap">
                     <button type="button" id="xae-build-change" class="secondary" aria-describedby="xae-build-title">Change…</button>
                 </div>
+                <h3 id="st-diff-setting-title">ST diffs in Git</h3>
+                <p class="hint" aria-labelledby="st-diff-setting-title">Use Structured Text in plain git diff for this workspace’s repositories, or leave it to the commands.</p>
+                <div class="row wrap">
+                    <button type="button" id="st-diff-setting-change" class="secondary" aria-describedby="st-diff-setting-title">Change…</button>
+                </div>
             </section>
         </div>
         <footer class="footer">TC Toolkit · AGPL-3.0-or-later · Not affiliated with or endorsed by Beckhoff Automation. TwinCAT is a registered trademark of Beckhoff Automation GmbH.</footer>
@@ -225,4 +264,6 @@ function renderStartPageHtml(o) {
 </html>`;
 }
 
-module.exports = { renderStartPageHtml, escapeHtml, HELP_LINKS, PROJECT_ACTIONS, XAE_ACTIONS };
+module.exports = {
+    renderStartPageHtml, escapeHtml, HELP_LINKS, PROJECT_ACTIONS, XAE_ACTIONS, TESTS_ACTIONS, DIFF_ACTIONS
+};

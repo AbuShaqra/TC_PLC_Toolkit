@@ -49,6 +49,8 @@ const { startLspClient } = require('./lspClient');
 const { createTools, projectTreeText } = require('./tools');
 const { createWriteTools } = require('./writeTools');
 const { createBuildTools, xaeBuildListed } = require('./buildTools');
+const { createTestTools } = require('./testTools');
+const { createDiffTools } = require('./diffTools');
 const { createSetupTools } = require('./setupTools');
 const { mcpDir, readMcpConfig } = require('../core/mcpConfig');
 const { readServerSettings } = require('./settings');
@@ -294,7 +296,10 @@ function main(options) {
             if (rootPromise) rootPromise.then((r) => { if (!r) rootPromise = null; });
         }
     });
-    const tools = [...createTools(toolEnv), ...createWriteTools(toolEnv), ...createBuildTools(toolEnv), ...createSetupTools(setupEnv)];
+    const tools = [
+        ...createTools(toolEnv), ...createWriteTools(toolEnv), ...createBuildTools(toolEnv),
+        ...createTestTools(toolEnv), ...createDiffTools(toolEnv), ...createSetupTools(setupEnv)
+    ];
     const toolByName = new Map(tools.map(t => [t.name, t]));
     const listed = tools.filter(t => t.name !== 'xae_build' || xaeBuildListed());
 
