@@ -13,7 +13,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   **Trap from this release:** merging `main` into `dev` auto-merged `resources/compiler/include/iec_std_lib.hpp`
   and duplicated a 100-line block (fixed in `1fb06c9`); for `resources/compiler/**` take the dev side explicitly
   when merging main, then run `test_vendored_compiler.js`.
-- **R18/R19 implemented 2026-12-04 (merged to `dev`):** compiler re-vendored to fork
+- **R18/R19 implemented 2026-12-04 (merged to `dev` as PR #71):** compiler re-vendored to fork
   `74773259ae98a42d32e8fa478e2e9e531ac6232a` (R18 `--test --json`/`--list-tests`, test-mode internal access;
   `THIRD-PARTY-NOTICES.md`/`SOURCE.md` updated). Designs:
   [R18](docs/superpowers/specs/2026-12-04-r18-unit-test-framework.md),

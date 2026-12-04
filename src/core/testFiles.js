@@ -6,9 +6,9 @@
  * bodies and decodes names exactly as the compiler lexer does (2 hex digits in `'…'`, 4 in `"…"`,
  * doubled single quotes, nested `(* … *)`), so a discovered item's label equals the report name.
  *
- * Known limit: a TEST inside a false `{IF …}` conditional block is still listed; `--define`
- * conditions are not evaluated here, and a phantom item is reported as skipped when it does not
- * appear in the run report.
+ * Known limit: a TEST inside a false `{IF …}` conditional block is still listed; condition
+ * pragmas are not evaluated here. An omitted item is reported as skipped, except that a file with
+ * no active tests at all produces no report, which the run shows as an error.
  */
 
 'use strict';
