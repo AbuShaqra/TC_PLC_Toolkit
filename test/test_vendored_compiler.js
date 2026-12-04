@@ -93,7 +93,8 @@ assert(profile.features.includes('string_default_80'), 'the TwinCAT profile turn
 // From fork 0ca7eec on, a profile that extends iec-3 refuses these vendor forms unless it lists them
 // (S7's seven), and the last three are the user's calls (2026-11-23, 11-25, 12-02).
 const PINNED_FEATURES = ['fb_property', 'st_actions', 'bare_self_caret', 'enum_dot_qualify', 'struct_compare',
-    'dynamic_memory', 'var_inst', 'call_result_access', 'library_namespaces', 'inline_array_result'];
+    'dynamic_memory', 'var_inst', 'call_result_access', 'library_namespaces', 'inline_array_result',
+    'query_interface', 'query_pointer'];
 const absent = PINNED_FEATURES.filter(f => !profile.features.includes(f));
 assert(absent.length === 0, `the TwinCAT profile lists the vendor forms TwinCAT accepts (missing: ${absent.join(', ') || 'none'})`);
 // The bundle itself resolves the profile: an unknown feature id would stop every compile.

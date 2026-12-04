@@ -220,6 +220,18 @@ public:
     IEC_REF_TO& operator=(const IEC_REF_TO&) = default;
     IEC_REF_TO& operator=(IEC_REF_TO&&) = default;
 
+    /** A REF_TO a derived function block converts to a REF_TO its base (TwinCAT). */
+    template<typename U,
+             typename std::enable_if<std::is_base_of<target_type, U>::value, int>::type = 0>
+    IEC_REF_TO(const IEC_REF_TO<U>& other) noexcept : ptr_(other.get()) {}
+
+    template<typename U,
+             typename std::enable_if<std::is_base_of<target_type, U>::value, int>::type = 0>
+    IEC_REF_TO& operator=(const IEC_REF_TO<U>& other) noexcept {
+        ptr_ = other.get();
+        return *this;
+    }
+
     /**
      * Get the pointer (for internal use)
      */
@@ -465,6 +477,31 @@ public:
     IEC_REFERENCE_TO& operator=(const IEC_REFERENCE_TO&) = default;
     IEC_REFERENCE_TO& operator=(IEC_REFERENCE_TO&&) = default;
 
+    /** A reference to a derived function block binds to its base (TwinCAT). */
+    template<typename U,
+             typename std::enable_if<std::is_base_of<target_type, U>::value, int>::type = 0>
+    IEC_REFERENCE_TO(const IEC_REFERENCE_TO<U>& other) noexcept
+        : ptr_(other.is_null()
+              ? nullptr
+              : const_cast<target_type*>(
+                    static_cast<const target_type*>(&other.target()))) {}
+
+    template<typename U,
+             typename std::enable_if<std::is_base_of<target_type, U>::value, int>::type = 0>
+    void bind(const IEC_REFERENCE_TO<U>& other) noexcept {
+        ptr_ = other.is_null()
+            ? nullptr
+            : const_cast<target_type*>(
+                  static_cast<const target_type*>(&other.target()));
+    }
+
+    template<typename U,
+             typename std::enable_if<std::is_base_of<target_type, U>::value, int>::type = 0>
+    IEC_REFERENCE_TO& operator=(const IEC_REFERENCE_TO<U>& other) noexcept {
+        bind(other);
+        return *this;
+    }
+
     /**
      * Bind to a new variable (REF= operator)
      */
@@ -699,6 +736,18 @@ inline std::uintptr_t address_bits(const IEC_REF_TO<T>& r) noexcept {
 template<typename T>
 inline std::uintptr_t address_bits(const IEC_Ptr<T>& p) noexcept {
     return p.to_addr();
+}
+/** An `__XWORD` variable already holds an address: its value is the address. */
+template<typename T,
+         typename std::enable_if<std::is_integral<T>::value, int>::type = 0>
+inline std::uintptr_t address_bits(const IECVar<T>& v) noexcept {
+    return static_cast<std::uintptr_t>(v.get());
+}
+/** An alias of `__XWORD` lowered to its raw integer storage. */
+template<typename T,
+         typename std::enable_if<std::is_integral<T>::value, int>::type = 0>
+inline std::uintptr_t address_bits(T v) noexcept {
+    return static_cast<std::uintptr_t>(v);
 }
 
 /** `0 = r`, `NULL <> r`: a REF_TO compared with NULL on the right. */
@@ -1032,6 +1081,64 @@ template<typename Itf, typename U,
 inline Itf& itf_bind_target(U& obj, Itf& held) noexcept {
     held = obj;
     return held;
+}
+
+/**
+ * Marker base of an interface that EXTENDS __SYSTEM.IQueryInterface
+ * (TwinCAT): the query operators cast through it.
+ */
+class IQueryInterface {
+public:
+    virtual ~IQueryInterface() = default;
+};
+
+/**
+ * `__QUERYINTERFACE(itfSource, itfDest)`: bind `itfDest` to the instance
+ * behind `itfSource` when it implements the destination interface, else NULL
+ * and FALSE.
+ */
+template<typename I, typename J>
+inline bool query_interface(const IEC_ITF<I>& source,
+                            IEC_ITF<J>& dest) noexcept {
+    I* src = source.get();
+    auto* marker = src == nullptr
+        ? nullptr
+        : dynamic_cast<IQueryInterface*>(src);
+    J* target = marker == nullptr ? nullptr : dynamic_cast<J*>(marker);
+    if (target == nullptr) {
+        dest = nullptr;
+        return false;
+    }
+    dest = *target;
+    return true;
+}
+
+/**
+ * `__QUERYPOINTER(itfSource, pDest)`: bind `pDest` to the instance behind
+ * `itfSource` when it is a `T` (or derives from one), else NULL and FALSE.
+ */
+template<typename I, typename T>
+inline bool query_pointer(const IEC_ITF<I>& source,
+                          IEC_REF_TO<T>& dest) noexcept {
+    I* src = source.get();
+    auto* marker = src == nullptr
+        ? nullptr
+        : dynamic_cast<IQueryInterface*>(src);
+    T* target = marker == nullptr ? nullptr : dynamic_cast<T*>(marker);
+    dest = target;
+    return target != nullptr;
+}
+
+template<typename I, typename T>
+inline bool query_pointer(const IEC_ITF<I>& source,
+                          IEC_Ptr<T>& dest) noexcept {
+    I* src = source.get();
+    auto* marker = src == nullptr
+        ? nullptr
+        : dynamic_cast<IQueryInterface*>(src);
+    T* target = marker == nullptr ? nullptr : dynamic_cast<T*>(marker);
+    dest = target;
+    return target != nullptr;
 }
 
 template<typename I>

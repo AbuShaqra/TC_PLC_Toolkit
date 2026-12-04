@@ -581,30 +581,27 @@ inline T MIN(T a, T b) noexcept {
 }
 
 /**
- * LIMIT - Limit value to range [mn, mx]
+ * LIMIT - Limit value to range [mn, mx]: MIN(MAX(IN, MN), MX), also when MN > MX
  * Input: ANY_ELEMENTARY, Output: ANY_ELEMENTARY (same type)
  */
 template<typename T, enable_if_any_elementary<T> = 0>
 inline T LIMIT(T mn, T in, T mx) noexcept {
-    if (iec_unwrap(in) < iec_unwrap(mn)) return mn;
-    if (iec_unwrap(in) > iec_unwrap(mx)) return mx;
-    return in;
+    T low = iec_unwrap(in) < iec_unwrap(mn) ? mn : in;
+    return iec_unwrap(low) > iec_unwrap(mx) ? mx : low;
 }
 
 // MAX, MIN and LIMIT of STRING or WSTRING literals compare their text
 inline const char* MAX(const char* a, const char* b) noexcept { return iec_str_cmp(a, b) > 0 ? a : b; }
 inline const char* MIN(const char* a, const char* b) noexcept { return iec_str_cmp(a, b) < 0 ? a : b; }
 inline const char* LIMIT(const char* mn, const char* in, const char* mx) noexcept {
-    if (iec_str_cmp(in, mn) < 0) return mn;
-    if (iec_str_cmp(in, mx) > 0) return mx;
-    return in;
+    const char* low = iec_str_cmp(in, mn) < 0 ? mn : in;
+    return iec_str_cmp(low, mx) > 0 ? mx : low;
 }
 inline const char16_t* MAX(const char16_t* a, const char16_t* b) noexcept { return iec_str_cmp(a, b) > 0 ? a : b; }
 inline const char16_t* MIN(const char16_t* a, const char16_t* b) noexcept { return iec_str_cmp(a, b) < 0 ? a : b; }
 inline const char16_t* LIMIT(const char16_t* mn, const char16_t* in, const char16_t* mx) noexcept {
-    if (iec_str_cmp(in, mn) < 0) return mn;
-    if (iec_str_cmp(in, mx) > 0) return mx;
-    return in;
+    const char16_t* low = iec_str_cmp(in, mn) < 0 ? mn : in;
+    return iec_str_cmp(low, mx) > 0 ? mx : low;
 }
 
 namespace detail {
@@ -702,9 +699,8 @@ inline detail::iec_str_common_t<A, B> MIN(const A& a, const B& b) noexcept {
 template<typename A, typename B, typename C, enable_if_str_selection<A, B, C> = 0>
 inline detail::iec_str_common_t<A, B, C> LIMIT(const A& mn, const B& in, const C& mx) noexcept {
     using R = detail::iec_str_common_t<A, B, C>;
-    if (iec_str_cmp(in, mn) < 0) return detail::iec_str_as<R>(mn);
-    if (iec_str_cmp(in, mx) > 0) return detail::iec_str_as<R>(mx);
-    return detail::iec_str_as<R>(in);
+    R low = iec_str_cmp(in, mn) < 0 ? detail::iec_str_as<R>(mn) : detail::iec_str_as<R>(in);
+    return iec_str_cmp(low, mx) > 0 ? detail::iec_str_as<R>(mx) : low;
 }
 
 // Mixed-type MIN/MAX/LIMIT/SEL overloads (OSCAT mixes e.g. INT with DINT)
@@ -738,9 +734,8 @@ inline auto LIMIT(T1 mn, T2 in, T3 mx) noexcept
     auto vmn = static_cast<CT>(iec_unwrap(mn));
     auto vin = static_cast<CT>(iec_unwrap(in));
     auto vmx = static_cast<CT>(iec_unwrap(mx));
-    if (vin < vmn) return vmn;
-    if (vin > vmx) return vmx;
-    return vin;
+    CT low = vin < vmn ? vmn : vin;
+    return low > vmx ? vmx : low;
 }
 
 template<typename T, typename U,

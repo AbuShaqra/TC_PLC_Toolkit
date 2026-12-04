@@ -2,7 +2,7 @@
   "name": "twincat-plc-toolkit",
   "displayName": "TC Toolkit",
   "description": "Structured Text editor, language server, build and online monitoring for Beckhoff TwinCAT 3 PLC projects.",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "publisher": "a-abushaqra",
   "license": "AGPL-3.0-or-later",
   "icon": "media/marketplace-icon.png",
