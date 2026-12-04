@@ -34,8 +34,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   HEAD) read as empty, and the SCM view resolves a deleted directory's repository.
   **Start page and MCP (2026-12-04):** the page has a Unit tests card (open Test Explorer / refresh) and a
   Git diffs as ST card (enable/disable/refresh), the Settings card opens `tcToolkit.git.stDiff`, and the MCP
-  server gains `list_tests`, gated `run_tests` (`tcToolkit.mcp.allowTestRun`, user scope only),
-  `list_st_changes` and `st_diff`. `tcToolkit.git.stDiff` (manual/on/off) applies the textconv filter to every
+  server gains `write_test` (sidecar creation/replacement, symlink-safe, atomic), `list_tests`, gated
+  `run_tests` (`tcToolkit.mcp.allowTestRun`, user scope only), `list_st_changes` and `st_diff`; the
+  served agent guide has a Unit tests section. `tcToolkit.git.stDiff` (manual/on/off) applies the textconv filter to every
   workspace repository; the enable/disable commands fall back to the workspace's first repository, so the
   start page works with no object open.
   **Not in v1:** `tests.globs`, run-on-build, debugging, test-file Problems for
