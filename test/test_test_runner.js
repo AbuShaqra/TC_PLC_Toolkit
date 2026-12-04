@@ -74,6 +74,19 @@ try {
         'a comment opener inside a line comment does not hide later tests');
     assert(testsInSource("TEST\n  'wrapped'\nEND_TEST")[0].name === 'wrapped',
         'the name may sit on the line after TEST');
+    assert(testsInSource("TEST (* note *) 'x'\nEND_TEST")[0].name === 'x',
+        'a comment between TEST and the name is skipped');
+    assert(testsInSource("TEST // note\n'x'\nEND_TEST")[0].name === 'x',
+        'a line comment between TEST and the name is skipped');
+    assert(testsInSource("TEST {attribute 'x'} 'n'\nEND_TEST")[0].name === 'n',
+        'a pragma between TEST and the name is skipped');
+    assert(testsInSource("{attribute TEST 'x'}\nTEST 'real'").map((t) => t.name).join() === 'real',
+        'a pragma body does not yield a phantom test');
+    const bareCr = testsInSource("TEST 'a'\rEND_TEST\rTEST 'b'\rEND_TEST\r");
+    assert(bareCr.map((t) => `${t.line}:${t.name}`).join() === '0:a,2:b',
+        `a lone CR is a line break (${JSON.stringify(bareCr)})`);
+    assert(testsInSource("// note\rTEST 'y'\rEND_TEST\r").map((t) => t.name).join() === 'y',
+        'a line comment ends at a lone CR');
     ok('lists TEST cases with lexer-equivalent decoding');
 
     // Export the sample project: every object becomes one source, GVLs named by their list.

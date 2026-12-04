@@ -206,14 +206,15 @@ function registerTestCommands(context, options = {}) {
                         output.appendLine(`${d.file ?? ''}:${d.line ?? 0}: ${d.message}`);
                     }
                     // Compiler warnings (ignored pragmas etc.) arrive on stderr, also on success.
-                    if (result.stderr.trim() !== '') output.appendLine(result.stderr.trim());
+                    const stderrText = result.stderr.trim();
+                    if (stderrText !== '') output.appendLine(stderrText);
                     // No test report at all, or only diagnostics (a compile/parse error): every
                     // selected test failed to run for a reason the output now shows.
                     if (!report || !Array.isArray(report.files)
                         || (report.files.length === 0 && reportDiagnostics.length > 0)) {
                         const first = reportDiagnostics[0];
-                        const detail = result.stderr.trim() || `exit ${result.exitCode}`;
-                        output.appendLine(detail);
+                        const detail = stderrText || `exit ${result.exitCode}`;
+                        if (stderrText === '') output.appendLine(detail);
                         output.show(true);
                         const message = first && first.message
                             ? `${first.file ?? ''}:${first.line ?? 0}: ${first.message}`
@@ -243,10 +244,13 @@ function registerTestCommands(context, options = {}) {
                             const list = byName.get(child.label) ?? [];
                             const test = list.shift();
                             if (test === undefined) {
-                                const why = entry === undefined && reportDiagnostics.length > 0
-                                    ? reportDiagnostics[0].message
-                                    : 'The test did not run.';
-                                run.errored(child, new vscode.TestMessage(why));
+                                if (entry === undefined && reportDiagnostics.length > 0) {
+                                    run.errored(child, new vscode.TestMessage(reportDiagnostics[0].message));
+                                } else {
+                                    // The compiler did not list it: a TEST inside a false {IF …}
+                                    // branch, which the scanner cannot evaluate at discovery.
+                                    run.skipped(child);
+                                }
                             } else if (test.status === 'passed') {
                                 run.passed(child, test.durationMs ?? 0);
                             } else if (test.status === 'skipped') {

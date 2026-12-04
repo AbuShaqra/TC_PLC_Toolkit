@@ -114,7 +114,8 @@ function enable(root, options) {
         if (attrs !== '' && !attrs.endsWith('\n')) attrs += '\n';
         fs.writeFileSync(attrsPath, attrs + attributesBlock(), 'utf8');
         git(root, ['config', EOL_KEY, hadEol ? 'true' : 'false']);
-        if (!existed) git(root, ['config', CREATED_KEY, 'true']);
+        // Recorded on every insert: a later enable may see a file the user re-created.
+        git(root, ['config', CREATED_KEY, existed ? 'false' : 'true']);
     }
     const command = textconvCommand(options);
     git(root, ['config', 'diff.tcst.textconv', command]);

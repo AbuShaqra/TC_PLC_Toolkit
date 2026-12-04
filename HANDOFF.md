@@ -19,7 +19,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   [R18](docs/superpowers/specs/2026-12-04-r18-unit-test-framework.md),
   [R19](docs/superpowers/specs/2026-12-04-r19-st-git-diffs.md).
   **R18:** sidecar `*.test.st` (a scanner that matches the lexer: 2-hex escapes in `'…'`, 4 in `"…"`,
-  doubled quotes, nested `(* … *)`, strings and line comments, a name on the next line),
+  doubled single quotes, nested `(* … *)`, pragmas, strings and line comments, a name after hidden
+  tokens or on the next line, CRLF/CR),
   Test Explorer per file/TEST, project export as compiler-check units, one compiler run per project with the
   vendored runtime include path and the project's conditional-pragma defines, Node 22 discovery through
   Compile Project's `checkSetup` (never a raw `process.execPath`), whole-process-tree kill on cancel/timeout,
@@ -32,7 +33,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   Electron wrapper and a version token; query tokens are decoded once, absent sides (staged deletion, unborn
   HEAD) read as empty, and the SCM view resolves a deleted directory's repository.
   **Not in v1:** `tests.globs`, run-on-build, Start Page tile, MCP list/run, debugging, test-file Problems for
-  temp units mapped back to `.TcPOU` panes. Manual test owed by the user.
+  temp units mapped back to `.TcPOU` panes. A TEST inside a false `{IF …}` block is still listed (conditions
+  are not evaluated at discovery) and is reported skipped when the compiler's report omits it. Manual test
+  owed by the user.
 - **Released:** **v0.11.1** on GitHub (2026-11-17 16:32 UTC, Release run 44126083730, VSIX attached; notes from CHANGELOG).
   The run's publish jobs **skipped** both marketplaces (no `VSCE_PAT`/`OVSX_PAT` secrets). VS Code Marketplace has **0.11.0**
   (uploaded by hand 2026-11-17 15:25 UTC); Open VSX has nothing yet. To finish R11: add the secrets (Open VSX: create the
