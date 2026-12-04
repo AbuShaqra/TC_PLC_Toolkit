@@ -27,6 +27,7 @@ const {
     pushGlobals,
     pushProjectSymbols,
     pushTypeNames,
+    pushQueryOperators,
     pushEnumMembers,
     rankInlineEnumValues,
     pushKeywords,
@@ -125,6 +126,7 @@ function provideCompletions(code, position, symbolIndex, fileUri) {
             pushScopeMembers(suggestions, pou, method, symbolIndex);
             pushGlobals(suggestions, symbolIndex);
             pushProjectSymbols(suggestions, symbolIndex);
+            pushQueryOperators(suggestions);
             const targetType = ctx.target ? deref(inferType(ctx.target, { pou, method }, symbolIndex)) : null;
             const targetEnum = (targetType && targetType.kind === 'enum' && !targetType.anonymous)
                 ? findNode(symbolIndex, targetType.name) : null;
@@ -141,6 +143,7 @@ function provideCompletions(code, position, symbolIndex, fileUri) {
             pushScopeMembers(suggestions, pou, method, symbolIndex);
             pushGlobals(suggestions, symbolIndex);
             pushProjectSymbols(suggestions, symbolIndex);
+            pushQueryOperators(suggestions);
             pushKeywords(suggestions, STATEMENT_KEYWORDS);
 
             // A terminator / mid-construct keyword ONLY where it closes or continues a block that is

@@ -4,5 +4,6 @@
               "interface_zero", "end_semicolon_optional", "conditional_pragmas",
               "vendor_operators", "type_colon_optional", "platform_types", "bit_type", "string_default_80",
               "fb_property", "st_actions", "bare_self_caret", "enum_dot_qualify", "struct_compare",
-              "dynamic_memory", "var_inst", "call_result_access", "library_namespaces", "inline_array_result"],
+              "dynamic_memory", "var_inst", "call_result_access", "library_namespaces", "inline_array_result",
+              "query_interface", "query_pointer"],
  "semantics": {}}

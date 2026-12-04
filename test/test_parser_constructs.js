@@ -266,7 +266,7 @@ assert(shortCircuit.filter(t => t.type === TokenType.Keyword).map(t => t.value).
 
 // Builtin operators/functions used across the sample must be recognised as builtins,
 // otherwise every call site is flagged as undeclared.
-for (const name of ['__ISVALIDREF', 'SIZEOF', 'ADR', 'TO_STRING', 'REF', 'CONTINUE', 'EXIT',
+for (const name of ['__ISVALIDREF', '__QUERYINTERFACE', '__QUERYPOINTER', 'SIZEOF', 'ADR', 'TO_STRING', 'REF', 'CONTINUE', 'EXIT',
                     'THIS', 'SUPER', 'PERSISTENT', 'CONSTANT', 'UNION', 'END_UNION']) {
     assert(isBuiltin(name), `${name} is a known builtin/keyword`);
 }
