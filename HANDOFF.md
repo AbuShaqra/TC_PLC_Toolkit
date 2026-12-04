@@ -34,8 +34,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   HEAD) read as empty, and the SCM view resolves a deleted directory's repository.
   **Not in v1:** `tests.globs`, run-on-build, Start Page tile, MCP list/run, debugging, test-file Problems for
   temp units mapped back to `.TcPOU` panes. A TEST inside a false `{IF …}` block is still listed (conditions
-  are not evaluated at discovery) and is reported skipped when the compiler's report omits it. Manual test
-  owed by the user.
+  are not evaluated at discovery) and is reported skipped when the compiler's report omits it; a file whose
+  tests are all in false branches produces no report and shows the run's "no report" error. Manual test owed
+  by the user.
 - **Released:** **v0.11.1** on GitHub (2026-11-17 16:32 UTC, Release run 44126083730, VSIX attached; notes from CHANGELOG).
   The run's publish jobs **skipped** both marketplaces (no `VSCE_PAT`/`OVSX_PAT` secrets). VS Code Marketplace has **0.11.0**
   (uploaded by hand 2026-11-17 15:25 UTC); Open VSX has nothing yet. To finish R11: add the secrets (Open VSX: create the

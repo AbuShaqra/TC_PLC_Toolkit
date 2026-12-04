@@ -87,6 +87,13 @@ try {
         `a lone CR is a line break (${JSON.stringify(bareCr)})`);
     assert(testsInSource("// note\rTEST 'y'\rEND_TEST\r").map((t) => t.name).join() === 'y',
         'a line comment ends at a lone CR');
+    const multilineName = testsInSource("TEST 'a\r\nb'\r\nEND_TEST\r\nTEST 'c'");
+    assert(multilineName.map((t) => t.name).join('|') === 'a\r\nb|c',
+        `a name keeps its raw newline (${JSON.stringify(multilineName)})`);
+    assert(multilineName[1].line === 3, `the next test's line is counted (${multilineName[1].line})`);
+    const multilinePragma = testsInSource("{\nattribute 'x'\n}\nTEST 'a'\nEND_TEST\nTEST 'b'");
+    assert(multilinePragma.map((t) => `${t.line}:${t.name}`).join() === '3:a,5:b',
+        `a multi-line pragma advances the line counter (${JSON.stringify(multilinePragma)})`);
     ok('lists TEST cases with lexer-equivalent decoding');
 
     // Export the sample project: every object becomes one source, GVLs named by their list.

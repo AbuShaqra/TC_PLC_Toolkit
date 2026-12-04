@@ -77,8 +77,9 @@ function readString(text, at, line) {
         const ch = text[i];
         if (atNewline(ch)) {
             const next = skipNewline(text, i, currentLine);
+            // The lexer keeps the token's raw newline in the name; so do we.
+            value += text.slice(i, next.at);
             currentLine = next.line;
-            value += '\n';
             i = next.at;
             continue;
         }
@@ -136,10 +137,15 @@ function skipBlockComment(src, at, line) {
     return { at: i, line: currentLine };
 }
 
-/** Skip a `{…}` pragma at `at` (the `{`); the lexer ends it at the first `}`. */
-function skipPragma(src, at) {
+/** Skip a `{…}` pragma at `at` (the `{`); the lexer ends it at the first `}` and counts its lines. */
+function skipPragma(src, at, line) {
     const end = src.indexOf('}', at + 1);
-    return end < 0 ? src.length : end + 1;
+    const stop = end < 0 ? src.length : end + 1;
+    let currentLine = line;
+    for (let i = at; i < stop; i++) {
+        if (src[i] === '\n' || (src[i] === '\r' && src[i + 1] !== '\n')) currentLine++;
+    }
+    return { at: stop, line: currentLine };
 }
 
 /**
@@ -163,7 +169,9 @@ function skipHidden(src, at, line) {
             i = skipped.at;
             currentLine = skipped.line;
         } else if (src[i] === '{') {
-            i = skipPragma(src, i);
+            const skipped = skipPragma(src, i, currentLine);
+            i = skipped.at;
+            currentLine = skipped.line;
         } else {
             break;
         }
@@ -195,7 +203,9 @@ function testsInSource(text) {
             i = skipped.at;
             line = skipped.line;
         } else if (ch === '{') {
-            i = skipPragma(src, i);
+            const skipped = skipPragma(src, i, line);
+            i = skipped.at;
+            line = skipped.line;
         } else if (ch === "'" || ch === '"') {
             const string = readString(src, i, line);
             if (string === undefined) break;
