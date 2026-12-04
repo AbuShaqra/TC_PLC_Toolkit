@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.13.0
+
+### New
+- **A newer bundled compiler: the fork's S18 batch H and S19** (`development` `ff326fdd`). It adds TwinCAT's
+  derived-function-block references (`REFERENCE TO` a base FB from a derived instance in `REF=`, call inputs,
+  FB_init arguments and `REF_TO`), the query operators `__QUERYINTERFACE` and `__QUERYPOINTER` behind the new
+  `query_interface` and `query_pointer` features, and library TYPE aliases of `REFERENCE TO`.
+- **The `twincat3` profile turns on `query_interface` and `query_pointer`.**
+- **The editor highlights and completes the query operators**: `__QUERYINTERFACE` and `__QUERYPOINTER` are painted
+  as predefined system functions and offered as Function completions, like the other standard calls.
+
+### Changed
+- **Stricter REF_TO rules in the compiler.** A `REF_TO` target takes `REF(...)`, another reference or 0 — not a
+  value: a STRUCT, FB, ARRAY, STRING, enum, interface, BOOL or REAL is refused in a store, an output capture and an
+  initial value, including alias and multi-level spellings. A REF_TO output captured into anything but a REF_TO or
+  a 64-bit integer is refused, with the same rule for FB and FUNCTION outputs.
+- **Operand checks**: address operands of `ABS`/`NEG`, pointer operands of shift/rotate/bitwise forms and of binary
+  `AND`/`OR`/`XOR` are refused; a CASE lowered to comparisons by a library constant accepts a SHL/ROL constant
+  label; a POU-local constant in an inline enum is scoped to its POU and folded.
+- **A variable named like a vendor operator** (`__QUERYINTERFACE`, `XSIZEOF`, `__ISVALIDREF`) is a clear
+  "not a function" error instead of a call that fails later.
+- **Platform-type aliases** such as `TYPE XA : __XWORD` emit their real C++ wrapper and compare with `ADR`.
+
+### Fixed
+- Library `REFERENCE TO` aliases bind in `REF=`, `REFERENCE TO` inputs and `REF(x)`/`NULL` initial values.
+- `REF_TO` output captures compare the target type, STRING length and derived FB base, and no longer accept a
+  value on either side; alias types and two-level references are covered.
+- An address compared with an `__XWORD` (or its alias) is compared at address width and compiles.
+
+### Known issues
+- Unchanged: an FB instance held only in a FUNCTION/METHOD local is not checked; alias-vs-alias of the same C++
+  target is refused; G7's library-slot wording and G9's typed-`p^` cost.
+- From S19: a global REF_TO initial value that is a FUNCTION/METHOD call is accepted without checking its result
+  type; address operands of MAX/MIN/LIMIT/SEL beyond ABS/NEG keep their existing store checks only.
+
 ## 0.12.0
 
 ### New

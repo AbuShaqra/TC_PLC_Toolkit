@@ -1075,6 +1075,12 @@
                 'TRUE', 'FALSE', 'NULL', 'RETURN', 'EXIT'
             ],
 
+            // System functions the checker knows: painted like any other predefined call, not as a
+            // type. Only the query operators are listed; the string/math/standard FB set stays plain.
+            functions: [
+                '__QUERYINTERFACE', '__QUERYPOINTER'
+            ],
+
             typeKeywords: [
                 'BOOL', 'BYTE', 'WORD', 'DWORD', 'LWORD',
                 'SINT', 'USINT', 'INT', 'UINT', 'DINT', 'UDINT', 'LINT', 'ULINT',
@@ -1104,6 +1110,7 @@
                         cases: {
                             '@keywords': 'keyword',
                             '@typeKeywords': 'type',
+                            '@functions': 'predefined',
                             '@default': 'identifier'
                         }
                     }],

@@ -6,7 +6,7 @@
  * so there are no import cycles.
  */
 
-const { STANDARD_TYPES, STANDARD_KEYWORDS } = require('../builtins');
+const { STANDARD_TYPES, STANDARD_KEYWORDS, QUERY_OPERATORS } = require('../builtins');
 const { typeFromNode } = require('../types');
 const { getLibraryNamespaces } = require('../libraries');
 const { getLibraryNamespaceNames } = require('../libsymbols');
@@ -200,6 +200,13 @@ function rankInlineEnumValues(out, type) {
     });
 }
 
+/** The system functions a caret can call (`__QUERYINTERFACE`, `__QUERYPOINTER`). */
+function pushQueryOperators(out) {
+    QUERY_OPERATORS.forEach(name => out.push({
+        label: name, kind: 3 /* Function */, detail: 'System function'
+    }));
+}
+
 /** Keyword items, optionally with a sortText prefix. */
 function pushKeywords(out, keywords, sortPrefix) {
     keywords.forEach(kw => {
@@ -234,6 +241,7 @@ function pushEverything(out, pou, method, symbolIndex) {
     pushProjectSymbols(out, symbolIndex);
     pushKeywords(out, Array.from(STANDARD_KEYWORDS));
     STANDARD_TYPES.forEach(t => out.push({ label: t, kind: 25 }));
+    pushQueryOperators(out);
     pushSnippets(out);
 }
 
@@ -249,6 +257,7 @@ module.exports = {
     pushProjectSymbols,
     pushLibraryNamespaces,
     pushTypeNames,
+    pushQueryOperators,
     pushEnumMembers,
     rankInlineEnumValues,
     pushKeywords,

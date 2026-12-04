@@ -15,8 +15,9 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
 **Status (paused 2026-12-02 by the user, after batch B):** A merged as #241, B as #242 (development `0ca7eec`).
-Left: **C** (7 checks and messages), **D** (1, a METHOD with an inline ARRAY result) and **E–G**, S18's own follow-ups
-(user 2026-12-02: "add the follow ups to S18"), listed below. Decision made on the way (2026-12-02): an untyped
+Left: **C** (7 checks and messages), **D** (1, a METHOD with an inline ARRAY result), **E–G**, S18's own follow-ups
+(user 2026-12-02: "add the follow ups to S18"), and **H** (derived types and `__QUERYINTERFACE`, user report
+2026-12-02), listed below. Decision made on the way (2026-12-02): an untyped
 constant ROL/ROR or shift in a comparison takes the other operand's width when it is wider than 16 bits. Resume with
 C; re-probe E–G on the development head first (some may close as C/D land).
 
@@ -104,6 +105,38 @@ development, none a regression; added to S18 by the user 2026-12-02):
   - Notes, no change planned: a library interface reached twice stays refused (user 2026-12-02); libraries built
     since #238/#240 carry `cppName`/`returnArray` manifest fields older compilers ignore — say so in the release note;
     a library METHOD slot mixing a renamed and an unrenamed name stays parked (no minimal repro).
+- **H — derived types and interface queries (user report 2026-12-02; probed on the 0ca7eec pin, toolkit 0.12.0):**
+  - A derived FB instance passed to an FB_init `REFERENCE TO <base FB>` input passes the check and fails g++
+    (`u : FB_User(m := motor)` with `FB_Motor EXTENDS FB_Base` → `FB_INIT(false, false, ref_bind(MOTOR))`: "cannot
+    convert 'IEC_REFERENCE_TO<FB_MOTOR>' to 'IEC_REFERENCE_TO<FB_BASE>'"). The same FB type works.
+  - The same binding is refused everywhere else ("REFERENCE TO FB_BASE cannot refer to a FB_MOTOR variable":
+    `rb REF= motor`, an FB input `fi(r := motor)`). **TwinCAT allows it (user, 2026-12-02)**, so support a derived
+    instance for a `REFERENCE TO <base>` in every form, not refuse it.
+  - Interfaces: `ib := id` (derived → base) works and `id := ib` is refused, as in TwinCAT. TwinCAT converts base →
+    derived only through `__QUERYINTERFACE`. Extending `__SYSTEM.IQueryInterface` is **opt-in per interface**: the
+    user adds it only to interfaces they want to convert this way; others stay ordinary interfaces and nothing about
+    them changes (user, 2026-12-02). The fork has none of it, and the declaration itself already fails the check:
+    `INTERFACE I_Base EXTENDS __SYSTEM.IQueryInterface` → "Undefined type '__SYSTEM.IQUERYINTERFACE' in EXTENDS
+    clause", so a project using the pattern cannot be checked at all. Also "Undeclared function '__QUERYINTERFACE'";
+    `__QUERYPOINTER` likewise. To add, behind a dialect feature in the twincat3 profile: (1) `__SYSTEM.IQueryInterface`
+    as a built-in base interface (accepted in EXTENDS; an FB implementing a descendant gets the query support);
+    (2) `__QUERYINTERFACE(itfSource, itfDest) : BOOL` (call form confirmed by the user 2026-12-02:
+    `__QUERYINTERFACE(iBase1, iSub1)`, base source first, derived destination second): sets `itfDest` and returns
+    TRUE when the instance behind `itfSource` implements `itfDest`'s interface, else FALSE and sets `itfDest` to 0 even when it
+    held a valid interface (Beckhoff's own example, `bResult2 = FALSE ... => iSub2 = 0`; not observed on a runtime —
+    the user can run a probe on a PLC if wanted); (3) a **source** that does not extend `__SYSTEM.IQueryInterface` is
+    refused by TwinCAT whatever the destination (`C0239: Interface I_Plain does not extend __System.IQueryInterface`)
+    → an error in every mode; a **destination** that does not extend it builds on XAE although Beckhoff's page says both
+    must → a warning by default, an error under --strict (user's XAE probe, 2026-12-02). Interfaces that never meet `__QUERYINTERFACE` are unaffected; (4) `__QUERYPOINTER(itfSource, pDest) : BOOL`, from the user's XAE probe
+    (3.1.4026.28, UmRT, 2026-12-02): the source must extend `__SYSTEM.IQueryInterface` (same C0239); `pDest` must be
+    a typed pointer — `PVOID` and a non-pointer are refused (`C0241: Second operand of __QueryInterface must be a
+    pointer`, the text naming `__QueryInterface` for both operators); the pointee type is NOT checked (`POINTER TO`
+    an unrelated FB, INT or a base FB all build with no warning). Online: success → TRUE and `pDest = ADR(fb)`, also
+    through `POINTER TO <base FB>` (same address); a null source → FALSE and `pDest` set to 0 even when it held a
+    valid address. Fork plan: C0239 and C0241 as errors in every mode (TwinCAT refuses them); a pointee type that is
+    neither the instance's FB, nor a base of it, nor matches anything → a warning by default and an error under
+    --strict (XAE accepts it, but it yields a wrongly typed pointer). TwinCAT's message names an internal
+    `<interface>__Union` type; the fork names the interface as written.
 
 **Decided (user, 2026-12-02): U1 (a), U2 (a), U3 (a)** — the recommended option each time.
 
@@ -119,6 +152,32 @@ development, none a regression; added to S18 by the user 2026-12-02):
   real XAE first.
 
 Probes: session scratchpad `s18/p/` (runner `s18/run.mjs`, `s18/all.sh`), not durable.
+
+## S19 — S18's follow-ups (user 2026-12-04)
+
+**Status (2026-12-04):** planned to start once S18 (batch H) closes. Scope agreed with the user: the four items
+below, all already broken on development before S18, found while fixing and reviewing S18. Re-probe each on the
+development head after H merges before fixing it.
+
+1. **A REF_TO target takes a raw value (g++ fails).** `q : REF_TO FB_Motor; q := motor;` and an output capture
+   `u(o => q)` pass the check; C++ emits `Q = MOTOR;` / `Q = U.O;` (`IEC_REF_TO<FB>` from an `FB`, rejected by
+   g++). The alias spelling has the same hole: `TYPE PR : REF_TO INT; p : PR; p := 5;` (`P = 5;`). One rule covers
+   all three: a REF_TO variable takes `REF(...)`, another reference or 0, never a value, STRUCT or FB — direct
+   store, output binding and alias target. (S18 review.)
+2. **Library TYPE aliases of REFERENCE TO (refused).** A library `TYPE MR : REFERENCE TO INT` records no
+   reference level in its manifest type entry, so a consumer's `r : MR` is not a reference: `r REF= i` fails with
+   "REF= requires a REF_TO or REFERENCE TO target" and a `REFERENCE TO` input cannot take it. The local spelling
+   works. The manifest needs the reference-to target (and the loader/codegen paths to use it). (G residual.)
+3. **F's uncovered operand and constant forms (mixed: wrong result / g++ fails / no diagnostic).** `ADR(...)` and
+   address arithmetic as operands of `ABS`/`MAX` are typed `__XWORD` and not caught; `SEL`/`MUX` of pointer types
+   whose C++ types agree but IEC names differ beyond canonical aliases (`DWORD`/`UDINT`, pointer-to-array bounds,
+   alias members); a CASE lowered to comparisons by a library-constant label still gets the constexpr refusal; a
+   POU-local constant used in an inline enum is not followed; shift/rotate/bitwise function forms with a pointer
+   operand are not covered by the address check.
+4. **A plain variable named like a vendor operator (g++ fails).** `VAR __QUERYINTERFACE : INT;` suppresses the
+   operator lowering, but the call still emits `::strucpp::__QUERYINTERFACE(A, B)` (no such runtime function).
+   The same holds for `XSIZEOF` and `__ISVALIDREF`. A user FUNCTION/FB/METHOD of the name shadows correctly; a
+   plain variable should give the ordinary "not a function" refusal instead of a call. (S18 review; pre-existing.)
 
 ## S17 — S16's follow-ups (planned 2026-11-29)
 
