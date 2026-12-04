@@ -63,8 +63,12 @@ const { describeConfigOrigin } = require('../core/mcpConfig');
 const SETTINGS = Object.freeze({
     'tcToolkit.compiler.path': { type: 'path', default: '' },
     'tcToolkit.compiler.nodePath': { type: 'command', default: '' },
+    'tcToolkit.compiler.gppPath': { type: 'path', default: '' },
     'tcToolkit.mcp.allowXaeBuild': { type: 'boolean', default: false },
     'tcToolkit.mcp.confirmXaeBuild': { type: 'boolean', default: true },
+    'tcToolkit.mcp.allowTestRun': { type: 'boolean', default: false },
+    'tcToolkit.tests.gppPath': { type: 'path', default: '' },
+    'tcToolkit.tests.timeoutMs': { type: 'number', default: 30000 },
     'tcToolkit.xaeBuild.showWindow': { type: 'boolean', default: XAE_BUILD_DEFAULTS.showWindow },
     'tcToolkit.xaeBuild.configuration': { type: 'string', default: XAE_BUILD_DEFAULTS.configuration },
     'tcToolkit.xaeBuild.platform': { type: 'string', default: XAE_BUILD_DEFAULTS.platform },
@@ -79,13 +83,18 @@ const ALLOW_XAE_BUILD = 'tcToolkit.mcp.allowXaeBuild';
 /** Whether `xae_build` asks the user to confirm each run (where the client can ask). */
 const CONFIRM_XAE_BUILD = 'tcToolkit.mcp.confirmXaeBuild';
 
+/** The gate of `run_tests`: it executes generated code locally with g++. */
+const ALLOW_TEST_RUN = 'tcToolkit.mcp.allowTestRun';
+
 /**
  * The settings only the user's VS Code settings may loosen, each with its safe value: recorded in
  * `config.json` from the user (global) scope alone, and the safe value whenever that scope does not
  * hold the other one (`core/mcpConfig.settingsForConfig`).
  * @type {Readonly<Record<string, boolean>>}
  */
-const USER_SCOPE_SETTINGS = Object.freeze({ [ALLOW_XAE_BUILD]: false, [CONFIRM_XAE_BUILD]: true });
+const USER_SCOPE_SETTINGS = Object.freeze({
+    [ALLOW_XAE_BUILD]: false, [CONFIRM_XAE_BUILD]: true, [ALLOW_TEST_RUN]: false
+});
 
 /**
  * The environment variable that sets a key.
@@ -171,8 +180,8 @@ function readServerSettings(env = process.env, opts = {}) {
     const values = new Map();
     for (const [key, spec] of Object.entries(SETTINGS)) {
         const name = envName(key);
-        if (key === ALLOW_XAE_BUILD && present) {
-            // Once a config.json file exists, the gate is VS Code's alone: on only for a valid config's JSON true.
+        if ((key === ALLOW_XAE_BUILD || key === ALLOW_TEST_RUN) && present) {
+            // Once a config.json file exists, each gate is VS Code's alone: on only for a valid config's JSON true.
             const ignored = env[name] !== undefined && env[name] !== '' ? `; environment ${name} ignored` : '';
             const has = !!fromConfig && Object.prototype.hasOwnProperty.call(fromConfig, key);
             const raw = has ? /** @type {any} */ (fromConfig)[key] : undefined;
@@ -252,4 +261,4 @@ function readServerSettings(env = process.env, opts = {}) {
  */
 const configKeys = () => Object.keys(SETTINGS);
 
-module.exports = { readServerSettings, parseValue, envName, configKeys, SETTINGS, ALLOW_XAE_BUILD, CONFIRM_XAE_BUILD, USER_SCOPE_SETTINGS };
+module.exports = { readServerSettings, parseValue, envName, configKeys, SETTINGS, ALLOW_XAE_BUILD, CONFIRM_XAE_BUILD, ALLOW_TEST_RUN, USER_SCOPE_SETTINGS };

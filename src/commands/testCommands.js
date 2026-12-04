@@ -301,6 +301,10 @@ function registerTestCommands(context, options = {}) {
         sidecars,
         projects,
         vscode.commands.registerCommand('tcToolkit.tests.refresh', discover),
+        vscode.commands.registerCommand('tcToolkit.tests.open', async () => {
+            discover();
+            await vscode.commands.executeCommand('workbench.view.testing.focus');
+        }),
         vscode.workspace.onDidSaveTextDocument((doc) => {
             if (/\.test\.st$/i.test(doc.uri.fsPath)) discover();
         }),

@@ -17,7 +17,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { renderStartPageHtml, PROJECT_ACTIONS, XAE_ACTIONS } = require('./startPageHtml');
+const { renderStartPageHtml, PROJECT_ACTIONS, XAE_ACTIONS, TESTS_ACTIONS, DIFF_ACTIONS } = require('./startPageHtml');
 const { TEMPLATE_VERSIONS } = require('./projectTemplate');
 const { recentsShownLimit } = require('./recentProjects');
 const { XAE_SHELL_SECTION, describeConfiguredShells } = require('./xaeShellDetect');
@@ -31,12 +31,18 @@ const START_PAGE_VIEW_TYPE = 'twincat.startPage';
 const LAST_LOCATION_KEY = 'twincat.lastProjectLocation';
 
 /** Commands the page may run. Anything else a (compromised) page posts is ignored. */
-const ALLOWED_COMMANDS = new Set([...PROJECT_ACTIONS.map(a => a.command), ...XAE_ACTIONS.map(a => a.command),
+const ALLOWED_COMMANDS = new Set([
+    ...PROJECT_ACTIONS.map(a => a.command), ...XAE_ACTIONS.map(a => a.command),
+    ...TESTS_ACTIONS.map(a => a.command), ...DIFF_ACTIONS.map(a => a.command),
     'twincat.compileProject', 'twincat.openSettings', 'twincat.detectXaeShell', 'twincat.detectGpp',
-    'twincat.goOnline', 'twincat.goOffline', 'twincat.mcp.connect']);
+    'twincat.goOnline', 'twincat.goOffline', 'twincat.mcp.connect'
+]);
 
 /** Settings sections the page may open filtered (`openSettings {section}`) → the Settings UI query. */
-const SETTINGS_SECTIONS = Object.freeze({ xaeShell: XAE_SHELL_SECTION, gpp: SETTING_GPP_PATH, xaeBuild: XAE_BUILD_SECTION });
+const SETTINGS_SECTIONS = Object.freeze({
+    xaeShell: XAE_SHELL_SECTION, gpp: SETTING_GPP_PATH, xaeBuild: XAE_BUILD_SECTION,
+    stDiff: 'tcToolkit.git.stDiff'
+});
 
 /**
  * Sections opened in the User settings: a machine-scoped setting is not shown in the Workspace tab,
