@@ -15,7 +15,7 @@ const {
     exportProjectSources,
     TEST_FILE
 } = require('../src/core/testRunner');
-const { isTestFile, testsInSource, decodeStString } = require('../src/core/testFiles');
+const { isTestFile, testsInSource } = require('../src/core/testFiles');
 
 const ROOT = path.join(__dirname, '..');
 const PROJECT = path.join(ROOT, 'sample/TcToolkitSample/TcToolkitSample_PLC');
@@ -56,13 +56,25 @@ try {
     assert(cases[0].name === 'one' && cases[0].line === 0, 'a single-quoted name');
     assert(cases[1].name === 'two words' && cases[1].line === 2, 'a double-quoted name');
     assert(cases[2].name === "it's" && cases[2].line === 5, 'an escaped quote decodes to the report name');
-    assert(decodeStString('a$$b$Lc') === 'a$b\nc', 'dollar and control escapes decode');
-    assert(decodeStString('a$0009b') === 'a\tb', 'a four-digit hex escape decodes');
+    assert(testsInSource("TEST 'a$$b$Lc'")[0].name === 'a$b\nc', 'dollar and control escapes decode');
+    // The lexer reads 2 hex digits in '…' and 4 in "…" (verified against the bundled compiler).
+    assert(testsInSource("TEST 'A$41B'")[0].name === 'AAB', 'two hex digits decode in single quotes');
+    assert(testsInSource('TEST "a$0009b"')[0].name === 'a\tb', 'four hex digits decode in double quotes');
+    assert(testsInSource("TEST 'a$0009b'")[0].name === 'a\u000009b',
+        'four digits are not one escape in single quotes');
     assert(testsInSource("TEST 'unterminated").length === 0, 'an unterminated name is ignored');
     assert(testsInSource("TEST 'it''s'")[0].name === "it's", 'a doubled quote decodes as the lexer does');
     assert(testsInSource("(*\nTEST 'ghost'\n*)\nTEST 'real'").map((t) => t.name).join() === 'real',
         'a block-commented TEST is ignored');
-    ok('lists TEST cases with decoded names');
+    assert(testsInSource("(* outer (* inner *) TEST 'ghost' *)\nTEST 'real'").map((t) => t.name).join() === 'real',
+        'nested comments are skipped to their depth');
+    assert(testsInSource("TEST 'x'\nVAR s : STRING := '(*';\nTEST 'y'").map((t) => t.name).join() === 'x,y',
+        'a comment opener inside a string does not hide later tests');
+    assert(testsInSource("// see (* note\nTEST 'real'").map((t) => t.name).join() === 'real',
+        'a comment opener inside a line comment does not hide later tests');
+    assert(testsInSource("TEST\n  'wrapped'\nEND_TEST")[0].name === 'wrapped',
+        'the name may sit on the line after TEST');
+    ok('lists TEST cases with lexer-equivalent decoding');
 
     // Export the sample project: every object becomes one source, GVLs named by their list.
     const objectFiles = new Map();

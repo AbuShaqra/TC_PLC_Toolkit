@@ -29,7 +29,7 @@ camelCase word; the uppercase "TC" is not reachable through a key).
 `src/settingsMigration.js` moves values from the old keys once, at activation (below, file map). The ten
 old `twincat.*` keys stay contributed **deprecated** (`deprecationMessage` → the new key), which the
 Settings editor hides unless one is set: measured on VS Code 1.145, `inspect` reads an uncontributed key
-and removing one works, but writing one is refused, and the older releases `^1.66` admits are not known
+and removing one works, but writing one is refused, and the older releases `^1.67` admits are not known
 to allow even the removal. `test/test_start_contributions.js` guards it: no live key starts with
 `twincat.`, all ten exist under `tcToolkit.`, and each deprecated key matches its successor.
 

@@ -205,6 +205,8 @@ function registerTestCommands(context, options = {}) {
                     for (const d of reportDiagnostics) {
                         output.appendLine(`${d.file ?? ''}:${d.line ?? 0}: ${d.message}`);
                     }
+                    // Compiler warnings (ignored pragmas etc.) arrive on stderr, also on success.
+                    if (result.stderr.trim() !== '') output.appendLine(result.stderr.trim());
                     // No test report at all, or only diagnostics (a compile/parse error): every
                     // selected test failed to run for a reason the output now shows.
                     if (!report || !Array.isArray(report.files)
@@ -253,8 +255,10 @@ function registerTestCommands(context, options = {}) {
                                 const failures = test.failures ?? [];
                                 const message = failures.map((f) => f.message).join('\n') || test.status;
                                 const failure = new vscode.TestMessage(message);
-                                // A fault's line can point into the compiled POU, not the test file.
-                                const line = failures.find((f) => Number(f.line) > 0
+                                // An EXCEPTION's line is the fault site in the compiled POU; an
+                                // assertion's line is in the test file.
+                                const line = failures.find((f) => f.assertion !== 'EXCEPTION'
+                                    && Number(f.line) > 0
                                     && (testLineCount === 0 || Number(f.line) <= testLineCount))?.line;
                                 if (line !== undefined) {
                                     failure.location = new vscode.Location(

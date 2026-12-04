@@ -15,6 +15,7 @@ const childProcess = require('child_process');
 const GITATTR_BEGIN = '# TC Toolkit ST diffs (managed by "Enable ST diffs in Git")';
 const GITATTR_END = '# end TC Toolkit ST diffs';
 const EOL_KEY = 'tctoolkit.stTextconv.originalEol';
+const CREATED_KEY = 'tctoolkit.stTextconv.createdFile';
 const EXTENSIONS = ['.TcPOU', '.TcGVL', '.TcDUT', '.TcIO', '.TcTLEO', '.TcPRG'];
 
 /** Run git in `root`; returns stdout. Throws on a non-zero exit. */
@@ -36,12 +37,17 @@ function quoteWindows(value) {
     return `"${String(value).replace(/"/g, '""')}"`;
 }
 
+/** `*.TcPOU` as a glob matching every letter casing, as the toolkit's object rule does. */
+function attributePattern(extension) {
+    const letters = extension.replace(/^\./, '').split('')
+        .map((ch) => `[${ch.toUpperCase()}${ch.toLowerCase()}]`).join('');
+    return `*.${letters}`;
+}
+
 /** The managed `.gitattributes` block, including its trailing newline. */
 function attributesBlock() {
     const lines = [GITATTR_BEGIN];
-    for (const extension of EXTENSIONS) lines.push(`*${extension} diff=tcst`);
-    // Git attributes are case-sensitive; the toolkit treats the object extensions case-insensitively.
-    for (const extension of EXTENSIONS) lines.push(`*${extension.toLowerCase()} diff=tcst`);
+    for (const extension of EXTENSIONS) lines.push(`${attributePattern(extension)} diff=tcst`);
     lines.push(GITATTR_END, '');
     return lines.join('\n');
 }
@@ -100,13 +106,15 @@ function textconvCommand(options) {
  */
 function enable(root, options) {
     const attrsPath = path.join(root, '.gitattributes');
-    let attrs = fs.existsSync(attrsPath) ? fs.readFileSync(attrsPath, 'utf8') : '';
+    const existed = fs.existsSync(attrsPath);
+    let attrs = existed ? fs.readFileSync(attrsPath, 'utf8') : '';
     const inserted = !attrs.includes(GITATTR_BEGIN);
     if (inserted) {
         const hadEol = attrs === '' || attrs.endsWith('\n');
         if (attrs !== '' && !attrs.endsWith('\n')) attrs += '\n';
         fs.writeFileSync(attrsPath, attrs + attributesBlock(), 'utf8');
         git(root, ['config', EOL_KEY, hadEol ? 'true' : 'false']);
+        if (!existed) git(root, ['config', CREATED_KEY, 'true']);
     }
     const command = textconvCommand(options);
     git(root, ['config', 'diff.tcst.textconv', command]);
@@ -116,7 +124,7 @@ function enable(root, options) {
 
 /**
  * Remove only what `enable` wrote: the managed block lines (and the newline `enable` added when the
- * file had no trailing one) plus the three configuration keys.
+ * file had no trailing one), deleting the file when enable created it, plus the configuration keys.
  * @param {string} root Repository root.
  * @returns {{removed: boolean}}
  */
@@ -141,11 +149,18 @@ function disable(root) {
             attrs = attrs.replace(block, '');
             // Enable added exactly one LF when the file did not end with one; a bare CR stays.
             if (!hadEol) attrs = attrs.replace(/\n$/, '');
-            fs.writeFileSync(attrsPath, attrs, 'utf8');
+            let created = false;
+            try {
+                created = git(root, ['config', '--get', CREATED_KEY]).trim() === 'true';
+            } catch {
+                // Enabled by an older build.
+            }
+            if (created && attrs === '') fs.rmSync(attrsPath, { force: true });
+            else fs.writeFileSync(attrsPath, attrs, 'utf8');
             removed = true;
         }
     }
-    for (const key of ['diff.tcst.textconv', 'diff.tcst.cachetextconv', EOL_KEY]) {
+    for (const key of ['diff.tcst.textconv', 'diff.tcst.cachetextconv', EOL_KEY, CREATED_KEY]) {
         try {
             git(root, ['config', '--unset-all', key]);
         } catch {
@@ -159,6 +174,7 @@ module.exports = {
     GITATTR_BEGIN,
     GITATTR_END,
     EOL_KEY,
+    attributePattern,
     attributesBlock,
     textconvCommand,
     enable,

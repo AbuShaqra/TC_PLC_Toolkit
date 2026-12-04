@@ -90,8 +90,8 @@ try {
 
     // Disable puts the repository back.
     config.disable(dir);
-    assert(fs.readFileSync(path.join(dir, '.gitattributes'), 'utf8') === '',
-        'disable clears the managed .gitattributes');
+    assert(!fs.existsSync(path.join(dir, '.gitattributes')),
+        'disable removes a .gitattributes that enable created');
     let textconv;
     try {
         textconv = git(dir, ['config', '--get', 'diff.tcst.textconv']);

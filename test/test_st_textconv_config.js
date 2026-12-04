@@ -51,21 +51,23 @@ function options(extra = {}) {
     return { execPath: EXEC, script: SCRIPT, version: '9.9.9', ...extra };
 }
 
-// 1. An absent .gitattributes is created with the block; disable removes the file content again.
+// 1. An absent .gitattributes is created with the block; disable removes the file again.
 {
     const root = tempRepo();
     try {
         const result = config.enable(root, options());
         assert(result.inserted === true, 'enable inserts the block');
+        assert(config.attributePattern('.TcPOU') === '*.[Tt][Cc][Pp][Oo][Uu]',
+            'the pattern matches every letter casing');
         const attrs = fs.readFileSync(path.join(root, '.gitattributes'), 'utf8');
         assert(attrs.includes(config.GITATTR_BEGIN), 'the begin marker is present');
-        assert(attrs.includes('*.TcPOU diff=tcst'), 'the extensions are covered');
+        assert(attrs.includes('*.[Tt][Cc][Pp][Oo][Uu] diff=tcst'), 'the extensions are covered, any casing');
         assert(configValue(root, 'diff.tcst.textconv').includes('--tc-version=9.9.9'),
             'the command carries the extractor version');
         assert(configValue(root, 'diff.tcst.cachetextconv') === 'true', 'the cache is on');
         config.disable(root);
-        assert(fs.readFileSync(path.join(root, '.gitattributes'), 'utf8') === '',
-            'disable restores an absent .gitattributes to empty');
+        assert(!fs.existsSync(path.join(root, '.gitattributes')),
+            'disable removes a .gitattributes that enable created');
         assert(configValue(root, 'diff.tcst.textconv') === undefined, 'the command is unset');
         assert(configValue(root, 'diff.tcst.cachetextconv') === undefined, 'the cache key is unset');
     } finally {
@@ -92,7 +94,7 @@ for (const original of originals) {
         const enabled = fs.readFileSync(attrsPath, 'utf8');
         assert(enabled.split(config.GITATTR_BEGIN).length === 2, 'enable is idempotent');
         config.disable(root);
-        const restored = fs.readFileSync(attrsPath, 'utf8');
+        const restored = fs.existsSync(attrsPath) ? fs.readFileSync(attrsPath, 'utf8') : '';
         assert(restored === original,
             `disable is byte-exact for ${JSON.stringify(original)} (got ${JSON.stringify(restored)})`);
     } finally {

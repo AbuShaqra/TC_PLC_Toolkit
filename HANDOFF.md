@@ -18,7 +18,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `THIRD-PARTY-NOTICES.md`/`SOURCE.md` updated). Designs:
   [R18](docs/superpowers/specs/2026-12-04-r18-unit-test-framework.md),
   [R19](docs/superpowers/specs/2026-12-04-r19-st-git-diffs.md).
-  **R18:** sidecar `*.test.st` (doubled quotes, `$hhhh` escapes and `(* … *)` comments matched to the lexer),
+  **R18:** sidecar `*.test.st` (a scanner that matches the lexer: 2-hex escapes in `'…'`, 4 in `"…"`,
+  doubled quotes, nested `(* … *)`, strings and line comments, a name on the next line),
   Test Explorer per file/TEST, project export as compiler-check units, one compiler run per project with the
   vendored runtime include path and the project's conditional-pragma defines, Node 22 discovery through
   Compile Project's `checkSetup` (never a raw `process.execPath`), whole-process-tree kill on cancel/timeout,
