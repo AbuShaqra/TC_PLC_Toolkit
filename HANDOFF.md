@@ -6,12 +6,18 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 [docs/handoff-findings.md](docs/handoff-findings.md)** — read the section covering what you are about to touch.
 
 ## Status
-- **v0.13.0 release in progress (2026-12-04):** compiler re-vendored at fork `ff326fdd` (S18 batch H + S19), the
-  `twincat3` profile gains `query_interface`/`query_pointer`, the editor highlights/completes those operators.
-  Release prep: version 0.13.0, changelog, vendored compiler. R18/R19 designs:
+- **v0.13.0 released 2026-12-04** (GitHub release `v0.13.0` with its VSIX; `dev → main` PR #69, release run
+  47353431634): compiler re-vendored at fork `ff326fdd` (S18 batch H + S19), the `twincat3` profile gains
+  `query_interface`/`query_pointer`, the editor highlights/completes those operators. Published to the VS Code
+  Marketplace and Open VSX by the *Release* run (both jobs succeeded). Suite 150/150 FULL, CI green.
+  **Trap from this release:** merging `main` into `dev` auto-merged `resources/compiler/include/iec_std_lib.hpp`
+  and duplicated a 100-line block (fixed in `1fb06c9`); for `resources/compiler/**` take the dev side explicitly
+  when merging main, then run `test_vendored_compiler.js`.
+- **R18/R19 designs (2026-12-04):**
   [docs/superpowers/specs/2026-12-04-r18-unit-test-framework.md](docs/superpowers/specs/2026-12-04-r18-unit-test-framework.md)
-  and [...-r19-st-git-diffs.md](docs/superpowers/specs/2026-12-04-r19-st-git-diffs.md); the fork plan is STruCpp
-  `docs/R18-R19-PLAN.md` (`--test --json`, `--list-tests --json`, test-mode parity).
+  and [...-r19-st-git-diffs.md](docs/superpowers/specs/2026-12-04-r19-st-git-diffs.md); fork plan STruCpp
+  `docs/R18-R19-PLAN.md` (`--test --json`, `--list-tests --json`, test-mode internal-member parity). R18 tests are
+  sidecar `*.test.st` files never added to a `.plcproj`; R19 is toolkit-only.
 - **Released:** **v0.11.1** on GitHub (2026-11-17 16:32 UTC, Release run 44126083730, VSIX attached; notes from CHANGELOG).
   The run's publish jobs **skipped** both marketplaces (no `VSCE_PAT`/`OVSX_PAT` secrets). VS Code Marketplace has **0.11.0**
   (uploaded by hand 2026-11-17 15:25 UTC); Open VSX has nothing yet. To finish R11: add the secrets (Open VSX: create the
