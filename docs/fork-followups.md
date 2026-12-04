@@ -153,6 +153,32 @@ development, none a regression; added to S18 by the user 2026-12-02):
 
 Probes: session scratchpad `s18/p/` (runner `s18/run.mjs`, `s18/all.sh`), not durable.
 
+## S19 — S18's follow-ups (user 2026-12-04)
+
+**Status (2026-12-04):** planned to start once S18 (batch H) closes. Scope agreed with the user: the four items
+below, all already broken on development before S18, found while fixing and reviewing S18. Re-probe each on the
+development head after H merges before fixing it.
+
+1. **A REF_TO target takes a raw value (g++ fails).** `q : REF_TO FB_Motor; q := motor;` and an output capture
+   `u(o => q)` pass the check; C++ emits `Q = MOTOR;` / `Q = U.O;` (`IEC_REF_TO<FB>` from an `FB`, rejected by
+   g++). The alias spelling has the same hole: `TYPE PR : REF_TO INT; p : PR; p := 5;` (`P = 5;`). One rule covers
+   all three: a REF_TO variable takes `REF(...)`, another reference or 0, never a value, STRUCT or FB — direct
+   store, output binding and alias target. (S18 review.)
+2. **Library TYPE aliases of REFERENCE TO (refused).** A library `TYPE MR : REFERENCE TO INT` records no
+   reference level in its manifest type entry, so a consumer's `r : MR` is not a reference: `r REF= i` fails with
+   "REF= requires a REF_TO or REFERENCE TO target" and a `REFERENCE TO` input cannot take it. The local spelling
+   works. The manifest needs the reference-to target (and the loader/codegen paths to use it). (G residual.)
+3. **F's uncovered operand and constant forms (mixed: wrong result / g++ fails / no diagnostic).** `ADR(...)` and
+   address arithmetic as operands of `ABS`/`MAX` are typed `__XWORD` and not caught; `SEL`/`MUX` of pointer types
+   whose C++ types agree but IEC names differ beyond canonical aliases (`DWORD`/`UDINT`, pointer-to-array bounds,
+   alias members); a CASE lowered to comparisons by a library-constant label still gets the constexpr refusal; a
+   POU-local constant used in an inline enum is not followed; shift/rotate/bitwise function forms with a pointer
+   operand are not covered by the address check.
+4. **A plain variable named like a vendor operator (g++ fails).** `VAR __QUERYINTERFACE : INT;` suppresses the
+   operator lowering, but the call still emits `::strucpp::__QUERYINTERFACE(A, B)` (no such runtime function).
+   The same holds for `XSIZEOF` and `__ISVALIDREF`. A user FUNCTION/FB/METHOD of the name shadows correctly; a
+   plain variable should give the ordinary "not a function" refusal instead of a call. (S18 review; pre-existing.)
+
 ## S17 — S16's follow-ups (planned 2026-11-29)
 
 Triaged on development `c8b84eb` (after #222–#232): of the ~70 items under S16 batch G, 43 no longer reproduce, 26

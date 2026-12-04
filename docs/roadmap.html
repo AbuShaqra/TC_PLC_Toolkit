@@ -148,7 +148,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
         <span>Updated <b>2026-12-02</b></span>
         <span>Release <b>v0.12.0</b></span>
         <span>Re-measured <b>Nov 11</b></span>
-        <span>Next <b>fork S18 (paused after A–B)</b></span>
+        <span>Next <b>fork S18 batch H, then S19</b></span>
         <span>Publish date <b>Nov 17</b></span>
         <span>Lanes <b>2</b> (toolkit · STruC++ fork)</span>
       </div>
@@ -684,6 +684,40 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       </div>
     </details>
 
+    <details class="card" id="s19">
+      <summary>
+        <div class="card-top"><span>#19</span><span class="id">S19</span><span class="pill wait">Planned</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-title">S18's follow-ups</div>
+        <div class="card-foot"><span>4 items → ~1–2 d</span><span>Dec 5 – Dec 9</span></div>
+      </summary>
+      <div class="body">
+        <div class="block wide"><h4>Scope</h4><p>The four items found while fixing and reviewing S18, all already broken on development before it (user, 2026-12-04; listed in <code>docs/fork-followups.md</code> under "S19"): a <code>REF_TO</code> target taking a raw value and failing g++ (direct store, output capture, alias target); a library TYPE alias of <code>REFERENCE TO</code> missing from the manifest; F's uncovered operand and constant forms; and a plain variable named like a vendor operator still emitting a call.</p></div>
+        <div class="block wide"><h4>Order</h4><p>Re-probe each on the development head after S18 closes, then fix in the listed order — the g++ failures first.</p></div>
+      </div>
+    </details>
+
+    <details class="card" id="r18">
+      <summary>
+        <div class="card-top"><span>#20</span><span class="id">R18</span><span class="pill wait">Planned</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-title">Unit test framework</div>
+        <div class="card-foot"><span>~2–3 d</span><span>Dec 10 – Dec 12</span></div>
+      </summary>
+      <div class="body">
+        <div class="block wide"><h4>Scope</h4><p>Surface the compiler's TEST model in the toolkit: discover <code>TEST</code> blocks in a project, run them through the compiler's <code>--test</code> path, show pass/fail per case, and wire it into the Start Page and Build flow (user, 2026-12-04). Design before build: how tests are declared and selected, and how results map back to the editor.</p></div>
+      </div>
+    </details>
+
+    <details class="card" id="r19">
+      <summary>
+        <div class="card-top"><span>#21</span><span class="id">R19</span><span class="pill wait">Planned</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-title">Git diffs with stripped XML wrappers</div>
+        <div class="card-foot"><span>~1–2 d</span><span>Dec 12 – Dec 15</span></div>
+      </summary>
+      <div class="body">
+        <div class="block wide"><h4>Scope</h4><p>Compare and review TwinCAT XML in Git as ST: diff only the <code>Declaration</code> and <code>Implementation</code> bodies, ignoring XML metadata, GUIDs and <code>LineIds</code>, so a review shows the code that changed rather than the wrapper (user, 2026-12-04). Decide the surface: a compare command, an SCM diff view, or both.</p></div>
+      </div>
+    </details>
+
     <details class="card" id="s8">
       <summary>
         <div class="card-top"><span>#10</span><span class="id">S8</span><span class="pill wait">On hold until iec-4</span><span class="chev" aria-hidden="true">›</span></div>
@@ -921,12 +955,15 @@ var PLAN = [
   { lane: 'STruC++ fork',   num: 16, id: 'S16', card: 's16', name: "S15's follow-ups", est: '~70 items → ~4 d', start: '2026-11-28', end: '2026-12-02', status: 'done', actualStart: '2026-11-28T11:00:00Z', actualEnd: '2026-11-29T15:30:00Z' },
   { lane: 'STruC++ fork',   num: 17, id: 'S17', card: 's17', name: "S16's follow-ups", est: '~40 items → ~2–3 d', start: '2026-11-29', end: '2026-12-02', status: 'done', actualStart: '2026-11-29T15:40:00Z', actualEnd: '2026-12-02T07:11:07Z' },
   { lane: 'STruC++ fork',   num: 18, id: 'S18', card: 's18', name: "S17's follow-ups", est: '28 items → ~2–3 d', start: '2026-12-02', end: '2026-12-05', status: 'progress', actualStart: '2026-12-02T07:40:00Z' },
+  { lane: 'STruC++ fork',   num: 19, id: 'S19', card: 's19', name: "S18's follow-ups", est: '4 items → ~1–2 d', start: '2026-12-05', end: '2026-12-09' },
+  { lane: 'TC Toolkit',     num: 20, id: 'R18', card: 'r18', name: 'Unit test framework', est: '~2–3 d', start: '2026-12-10', end: '2026-12-12' },
+  { lane: 'TC Toolkit',     num: 21, id: 'R19', card: 'r19', name: 'Git diffs of ST in XML', est: '~1–2 d', start: '2026-12-12', end: '2026-12-15' },
   { lane: 'STruC++ fork',   num: 10, id: 'S8',   card: 's8',   name: 'Default → iec-4 (on hold)', est: '0.5 d → ~20 min', start: '2026-12-01', end: '2026-12-01', days: 0.2, offset: 0.5 },
   { lane: 'STruC++ fork',   num: 11, id: 'S9',   card: 's9',   name: 'Raw memory layout',      est: '4 d → ~2.5 h',  start: '2026-11-10', end: '2026-11-10', days: 1.0, offset: 0, status: 'done', actualStart: '2026-11-10T09:40:00Z', actualEnd: '2026-11-10T12:07:39Z' },
   { lane: 'STruC++ fork',   num: 12, id: 'S10', card: 's10',  name: 'Vendor types + forms',           est: '3 d → ~1.5 h', start: '2026-11-12', end: '2026-11-13', status: 'done', actualStart: '2026-11-12T17:10:00Z', actualEnd: '2026-11-13T13:53:07Z' },
   { lane: 'STruC++ fork',   num: 13, id: 'S12', card: 's12',  name: 'iec-4 dialect',          est: '9 d → ~5 h',   start: '2026-11-24', end: '2026-11-28' },
 ];
-var DOMAIN_START = '2026-11-09', DOMAIN_END = '2026-12-02'; /* exclusive */
+var DOMAIN_START = '2026-11-09', DOMAIN_END = '2026-12-16'; /* exclusive */
 (function () {
   var DAY = 86400000;
   function d(s) { var p = s.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
