@@ -1,6 +1,7 @@
 /**
  * @file mcp/testTools.js
- * @description R18's MCP tools: `list_tests` (read-only) and `run_tests` (gated, default off).
+ * @description R18's MCP tools: `write_test` (sidecar editor), `list_tests` (read-only) and
+ * `run_tests` (gated, default off).
  *
  * `list_tests` scans sidecar `*.test.st` files with the same lexer-equivalent scanner the Test
  * Explorer uses; it needs no compiler, no Node 22 and no g++.
@@ -24,7 +25,10 @@ const { projectDefineArgs, fileDefineArgs } = require('../compilerDefines');
 const { resolveGpp, thisMachine } = require('../gpp');
 const { readServerSettings, ALLOW_TEST_RUN } = require('./settings');
 const { mcpDir, readMcpConfig } = require('../core/mcpConfig');
-const { selectProjects, displayPath } = require('./scope');
+const { selectProjects, displayPath, resolveInRoot } = require('./scope');
+const { readLiveStates, findUnsaved, stateDir } = require('../core/unsavedEdits');
+const { writeFileAtomic } = require('../core/fsio');
+const { refuseLinks } = require('./writeTools');
 const { CoreError } = require('../core/errors');
 
 /** The extension's root (this file is `src/mcp/testTools.js`). */
@@ -151,7 +155,7 @@ async function runProjectTests(root, project, settings, env, ctx) {
  * The test tools.
  * @param {{root: () => Promise<string>, projects: () => Promise<import('./scope').Discovery>,
  *   settingsEnv?: Object, configDir?: () => string, spawn?: Function, nodeDiscovery?: Object,
- *   extensionRoot?: string, track?: (run: Promise<unknown>) => void,
+ *   extensionRoot?: string, track?: (run: Promise<unknown>) => void, unsavedDir?: () => string,
  *   gpp?: (configured: string) => {ok: boolean, tooOld?: boolean, path?: string}}} env
  */
 function createTestTools(env) {
@@ -177,6 +181,76 @@ function createTestTools(env) {
                 for (const project of selected) lines.push(...listProjectTests(root, project));
                 lines.push('', 'Run them with run_tests (needs the user to enable tcToolkit.mcp.allowTestRun).');
                 return lines.join('\n');
+            }
+        },
+        {
+            name: 'write_test',
+            description: 'Creates a sidecar *.test.st file (or replaces one with overwrite: true) with the complete Structured Text you give it. '
+                + 'It must contain at least one TEST block, live under a PLC project and never enter the .plcproj. List or run with list_tests/run_tests.',
+            inputSchema: {
+                type: 'object',
+                properties: {
+                    path: { type: 'string', description: 'The *.test.st file, relative to the project root (for example Tests/FB_Counter.test.st).' },
+                    content: { type: 'string', description: 'The whole file: optional SETUP/TEARDOWN and one or more TEST … END_TEST blocks with ASSERT_* calls.' },
+                    overwrite: { type: 'boolean', description: 'Replace an existing file. Default false, which refuses.' }
+                },
+                required: ['path', 'content'],
+                additionalProperties: false
+            },
+            run: async (args) => {
+                if (typeof args.content !== 'string') throw new CoreError('bad-argument', '`content` is required.');
+                if (args.content.includes('\u0000')) throw new CoreError('bad-argument', '`content` contains a NUL character.');
+                const root = await env.root();
+                const abs = resolveInRoot(root, args.path);
+                // Never write through a symbolic link (the write tools' rule): it could replace a
+                // .plcproj or project object while claiming to write a test.
+                try {
+                    if (fs.lstatSync(abs).isSymbolicLink()) {
+                        throw new CoreError('bad-path', `"${args.path}" is a symbolic link; give its real path.`, abs);
+                    }
+                } catch (error) {
+                    if (error instanceof CoreError) throw error;
+                }
+                let probe = abs;
+                while (!fs.existsSync(probe)) {
+                    const parent = path.dirname(probe);
+                    if (parent === probe) break;
+                    probe = parent;
+                }
+                refuseLinks(root, probe);
+                if (!/\.test\.st$/i.test(abs)) {
+                    throw new CoreError('not-a-test', `"${args.path}" must end in .test.st.`);
+                }
+                const parts = path.relative(root, abs).split(path.sep).map((part) => part.toLowerCase());
+                if (parts.includes('st_files') || parts.includes('node_modules') || parts.includes('.git')) {
+                    throw new CoreError('not-a-test-location', 'Tests under ST_Files, node_modules or .git are not discovered; put the file under the project.');
+                }
+                const projects = (await env.projects()).projects;
+                const inside = projects.some((project) => {
+                    const rel = path.relative(project.dir, abs);
+                    return rel !== '' && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
+                });
+                if (!inside) throw new CoreError('outside-project', `"${args.path}" is not inside a PLC project directory, so no test run would find it.`);
+                const tests = testsInSource(args.content);
+                if (tests.length === 0 || !/\bEND_TEST\b/i.test(args.content)) {
+                    throw new CoreError('no-tests', 'The file has no complete TEST … END_TEST case. Add at least one, or write a project object another way.');
+                }
+                const exists = fs.existsSync(abs);
+                if (exists && args.overwrite !== true) {
+                    throw new CoreError('exists', `"${args.path}" exists. Pass overwrite: true to replace it (its current text is lost).`, abs);
+                }
+                if (exists) {
+                    const dir = env.unsavedDir ? env.unsavedDir() : stateDir();
+                    const hits = findUnsaved(readLiveStates(dir).entries, [{ path: abs }]);
+                    if (hits.length > 0) {
+                        throw new CoreError('unsaved-edits', `"${displayPath(root, abs)}" has unsaved changes in a VS Code window. `
+                            + 'Ask the user to save or discard them, then try again. Nothing was changed.', abs);
+                    }
+                }
+                fs.mkdirSync(path.dirname(abs), { recursive: true });
+                writeFileAtomic(abs, args.content);
+                return `Wrote ${displayPath(root, abs)} (${tests.length} test${tests.length === 1 ? '' : 's'}). `
+                    + 'It is a sidecar file: not in the .plcproj, never compiled by XAE. Run with run_tests (needs tcToolkit.mcp.allowTestRun).';
             }
         },
         {
