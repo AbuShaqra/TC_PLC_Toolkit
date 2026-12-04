@@ -38,7 +38,7 @@ this way, **fully restart VS Code**.
 
 **Requirements**
 
-- **VS Code** `^1.66.0` — nothing else for editing, the explorers and the language support.
+- **VS Code** `^1.67.0` — nothing else for editing, the explorers and the language support.
 - **Node.js 22 or newer** for *Build Project* — found by itself (VS Code's own runtime is enough when
   it is Node.js 22+); otherwise install it or set `tcToolkit.compiler.nodePath`.
 - **Windows with TwinCAT XAE** (and Windows PowerShell) for *Update Library Definitions* and *Build

@@ -8,8 +8,8 @@ exception `COPYING.RUNTIME`). The extension's own licence does not cover these f
 ## Corresponding source
 
 - Repository: https://github.com/AbuShaqra/STruCpp
-- Commit: `ff326fdd51c4b670c3ca9261ec9144b64aee9435`
-- Source at that commit: https://github.com/AbuShaqra/STruCpp/tree/ff326fdd51c4b670c3ca9261ec9144b64aee9435
+- Commit: `74773259ae98a42d32e8fa478e2e9e531ac6232a`
+- Source at that commit: https://github.com/AbuShaqra/STruCpp/tree/74773259ae98a42d32e8fa478e2e9e531ac6232a
 - Compiler version: 0.7.0
 - Built with: `npm ci && npm run build:bundle` (Node.js 22 or newer)
 - `compiler.cjs` is that build's `dist/strucpp-bundle.cjs`, renamed; `libs/` holds two of the
@@ -29,7 +29,7 @@ from a user's program include them without the program becoming GPL-licensed.
 
 | File | Bytes | SHA-256 |
 | --- | --- | --- |
-| `compiler.cjs` | 2938421 | `e64049d3e35647561e1bb5af9b12351b6a49850cd029d8bf01798bfd9bad1f93` |
+| `compiler.cjs` | 2943716 | `e3497882718e314a627aeebee8483250d2719dc9a5a2a3c80c4599610409431a` |
 | `libs/iec-standard-fb.stlib` | 110999 | `a8f58d2980c21fba9bdc2e9389130ecea486f33ed40577d9d4753f824ac7e55b` |
 | `libs/iec-std-functions.stlib` | 30263 | `0429e8b9c7ecd07708eec7068ac39c04030860cc580dcab51e98bacbd334c624` |
 | `include/debug_dispatch.hpp` | 46943 | `6b375d4956f96f92ac228624ea68d644c2d7a99f7fa85e4a3f641996ac132cba` |
@@ -52,7 +52,7 @@ from a user's program include them without the program becoming GPL-licensed.
 | `include/iec_string.hpp` | 40793 | `21c34ef8462d127d94f0275e6e4a62ec959b276d173b21d98e2bf5c91b7e080a` |
 | `include/iec_struct.hpp` | 4132 | `9cfa97b745600e15fde1de598ce53b926df86ab6e1e1fc10a10614a09a19e110` |
 | `include/iec_subrange.hpp` | 11126 | `0e4a4a956dd2e017fbb4a9ca8e93a8aa89a5b9c84dae81d3464896c1032ae8d1` |
-| `include/iec_test.hpp` | 22750 | `2c4dedb8836981ae546d46262ffa88fc983905d80d2799e4a709cd1420599452` |
+| `include/iec_test.hpp` | 22996 | `086d91919056b06726429799085922291064741bd2ade590287952be57bfe94c` |
 | `include/iec_time.hpp` | 8046 | `718bd8bd52358596a4b014fb1ef319dd0f965cfbbf2ee1fc15166b73a27a90f2` |
 | `include/iec_tod.hpp` | 6961 | `1d12d0730135bf1e1c1a2c4749bf79679ca1f14b3c3890e677f1c1e7e5068dbf` |
 | `include/iec_traits.hpp` | 24328 | `14bb3437d29dc47efca6ebd3462646edc4cb21c92cdd7662e206b0495f6b9376` |

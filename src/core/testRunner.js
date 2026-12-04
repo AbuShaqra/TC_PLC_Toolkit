@@ -1,0 +1,138 @@
+/**
+ * @file core/testRunner.js
+ * @description R18's vscode-free half: find a project's sidecar test files, export the project's
+ * objects as ST into a temporary directory, and run the bundled compiler's `--test --json` or
+ * `--list-tests --json`. Test files are never added to the `.plcproj`; XAE never compiles them.
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const childProcess = require('child_process');
+const { parseTwinCatXml } = require('../xmlParser');
+const { buildCheckUnit } = require('../checkUnit');
+const { runChild } = require('../compileCheck');
+
+const TEST_FILE = /\.test\.st$/i;
+
+/** Test files under `projectDir`, outside generated output and node_modules. */
+function discoverTestFiles(projectDir) {
+    const found = [];
+    const walk = (dir) => {
+        let entries;
+        try {
+            entries = fs.readdirSync(dir, { withFileTypes: true });
+        } catch {
+            return;
+        }
+        for (const entry of entries) {
+            const full = path.join(dir, entry.name);
+            if (entry.isDirectory()) {
+                if (entry.name === 'node_modules' || entry.name === 'ST_Files' || entry.name === '.git') continue;
+                walk(full);
+            } else if (TEST_FILE.test(entry.name)) {
+                found.push(full);
+            }
+        }
+    };
+    walk(projectDir);
+    return found.sort();
+}
+
+/**
+ * Write every object of `project` as ST into `tempDir`; returns the source files to compile.
+ * `project.objectFiles` maps normalized keys to the real file paths.
+ */
+async function exportProjectSources(project, tempDir) {
+    const entries = [];
+    for (const filePath of project.objectFiles.values()) {
+        try {
+            const xml = await fs.promises.readFile(filePath, 'utf8');
+            entries.push({ filePath, parsed: parseTwinCatXml(xml) });
+        } catch {
+            // A missing object cannot be tested; the compiler will report what remains.
+        }
+    }
+    const sources = [];
+    const globalLists = [];
+    /** The exported unit → the project object it came from, for per-object defines. */
+    const inputs = [];
+    let index = 0;
+    const seen = new Set();
+    for (const { filePath, parsed } of entries) {
+        if (!parsed) continue;
+        // The check unit writes members before the body — the layout the compiler parses.
+        const unit = buildCheckUnit(parsed);
+        if (!unit) continue;
+        const safe = String(unit.rootName).replace(/[^A-Za-z0-9_]/g, '_');
+        // A GVL's file stem is its global list name, which the compiler reads by default.
+        let out = path.join(
+            tempDir,
+            unit.rootType === 'GVL'
+                ? `${safe}.st`
+                : `${String(++index).padStart(3, '0')}_${safe}.st`
+        );
+        while (seen.has(out)) out = out.replace(/\.st$/, `_${++index}.st`);
+        seen.add(out);
+        await fs.promises.writeFile(out, unit.stText, 'utf8');
+        sources.push(out);
+        inputs.push({ filePath, name: out });
+        // `--global-list` names must be identifiers; an unusual name is left to the file stem.
+        if (unit.rootType === 'GVL' && typeof unit.globalListName === 'string'
+            && /^[A-Za-z_][A-Za-z0-9_]*$/.test(unit.globalListName)) {
+            globalLists.push({ file: out, name: unit.globalListName });
+        }
+    }
+    return { sources, globalLists, inputs };
+}
+
+/**
+ * One compiler run. Resolves `{exitCode, report, stderr, outcome}`; `signal` cancels and
+ * `timeoutMs` stops a hung run. `runChild` stops the whole process tree (the compiler's g++,
+ * cc1plus and as included) and resolves immediately, so cleanup cannot race an orphan.
+ */
+async function runCompiler(options, mode, control = {}) {
+    const args = [
+        ...mode,
+        '--dialect-file', options.dialectFile,
+        ...(options.cxxFlags ? ['--cxx-flags', options.cxxFlags] : []),
+        ...(options.defineArgs ?? []),
+        ...(options.gppPath ? ['--gpp', options.gppPath] : []),
+        ...(options.globalLists ?? []).flatMap((g) => ['--global-list', `${g.file}=${g.name}`]),
+        ...options.sources,
+        ...options.testFiles.flatMap((f) => ['--test', f]),
+        '--json'
+    ];
+    const signal = control.signal;
+    const run = await runChild(
+        childProcess.spawn,
+        options.nodePath || process.execPath,
+        [options.compilerPath, ...args],
+        {
+            timeoutMs: control.timeoutMs ?? 300000,
+            killTree: true,
+            env: { ...process.env, ...(options.nodeEnv ?? {}) },
+            onCancel: signal === undefined
+                ? undefined
+                : (cancel) => {
+                    if (signal.aborted) cancel();
+                    else signal.addEventListener('abort', cancel, { once: true });
+                }
+        }
+    );
+    let report;
+    try {
+        report = JSON.parse(run.stdout || '{}');
+    } catch {
+        report = undefined;
+    }
+    const note = run.outcome === 'timeout'
+        ? 'The test run timed out.'
+        : run.outcome === 'cancelled' ? 'The test run was cancelled.' : run.error;
+    const stderr = [run.stderr, note].filter(Boolean).join('\n');
+    const exitCode = run.outcome === 'exit' ? (run.code ?? -1) : -1;
+    return { exitCode, report, stderr, outcome: run.outcome };
+}
+
+module.exports = { discoverTestFiles, exportProjectSources, runCompiler, TEST_FILE };
