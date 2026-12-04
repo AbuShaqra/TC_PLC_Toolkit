@@ -32,7 +32,7 @@ const INSTRUCTIONS = [
     'Rules:',
     '- Read and navigate PLC code through these tools: list_projects, list_objects, read_object (pane-local line numbers and the file version), diagnostics, find_symbol, references, hover.',
     '- Review changes through list_st_changes and st_diff: they show the Structured Text of the repository\'s changed objects (the working tree against HEAD, a revision or the index) with XML metadata stripped.',
-    '- Tests: list_tests is read-only. run_tests compiles and runs them with g++, and is refused unless the user enabled tcToolkit.mcp.allowTestRun in their VS Code user settings; never change that setting yourself.',
+    '- Tests: write them with write_test into sidecar *.test.st files (never .Tc* or the .plcproj), list them with list_tests, and run them with run_tests. run_tests compiles and runs them with g++, and is refused unless the user enabled tcToolkit.mcp.allowTestRun in their VS Code user settings; never change that setting yourself. The project guide\'s Unit tests section has the syntax.',
     '- Change PLC code only through write_object, create_object, create_member, create_folder and delete. Never write a .TcPOU, .TcGVL, .TcDUT, .TcIO or .plcproj file directly: TwinCAT owns the XML wrapper (GUIDs, LineIds, registration), and these tools keep it intact and the .plcproj in step.',
     '- write_object requires expected_version: pass the version read_object printed. A write refused because the file changed: read it again and redo the change on the current text.',
     '- A write refused because the user has unsaved edits in the editor: ask the user to save or discard them. Never write the file another way.',

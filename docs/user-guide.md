@@ -650,7 +650,7 @@ resources. Its tools:
 |-------|-------|--------------|
 | Read and navigate | `list_projects`, `list_objects`, `read_object`, `find_symbol`, `references`, `hover` | List the PLC projects and their object trees; read a component's declaration and implementation with the editor's pane line numbers; find where a project symbol is declared and every use of it. |
 | Check | `diagnostics`, `compile` | The language checks the editor shows (advisory), and the bundled compiler's full language check of a project — the same check as **Build Project**, without C++ or g++. Both check the files **as saved on disk**. |
-| Tests | `list_tests`, `run_tests` | List a project's sidecar `*.test.st` cases, or compile the project and run them with g++. `list_tests` is read-only; `run_tests` is **off unless you allow it** (below). |
+| Tests | `write_test`, `list_tests`, `run_tests` | Create or replace a sidecar `*.test.st` file, list a project's test cases, or compile the project and run them with g++. `write_test`/`list_tests` never add anything to the `.plcproj`; `run_tests` is **off unless you allow it** (below). |
 | Review diffs | `list_st_changes`, `st_diff` | The repository's changed TwinCAT objects, and one object's Structured Text on two sides (HEAD/a revision/the index vs the working tree), with XML metadata stripped — the same view as **Compare with Git (ST)**. Read-only. |
 | Write | `write_object`, `create_object`, `create_member`, `create_folder`, `delete` | Replace a declaration or implementation; create function blocks, programs, functions, interfaces, GVLs and structures, methods, properties (Get and/or Set) and actions, physical and virtual folders; delete any of them. |
 | Build | `xae_build` | Build the solution in the XAE Shell, headless — **off unless you allow it** (below). |
@@ -824,7 +824,7 @@ A test file for a counter FB, for example `Tests/FB_Counter.test.st`:
 
 ```st
 SETUP
-    c : FB_Counter;
+    VAR c : FB_Counter; END_VAR
 END_SETUP
 
 TEST 'starts at zero'
@@ -840,8 +840,9 @@ END_TEST
 ```
 
 `TEST` takes a quoted name (single or double quotes; `$` escapes as in any ST string), `SETUP` runs
-before each test and `TEARDOWN` after it, and an assertion message is optional:
-`ASSERT_EQ(c.Count, 1, 'one step')`. Names must be unique within a file.
+before each test and `TEARDOWN` after it, and an assertion message is optional and must be a
+single-quoted string: `ASSERT_EQ(c.Count, 1, 'one step')`. Give every test a distinct name (the report
+matches tests by name).
 
 The Test Explorer lists each file and its TEST cases. Running them exports the project's objects to a
 temporary folder, compiles them with the compiler bundled in the extension (Node.js 22+ is required) and
