@@ -77,6 +77,66 @@ async function main() {
             'with the gate on, run_tests reaches the project');
         ok('run_tests is gated by tcToolkit.mcp.allowTestRun');
 
+        // write_test creates a sidecar under the project, refuses no-TEST content and paths outside it.
+        const written = await tool(testTools, 'write_test', {
+            path: 'Tests/NEW.test.st',
+            content: "TEST 'written by mcp'\n\tASSERT_TRUE(TRUE);\nEND_TEST\n"
+        });
+        const writtenFile = path.join(root, 'Tests', 'NEW.test.st');
+        assert(/1 test/.test(written) && fs.readFileSync(writtenFile, 'utf8').includes("TEST 'written by mcp'"),
+            'write_test writes a sidecar test file');
+        let noTests = false;
+        try {
+            await tool(testTools, 'write_test', { path: 'Tests/EMPTY.test.st', content: '// nothing\n' });
+        } catch (error) {
+            noTests = /no .*TEST|END_TEST/.test(String(error && error.message));
+        }
+        assert(noTests, 'write_test refuses a file without a TEST case');
+        let outside = false;
+        try {
+            await tool(testTools, 'write_test', { path: '../OUTSIDE.test.st', content: "TEST 'x'\nEND_TEST\n" });
+        } catch (error) {
+            outside = /outside|must end|project/.test(String(error && error.message));
+        }
+        assert(outside, 'write_test refuses a path outside the root');
+
+        // Overwrite is explicit and atomic; a file without END_TEST is refused.
+        let exists = false;
+        try {
+            await tool(testTools, 'write_test', { path: 'Tests/NEW.test.st', content: "TEST 'x'\nEND_TEST\n" });
+        } catch (error) {
+            exists = /exists/.test(String(error && error.message));
+        }
+        assert(exists, 'write_test refuses an existing file without overwrite');
+        await tool(testTools, 'write_test', {
+            path: 'Tests/NEW.test.st', overwrite: true, content: "TEST 'replaced'\n\tASSERT_TRUE(TRUE);\nEND_TEST\n"
+        });
+        assert(/replaced/.test(fs.readFileSync(writtenFile, 'utf8')), 'overwrite replaces the file');
+        let incomplete = false;
+        try {
+            await tool(testTools, 'write_test', { path: 'Tests/BAD.test.st', content: "TEST 'x'\n" });
+        } catch (error) {
+            incomplete = /END_TEST/.test(String(error && error.message));
+        }
+        assert(incomplete, 'write_test refuses a TEST without END_TEST');
+
+        // A name beginning with '..' is still inside the project; a symlink is not written through.
+        const odd = path.join(root, '..test.st');
+        await tool(testTools, 'write_test', { path: '..test.st', content: "TEST 'odd'\nEND_TEST\n" });
+        assert(fs.existsSync(odd), 'a legitimate ..test.st name is accepted');
+        if (process.platform !== 'win32') {
+            const link = path.join(root, 'LINK.test.st');
+            fs.symlinkSync(plcproj, link);
+            let linked = false;
+            try {
+                await tool(testTools, 'write_test', { path: 'LINK.test.st', overwrite: true, content: "TEST 'x'\nEND_TEST\n" });
+            } catch (error) {
+                linked = /symbolic link|bad-path/.test(String(error && error.message));
+            }
+            assert(linked && fs.readFileSync(plcproj, 'utf8') === '<Project />', 'write_test refuses to write through a symlink');
+        }
+        ok('write_test creates a checked sidecar test file');
+
         // A repository: commit an object, then change its declaration.
         git(root, ['init', '-q']);
         git(root, ['config', 'user.email', 'test@example.com']);
