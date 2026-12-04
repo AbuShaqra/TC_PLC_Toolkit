@@ -148,6 +148,10 @@ function objectXmlAt(root, ref, file) {
             throw error;
         }
     }
+    // A revision beginning with '-' would be read by git as an option (`--output=…` writes files).
+    if (typeof ref === 'string' && ref.startsWith('-')) {
+        throw new Error(`invalid revision "${ref}"`);
+    }
     const spec = ref === ':' ? `:${rel}` : `${ref}:${rel}`;
     try {
         return git(root, ['show', spec]);

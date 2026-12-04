@@ -93,7 +93,8 @@
     "onCommand:tcToolkit.enableStTextconv",
     "onCommand:tcToolkit.disableStTextconv",
     "onCommand:tcToolkit.refreshStChanges",
-    "onCommand:tcToolkit.tests.refresh"
+    "onCommand:tcToolkit.tests.refresh",
+    "onCommand:tcToolkit.tests.open"
   ],
   "contributes": {
     "customEditors": [
@@ -547,6 +548,11 @@
       {
         "command": "tcToolkit.tests.refresh",
         "title": "Refresh TwinCAT tests",
+        "category": "TC Toolkit"
+      },
+      {
+        "command": "tcToolkit.tests.open",
+        "title": "Open TwinCAT Test Explorer",
         "category": "TC Toolkit"
       }
     ],
@@ -1012,6 +1018,29 @@
         }
       },
       {
+        "id": "tcToolkit.git",
+        "title": "Git",
+        "order": 4,
+        "properties": {
+          "tcToolkit.git.stDiff": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "on",
+              "off"
+            ],
+            "enumDescriptions": [
+              "Leave each repository to TC Toolkit's Enable/Disable ST diffs commands.",
+              "Enable the ST filter in every repository in this workspace (writes .gitattributes and local git config).",
+              "Remove the ST filter from every repository in this workspace."
+            ],
+            "default": "manual",
+            "scope": "window",
+            "markdownDescription": "Use the extractor's Structured Text instead of raw XML in plain `git diff` and `git log -p`, for every Git repository in this workspace. `on`/`off` apply at startup and when changed; `manual` leaves it to **TC Toolkit: Enable/Disable ST diffs in Git for this repository**. The commands and the setting edit the repository's `.gitattributes` and local `diff.tcst.*` Git config; GitHub's web view still shows XML, and line numbers in a textconv diff refer to the extracted text."
+          }
+        }
+      },
+      {
         "id": "tcToolkit.compiler",
         "title": "Compiler",
         "order": 2,
@@ -1327,6 +1356,12 @@
             "default": true,
             "scope": "application",
             "markdownDescription": "**Ask before each XAE build by an AI agent.** On by default: each `xae_build` asks first in your VS Code window that has the solution open (a *Build* / *Cancel* dialog), otherwise in the agent's client where it can ask (a *Build now* form), and builds only on your yes. Turn it off, in your user settings only, if neither can ask you; `#tcToolkit.mcp.allowXaeBuild#` still decides whether agents may build at all. A workspace's settings cannot turn the question off, and while TC Toolkit's `config.json` exists the server's environment can only turn it on."
+          },
+          "tcToolkit.mcp.allowTestRun": {
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "markdownDescription": "**Allow AI agents to run the project's unit tests.** Off by default, and only in your user settings: a workspace's settings cannot turn it on. When on, an agent connected to the TC Toolkit MCP server may call its `run_tests` tool: it exports the project's objects, compiles them with the bundled compiler and builds and runs them with g++ on this machine. Test files are sidecar `*.test.st`; `list_tests` is read-only and always available. TC Toolkit passes this setting to the server through its `config.json`; the server's environment cannot turn it on while that file exists."
           }
         }
       }
