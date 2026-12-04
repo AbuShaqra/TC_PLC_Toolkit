@@ -15,6 +15,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { isTestFile } = require('../core/testFiles');
 
 const { indexXmlFile, indexTwinCatDirectory } = require('./xmlIndexer');
 const { indexStDirectory, parseAndIndexDocument } = require('./parser');
@@ -263,7 +264,7 @@ function planWorkspaceScan(rootPaths, deps) {
     for (const root of roots) {
         for (const fsPath of walkFiles(root, {
             skipDirs: ST_INDEX_SKIP_DIRS,
-            isMatch: (name) => name.toLowerCase().endsWith('.st')
+            isMatch: (name) => name.toLowerCase().endsWith('.st') && !isTestFile(name)
         })) {
             const key = projectMap.projectFor(fsPath);
             stFiles.push({ fsPath, keys: key !== LOOSE_PROJECT_KEY ? [key] : allKeys });

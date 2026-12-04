@@ -18,6 +18,8 @@ projects. The [README](../README.md) gives the short overview, install steps and
 - [Build and activate through XAE](#build-and-activate-through-xae)
 - [Online monitoring](#online-monitoring-live-values-write-plc-watch), including the
   [TwinCAT 3.1.4026 user-mode runtime](#twincat-314026-user-mode-runtime)
+- [Unit tests](#unit-tests)
+- [Compare TwinCAT XML as ST](#compare-twincat-xml-as-st)
 - [For AI coding assistants](#for-ai-coding-assistants)
 - [AI agents (MCP server)](#ai-agents-mcp-server): [connect](#connect-an-agent),
   [what an agent can do](#what-an-agent-can-do) and [cannot do](#what-an-agent-cannot-do),
@@ -797,6 +799,35 @@ The launcher and the server write their messages to the client's MCP log (stderr
 After changing the entry, restart the client's MCP server. A compiler or XAE build setting changed in VS Code
 reaches the server at its next `compile` or `xae_build`; a changed `tcToolkit.diagnostics.*` switch, when the
 server next starts.
+
+---
+
+## Unit tests
+
+Put tests in sidecar files named `*.test.st` next to the project (for example a `Tests/` folder). They are
+never added to the `.plcproj`, so TwinCAT and XAE never compile them. A file holds optional `SETUP` and
+`TEARDOWN` blocks and one or more `TEST 'name' … END_TEST` blocks using `ASSERT_EQ`, `ASSERT_TRUE` and the
+other assertions. TEST/SETUP/TEARDOWN may read and write the internal `VAR`/`VAR_TEMP` of the project's own
+POUs, as TwinCAT allows; library internals stay hidden.
+
+The Test Explorer lists each file and its TEST cases. Running them exports the project's objects to a
+temporary folder, compiles them with the compiler bundled in the extension (Node.js 22+ is required) and
+builds the generated C++ with g++. Set `tcToolkit.tests.gppPath` if g++ is not on `PATH`, and
+`tcToolkit.tests.timeoutMs` (default 30000) or `tcToolkit.tests.enabled` as needed. A failing assertion jumps
+to its line in the test file; compiler messages appear in the **TC Toolkit Tests** output.
+
+## Compare TwinCAT XML as ST
+
+Right-click a TwinCAT object (or use its editor title buttons) to open **Compare with Git (ST)**,
+**Compare with Index (ST)** or **Compare with Revision (ST)**. The diff shows only the ST: XML declarations,
+`Id`, GUIDs, `LineIds`, timestamps and other metadata that changes without a code change are stripped, while
+TwinCAT spellings such as `REFERENCE TO` and `REF=` are kept. The **TwinCAT ST changes** Source Control view
+lists the repository's changed objects and opens the same diff.
+
+**Enable ST diffs in Git** makes plain `git diff` and `git log -p` show the same ST, by writing a `tcst`
+filter block to `.gitattributes` and `diff.tcst.*` to the repository's local Git config; **Disable** reverses
+it. This is opt-in and per clone. GitHub's web view and other Git hosts still show the raw XML, and line
+numbers in a textconv diff refer to the extracted text, not the XML file.
 
 ---
 

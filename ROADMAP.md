@@ -302,7 +302,7 @@ and the calendar assumes about 4 hours of session per working day, weekends off.
 - **Licence:** STruC++ is GPL-3.0-only (with a runtime-library exception for compiled programs); this
   extension is AGPL-3.0-or-later (since PR #31). Keep the compiler a separate program the extension runs as a process — never
   `require()` it into the extension — and ship its licence and source reference with any bundled copy.
-- **Runtime:** STruC++ needs Node ≥ 22; the extension supports VS Code ≥ 1.66, whose bundled Node is older.
+- **Runtime:** STruC++ needs Node ≥ 22; the extension supports VS Code ≥ 1.67, whose bundled Node is older.
 - **Offline:** the extension must work offline, so a bundled compiler (the fork's `npm run build:bundle`, shipped
   as `resources/compiler/compiler.cjs` since PR #33) fits better than a download on first use.
 - Turning the generated C++ into a binary needs `g++`; checking and generating C++ does not.
@@ -323,7 +323,7 @@ and the calendar assumes about 4 hours of session per working day, weekends off.
 2. **Compiler source:** bundled in the VSIX as `resources/compiler/compiler.cjs` (built from the fork's bundle), with
    COPYING and SOURCE.md, run as a separate process.
 3. **Node ≥ 22:** found on the user's machine (`PATH`, or a setting that names it). When none is found, the
-   command explains what is missing and how to fix it. `engines.vscode` stays at `^1.66`.
+   command explains what is missing and how to fix it. `engines.vscode` stays at `^1.67`.
 
 ## Backlog (not scheduled)
 

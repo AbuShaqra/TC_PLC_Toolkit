@@ -22,6 +22,7 @@
  */
 
 const path = require('path');
+const { isTestFile } = require('./core/testFiles');
 const { parseTwinCatXml, getFoldersDetailedFromXml } = require('./xmlParser');
 const { classifyPou, classifyDut, componentKind, propertyContextValue, ICONS, LABELS, COLORS } = require('./objectKinds');
 const { accessorIdsFor } = require('./componentId');
@@ -190,6 +191,8 @@ function groupRootsByProject(projectMap, folderPaths) {
  * @returns {{fileContext: string, kind: string, collapsible: 'none'|'collapsed'}|null}
  */
 function classifyFile(name, content) {
+    // Sidecar test files are not PLC objects and never appear in the tree.
+    if (isTestFile(name)) return null;
     const ext = path.extname(name).toLowerCase();
     const expandable = content.hasChildren ? 'collapsed' : 'none';
     if (ext === '.tcdut') return { fileContext: 'dutFile', kind: classifyDut(content.declaration), collapsible: 'none' };

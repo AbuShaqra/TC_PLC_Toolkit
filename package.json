@@ -21,7 +21,7 @@
     "url": "https://github.com/AbuShaqra/TC_PLC_Toolkit.git"
   },
   "engines": {
-    "vscode": "^1.66.0"
+    "vscode": "^1.67.0"
   },
   "categories": [
     "Programming Languages",
@@ -86,7 +86,14 @@
     "onCommand:twincat.watch.write",
     "onView:twincatWatch",
     "onView:twincatWatchSidebar",
-    "onCommand:twincat.mcp.connect"
+    "onCommand:twincat.mcp.connect",
+    "onCommand:tcToolkit.compareStWithGit",
+    "onCommand:tcToolkit.compareStWithIndex",
+    "onCommand:tcToolkit.compareStWithRevision",
+    "onCommand:tcToolkit.enableStTextconv",
+    "onCommand:tcToolkit.disableStTextconv",
+    "onCommand:tcToolkit.refreshStChanges",
+    "onCommand:tcToolkit.tests.refresh"
   ],
   "contributes": {
     "customEditors": [
@@ -506,6 +513,41 @@
         "title": "Connect AI Agent…",
         "category": "TC Toolkit",
         "icon": "$(sparkle)"
+      },
+      {
+        "command": "tcToolkit.compareStWithGit",
+        "title": "Compare with Git (ST)",
+        "category": "TC Toolkit"
+      },
+      {
+        "command": "tcToolkit.compareStWithIndex",
+        "title": "Compare with Index (ST)",
+        "category": "TC Toolkit"
+      },
+      {
+        "command": "tcToolkit.compareStWithRevision",
+        "title": "Compare with Revision (ST)…",
+        "category": "TC Toolkit"
+      },
+      {
+        "command": "tcToolkit.enableStTextconv",
+        "title": "Enable ST diffs in Git for this repository",
+        "category": "TC Toolkit"
+      },
+      {
+        "command": "tcToolkit.disableStTextconv",
+        "title": "Disable ST diffs in Git for this repository",
+        "category": "TC Toolkit"
+      },
+      {
+        "command": "tcToolkit.refreshStChanges",
+        "title": "Refresh TwinCAT ST changes",
+        "category": "TC Toolkit"
+      },
+      {
+        "command": "tcToolkit.tests.refresh",
+        "title": "Refresh TwinCAT tests",
+        "category": "TC Toolkit"
       }
     ],
     "keybindings": [
@@ -613,6 +655,25 @@
           "command": "twincat.online.showLog",
           "when": "view =~ /^twincatWatch(Sidebar)?$/",
           "group": "more@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "tcToolkit.compareStWithGit",
+          "when": "resourceExtname =~ /^\\.([Tt][Cc][Pp][Oo][Uu]|[Tt][Cc][Gg][Vv][Ll]|[Tt][Cc][Dd][Uu][Tt]|[Tt][Cc][Ii][Oo]|[Tt][Cc][Tt][Ll][Ee][Oo]|[Tt][Cc][Pp][Rr][Gg])$/",
+          "group": "navigation@9"
+        },
+        {
+          "command": "tcToolkit.compareStWithRevision",
+          "when": "resourceExtname =~ /^\\.([Tt][Cc][Pp][Oo][Uu]|[Tt][Cc][Gg][Vv][Ll]|[Tt][Cc][Dd][Uu][Tt]|[Tt][Cc][Ii][Oo]|[Tt][Cc][Tt][Ll][Ee][Oo]|[Tt][Cc][Pp][Rr][Gg])$/",
+          "group": "navigation@9"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "tcToolkit.compareStWithGit",
+          "when": "resourceExtname =~ /^\\.([Tt][Cc][Pp][Oo][Uu]|[Tt][Cc][Gg][Vv][Ll]|[Tt][Cc][Dd][Uu][Tt]|[Tt][Cc][Ii][Oo]|[Tt][Cc][Tt][Ll][Ee][Oo]|[Tt][Cc][Pp][Rr][Gg])$/",
+          "group": "navigation@9"
         }
       ],
       "commandPalette": [
@@ -833,6 +894,21 @@
           "command": "twincat.xaeShowTargets",
           "when": "activeCustomEditorId == twincat.xmlViewer && isWindows",
           "group": "navigation@4"
+        },
+        {
+          "command": "tcToolkit.compareStWithGit",
+          "when": "activeCustomEditorId == twincat.xmlViewer",
+          "group": "navigation@5"
+        },
+        {
+          "command": "tcToolkit.compareStWithRevision",
+          "when": "activeCustomEditorId == twincat.xmlViewer",
+          "group": "navigation@5"
+        },
+        {
+          "command": "tcToolkit.enableStTextconv",
+          "when": "activeCustomEditorId == twincat.xmlViewer",
+          "group": "navigation@6"
         }
       ]
     },
@@ -906,6 +982,32 @@
             "default": true,
             "deprecationMessage": "Renamed to tcToolkit.diagnostics.typeCompatibility. A value set here moves there automatically when the extension starts.",
             "markdownDeprecationMessage": "Renamed to `#tcToolkit.diagnostics.typeCompatibility#`. A value set here moves there automatically when the extension starts."
+          }
+        }
+      },
+      {
+        "id": "tcToolkit.tests",
+        "title": "Unit tests",
+        "order": 3,
+        "properties": {
+          "tcToolkit.tests.enabled": {
+            "type": "boolean",
+            "default": true,
+            "scope": "window",
+            "markdownDescription": "List and run sidecar `*.test.st` files in the Test Explorer. Off hides the tests without touching the files."
+          },
+          "tcToolkit.tests.timeoutMs": {
+            "type": "number",
+            "default": 30000,
+            "minimum": 1000,
+            "scope": "window",
+            "markdownDescription": "Timeout in milliseconds for one project's test run (compile, build and execute). The run is cancelled and its tests marked errored."
+          },
+          "tcToolkit.tests.gppPath": {
+            "type": "string",
+            "default": "",
+            "scope": "machine",
+            "markdownDescription": "Full path to the `g++` executable that runs the project's **TEST** files. Empty = use `#tcToolkit.compiler.gppPath#`, else `g++` from `PATH`. Test files are sidecar `*.test.st` files outside the `.plcproj`; they run on the development machine, never in XAE."
           }
         }
       },
