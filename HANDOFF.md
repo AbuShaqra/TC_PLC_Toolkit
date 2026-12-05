@@ -51,7 +51,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   (`GVL_System.fbCylinder.bIsExtended`) emitted as a field and failed g++ — the test main has no symbol
   tables. Both have fork tests; merged as fork #265 (development `8fccf71`, 2026-12-05; suite 9066 passed on Linux,
   g++ 13.3). **Pinned here at `8fccf71`** (`compiler.cjs` identical to the `e90c0d2` build; the bundled
-  `iec-standard-fb.stlib` now embeds its sources with LF: 113179 → 110999 bytes). `scripts/vendor-compiler.js` now
+  `iec-standard-fb.stlib` now embeds its sources with LF: 113179 → 110999 bytes); merged as PR #75 (`8e1a63a`). `scripts/vendor-compiler.js` now
   normalizes line endings (a Windows checkout was vendoring CRLF into `resources/compiler/**`, which is
   `-text` and pins bytes). Gates after the re-vendor: vendored-compiler pin, both samples 0/0, sample
   diagnostics 0, typecheck, `test_test_runner_real`, sample tests 18/18.

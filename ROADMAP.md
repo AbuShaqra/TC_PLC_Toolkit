@@ -404,7 +404,7 @@ Shipped work lives in git history and the [releases](https://github.com/AbuShaqr
 Newest first; details are in each PR.
 
 **Toolkit**
-- **Compiler pinned at fork `8fccf71`** (user, 2026-12-05) — the test-codegen fixes (fork #265: a SETUP instance's FB_init runs, a member path through a file-level global resolves); was `e90c0d2` on a fork branch, now on `development`
+- **Compiler pinned at fork `8fccf71`** (user, 2026-12-05) — the test-codegen fixes (fork #265: a SETUP instance's FB_init runs, a member path through a file-level global resolves); was `e90c0d2` on a fork branch, now on `development`. [PR #75](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/75) into `dev` (`8e1a63a`), which also fixed two breaks from the direct `dev` pushes: the Objects-tree snapshot's untracked `.claude` rows, and R19's repository root against Windows 8.3 short paths
 - **R18 unit tests and R19 ST Git diffs** (user, 2026-12-04) — PRs [#71](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/71)–[#74](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/74) into `dev`: `*.test.st` sidecars in the Test Explorer run through the compiler's `--test --json`; ST-only Git diffs (compare, Source Control group, textconv); Start Page cards; MCP `write_test`, `list_tests`, `run_tests`, `list_st_changes`, `st_diff`; sample unit tests 18/18 (2026-12-05)
 - **Compiler pinned at fork `0ca7eec`** (user, 2026-12-02) — on `claude/focused-ptolemy-m6acaz`, for v0.12.0: release N
   (`d9b7c01`) → development `0ca7eec` (S13–S18 A/B); the `twincat3` profile gains S7's seven features plus
