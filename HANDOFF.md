@@ -68,6 +68,11 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   had recorded an untracked `sample/TcToolkitSample/.claude` folder from the Windows machine, so
   `test_objects_tree_ids.js` failed on a clean clone; the two rows were removed 2026-12-05. The tree lists every
   directory, so regenerate the snapshot only on a clean checkout (`git status --ignored sample`).
+  **Second break found by CI on PR #75 (Windows runner):** `repoRoot` used `git rev-parse --show-toplevel`,
+  which prints git's canonical path; the runner's temp dir is the 8.3 name `C:\Users\RUNNER~1\…`, so
+  `relativeTo` made `../../RUNNER~1/…` and `st_diff` / two R19 tests failed (the Windows dev machine has no
+  short-name mismatch). `src/git/stObjectText.js` now resolves `--show-cdup` against the caller's directory, so
+  the root keeps the caller's spelling; `test_st_object_text.js` reproduces it with a directory link.
 - **R20 / S20 planned (user, 2026-12-05):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
   Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". User calls
   owed: the `tcToolkit.*` vs `twincat.*` prefix of the new command ids, and the `Co-Authored-By: Claude` trailers

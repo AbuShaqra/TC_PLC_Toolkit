@@ -181,6 +181,37 @@ try {
     fs.rmSync(unborn, { recursive: true, force: true });
 }
 
+// 11. The root keeps the caller's spelling of the path. Git prints its canonical path (long names on
+// Windows, symlinks resolved), and CI's temp dir is an 8.3 short name (`RUNNER~1`): relativeTo then
+// made `../../RUNNER~1/...`. A directory link reproduces the same mismatch on every OS.
+const linkBase = fs.mkdtempSync(path.join(require('os').tmpdir(), 'tc-st-link-'));
+try {
+    const real = path.join(linkBase, 'real');
+    const link = path.join(linkBase, 'link');
+    fs.mkdirSync(real);
+    runGit(real, ['init', '-q']);
+    let linked = true;
+    try {
+        fs.symlinkSync(real, link, process.platform === 'win32' ? 'junction' : 'dir');
+    } catch {
+        linked = false;
+    }
+    if (linked) {
+        const file = path.join(link, 'POUs', 'MAIN.TcPOU');
+        fs.mkdirSync(path.dirname(file));
+        fs.writeFileSync(file, pouXml, 'utf8');
+        assert(repoRootFor(file) === link, `the root is spelled like the file (${repoRootFor(file)})`);
+        assert(repoRoot(path.join(link, 'POUs')) === link, 'repoRoot of a subdirectory keeps the link');
+        assert(objectXmlAt(link, undefined, file) !== undefined, 'the working side reads through the link');
+        ok('a linked or short-named path keeps its spelling for the repository root');
+    } else {
+        ok('a linked path: skipped (no directory link here)');
+    }
+    assert(repoRoot(linkBase) === undefined, 'a directory outside any repository has no root');
+} finally {
+    fs.rmSync(linkBase, { recursive: true, force: true });
+}
+
 if (errors) {
     console.error(`\n${errors} assertion(s) failed`);
     process.exit(1);
