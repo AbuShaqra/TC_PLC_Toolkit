@@ -10,22 +10,12 @@
 
 const fs = require('fs');
 const path = require('path');
-const childProcess = require('child_process');
+const { git, OBJECT_EXTENSIONS } = require('./git');
 
 const GITATTR_BEGIN = '# TC Toolkit ST diffs (managed by "Enable ST diffs in Git")';
 const GITATTR_END = '# end TC Toolkit ST diffs';
 const EOL_KEY = 'tctoolkit.stTextconv.originalEol';
 const CREATED_KEY = 'tctoolkit.stTextconv.createdFile';
-const EXTENSIONS = ['.TcPOU', '.TcGVL', '.TcDUT', '.TcIO', '.TcTLEO', '.TcPRG'];
-
-/** Run git in `root`; returns stdout. Throws on a non-zero exit. */
-function git(root, args) {
-    return childProcess.execFileSync('git', ['-C', root, ...args], {
-        encoding: 'utf8',
-        maxBuffer: 32 * 1024 * 1024,
-        stdio: ['ignore', 'pipe', 'pipe']
-    });
-}
 
 /** Quote one value for the shell Git runs the filter with. */
 function quote(value) {
@@ -47,7 +37,7 @@ function attributePattern(extension) {
 /** The managed `.gitattributes` block, including its trailing newline. */
 function attributesBlock() {
     const lines = [GITATTR_BEGIN];
-    for (const extension of EXTENSIONS) lines.push(`${attributePattern(extension)} diff=tcst`);
+    for (const extension of OBJECT_EXTENSIONS) lines.push(`${attributePattern(extension)} diff=tcst`);
     lines.push(GITATTR_END, '');
     return lines.join('\n');
 }

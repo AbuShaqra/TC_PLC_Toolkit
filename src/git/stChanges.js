@@ -8,22 +8,13 @@
 'use strict';
 
 const path = require('path');
-const childProcess = require('child_process');
+const { git, OBJECT_EXTENSIONS } = require('./git');
 
-const EXTENSIONS = new Set(['.tcpou', '.tcgvl', '.tcdut', '.tcio', '.tctleo', '.tcprg']);
+const EXTENSIONS = new Set(OBJECT_EXTENSIONS.map((extension) => extension.toLowerCase()));
 
 /** `file` is a TwinCAT XML object (extension case-insensitive). */
 function isObjectFile(file) {
     return typeof file === 'string' && EXTENSIONS.has(path.extname(file).toLowerCase());
-}
-
-/** Run git in `root`; returns stdout. Throws on a non-zero exit. */
-function git(root, args) {
-    return childProcess.execFileSync('git', ['-C', root, ...args], {
-        encoding: 'utf8',
-        maxBuffer: 32 * 1024 * 1024,
-        stdio: ['ignore', 'pipe', 'ignore']
-    });
 }
 
 /**

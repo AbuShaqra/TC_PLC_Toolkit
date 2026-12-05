@@ -69,7 +69,13 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `summary` (`reportSummary`, `src/core/testRunner.js`). (3) The R18/R19 UI labels no longer name "TwinCAT"
   ("Refresh ST Changes", "Refresh Unit Tests", "Open Test Explorer", "TC Toolkit ST changes", "Changed PLC
   objects", "TC Toolkit tests"); `test_start_contributions.js` now checks command titles, those runtime labels and
-  pins the 58 `twincat.*` commands. Left: (2) spec gaps, (4) DEVELOPMENT.md, (5) code duplication.
+  pins the 58 `twincat.*` commands (PR #79). (4) DEVELOPMENT.md now maps `src/git/*`, core testFiles/testRunner,
+  testCommands/stDiffCommands, `scripts/st-textconv.js` and the 9 R18/R19 harnesses. (5) One project's test run
+  is `runProjectTests` (`src/core/testRunner.js`), used by the Test Explorer and MCP `run_tests`; one `git()` and
+  OBJECT_EXTENSIONS in `src/git/git.js` for the R19 modules; the Source Control refresh timer is cleared on dispose.
+  Left: (2) spec gaps; and one design question for the user — this repo's own `.gitattributes` is tracked and
+  holds the managed `tcst` block (`8f54f00`), so *Disable ST diffs* here edits a tracked file. Older object-extension
+  lists outside R19 (`codeIdentity`, `xaeErrorPlacement`, `customEditorProvider`) differ on purpose and stay.
 - **R20 / S20 planned (user, 2026-12-05):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
   Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". **Decided
   (user, 2026-12-05): new commands use `tcToolkit.*`**; existing `twincat.*` ids stay (CLAUDE.md). **Done

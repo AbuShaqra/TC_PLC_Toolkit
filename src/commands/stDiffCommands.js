@@ -10,7 +10,7 @@
 
 const vscode = require('vscode');
 const path = require('path');
-const childProcess = require('child_process');
+const { git, OBJECT_EXTENSIONS } = require('../git/git');
 const os = require('os');
 const { extractSt, objectXmlAt, renameSourceAt, repoRoot, repoRootFor, relativeTo } = require('../git/stObjectText');
 const { isObjectFile, changedObjectsOf, objectFileOfTabInput } = require('../git/stChanges');
@@ -25,15 +25,6 @@ const DEBOUNCE_MS = 300;
 /** Distinguishes successive opens so VS Code never reuses a cached document. */
 let nonce = 0;
 let refreshTimer;
-
-/** Run git in `root`; returns stdout. Throws on a non-zero exit. */
-function git(root, args) {
-    return childProcess.execFileSync('git', ['-C', root, ...args], {
-        encoding: 'utf8',
-        maxBuffer: 32 * 1024 * 1024,
-        stdio: ['ignore', 'pipe', 'ignore']
-    });
-}
 
 /** A virtual document URI; the content is derived from it when VS Code asks. */
 function makeUri(file, ref) {
@@ -274,7 +265,7 @@ function registerStDiffCommands(context) {
     group.hideWhenEmpty = false;
     refreshChanges(scm, group);
     const watcher = vscode.workspace.createFileSystemWatcher(
-        '**/*.{TcPOU,TcGVL,TcDUT,TcIO,TcTLEO,TcPRG}'
+        `**/*.{${OBJECT_EXTENSIONS.map((extension) => extension.slice(1)).join(',')}}`
     );
     const refresh = () => scheduleRefresh(scm, group);
     watcher.onDidCreate(refresh);
@@ -283,6 +274,8 @@ function registerStDiffCommands(context) {
     applyStDiffMode(context);
     context.subscriptions.push(
         watcher,
+        // A refresh still pending at deactivation would run against a disposed Source Control.
+        { dispose: () => { if (refreshTimer !== undefined) clearTimeout(refreshTimer); refreshTimer = undefined; } },
         vscode.workspace.onDidSaveTextDocument((document) => {
             if (isObjectFile(document.uri.fsPath)) refresh();
         }),
