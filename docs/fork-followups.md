@@ -16,8 +16,8 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 
 **Status (2026-12-05):** in progress — item 1 merged as fork #267 (`ab459aa`: any typed pointer accepted; TRUE
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
-merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); 5–11 and
-13–16 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
+as fork #272 (`f301154`); 6–11 and 13–22 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -37,7 +37,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
    `"ASSERT_EQ"`, not the assertion text; the message spells the path upper-case (`"C.N expected 5, got 1"`); a
    successful `--list-tests --json` has no `diagnostics` key; a fault reads "… in ?, line 14". Align the plan or
    the output (the toolkit's R18 reader depends on the current shape — change both together).
-5. **Test codegen limits (from #265's review).** An FB instance in a TEST's own VAR block gets no FB_init
+5. **Done (#272).** **Test codegen limits (from #265's review).** An FB instance in a TEST's own VAR block gets no FB_init
    (`generateVarDeclaration`, `test-main-gen.ts`: `lc : Counter(start := 9)` reads 0); init arguments in a test
    file are never checked (`analyzeTestFile` skips `validateFbInitArguments`): positional arguments are dropped
    silently (wrong values, an unbound reference), a misspelled name compiles, an undeclared one fails as a raw g++
@@ -78,6 +78,21 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 16. **Two FUNCTIONs can get one C++ name (found by item 4's review; predates S20).** FUNCTION `Div` (renamed for a
     runtime clash) and FUNCTION `Div_` both emit as `DIV_`: the compiler reports success, then g++ fails
     "redefinition of DIV_".
+17. **A library FB PROPERTY through a library base's member (found by item 5; predates S20; near S3b 20d).**
+    `pf.P := 3` in `D EXTENDS LibBase` (or `d.pf.P` in a test), `pf` a library FB with PROPERTY `P`, emits a field:
+    g++ "'LIBFB' has no member named 'P'".
+18. **A CONFIGURATION `REFERENCE TO` global through VAR_EXTERNAL (found by item 5's review; predates S20).** The
+    shared-global path emits `with_lock(...)` on the reference (g++ "has no member named 'set_P'"); `gr(...)` there
+    crashes the compiler ("Shared global … not yet supported").
+19. **A library METHOD named like a global reference (found by item 5's re-review; predates S20).** With a library
+    base declaring `METHOD GR : INT` and a global `gr : REFERENCE TO FPt`, `v := gr();` in the subclass is refused
+    ("'gr' is a FUNCTION_BLOCK instance: its call has no value"); the same with an in-unit base compiles.
+20. **The unbound-reference fault names the C++ name (found by item 5's review).** A named-list global reference
+    faults as `GVL_A__GR`, not `GVL_A.gr`.
+21. **`REF=` in a declaration (found by item 5).** `pr : REFERENCE TO Counter REF= g;` is a parse error ("Symbol 'g'
+    already defined"). Whether TwinCAT accepts the form is unverified; check before fixing.
+22. **A C++17 warning in test builds (found by item 5).** g++ warns "inline variables are only available with
+    -std=c++17" for `inline const bool __fb_init_segment…` in the generated header.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
