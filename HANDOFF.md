@@ -51,7 +51,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   (`GVL_System.fbCylinder.bIsExtended`) emitted as a field and failed g++ — the test main has no symbol
   tables. Both have fork tests; merged as fork #265 (development `8fccf71`, 2026-12-05; suite 9066 passed on Linux,
   g++ 13.3). **Pinned here at `8fccf71`** (`compiler.cjs` identical to the `e90c0d2` build; the bundled
-  `iec-standard-fb.stlib` now embeds its sources with LF: 113179 → 110999 bytes); merged as PR #75 (`8e1a63a`). `scripts/vendor-compiler.js` now
+  `iec-standard-fb.stlib` now embeds its sources with LF: 113179 → 110999 bytes); merged as PR #75 (`0b7a06e`). `scripts/vendor-compiler.js` now
   normalizes line endings (a Windows checkout was vendoring CRLF into `resources/compiler/**`, which is
   `-text` and pins bytes). Gates after the re-vendor: vendored-compiler pin, both samples 0/0, sample
   diagnostics 0, typecheck, `test_test_runner_real`, sample tests 18/18.
@@ -64,8 +64,13 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   regenerated; model test covers the row. Two breaks it and its neighbours shipped are in Traps.
 - **R20 / S20 planned (user, 2026-12-05):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
   Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". **Decided
-  (user, 2026-12-05): new commands use `tcToolkit.*`**; existing `twincat.*` ids stay (CLAUDE.md). User call
-  owed: the `Co-Authored-By: Claude` trailers already in `dev` (#71–#74).
+  (user, 2026-12-05): new commands use `tcToolkit.*`**; existing `twincat.*` ids stay (CLAUDE.md). **Done
+  (user, 2026-12-05): the `Co-Authored-By: Claude` trailers of #71–#74 removed** — `dev` rewritten from `c8ac6d7`
+  to `ebccc23` (the 10 commits from #71 up; messages only, same trees, authors and dates; old → new hashes, e.g.
+  #71 `131e656` → `711ec9b`, #75 `8e1a63a` → `0b7a06e`). A clone with the old `dev` must
+  `git fetch && git reset --hard origin/dev`. The old commits survive on the merged branches `docs/mcp-write-test`,
+  `feature/mcp-test-guide`, `feature/start-page-tests-diffs` until they are deleted. Older trailers (#30 `d97cec3`,
+  August commits) are also on `main` and were not touched.
 - **Released:** **v0.11.1** on GitHub (2026-11-17 16:32 UTC, Release run 44126083730, VSIX attached; notes from CHANGELOG).
   The run's publish jobs **skipped** both marketplaces (no `VSCE_PAT`/`OVSX_PAT` secrets). VS Code Marketplace has **0.11.0**
   (uploaded by hand 2026-11-17 15:25 UTC); Open VSX has nothing yet. To finish R11: add the secrets (Open VSX: create the
@@ -281,8 +286,8 @@ Things that cost real time and could catch the next session: what happened, what
 Newest first. More, by area, in [docs/handoff-findings.md](docs/handoff-findings.md) "Process, tooling and
 environment traps".
 
-- **A direct push to `dev` skips CI, and its breaks surface on the next PR (2026-12-05).** `41c8c2c`, `e0e0aa3`
-  and `e0d0bb6` went straight to `dev`; PR #75 then failed on two breaks they carried (the next two entries) and
+- **A direct push to `dev` skips CI, and its breaks surface on the next PR (2026-12-05).** `8f54f00`, `2be487c`
+  and `a9cd5e7` went straight to `dev`; PR #75 then failed on two breaks they carried (the next two entries) and
   cost a CI round plus a diagnosis. Land work through a PR; if a push already happened, run *CI (manual)* on `dev`.
 - **Windows 8.3 short paths vs git's canonical path (CI, 2026-12-05).** `git rev-parse --show-toplevel` prints
   the long, symlink-resolved path; the GitHub Windows runner's temp dir is `C:\Users\RUNNER~1\…`, so
@@ -305,8 +310,11 @@ environment traps".
   sources in `resources/compiler/libs/*.stlib` (`-text`, bytes pinned): re-vendoring `8fccf71` on Linux shrank
   `iec-standard-fb.stlib` 113179 → 110999 bytes with no content change. Expect it when the build machine changes;
   check the difference is line endings only before committing.
-- **Cloud sessions (2026-11-09):** the git proxy accepts pushes ONLY to the session branch (deleting other branches
-  fails every time); `git reset --hard` is refused by the auto-mode classifier — use revert + merge.
+- **Cloud sessions (2026-11-09, revised 2026-12-05):** deleting other branches fails every time, and the REST
+  ref API (`PATCH git/refs/heads/dev`) is refused by the proxy ("Write access to this GitHub API path is not
+  permitted"). A plain `git push --force-with-lease=dev:<old> origin <sha>:refs/heads/dev` DID go through on
+  2026-12-05 (user-approved rewrite) — so a push to `dev` is possible here: never do it without the user's go.
+  `git reset --hard` has been refused by the auto-mode classifier before — use revert + merge.
 
 ## Open / deferred (each with the reason it waits)
 - Deepening roadmap: everything but P7 (now roadmap R4) is shipped or ruled (P9 no-go; rulings in the findings file).
