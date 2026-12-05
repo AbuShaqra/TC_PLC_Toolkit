@@ -13,11 +13,13 @@ const path = require('path');
 const {
     discoverTestFiles,
     exportProjectSources,
+    reportSummary,
     TEST_FILE
 } = require('../src/core/testRunner');
 const { isTestFile, testsInSource } = require('../src/core/testFiles');
 
 const ROOT = path.join(__dirname, '..');
+
 const PROJECT = path.join(ROOT, 'sample/TcToolkitSample/TcToolkitSample_PLC');
 
 let errors = 0;
@@ -28,6 +30,20 @@ function assert(cond, msg) {
 }
 function ok(msg) {
     console.log(`[PASS] ${msg}`);
+}
+
+// R20: a report without `summary` made MCP run_tests throw reading `summary.passed`.
+{
+    const files = [{ tests: [{ status: 'passed' }, { status: 'failed' }, { status: 'passed' }, { status: 'faulted' }] },
+        { tests: [{ status: 'skipped' }, { status: 'odd' }, {}] }, {}];
+    assert(JSON.stringify(reportSummary({ files })) === JSON.stringify({ passed: 2, failed: 1, faulted: 1, skipped: 1 }),
+        'counts come from the statuses when there is no summary');
+    assert(reportSummary({ summary: { passed: 9, failed: 0, faulted: 0, skipped: 1 }, files }).passed === 9,
+        'a complete summary is used as given');
+    assert(reportSummary({ summary: { passed: 9 }, files }).passed === 2, 'a partial summary is counted instead');
+    const none = reportSummary(undefined);
+    assert(none.passed === 0 && none.skipped === 0, 'no report counts zero');
+    ok('reportSummary: the summary when complete, else counted from statuses');
 }
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-test-runner-'));

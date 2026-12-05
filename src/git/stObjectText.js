@@ -167,4 +167,36 @@ function objectXmlAt(root, ref, file) {
     }
 }
 
-module.exports = { extractSt, objectXmlAt, repoRoot, repoRootFor, relativeTo };
+/**
+ * The path `file` had at `ref` when Git sees it as renamed or copied since (`git mv`, or a rename
+ * detected against the working tree), so a renamed object diffs as a header change rather than
+ * as wholly added. Undefined for the index side, for no rename, or when git cannot tell.
+ * @param {string} root Repository root.
+ * @param {string|undefined} ref Revision (`HEAD`, a commit), `:` or undefined.
+ * @param {string} file Absolute path in the working tree.
+ * @returns {string|undefined} The absolute old path.
+ */
+function renameSourceAt(root, ref, file) {
+    if (ref === undefined || ref === ':' || ref.startsWith('-')) return undefined;
+    let out;
+    try {
+        out = git(root, ['-c', 'diff.relative=false', 'diff', '-z', '-M', '--name-status', ref, '--']);
+    } catch {
+        return undefined;
+    }
+    const target = relativeTo(root, file);
+    const records = out.split('\0');
+    for (let i = 0; i < records.length;) {
+        const status = records[i];
+        if (status === '') { i++; continue; }
+        if (status[0] === 'R' || status[0] === 'C') {
+            if (records[i + 2] === target) return path.join(root, records[i + 1]);
+            i += 3;
+        } else {
+            i += 2;
+        }
+    }
+    return undefined;
+}
+
+module.exports = { extractSt, objectXmlAt, renameSourceAt, repoRoot, repoRootFor, relativeTo };

@@ -857,7 +857,7 @@ to its line in the test file; compiler messages appear in the **TC Toolkit Tests
 Right-click a TwinCAT object (or use its editor title buttons) to open **Compare with Git (ST)**,
 **Compare with Index (ST)** or **Compare with Revision (ST)**. The diff shows only the ST: XML declarations,
 `Id`, GUIDs, `LineIds`, timestamps and other metadata that changes without a code change are stripped, while
-TwinCAT spellings such as `REFERENCE TO` and `REF=` are kept. The **TwinCAT ST changes** Source Control view
+TwinCAT spellings such as `REFERENCE TO` and `REF=` are kept. The **TC Toolkit ST changes** Source Control view
 lists the repository's changed objects and opens the same diff.
 
 **Enable ST diffs in Git** makes plain `git diff` and `git log -p` show the same ST, by writing a `tcst`

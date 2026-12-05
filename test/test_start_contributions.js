@@ -95,6 +95,27 @@ assert((c.views['twincat-references-panel'] || []).find(v => v.id === 'twincatRe
         'the extension and its editor are named TC Toolkit (the Settings editor groups the sections under the display name)');
     assert(pkg.name === 'twincat-plc-toolkit', 'the extension id is unchanged');
     assert(/Beckhoff TwinCAT 3 PLC projects/.test(pkg.description), 'the description says what it is for, descriptively');
+    // Command titles too (R20): "(requires TwinCAT)" is descriptive; "Refresh TwinCAT tests" named the UI.
+    const titled = c.commands.filter(cmd => /TwinCAT/i.test(String(cmd.title).replace(/\(requires TwinCAT\)/g, '')))
+        .map(cmd => cmd.command);
+    assert(titled.length === 0, `no command title names "TwinCAT" except "(requires TwinCAT)" (${titled.join(', ') || 'none'})`);
+    // Labels made at run time (Source Control, Testing) are UI names as well.
+    const runtimeLabels = [];
+    for (const file of ['src/commands/stDiffCommands.js', 'src/commands/testCommands.js']) {
+        const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+        for (const m of text.matchAll(/create(?:SourceControl|ResourceGroup|TestController)\(\s*'[^']*',\s*'([^']*)'/g)) {
+            runtimeLabels.push(m[1]);
+        }
+    }
+    assert(runtimeLabels.length === 3 && runtimeLabels.every(label => !/TwinCAT/i.test(label)),
+        `the Source Control and Testing labels do not name "TwinCAT" (${JSON.stringify(runtimeLabels)})`);
+}
+
+// ── Command ids: new commands use tcToolkit.* (user decision 2026-12-05); the existing twincat.* stay ──
+{
+    const old = c.commands.filter(cmd => cmd.command.startsWith('twincat.')).map(cmd => cmd.command);
+    assert(old.length === 58, `exactly the 58 existing twincat.* commands are contributed — a new command uses tcToolkit.* (got ${old.length})`);
+    assert(c.commands.every(cmd => /^(twincat|tcToolkit)\./.test(cmd.command)), 'every command id is twincat.* or tcToolkit.*');
 }
 // ── Setting keys (user report 2026-11-11): the Settings editor builds a setting's label from its KEY,
 // so a live setting key must not start with `twincat.`. The old keys stay contributed only as

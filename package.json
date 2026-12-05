@@ -542,17 +542,17 @@
       },
       {
         "command": "tcToolkit.refreshStChanges",
-        "title": "Refresh TwinCAT ST changes",
+        "title": "Refresh ST Changes",
         "category": "TC Toolkit"
       },
       {
         "command": "tcToolkit.tests.refresh",
-        "title": "Refresh TwinCAT tests",
+        "title": "Refresh Unit Tests",
         "category": "TC Toolkit"
       },
       {
         "command": "tcToolkit.tests.open",
-        "title": "Open TwinCAT Test Explorer",
+        "title": "Open Test Explorer",
         "category": "TC Toolkit"
       }
     ],

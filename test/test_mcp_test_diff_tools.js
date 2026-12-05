@@ -176,6 +176,21 @@ async function main() {
         fs.rmSync(gone);
         const deleted = await tool(diffTools, 'st_diff', { path: 'OLD.TcPOU' });
         assert(deleted.includes('(absent)'), 'st_diff shows the absent working side of a deleted object');
+
+        // R20: a renamed object compares with its old path, not as wholly added.
+        // Rename detection needs mostly unchanged lines, as in a real object; a two-line file is not one.
+        const body = Array.from({ length: 30 }, (_, i) => `n := n + ${i};`).join('\n');
+        const longer = original.replace('n := 1;', body).replace('<Declaration>', '\n<Declaration>')
+            .replace('<Implementation>', '\n<Implementation>');
+        fs.writeFileSync(path.join(root, 'RNA.TcPOU'), longer.replace(/MAIN/g, 'RNA'), 'utf8');
+        git(root, ['add', '.']);
+        git(root, ['commit', '-qm', 'rna']);
+        git(root, ['mv', 'RNA.TcPOU', 'RNB.TcPOU']);
+        fs.writeFileSync(path.join(root, 'RNB.TcPOU'), longer.replace(/MAIN/g, 'RNB'), 'utf8');
+        const renamed = await tool(diffTools, 'st_diff', { path: 'RNB.TcPOU' });
+        assert(renamed.startsWith('RNA.TcPOU → RNB.TcPOU'), `st_diff names the rename (${renamed.split('\n')[0]})`);
+        assert(!renamed.includes('(absent)') && renamed.includes('PROGRAM RNA') && renamed.includes('PROGRAM RNB'),
+            'st_diff shows the old object, not an absent side');
         ok('list_st_changes and st_diff read the repository as ST');
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
