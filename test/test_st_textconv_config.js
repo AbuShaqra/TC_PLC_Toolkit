@@ -159,9 +159,16 @@ ok('disable removes a legacy .gitattributes block only when the older build reco
         git(root, ['-c', 'user.email=t@example.com', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init']);
         fs.rmSync(linked, { recursive: true, force: true });
         git(root, ['worktree', 'add', '-q', '--detach', linked]);
-        assert(fs.realpathSync(path.dirname(config.infoAttributesPath(linked)))
-            === fs.realpathSync(path.dirname(config.infoAttributesPath(root))),
-            'the worktree resolves the common info/attributes');
+        // Compared by effect, not by path: on Windows git prints the long path and the temp dir is 8.3.
+        const shared = config.infoAttributesPath(root);
+        fs.rmSync(shared, { force: true });
+        config.enable(linked, options());
+        assert(fs.existsSync(shared) && fs.readFileSync(shared, 'utf8').includes(config.GITATTR_BEGIN),
+            'enable in the worktree writes the common info/attributes');
+        assert(git(root, ['check-attr', 'diff', 'MAIN.TcPOU']).trim() === 'MAIN.TcPOU: diff: tcst',
+            'the main checkout sees the attribute');
+        config.disable(linked);
+        assert(!fs.existsSync(shared), 'disable in the worktree removes it again');
     } finally {
         fs.rmSync(linked, { recursive: true, force: true });
         fs.rmSync(root, { recursive: true, force: true });
