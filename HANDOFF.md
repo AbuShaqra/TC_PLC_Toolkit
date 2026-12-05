@@ -63,9 +63,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   as text (they were hidden; plain `.st` already showed). Snapshot `test/fixtures/objects-tree-ids.json`
   regenerated; model test covers the row. Two breaks it and its neighbours shipped are in Traps.
 - **R20 / S20 planned (user, 2026-12-05):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
-  Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". User calls
-  owed: the `tcToolkit.*` vs `twincat.*` prefix of the new command ids, and the `Co-Authored-By: Claude` trailers
-  already in `dev` (#71–#74).
+  Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". **Decided
+  (user, 2026-12-05): new commands use `tcToolkit.*`**; existing `twincat.*` ids stay (CLAUDE.md). User call
+  owed: the `Co-Authored-By: Claude` trailers already in `dev` (#71–#74).
 - **Released:** **v0.11.1** on GitHub (2026-11-17 16:32 UTC, Release run 44126083730, VSIX attached; notes from CHANGELOG).
   The run's publish jobs **skipped** both marketplaces (no `VSCE_PAT`/`OVSX_PAT` secrets). VS Code Marketplace has **0.11.0**
   (uploaded by hand 2026-11-17 15:25 UTC); Open VSX has nothing yet. To finish R11: add the secrets (Open VSX: create the
