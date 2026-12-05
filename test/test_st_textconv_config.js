@@ -1,9 +1,10 @@
 /**
  * @file test_st_textconv_config.js
  * @description R19's repository configuration (src/git/stTextconvConfig.js): enable writes the
- * managed block and the versioned textconv command, the extension host gets an
- * ELECTRON_RUN_AS_NODE wrapper, enable is idempotent, and disable restores `.gitattributes` byte
- * for byte (no trailing newline, CRLF and leading blank lines included) and unsets the config.
+ * managed block into the untracked `info/attributes` and the versioned textconv command, the
+ * extension host gets an ELECTRON_RUN_AS_NODE wrapper, enable is idempotent, and disable restores
+ * `info/attributes` byte for byte (no trailing newline, CRLF and leading blank lines included),
+ * removes a legacy `.gitattributes` block an older build recorded, and unsets the config.
  */
 
 'use strict';
@@ -51,32 +52,45 @@ function options(extra = {}) {
     return { execPath: EXEC, script: SCRIPT, version: '9.9.9', ...extra };
 }
 
-// 1. An absent .gitattributes is created with the block; disable removes the file again.
+// 1. An absent info/attributes is created with the block; disable removes the file again. The
+// tracked .gitattributes is never written (user decision 2026-12-05: enabling is no change to commit).
 {
     const root = tempRepo();
     try {
+        const tracked = path.join(root, '.gitattributes');
+        fs.writeFileSync(tracked, '*.TcPOU text\n', 'utf8');
+        const info = config.infoAttributesPath(root);
+        fs.rmSync(info, { force: true });
         const result = config.enable(root, options());
         assert(result.inserted === true, 'enable inserts the block');
+        assert(result.attributesFile === info, 'enable reports the file it wrote');
+        assert(info.split(path.sep).includes('.git'), 'the block lives inside .git');
         assert(config.attributePattern('.TcPOU') === '*.[Tt][Cc][Pp][Oo][Uu]',
             'the pattern matches every letter casing');
-        const attrs = fs.readFileSync(path.join(root, '.gitattributes'), 'utf8');
+        const attrs = fs.readFileSync(info, 'utf8');
         assert(attrs.includes(config.GITATTR_BEGIN), 'the begin marker is present');
         assert(attrs.includes('*.[Tt][Cc][Pp][Oo][Uu] diff=tcst'), 'the extensions are covered, any casing');
+        assert(fs.readFileSync(tracked, 'utf8') === '*.TcPOU text\n', 'the tracked .gitattributes is untouched');
+        assert(git(root, ['check-attr', 'diff', 'MAIN.TcPOU']).trim() === 'MAIN.TcPOU: diff: tcst',
+            'Git applies the attribute from info/attributes');
+        assert(git(root, ['status', '--porcelain', '--untracked-files=all']).trim() === '?? .gitattributes',
+            'enable leaves nothing to commit');
         assert(configValue(root, 'diff.tcst.textconv').includes('--tc-version=9.9.9'),
             'the command carries the extractor version');
         assert(configValue(root, 'diff.tcst.cachetextconv') === 'true', 'the cache is on');
         config.disable(root);
-        assert(!fs.existsSync(path.join(root, '.gitattributes')),
-            'disable removes a .gitattributes that enable created');
+        assert(!fs.existsSync(info), 'disable removes an info/attributes that enable created');
+        assert(fs.readFileSync(tracked, 'utf8') === '*.TcPOU text\n', 'disable leaves .gitattributes alone');
         assert(configValue(root, 'diff.tcst.textconv') === undefined, 'the command is unset');
         assert(configValue(root, 'diff.tcst.cachetextconv') === undefined, 'the cache key is unset');
+        assert(configValue(root, config.INFO_EOL_KEY) === undefined, 'the bookkeeping key is unset');
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
     }
 }
-ok('enable/disable round trip on an absent .gitattributes');
+ok('enable/disable round trip on an absent info/attributes; .gitattributes never written');
 
-// 2. Every original shape comes back byte for byte.
+// 2. Every original shape of info/attributes comes back byte for byte.
 const originals = [
     '*.TcPOU text\n',
     '*.TcPOU text',
@@ -87,8 +101,12 @@ const originals = [
 for (const original of originals) {
     const root = tempRepo();
     try {
-        const attrsPath = path.join(root, '.gitattributes');
-        if (original !== '') fs.writeFileSync(attrsPath, original, 'utf8');
+        const attrsPath = config.infoAttributesPath(root);
+        fs.rmSync(attrsPath, { force: true });
+        if (original !== '') {
+            fs.mkdirSync(path.dirname(attrsPath), { recursive: true });
+            fs.writeFileSync(attrsPath, original, 'utf8');
+        }
         config.enable(root, options());
         config.enable(root, options());
         const enabled = fs.readFileSync(attrsPath, 'utf8');
@@ -101,7 +119,55 @@ for (const original of originals) {
         fs.rmSync(root, { recursive: true, force: true });
     }
 }
-ok('disable restores the previous .gitattributes byte for byte');
+ok('disable restores the previous info/attributes byte for byte');
+
+// 2b. A block an older build wrote into .gitattributes is removed only when that build's key says
+// it inserted it; a hand-written copy of the block (no key) stays.
+{
+    for (const legacyKey of [true, false]) {
+        const root = tempRepo();
+        try {
+            const tracked = path.join(root, '.gitattributes');
+            const before = '*.TcPOU text\n';
+            fs.writeFileSync(tracked, before + config.attributesBlock(), 'utf8');
+            if (legacyKey) {
+                git(root, ['config', config.EOL_KEY, 'true']);
+                git(root, ['config', 'tctoolkit.stTextconv.createdFile', 'false']);
+            }
+            config.enable(root, options());
+            const result = config.disable(root);
+            const after = fs.readFileSync(tracked, 'utf8');
+            if (legacyKey) {
+                assert(after === before, 'the legacy block is removed byte for byte');
+                assert(result.removed === true, 'disable reports the removal');
+                assert(configValue(root, config.EOL_KEY) === undefined, 'the legacy key is unset');
+            } else {
+                assert(after === before + config.attributesBlock(), 'a block without the legacy key stays');
+            }
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    }
+}
+ok('disable removes a legacy .gitattributes block only when the older build recorded it');
+
+// 2c. A linked worktree shares the main repository's info/attributes.
+{
+    const root = tempRepo();
+    const linked = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-st-config-wt-'));
+    try {
+        git(root, ['-c', 'user.email=t@example.com', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init']);
+        fs.rmSync(linked, { recursive: true, force: true });
+        git(root, ['worktree', 'add', '-q', '--detach', linked]);
+        assert(fs.realpathSync(path.dirname(config.infoAttributesPath(linked)))
+            === fs.realpathSync(path.dirname(config.infoAttributesPath(root))),
+            'the worktree resolves the common info/attributes');
+    } finally {
+        fs.rmSync(linked, { recursive: true, force: true });
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+}
+ok('a linked worktree shares info/attributes');
 
 // 3. The extension host gets a Node wrapper that sets ELECTRON_RUN_AS_NODE; the path is quoted.
 {

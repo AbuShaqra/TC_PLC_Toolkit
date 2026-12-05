@@ -44,8 +44,8 @@ const TESTS_ACTIONS = Object.freeze([
 
 /** Git diffs as ST (R19): the repository configuration and the changed-object review surface. */
 const DIFF_ACTIONS = Object.freeze([
-    Object.freeze({ id: 'st-diff-enable', command: 'tcToolkit.enableStTextconv', label: 'Enable ST diffs in Git', detail: 'Make plain git diff show ST for this workspace’s repository (writes .gitattributes and local Git config)' }),
-    Object.freeze({ id: 'st-diff-disable', command: 'tcToolkit.disableStTextconv', label: 'Disable ST diffs in Git', detail: 'Remove the ST filter TC Toolkit added, restoring .gitattributes' }),
+    Object.freeze({ id: 'st-diff-enable', command: 'tcToolkit.enableStTextconv', label: 'Enable ST diffs in Git', detail: 'Make plain git diff show ST for this workspace’s repository (writes the repository’s untracked .git/info/attributes and local Git config)' }),
+    Object.freeze({ id: 'st-diff-disable', command: 'tcToolkit.disableStTextconv', label: 'Disable ST diffs in Git', detail: 'Remove the ST filter TC Toolkit added, restoring .git/info/attributes' }),
     Object.freeze({ id: 'st-diff-refresh', command: 'tcToolkit.refreshStChanges', label: 'Refresh ST changes', detail: 'Re-read the changed TwinCAT objects into the Source Control view' })
 ]);
 

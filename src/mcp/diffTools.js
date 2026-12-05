@@ -10,7 +10,7 @@
 
 const path = require('path');
 const { changedObjectsOf, isObjectFile } = require('../git/stChanges');
-const { extractSt, objectXmlAt, renameSourceAt, repoRoot, repoRootFor, relativeTo } = require('../git/stObjectText');
+const { absentSideText, extractSt, objectXmlAt, renameSourceAt, repoRoot, repoRootFor, relativeTo } = require('../git/stObjectText');
 const { displayPath, isInsideRoot } = require('./scope');
 const { CoreError } = require('../core/errors');
 
@@ -81,9 +81,9 @@ function createDiffTools(env) {
                 } catch (error) {
                     throw new CoreError('git', error instanceof Error ? error.message : String(error));
                 }
-                const side = (xml) => (xml === undefined ? '(absent)' : extractSt(xml, relativeTo(repo, file)).text);
-                const before = side(original);
-                const after = side(working);
+                const side = (xml, sideRef) => (xml === undefined ? absentSideText(sideRef) : extractSt(xml, relativeTo(repo, file)).text);
+                const before = side(original, ref);
+                const after = side(working, undefined);
                 const renamed = source === undefined ? '' : `${relativeTo(repo, source)} → `;
                 const lines = [
                     `${renamed}${relativeTo(repo, file)} (${ref} ↔ working tree)`,

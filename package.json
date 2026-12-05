@@ -1070,12 +1070,12 @@
             ],
             "enumDescriptions": [
               "Leave each repository to TC Toolkit's Enable/Disable ST diffs commands.",
-              "Enable the ST filter in every repository in this workspace (writes .gitattributes and local git config).",
+              "Enable the ST filter in every repository in this workspace (writes the untracked .git/info/attributes and local git config).",
               "Remove the ST filter from every repository in this workspace."
             ],
             "default": "manual",
             "scope": "window",
-            "markdownDescription": "Use the extractor's Structured Text instead of raw XML in plain `git diff` and `git log -p`, for every Git repository in this workspace. `on`/`off` apply at startup and when changed; `manual` leaves it to **TC Toolkit: Enable/Disable ST diffs in Git for this repository**. The commands and the setting edit the repository's `.gitattributes` and local `diff.tcst.*` Git config; GitHub's web view still shows XML, and line numbers in a textconv diff refer to the extracted text."
+            "markdownDescription": "Use the extractor's Structured Text instead of raw XML in plain `git diff` and `git log -p`, for every Git repository in this workspace. `on`/`off` apply at startup and when changed; `manual` leaves it to **TC Toolkit: Enable/Disable ST diffs in Git for this repository**. The commands and the setting edit the repository's untracked `.git/info/attributes` and local `diff.tcst.*` Git config (nothing to commit); GitHub's web view still shows XML, and line numbers in a textconv diff refer to the extracted text."
           }
         }
       },

@@ -190,4 +190,81 @@ function renameSourceAt(root, ref, file) {
     return undefined;
 }
 
-module.exports = { extractSt, objectXmlAt, renameSourceAt, repoRoot, repoRootFor, relativeTo };
+/** The side a revision names, for the header of an absent side. */
+function sideName(ref) {
+    if (ref === undefined) return 'the working tree';
+    if (ref === ':') return 'the index';
+    return String(ref);
+}
+
+/**
+ * The text of a side the object is absent from (an untracked file's original side, a deleted file's
+ * working side): one header line, so the empty side says why it is empty.
+ * @param {string|undefined} ref
+ */
+function absentSideText(ref) {
+    return `// (not in ${sideName(ref)})\n`;
+}
+
+/**
+ * Extracted ST, cached for the session: a revision's side by its blob hash (immutable), the
+ * working file by `(size, mtime)`. Large objects parse slowly and a review re-opens the same sides.
+ * @type {Map<string, {text: string, parsed: boolean, size?: number, mtimeMs?: number}>}
+ */
+const stCache = new Map();
+const ST_CACHE_LIMIT = 2000;
+
+function remember(key, value) {
+    if (stCache.size >= ST_CACHE_LIMIT) stCache.clear();
+    stCache.set(key, value);
+    return value;
+}
+
+/**
+ * The ST of `file` at `ref` (or the working tree), from the cache when that side is unchanged.
+ * @param {string} root Repository root.
+ * @param {string|undefined} ref Revision, `:` for the index, or undefined for the working file.
+ * @param {string} file Absolute or root-relative path.
+ * @returns {{ text: string, parsed: boolean }|undefined} Undefined when the side is absent.
+ * @throws Like {@link objectXmlAt} when the side exists but cannot be read.
+ */
+function stTextAt(root, ref, file) {
+    const rel = path.isAbsolute(file) ? relativeTo(root, file) : file.split(path.sep).join('/');
+    if (ref === undefined) {
+        let stat;
+        try {
+            stat = fs.statSync(path.join(root, rel));
+        } catch (error) {
+            if (error && error.code === 'ENOENT') return undefined;
+            throw error;
+        }
+        const key = `wt\0${path.join(root, rel)}`;
+        const hit = stCache.get(key);
+        if (hit && hit.size === stat.size && hit.mtimeMs === stat.mtimeMs) return { text: hit.text, parsed: hit.parsed };
+        const xml = objectXmlAt(root, undefined, rel);
+        if (xml === undefined) return undefined;
+        const st = extractSt(xml, rel);
+        remember(key, { ...st, size: stat.size, mtimeMs: stat.mtimeMs });
+        return st;
+    }
+    if (typeof ref === 'string' && ref.startsWith('-')) throw new Error(`invalid revision "${ref}"`);
+    const spec = ref === ':' ? `:${rel}` : `${ref}:${rel}`;
+    let blob;
+    try {
+        blob = git(root, ['rev-parse', '--verify', '--quiet', `${spec}^{blob}`]).trim();
+    } catch {
+        blob = '';
+    }
+    if (blob !== '') {
+        const hit = stCache.get(`blob\0${blob}`);
+        if (hit) return { text: hit.text, parsed: hit.parsed };
+    }
+    // Absent sides and read failures are told apart by objectXmlAt, as without the cache.
+    const xml = objectXmlAt(root, ref, rel);
+    if (xml === undefined) return undefined;
+    const st = extractSt(xml, rel);
+    if (blob !== '') remember(`blob\0${blob}`, { ...st });
+    return st;
+}
+
+module.exports = { absentSideText, extractSt, objectXmlAt, renameSourceAt, repoRoot, repoRootFor, relativeTo, stTextAt };

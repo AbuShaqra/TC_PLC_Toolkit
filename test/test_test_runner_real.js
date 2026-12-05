@@ -10,7 +10,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { exportProjectSources, runCompiler } = require('../src/core/testRunner');
+const { exportProjectSources, runCompiler, runProjectTests } = require('../src/core/testRunner');
 const { resolveGpp, thisMachine } = require('../src/gpp');
 
 const ROOT = path.join(__dirname, '..');
@@ -34,11 +34,6 @@ async function main() {
         console.log('[SKIP] the sample project is absent (CI checkout); the real run is a local gate');
         return;
     }
-    const gpp = resolveGpp({ configured: '', ...thisMachine() });
-    if (gpp.ok !== true) {
-        console.log('[SKIP] no usable g++ on this machine');
-        return;
-    }
     const objectFiles = new Map();
     const walk = (dir) => {
         for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -48,6 +43,32 @@ async function main() {
         }
     };
     walk(PROJECT);
+
+    // --list-tests needs the compiler only (no g++): the MCP list_tests path.
+    const listDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-test-list-'));
+    try {
+        const listed = path.join(listDir, 'LIST.test.st');
+        fs.writeFileSync(listed, "TEST 'one'\n\tASSERT_TRUE(TRUE);\nEND_TEST\n\nTEST 'two'\nEND_TEST\n", 'utf8');
+        const { result } = await runProjectTests(
+            { dir: PROJECT, plcprojPath: path.join(PROJECT, 'TcToolkitSample_PLC.plcproj'), objectFiles },
+            [listed],
+            { extensionRoot: ROOT, compilerPath: COMPILER, nodePath: process.execPath, mode: ['--list-tests'], timeoutMs: 120000 }
+        );
+        const entry = (result.report?.files ?? []).find((f) => path.resolve(f.path) === path.resolve(listed));
+        assert(result.exitCode === 0 && entry !== undefined
+            && JSON.stringify(entry.tests) === JSON.stringify([{ name: 'one', line: 1 }, { name: 'two', line: 5 }])
+            && result.report.summary.tests === 2,
+        `--list-tests lists the cases with their lines (${result.exitCode}; ${JSON.stringify(result.report)}; ${result.stderr.slice(0, 300)})`);
+        ok('lists a sidecar\'s cases through the bundled compiler, without g++');
+    } finally {
+        fs.rmSync(listDir, { recursive: true, force: true });
+    }
+
+    const gpp = resolveGpp({ configured: '', ...thisMachine() });
+    if (gpp.ok !== true) {
+        console.log('[SKIP] no usable g++ on this machine');
+        return;
+    }
 
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-test-real-'));
     try {

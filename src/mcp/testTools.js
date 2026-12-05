@@ -62,6 +62,82 @@ function listProjectTests(root, project) {
 }
 
 /**
+ * The scanner's listing of one project in the compiler's `--list-tests --json` shape.
+ * @param {string} root
+ * @param {import('./scope').ProjectInfo} project
+ * @param {string[]} files
+ */
+function scannedListing(root, project, files) {
+    const out = [];
+    for (const file of files) {
+        let text = '';
+        try {
+            text = fs.readFileSync(file, 'utf8');
+        } catch {
+            // An unreadable file lists no tests.
+        }
+        out.push({
+            path: displayPath(root, file),
+            tests: testsInSource(text).map((test) => ({ name: test.name, line: test.line + 1 }))
+        });
+    }
+    return { version: 2, files: out, summary: { files: out.length, tests: out.reduce((n, f) => n + f.tests.length, 0) } };
+}
+
+/**
+ * One project's tests as the compiler lists them (`--list-tests --json`: analysis only, no g++,
+ * no run); the scanner's listing, with the reason, when the compiler cannot run.
+ * @param {string} root
+ * @param {import('./scope').ProjectInfo} project
+ * @param {ReturnType<typeof readServerSettings>} settings
+ * @param {Object} env
+ * @param {import('./protocol').ToolContext} ctx
+ * @returns {Promise<Object>}
+ */
+async function listProjectTestsJson(root, project, settings, env, ctx) {
+    const files = discoverTestFiles(project.dir);
+    const fallback = (reason) => ({ project: project.name, source: 'scanner', note: reason, ...scannedListing(root, project, files) });
+    if (files.length === 0) return { project: project.name, source: 'scanner', ...scannedListing(root, project, files) };
+    const problems = settings.problems(['tcToolkit.compiler.path', 'tcToolkit.compiler.nodePath']);
+    if (problems.length > 0) return fallback(problems.join(' '));
+    const setup = await checkCompileSetup(
+        { compilerPath: String(settings.get('tcToolkit.compiler.path')), nodePath: String(settings.get('tcToolkit.compiler.nodePath')) },
+        { extensionRoot: env.extensionRoot || EXTENSION_ROOT, spawn: env.spawn, nodeDiscovery: env.nodeDiscovery }
+    );
+    if (setup.ok !== true) return fallback(setup.problems.map((problem) => problem.message).join(' '));
+    const abort = new AbortController();
+    ctx.onCancelled(() => abort.abort());
+    const { result } = await runTestsInProject(
+        { dir: project.dir, plcprojPath: project.plcprojPath, objectFiles: new Map(project.objectFiles.map((file) => [file, file])) },
+        files,
+        {
+            extensionRoot: env.extensionRoot || EXTENSION_ROOT,
+            compilerPath: setup.compilerPath,
+            nodePath: setup.nodeCommand,
+            nodeEnv: setup.nodeEnv,
+            signal: abort.signal,
+            timeoutMs: Math.max(1000, Number(settings.get('tcToolkit.tests.timeoutMs')) || 30000),
+            tempPrefix: 'tctoolkit-mcp-list-',
+            mode: ['--list-tests']
+        }
+    );
+    const report = result.report;
+    if (result.outcome === 'cancelled') return fallback('The listing was cancelled.');
+    if (!report || !Array.isArray(report.files)
+        || (report.files.length === 0 && (report.diagnostics ?? []).length > 0)) {
+        const reason = [...(report?.diagnostics ?? []).map((d) => `${d.file ?? ''}:${d.line ?? 0}: ${d.message}`), result.stderr.trim()]
+            .filter(Boolean).join('\n');
+        return fallback(`The compiler could not list the tests: ${reason || `exit code ${result.exitCode}`}`);
+    }
+    return {
+        project: project.name,
+        source: 'compiler',
+        ...report,
+        files: report.files.map((entry) => ({ ...entry, path: displayPath(root, path.resolve(entry.path)) }))
+    };
+}
+
+/**
  * One project's tests: export, compile, build and run.
  * @param {string} root
  * @param {import('./scope').ProjectInfo} project
@@ -137,7 +213,16 @@ async function runProjectTests(root, project, settings, env, ctx) {
     for (const diagnostic of report.diagnostics ?? []) {
         lines.push(`Diagnostic: ${diagnostic.file ?? ''}:${diagnostic.line ?? 0}: ${diagnostic.message}`);
     }
+    lines.push(`JSON report (${project.name}):`, JSON.stringify(reportWithPaths(root, report)));
     return lines;
+}
+
+/** The compiler's report with test-file paths relative to the workspace root. */
+function reportWithPaths(root, report) {
+    return {
+        ...report,
+        files: report.files.map((entry) => ({ ...entry, path: displayPath(root, path.resolve(entry.path)) }))
+    };
 }
 
 /**
@@ -156,20 +241,25 @@ function createTestTools(env) {
     return [
         {
             name: 'list_tests',
-            description: 'Lists the TEST cases of a PLC project\'s sidecar *.test.st files, with 1-based lines. Read-only: no compiler, no g++, no run.',
+            description: 'Lists the TEST cases of a PLC project\'s sidecar *.test.st files as JSON: the compiler\'s --list-tests report per project '
+                + '(files[].tests[] with name and 1-based line, summary). Analysis only: no g++, no run. When the compiler cannot run, the '
+                + 'files are scanned instead (source "scanner", with a note).',
             inputSchema: {
                 type: 'object',
                 properties: { project: { type: 'string', description: 'Project name from list_projects, or its .plcproj path. Default: every project.' } },
                 additionalProperties: false
             },
-            run: async (args) => {
+            run: async (args, ctx) => {
                 const root = await env.root();
                 const selected = selectProjects(root, (await env.projects()).projects, args.project);
                 if (selected.length === 0) return `No PLC project (.plcproj) under ${root}.`;
-                const lines = [];
-                for (const project of selected) lines.push(...listProjectTests(root, project));
-                lines.push('', 'Run them with run_tests (needs the user to enable tcToolkit.mcp.allowTestRun).');
-                return lines.join('\n');
+                const settings = settingsOf();
+                const projects = [];
+                for (const project of selected) {
+                    if (ctx.cancelled()) break;
+                    projects.push(await listProjectTestsJson(root, project, settings, env, ctx));
+                }
+                return JSON.stringify({ projects }, null, 2);
             }
         },
         {
@@ -245,6 +335,7 @@ function createTestTools(env) {
         {
             name: 'run_tests',
             description: 'Exports and compiles a PLC project\'s objects and runs its sidecar *.test.st cases with the bundled compiler and g++, then reports every test and failure. '
+                + 'Ends each project with its JSON report (the compiler\'s --test --json, paths relative to the workspace). '
                 + 'Runs generated code locally; off unless the user enabled tcToolkit.mcp.allowTestRun in their VS Code user settings. Use list_tests first to see what will run.',
             inputSchema: {
                 type: 'object',
@@ -275,4 +366,4 @@ function createTestTools(env) {
     ];
 }
 
-module.exports = { createTestTools, listProjectTests, runProjectTests, TEST_RUN_OFF };
+module.exports = { createTestTools, listProjectTests, listProjectTestsJson, runProjectTests, TEST_RUN_OFF };

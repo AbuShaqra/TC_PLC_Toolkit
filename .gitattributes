@@ -51,11 +51,3 @@
 # test/test_vendored_compiler.js. A Windows checkout's autocrlf would rewrite its .cjs and licence
 # texts and break that pin (and ship CRLF copies in a VSIX built on Windows), so keep its bytes.
 resources/compiler/** -text
-# TC Toolkit ST diffs (managed by "Enable ST diffs in Git")
-*.[Tt][Cc][Pp][Oo][Uu] diff=tcst
-*.[Tt][Cc][Gg][Vv][Ll] diff=tcst
-*.[Tt][Cc][Dd][Uu][Tt] diff=tcst
-*.[Tt][Cc][Ii][Oo] diff=tcst
-*.[Tt][Cc][Tt][Ll][Ee][Oo] diff=tcst
-*.[Tt][Cc][Pp][Rr][Gg] diff=tcst
-# end TC Toolkit ST diffs

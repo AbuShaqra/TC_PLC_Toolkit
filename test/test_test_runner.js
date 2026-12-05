@@ -143,6 +143,31 @@ try {
             'members are written before the POU body'
         );
         ok('exports members-first sources and a named GVL');
+    }).then(async () => {
+        // The export cache: an edited object is exported anew, an unchanged one from the cache.
+        const copyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-test-cache-'));
+        try {
+            const original = [...objectFiles.values()].find((f) => /FB_Cylinder\.TcPOU$/i.test(f));
+            const copy = path.join(copyDir, 'FB_Cylinder.TcPOU');
+            fs.copyFileSync(original, copy);
+            const one = new Map([[copy, copy]]);
+            const exportOnce = async () => {
+                const out = fs.mkdtempSync(path.join(copyDir, 'out-'));
+                const { sources } = await exportProjectSources({ dir: copyDir, objectFiles: one }, out);
+                return sources.map((f) => fs.readFileSync(f, 'utf8')).join('');
+            };
+            const first = await exportOnce();
+            assert(first.includes('FUNCTION_BLOCK FB_Cylinder') && (await exportOnce()) === first, 'an unchanged object exports the same text');
+            fs.writeFileSync(copy, fs.readFileSync(copy, 'utf8').replace('Cyclic();', 'Cyclic(); (* edited *)'), 'utf8');
+            const later = new Date(Date.now() + 5000);
+            fs.utimesSync(copy, later, later);
+            assert((await exportOnce()).includes('(* edited *)'), 'an edited object is exported anew, not from the cache');
+            fs.rmSync(copy);
+            assert((await exportOnce()) === '', 'a deleted object is not exported from the cache');
+            ok('the export cache follows edits and deletes');
+        } finally {
+            fs.rmSync(copyDir, { recursive: true, force: true });
+        }
     }).then(
         () => {
             fs.rmSync(temp, { recursive: true, force: true });

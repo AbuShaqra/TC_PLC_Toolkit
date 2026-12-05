@@ -12,7 +12,7 @@ const vscode = require('vscode');
 const path = require('path');
 const { git, OBJECT_EXTENSIONS } = require('../git/git');
 const os = require('os');
-const { extractSt, objectXmlAt, renameSourceAt, repoRoot, repoRootFor, relativeTo } = require('../git/stObjectText');
+const { absentSideText, objectXmlAt, renameSourceAt, repoRoot, repoRootFor, relativeTo, stTextAt } = require('../git/stObjectText');
 const { isObjectFile, changedObjectsOf, objectFileOfTabInput } = require('../git/stChanges');
 const { encodeLocation, decodeLocation } = require('../git/stVirtualDocs');
 const textconvConfig = require('../git/stTextconvConfig');
@@ -42,11 +42,10 @@ function textFor(uri) {
     return sideText(root, location.ref === WORKTREE ? undefined : location.ref, location.file);
 }
 
-/** The ST of one side; an absent side is an empty document, a read failure propagates. */
+/** The ST of one side; an absent side is a header line saying so, a read failure propagates. */
 function sideText(root, ref, file) {
-    const xml = objectXmlAt(root, ref, file);
-    if (xml === undefined) return '';
-    return extractSt(xml, relativeTo(root, file)).text;
+    const st = stTextAt(root, ref, file);
+    return st === undefined ? absentSideText(ref) : st.text;
 }
 
 /**
@@ -161,8 +160,8 @@ function commandOptions(context) {
 }
 
 /**
- * Enable the Git textconv filter for this repository: `.gitattributes` lines and the local
- * `diff.tcst.textconv` configuration, both removable by the disable command.
+ * Enable the Git textconv filter for this repository: lines in the untracked `.git/info/attributes`
+ * and the local `diff.tcst.textconv` configuration, both removable by the disable command.
  */
 async function enableTextconv(uri, context) {
     const file = activeObjectFile(uri);
@@ -173,7 +172,7 @@ async function enableTextconv(uri, context) {
         return;
     }
     const choice = await vscode.window.showWarningMessage(
-        'TC Toolkit: enable ST diffs in Git for this repository? It edits .gitattributes and the local Git config; the disable command reverses it.',
+        'TC Toolkit: enable ST diffs in Git for this repository? It edits the repository’s untracked .git/info/attributes and the local Git config (nothing to commit); the disable command reverses it.',
         { modal: true },
         'Enable'
     );

@@ -76,11 +76,17 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   (2) Spec gaps closed: `tcToolkit.tests.runAll` / `runFile` (editor title and context menus of a `*.test.st`),
   the start page's *Run all tests* tile with the last run's counts (workspaceState `tcToolkit.tests.lastRun`,
   `lastTestsText`), test files outside every project listed as "not in a PLC project" (they cannot run), Compare
-  with Index (ST) in the editor and Explorer context menus. Open spec gaps, the user's call: MCP `run_tests`
-  confirmation like `xae_build` and a JSON report, `list_tests` returning the compiler's list JSON (both return
-  text today), the header line on an untracked file's empty side (R19), the R18/R19 caches (perf). And one
-  design question for the user — this repo's own `.gitattributes` is tracked and
-  holds the managed `tcst` block (`8f54f00`), so *Disable ST diffs* here edits a tracked file. Older object-extension
+  with Index (ST) in the editor and Explorer context menus. **Part 4 (PR #PARTPR, the user's calls of
+  2026-12-05):** MCP `run_tests` appends the compiler's JSON report (paths made project-relative), with **no
+  confirmation** (user: "JSON, no confirm"); `list_tests` returns `{projects:[…]}` JSON from the compiler's
+  `--list-tests --json` (`listProjectTestsJson`, `src/mcp/testTools.js`), falling back to the scanner with
+  `source:'scanner'` and a `note` when the compiler cannot run; an absent diff side reads `// (not in HEAD)` /
+  `the index` / `the working tree` (`absentSideText`, `src/git/stObjectText.js`); caches built — check units by
+  `(size, mtime)` (`checkUnitOf`, `testRunner.js`) and the ST of a side by blob hash or `(size, mtime)`
+  (`stTextAt`); and *Enable ST diffs* now writes the untracked `.git/info/attributes` (`git rev-parse --git-path`,
+  shared by linked worktrees), never the tracked `.gitattributes` (user: "Use .git/info/attributes"). Disable
+  also removes a block an older build wrote into `.gitattributes`, only when its `originalEol` key says so; this
+  repo's tracked `.gitattributes` no longer carries the block (`8f54f00`'s addition removed). Older object-extension
   lists outside R19 (`codeIdentity`, `xaeErrorPlacement`, `customEditorProvider`) differ on purpose and stay.
 - **R20 / S20 (user, 2026-12-05; S20 started 2026-12-05, item 1 on fork branch `bugfix/s20-querypointer`):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
   Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". **Decided
