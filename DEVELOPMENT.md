@@ -617,7 +617,9 @@ src/
                         through core/testRunner (export → `--test --json` → g++), results per case with the
                         failure line, compiler diagnostics in Problems, cancel/timeout kill the whole
                         process tree (the run itself is core/testRunner.runProjectTests);
-                        `tcToolkit.tests.refresh` / `tcToolkit.tests.open`
+                        `tcToolkit.tests.runAll` / `runFile` / `refresh` / `open`; each run's counts go to
+                        workspaceState `tcToolkit.tests.lastRun`, which the start page's tests card shows
+                        (startPageHtml.lastTestsText, state field `testsLast`)
     stDiffCommands      R19 ST diffs: Compare with Git / Index / Revision (ST) as a vscode.diff of two
                         virtual documents (scheme `tctoolkit-st`, location token from git/stVirtualDocs,
                         read when VS Code asks, never cached); a renamed object compares with its old path

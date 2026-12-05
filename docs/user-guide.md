@@ -80,7 +80,8 @@ page in an editor tab with:
   [Build project](#build-project)), then *Build through XAE*, *Build and Activate through XAE…* and
   *Show Activation Targets* (on Windows, where XAE can run) and *Go Online…*, which becomes *Go Offline*
   while you are online.
-- **Unit tests** — *Open Test Explorer* and *Refresh tests* (see [Unit tests](#unit-tests)).
+- **Unit tests** — *Run all tests* (with the last run's counts), *Open Test Explorer* and *Refresh tests* (see
+  [Unit tests](#unit-tests)).
 - **Git diffs as ST** — *Enable ST diffs in Git*, *Disable ST diffs in Git* and *Refresh ST changes* (see
   [Compare TwinCAT XML as ST](#compare-twincat-xml-as-st)); the same choice is the `tcToolkit.git.stDiff` setting.
 - **Help and links**, and **Settings** — which also shows where the XAE Shell of each TwinCAT version
@@ -850,7 +851,9 @@ The Test Explorer lists each file and its TEST cases. Running them exports the p
 temporary folder, compiles them with the compiler bundled in the extension (Node.js 22+ is required) and
 builds the generated C++ with g++. Set `tcToolkit.tests.gppPath` if g++ is not on `PATH`, and
 `tcToolkit.tests.timeoutMs` (default 30000) or `tcToolkit.tests.enabled` as needed. A failing assertion jumps
-to its line in the test file; compiler messages appear in the **TC Toolkit Tests** output.
+to its line in the test file; compiler messages appear in the **TC Toolkit Tests** output. **TC Toolkit: Run All
+Unit Tests** runs every project's tests, and **Run Unit Test File** (editor title and context menus of a
+`*.test.st` file) runs one file.
 
 ## Compare TwinCAT XML as ST
 
@@ -858,7 +861,8 @@ Right-click a TwinCAT object (or use its editor title buttons) to open **Compare
 **Compare with Index (ST)** or **Compare with Revision (ST)**. The diff shows only the ST: XML declarations,
 `Id`, GUIDs, `LineIds`, timestamps and other metadata that changes without a code change are stripped, while
 TwinCAT spellings such as `REFERENCE TO` and `REF=` are kept. The **TC Toolkit ST changes** Source Control view
-lists the repository's changed objects and opens the same diff.
+lists the repository's changed objects and opens the same diff. A renamed object (`git mv`) is compared with its
+old path, so only its header line differs.
 
 **Enable ST diffs in Git** makes plain `git diff` and `git log -p` show the same ST, by writing a `tcst`
 filter block to `.gitattributes` and `diff.tcst.*` to the repository's local Git config; **Disable** reverses
