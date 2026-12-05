@@ -115,6 +115,11 @@ function main() {
         const to = path.join(TARGET, c.to);
         fs.mkdirSync(path.dirname(to), { recursive: true });
         fs.copyFileSync(c.from, to);
+        // The vendored bytes are the source of truth (SOURCE.md pins them), so they must not
+        // depend on the developer's checkout line endings: a Windows checkout would ship CRLF.
+        if (!c.to.endsWith('.stlib')) {
+            fs.writeFileSync(to, fs.readFileSync(to, 'utf8').replace(/\r\n/g, '\n'), 'utf8');
+        }
     }
 
     const rows = copies.map(c => {

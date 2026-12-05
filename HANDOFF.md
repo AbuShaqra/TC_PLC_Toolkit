@@ -48,17 +48,18 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   (18 TESTs): `F_Scale`, `FB_Cylinder` through the project's bound `GVL_System.fbCylinder`, `FB_Station` /
   `FB_StationDerived` (incl. internal `_nErrorId`/`_stStatus` access), `ST_Recipe`. **Executed 18/18 passed**
   with g++ 16.2.0 (WinLibs, installed 2026-12-05; user PATH). Sample gates still 0 diagnostics.
-  **Two codegen gaps they exposed, fixed in the fork** on `bugfix/r18-test-codegen` (not yet committed or
-  re-vendored): (1) a SETUP FB instance never ran its `FB_init` (the struct emitted `FB_CYLINDER C;` with no
+  **Two codegen gaps they exposed, fixed in the fork** on `bugfix/r18-test-codegen`, commit `e90c0d2`
+  (pushed): (1) a SETUP FB instance never ran its `FB_init` (the struct emitted `FB_CYLINDER C;` with no
   init, so `refExtendOut`/`refRetractOut` stayed unbound); (2) a property through a file-level global
   (`GVL_System.fbCylinder.bIsExtended`) emitted as a field and failed g++ — the test main has no symbol
-  tables. Both have fork tests; the toolkit's compiler needs the re-vendor to carry them.
-  **Paused 2026-12-05:** nothing committed or pushed yet; the fork branch waits for commit + push, then
-  `npm run build:bundle` in the fork and `node scripts/vendor-compiler.js ../STruCpp` here. The fork's full
-  suite on Windows (g++ 16.2.0) ran 8621 passed / 411 failed, every failure `spawnSync cmd.exe ETIMEDOUT`
-  at `compileAndRunStandalone`'s 5 s run of a freshly built `.exe` — reproduced with one file alone, not yet
-  explained (not the changed code; the g++ e2e suites normally skip on Windows, `which` from Git Bash
-  made them run).
+  tables. Both have fork tests. **Re-vendored here at `e90c0d2`**; `scripts/vendor-compiler.js` now
+  normalizes line endings (a Windows checkout was vendoring CRLF into `resources/compiler/**`, which is
+  `-text` and pins bytes). Gates after the re-vendor: vendored-compiler pin, both samples 0/0, sample
+  diagnostics 0, typecheck, `test_test_runner_real`, sample tests 18/18.
+  **Fork full suite on Windows (g++ 16.2.0), 2026-12-05:** 8621 passed / 411 failed, every failure
+  `spawnSync cmd.exe ETIMEDOUT` at `compileAndRunStandalone`'s 5 s run of a freshly built `.exe` —
+  reproduced with one file alone, still unexplained (not the changed code; those g++ e2e suites normally
+  skip on Windows, `which` from Git Bash made them run). Not a merge blocker for the toolkit.
   **Objects tree (user, 2026-12-05):** `.test.st` files are now listed as read-only `testFile` rows that open
   as text (they were hidden; plain `.st` already showed). Snapshot `test/fixtures/objects-tree-ids.json`
   regenerated (additions only, verified); model test covers the row.

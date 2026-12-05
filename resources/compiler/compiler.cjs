@@ -63985,7 +63985,10 @@ var CodeGenerator = class _CodeGenerator {
     if (!this.isNamespaceGlobal(upper))
       return void 0;
     const sym = this._symbolTables?.globalScope.lookup(upper);
-    return sym?.kind === "variable" || sym?.kind === "constant" ? sym.declaration.type.name : void 0;
+    if (sym?.kind === "variable" || sym?.kind === "constant") {
+      return sym.declaration.type.name;
+    }
+    return this.ast ? collectFileScopeGlobals(this.ast).get(upper)?.typeName : void 0;
   }
   /**
    * Generate code for an FB invocation.
@@ -73240,8 +73243,11 @@ var TestCodeGenerator = class extends CodeGenerator {
   setupVarNames = /* @__PURE__ */ new Set();
   /** User-defined function names (upper case) — skip std registry for these */
   userFunctionNames = /* @__PURE__ */ new Set();
+  /** Feature fb_init: a declared instance's FB_init runs at start-up. */
+  fbInitEnabled;
   constructor(pous, options = {}) {
     super(void 0, options);
+    this.fbInitEnabled = options.fbInit === true;
     this.pouMap = /* @__PURE__ */ new Map();
     for (const pou of pous) {
       this.pouMap.set(pou.name.toUpperCase(), pou);
@@ -73272,6 +73278,7 @@ var TestCodeGenerator = class extends CodeGenerator {
   initFromAST(ast) {
     this.ast = ast;
     this.methodRenaming = void 0;
+    this.fbInitPlan = this.fbInitEnabled ? new FbInitPlan(ast) : void 0;
     for (const iface of ast.interfaces) {
       this.knownInterfaceTypes.add(iface.name.toUpperCase());
       const ifaceMethods = /* @__PURE__ */ new Set();
@@ -73395,6 +73402,14 @@ var TestCodeGenerator = class extends CodeGenerator {
       right,
       sourceSpan: left.sourceSpan
     });
+  }
+  /**
+   * FB_init start-up statements for a SETUP declaration: the instance's
+   * FB_init, with its declared arguments (empty when the feature is off or
+   * the type has none).
+   */
+  emitSetupFbInit(decl, cppName) {
+    return this.fbInitInstanceLines(decl, cppName);
   }
   /** Generate C++ statement(s) and append to output buffer. */
   emitStatement(stmt, indent) {
@@ -73567,7 +73582,9 @@ function emitTestMain(testFiles, options) {
   const lines = [];
   if (options.ast)
     renamePouReferencesInTests(options.ast, testFiles);
-  const testCodegen = new TestCodeGenerator(options.pous);
+  const testCodegen = new TestCodeGenerator(options.pous, {
+    fbInit: options.fbInit === true
+  });
   const inlineTypes = collectTestInlineTypes(testFiles);
   if (options.ast) {
     testCodegen.initFromAST({
@@ -73775,6 +73792,18 @@ var TestFunctionGenerator = class {
     this.testCodegen.setReturnValue("true");
     lines.push("    bool setup(strucpp::TestContext& ctx) {");
     lines.push("        (void)ctx;");
+    for (const varBlock of setupVarBlocks) {
+      for (const decl of varBlock.declarations) {
+        if (this.testCodegen.sharedInstanceOfType(decl.type.name) !== void 0) {
+          continue;
+        }
+        for (const name of decl.names) {
+          for (const line of this.testCodegen.emitSetupFbInit(decl, name)) {
+            lines.push(`        ${line}`);
+          }
+        }
+      }
+    }
     const savedIndent = this.indent;
     this.indent = "        ";
     for (const stmt of setup?.body ?? []) {
@@ -76447,9 +76476,9 @@ function prepareTestRun(options) {
   if (testFiles.length === 0) {
     failTestMode(options, "Error: No test cases found in test files");
   }
+  const testDialect = resolveDialect(dialectCompileOptions(options), nodeDialectIO.readFile, nodeDialectIO.listDir, nodeDialectIO.realPath, nodeDialectIO.foldCase);
   if (result.symbolTables) {
     const testErrors = [];
-    const testDialect = resolveDialect(dialectCompileOptions(options), nodeDialectIO.readFile, nodeDialectIO.listDir, nodeDialectIO.realPath, nodeDialectIO.foldCase);
     for (const tf of testFiles) {
       const analysisResult = analyzeTestFile(tf, result.symbolTables, result.ast, testDialect, options.strict);
       testErrors.push(...analysisResult.errors);
@@ -76459,7 +76488,13 @@ function prepareTestRun(options) {
       failTestMode(options, "Error in test files:\n", testErrors, testSources);
     }
   }
-  return { result, testFiles, testSources, pous };
+  return {
+    result,
+    testFiles,
+    testSources,
+    pous,
+    fbInit: testDialect.features.has("fb_init")
+  };
 }
 function failTestMode(options, message, errors = [], sources = []) {
   if (options.json) {
@@ -76596,11 +76631,12 @@ function runListTestsMode(options) {
 }
 function runTestMode(options) {
   ensureCompilersAvailable(options, false);
-  const { result, testFiles, testSources, pous } = prepareTestRun(options);
+  const { result, testFiles, testSources, pous, fbInit } = prepareTestRun(options);
   const testMainOpts = {
     headerFileName: "generated.hpp",
     pous,
-    isTestBuild: true
+    isTestBuild: true,
+    fbInit
   };
   if (result.ast) {
     testMainOpts.ast = result.ast;
