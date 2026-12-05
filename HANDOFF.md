@@ -62,33 +62,16 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   **Objects tree (user, 2026-12-05):** `.test.st` files are now listed as read-only `testFile` rows that open
   as text (they were hidden; plain `.st` already showed). Snapshot `test/fixtures/objects-tree-ids.json`
   regenerated; model test covers the row. Two breaks it and its neighbours shipped are in Traps.
-- **R20 in progress (2026-12-05), parts 1–3 merged (PRs #79, #80, #81):** (1) a renamed object now diffs against
-  its old path — `renameSourceAt` (`src/git/stObjectText.js`, `git diff -M --name-status <ref>`), used by the
-  compare command and MCP `st_diff`; git needs mostly unchanged lines to see a rename, so a two-line fixture is
-  not detected (`test_mcp_test_diff_tools.js` uses 30 lines); MCP `run_tests` no longer throws on a report without
-  `summary` (`reportSummary`, `src/core/testRunner.js`). (3) The R18/R19 UI labels no longer name "TwinCAT"
-  ("Refresh ST Changes", "Refresh Unit Tests", "Open Test Explorer", "TC Toolkit ST changes", "Changed PLC
-  objects", "TC Toolkit tests"); `test_start_contributions.js` now checks command titles, those runtime labels and
-  pins the 58 `twincat.*` commands (PR #79). (4) DEVELOPMENT.md now maps `src/git/*`, core testFiles/testRunner,
-  testCommands/stDiffCommands, `scripts/st-textconv.js` and the 9 R18/R19 harnesses. (5) One project's test run
-  is `runProjectTests` (`src/core/testRunner.js`), used by the Test Explorer and MCP `run_tests`; one `git()` and
-  OBJECT_EXTENSIONS in `src/git/git.js` for the R19 modules; the Source Control refresh timer is cleared on dispose.
-  (2) Spec gaps closed: `tcToolkit.tests.runAll` / `runFile` (editor title and context menus of a `*.test.st`),
-  the start page's *Run all tests* tile with the last run's counts (workspaceState `tcToolkit.tests.lastRun`,
-  `lastTestsText`), test files outside every project listed as "not in a PLC project" (they cannot run), Compare
-  with Index (ST) in the editor and Explorer context menus. **Part 4 (PR #82, the user's calls of
-  2026-12-05):** MCP `run_tests` appends the compiler's JSON report (paths made project-relative), with **no
-  confirmation** (user: "JSON, no confirm"); `list_tests` returns `{projects:[…]}` JSON from the compiler's
-  `--list-tests --json` (`listProjectTestsJson`, `src/mcp/testTools.js`), falling back to the scanner with
-  `source:'scanner'` and a `note` when the compiler cannot run; an absent diff side reads `// (not in HEAD)` /
-  `the index` / `the working tree` (`absentSideText`, `src/git/stObjectText.js`); caches built — check units by
-  `(size, mtime)` (`checkUnitOf`, `testRunner.js`) and the ST of a side by blob hash or `(size, mtime)`
-  (`stTextAt`); and *Enable ST diffs* now writes the untracked `.git/info/attributes` (`git rev-parse --git-path`,
-  shared by linked worktrees), never the tracked `.gitattributes` (user: "Use .git/info/attributes"). Disable
-  also removes a block an older build wrote into `.gitattributes`, only when its `originalEol` key says so; this
-  repo's tracked `.gitattributes` no longer carries the block (`8f54f00`'s addition removed). Older object-extension
-  lists outside R19 (`codeIdentity`, `xaeErrorPlacement`, `customEditorProvider`) differ on purpose and stay.
-- **R20 / S20 (user, 2026-12-05; S20 started 2026-12-05, item 1 on fork branch `bugfix/s20-querypointer`):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
+- **R20 done (2026-12-05, PRs #79–#82).** Detail is in ROADMAP and the PRs; what stays useful: a renamed object
+  diffs against its old path (`renameSourceAt`, `src/git/stObjectText.js`; git needs mostly unchanged lines to see
+  a rename, so a two-line fixture is not detected — `test_mcp_test_diff_tools.js` uses 30 lines). MCP `run_tests`
+  appends the JSON report with **no confirmation** and `list_tests` returns the compiler's `--list-tests --json`
+  per project, falling back to the scanner with `source:'scanner'` (user, 2026-12-05). *Enable ST diffs* writes
+  `.git/info/attributes` (`git rev-parse --git-path`), never the tracked `.gitattributes` (user, 2026-12-05);
+  Disable removes a legacy `.gitattributes` block only when the old `originalEol` key is set. Older
+  object-extension lists outside R19 (`codeIdentity`, `xaeErrorPlacement`, `customEditorProvider`) differ on
+  purpose and stay.
+- **R20 / S20 (user, 2026-12-05; S20 in progress: item 1 merged as fork #267 `ab459aa`, items 2 and 12 in review as fork #268, 13–14 open):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
   Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". **Decided
   (user, 2026-12-05): new commands use `tcToolkit.*`**; existing `twincat.*` ids stay (CLAUDE.md). **Done
   (user, 2026-12-05): the `Co-Authored-By: Claude` trailers of #71–#74 removed** — `dev` rewritten from `c8ac6d7`
