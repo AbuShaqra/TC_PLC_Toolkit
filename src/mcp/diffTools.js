@@ -10,7 +10,7 @@
 
 const path = require('path');
 const { changedObjectsOf, isObjectFile } = require('../git/stChanges');
-const { extractSt, objectXmlAt, repoRoot, repoRootFor, relativeTo } = require('../git/stObjectText');
+const { extractSt, objectXmlAt, renameSourceAt, repoRoot, repoRootFor, relativeTo } = require('../git/stObjectText');
 const { displayPath, isInsideRoot } = require('./scope');
 const { CoreError } = require('../core/errors');
 
@@ -71,8 +71,12 @@ function createDiffTools(env) {
                 if (ref.startsWith('-')) throw new CoreError('bad-argument', '`ref` must be a revision, not an option.');
                 let original;
                 let working;
+                let source;
                 try {
                     original = objectXmlAt(repo, ref, file);
+                    // A renamed object compares with its old path: the header line shows the rename.
+                    source = original === undefined ? renameSourceAt(repo, ref, file) : undefined;
+                    if (source !== undefined) original = objectXmlAt(repo, ref, source);
                     working = objectXmlAt(repo, undefined, file);
                 } catch (error) {
                     throw new CoreError('git', error instanceof Error ? error.message : String(error));
@@ -80,8 +84,9 @@ function createDiffTools(env) {
                 const side = (xml) => (xml === undefined ? '(absent)' : extractSt(xml, relativeTo(repo, file)).text);
                 const before = side(original);
                 const after = side(working);
+                const renamed = source === undefined ? '' : `${relativeTo(repo, source)} → `;
                 const lines = [
-                    `${relativeTo(repo, file)} (${ref} ↔ working tree)`,
+                    `${renamed}${relativeTo(repo, file)} (${ref} ↔ working tree)`,
                     before === after ? 'No ST change.' : 'ST differs.',
                     '',
                     `--- ${ref} ---`,

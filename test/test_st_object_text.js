@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const childProcess = require('child_process');
-const { extractSt, objectXmlAt, repoRoot, repoRootFor } = require('../src/git/stObjectText');
+const { extractSt, objectXmlAt, renameSourceAt, repoRoot, repoRootFor } = require('../src/git/stObjectText');
 
 const ROOT = path.join(__dirname, '..');
 const POU = path.join(ROOT, 'sample/TcToolkitSample/TcToolkitSample_PLC/POUs/MAIN.TcPOU');
@@ -181,7 +181,36 @@ try {
     fs.rmSync(unborn, { recursive: true, force: true });
 }
 
-// 11. The root keeps the caller's spelling of the path. Git prints its canonical path (long names on
+// 11. R20: a renamed object (`git mv`) compares with its old path, so only the header line differs.
+const renameRepo = fs.mkdtempSync(path.join(require('os').tmpdir(), 'tc-st-rename-'));
+try {
+    runGit(renameRepo, ['init', '-q']);
+    runGit(renameRepo, ['config', 'user.email', 'test@example.com']);
+    runGit(renameRepo, ['config', 'user.name', 'Test']);
+    fs.mkdirSync(path.join(renameRepo, 'POUs'));
+    fs.writeFileSync(path.join(renameRepo, 'POUs', 'MAIN.TcPOU'), pouXml, 'utf8');
+    runGit(renameRepo, ['add', '.']);
+    runGit(renameRepo, ['commit', '-qm', 'object']);
+    runGit(renameRepo, ['mv', 'POUs/MAIN.TcPOU', 'POUs/MAIN_NEW.TcPOU']);
+    const moved = path.join(renameRepo, 'POUs', 'MAIN_NEW.TcPOU');
+    fs.writeFileSync(moved, pouXml.replace('POU Name="MAIN"', 'POU Name="MAIN_NEW"'), 'utf8');
+    assert(objectXmlAt(renameRepo, 'HEAD', moved) === undefined, 'the new path is absent at HEAD');
+    const source = renameSourceAt(renameRepo, 'HEAD', moved);
+    assert(source === path.join(renameRepo, 'POUs', 'MAIN.TcPOU'), `the rename source is the old path (${source})`);
+    const before = extractSt(objectXmlAt(renameRepo, 'HEAD', source), 'MAIN.TcPOU').text.split('\n');
+    const after = extractSt(fs.readFileSync(moved, 'utf8'), 'MAIN_NEW.TcPOU').text.split('\n');
+    const differing = before.filter((line, i) => line !== after[i]);
+    assert(before.length === after.length && differing.length === 1 && /MAIN$/.test(differing[0]),
+        `only the header line differs (${JSON.stringify(differing)})`);
+    assert(renameSourceAt(renameRepo, ':', moved) === undefined, 'the index side has no rename source');
+    assert(renameSourceAt(renameRepo, 'HEAD', path.join(renameRepo, 'POUs', 'Other.TcPOU')) === undefined,
+        'a path that is not a rename target has none');
+    ok('a renamed object diffs against its old path (header change only)');
+} finally {
+    fs.rmSync(renameRepo, { recursive: true, force: true });
+}
+
+// 12. The root keeps the caller's spelling of the path. Git prints its canonical path (long names on
 // Windows, symlinks resolved), and CI's temp dir is an 8.3 short name (`RUNNER~1`): relativeTo then
 // made `../../RUNNER~1/...`. A directory link reproduces the same mismatch on every OS.
 const linkBase = fs.mkdtempSync(path.join(require('os').tmpdir(), 'tc-st-link-'));

@@ -48,7 +48,7 @@ function registerTestCommands(context, options = {}) {
     const getProjectMap = options.getProjectMap || (() => undefined);
     const output = vscode.window.createOutputChannel('TC Toolkit Tests');
     const diagnostics = vscode.languages.createDiagnosticCollection('tcToolkitTests');
-    const controller = vscode.tests.createTestController('tcToolkitTests', 'TwinCAT tests');
+    const controller = vscode.tests.createTestController('tcToolkitTests', 'TC Toolkit tests');
     context.subscriptions.push(controller, output, diagnostics);
     const fileItems = new Map();
 

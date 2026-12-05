@@ -135,4 +135,27 @@ async function runCompiler(options, mode, control = {}) {
     return { exitCode, report, stderr, outcome: run.outcome };
 }
 
-module.exports = { discoverTestFiles, exportProjectSources, runCompiler, TEST_FILE };
+const SUMMARY_KEYS = ['passed', 'failed', 'faulted', 'skipped'];
+
+/**
+ * The run's counts: the report's own `summary` when it has all four numbers, else counted from each
+ * test's `status` (a report can come without a summary, and reading it then threw).
+ * @param {{summary?: Object, files?: Array<{tests?: Array<{status?: string}>}>}|undefined} report
+ * @returns {{passed: number, failed: number, faulted: number, skipped: number}}
+ */
+function reportSummary(report) {
+    const summary = report && report.summary;
+    if (summary && SUMMARY_KEYS.every((key) => Number.isFinite(summary[key]))) {
+        return { passed: summary.passed, failed: summary.failed, faulted: summary.faulted, skipped: summary.skipped };
+    }
+    const counts = { passed: 0, failed: 0, faulted: 0, skipped: 0 };
+    for (const file of (report && Array.isArray(report.files)) ? report.files : []) {
+        for (const test of Array.isArray(file.tests) ? file.tests : []) {
+            const status = typeof test.status === 'string' ? test.status : '';
+            if (SUMMARY_KEYS.includes(status)) counts[/** @type {'passed'} */ (status)]++;
+        }
+    }
+    return counts;
+}
+
+module.exports = { discoverTestFiles, exportProjectSources, reportSummary, runCompiler, TEST_FILE };

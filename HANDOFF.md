@@ -62,6 +62,14 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   **Objects tree (user, 2026-12-05):** `.test.st` files are now listed as read-only `testFile` rows that open
   as text (they were hidden; plain `.st` already showed). Snapshot `test/fixtures/objects-tree-ids.json`
   regenerated; model test covers the row. Two breaks it and its neighbours shipped are in Traps.
+- **R20 in progress (2026-12-05), on `claude/focused-ptolemy-m6acaz`:** (1) a renamed object now diffs against
+  its old path — `renameSourceAt` (`src/git/stObjectText.js`, `git diff -M --name-status <ref>`), used by the
+  compare command and MCP `st_diff`; git needs mostly unchanged lines to see a rename, so a two-line fixture is
+  not detected (`test_mcp_test_diff_tools.js` uses 30 lines); MCP `run_tests` no longer throws on a report without
+  `summary` (`reportSummary`, `src/core/testRunner.js`). (3) The R18/R19 UI labels no longer name "TwinCAT"
+  ("Refresh ST Changes", "Refresh Unit Tests", "Open Test Explorer", "TC Toolkit ST changes", "Changed PLC
+  objects", "TC Toolkit tests"); `test_start_contributions.js` now checks command titles, those runtime labels and
+  pins the 58 `twincat.*` commands. Left: (2) spec gaps, (4) DEVELOPMENT.md, (5) code duplication.
 - **R20 / S20 planned (user, 2026-12-05):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
   Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". **Decided
   (user, 2026-12-05): new commands use `tcToolkit.*`**; existing `twincat.*` ids stay (CLAUDE.md). **Done

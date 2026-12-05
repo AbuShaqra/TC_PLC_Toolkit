@@ -12,7 +12,7 @@ const vscode = require('vscode');
 const path = require('path');
 const childProcess = require('child_process');
 const os = require('os');
-const { extractSt, objectXmlAt, repoRoot, repoRootFor, relativeTo } = require('../git/stObjectText');
+const { extractSt, objectXmlAt, renameSourceAt, repoRoot, repoRootFor, relativeTo } = require('../git/stObjectText');
 const { isObjectFile, changedObjectsOf, objectFileOfTabInput } = require('../git/stChanges');
 const { encodeLocation, decodeLocation } = require('../git/stVirtualDocs');
 const textconvConfig = require('../git/stTextconvConfig');
@@ -74,14 +74,18 @@ async function compare(file, ref, label) {
     }
     // Read both sides once so a bad revision or an unmerged index entry is reported now; the
     // provider reads them again when VS Code asks, so an open diff is never a stale snapshot.
-    sideText(root, ref, file);
+    // A renamed object compares with its old path, so the diff shows the header change only.
+    const source = objectXmlAt(root, ref, file) === undefined ? renameSourceAt(root, ref, file) : undefined;
+    const before = source || file;
+    sideText(root, ref, before);
     sideText(root, undefined, file);
     const target = relativeTo(root, file);
+    const title = source ? `${relativeTo(root, source)} → ${target}` : target;
     await vscode.commands.executeCommand(
         'vscode.diff',
-        makeUri(file, String(ref)),
+        makeUri(before, String(ref)),
         makeUri(file, WORKTREE),
-        `${target} (${label} ↔ Working)`
+        `${title} (${label} ↔ Working)`
     );
 }
 
@@ -265,8 +269,8 @@ function registerStDiffCommands(context) {
         });
     };
     const folder = (vscode.workspace.workspaceFolders || [])[0];
-    const scm = vscode.scm.createSourceControl('tctoolkitSt', 'TwinCAT ST changes', folder && folder.uri);
-    const group = scm.createResourceGroup('tctoolkitSt.changes', 'Changed TwinCAT objects');
+    const scm = vscode.scm.createSourceControl('tctoolkitSt', 'TC Toolkit ST changes', folder && folder.uri);
+    const group = scm.createResourceGroup('tctoolkitSt.changes', 'Changed PLC objects');
     group.hideWhenEmpty = false;
     refreshChanges(scm, group);
     const watcher = vscode.workspace.createFileSystemWatcher(

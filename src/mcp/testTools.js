@@ -18,7 +18,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { discoverTestFiles, exportProjectSources, runCompiler } = require('../core/testRunner');
+const { discoverTestFiles, exportProjectSources, reportSummary, runCompiler } = require('../core/testRunner');
 const { testsInSource } = require('../core/testFiles');
 const { checkCompileSetup } = require('../core/compile');
 const { projectDefineArgs, fileDefineArgs } = require('../compilerDefines');
@@ -130,12 +130,13 @@ async function runProjectTests(root, project, settings, env, ctx) {
             if (stderr !== '') lines.push(...stderr.split(/\r?\n/).slice(0, 20));
             return lines;
         }
-        lines.push(`${project.name}: ${report.summary.passed} passed, ${report.summary.failed} failed, `
-            + `${report.summary.faulted} faulted, ${report.summary.skipped} skipped.`);
+        const summary = reportSummary(report);
+        lines.push(`${project.name}: ${summary.passed} passed, ${summary.failed} failed, `
+            + `${summary.faulted} faulted, ${summary.skipped} skipped.`);
         lines.push(`Test files: ${files.map((file) => displayPath(root, file)).join(', ')}`);
         for (const entry of report.files) {
             lines.push(`- ${displayPath(root, path.resolve(entry.path))}`);
-            for (const test of entry.tests) {
+            for (const test of entry.tests ?? []) {
                 lines.push(`    ${test.status.toUpperCase()} ${test.name}${test.line ? ` (line ${test.line})` : ''}`);
                 for (const failure of test.failures ?? []) {
                     lines.push(`        ${failure.assertion || 'FAIL'}: ${failure.message}${failure.line ? ` (line ${failure.line})` : ''}`);
