@@ -16,8 +16,9 @@ Debugging tests with gdb/cppdbg, coverage, running on a PLC/XAE, writing tests f
 
 - Convention: `**/*.test.st`; configurable with `tcToolkit.tests.globs`. Recommended location `Tests/` next to the
   `.plcproj`, versioned in Git.
-- Never added to the `.plcproj`; the workspace scanner, Objects tree, Generate ST and MCP tools must ignore them.
-  Documentation states the rule and why (XAE would reject `TEST`/`SETUP`).
+- Never added to the `.plcproj`; the workspace scanner, Generate ST and MCP tools must ignore them.
+  Documentation states the rule and why (XAE would reject `TEST`/`SETUP`). The Objects tree lists them as
+  read-only `testFile` rows that open as text (user, 2026-12-05; the first build hid them).
 - A test file belongs to the nearest ancestor `.plcproj`; a test file outside any project is listed but cannot run.
 - Syntax is the compiler's own: optional `SETUP`/`TEARDOWN`, `TEST 'name' … END_TEST`, `ASSERT_*`. Test-mode
   parity lets tests read/write internal `VAR`/`VAR_TEMP` of same-project POUs (upstream behaviour); library

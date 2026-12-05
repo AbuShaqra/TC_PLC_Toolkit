@@ -108,7 +108,9 @@ needed to create one; you need TwinCAT XAE to build and run it.
 
 Browse POUs, interfaces, GVLs, DUTs and their methods, properties, actions and virtual folders.
 Create and delete files, folders, methods, properties and actions — the nearest `.plcproj` is kept in
-sync automatically. The tree follows you: while the PLC Objects view is showing, switching editors reveals and highlights the matching item; when you open the view later, it goes to the file you are in.
+sync automatically. A project's generated `.st` files and its sidecar unit tests (`*.test.st`, see
+[Unit tests](#unit-tests)) are listed too; they open as Structured Text and take no TwinCAT command.
+The tree follows you: while the PLC Objects view is showing, switching editors reveals and highlights the matching item; when you open the view later, it goes to the file you are in.
 Its title bar has the editor tab's buttons — Build through XAE, Build and Activate, Go Online / Go Offline
 and Show Activation Targets — while the workspace has a PLC project (VS Code shows a view's title buttons
 when the pointer is over the view or it has focus).
