@@ -17,7 +17,8 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 **Status (2026-12-05):** in progress — item 1 merged as fork #267 (`ab459aa`: any typed pointer accepted; TRUE
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
 merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
-as fork #272 (`f301154`); 6–11 and 13–22 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); 8–11 and
+13–27 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -43,11 +44,15 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
    silently (wrong values, an unbound reference), a misspelled name compiles, an undeclared one fails as a raw g++
    error; a global `REFERENCE TO <FB>` read as `pr.Prop` in a test emits a field (`PR.get_ISON()` on the
    reference; check the production compile too); the #265 tests are string checks only — add a g++ e2e test.
-6. **Diagnostic texts not distinct (user rule).** "Operator '…' does not apply to … and …" from the new temporal
+6. **Done (#274).** **Diagnostic texts not distinct (user rule).** "Operator '…' does not apply to … and …" from the new temporal
    AND/OR/XOR and BOOL-beside-date/time checks (`type-checker.ts` ~5109, ~7213, same as ~7171); "REF_TO
    initializers are not supported…" from 2 sites; "…a REF_TO can only hold a reference to its declared type"
    from 3; "…a REF_TO output needs…" from 2.
-7. **Severity audit (user rule).** These new checks are errors by default; each must have failed g++ or run wrong
+7. **Done (#276).** User decisions 2026-12-05: a query source interface that does not EXTEND
+   `__SYSTEM.IQueryInterface` warns (an error under --strict); SEL/MUX of `ADR(...)` beside a same-type pointer is
+   accepted; a REF_TO beside an ADR warns (an error under --strict). A REF_TO into a POINTER TO is an error (it
+   failed g++); selection typing no longer depends on the input order; the runtime queries from the source
+   interface. Guarded by a 3,360-statement SEL/MUX matrix (item 24). **Severity audit (user rule).** These new checks are errors by default; each must have failed g++ or run wrong
    on development before, else a warning by default: `__QUERYINTERFACE`/`__QUERYPOINTER` "needs an interface
    variable" and "must EXTEND __SYSTEM.IQueryInterface", the pointer operand of AND/OR/XOR, SEL/MUX "mixes … a
    selection takes one type".
@@ -93,6 +98,23 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     already defined"). Whether TwinCAT accepts the form is unverified; check before fixing.
 22. **A C++17 warning in test builds (found by item 5).** g++ warns "inline variables are only available with
     -std=c++17" for `inline const bool __fb_init_segment…` in the generated header.
+23. **Other shared diagnostic texts (found by item 6).** `Cannot assign X to Y` (9 sites), `Argument '…' of '…'
+    expects` (4), `Cannot compare X with Y` (3), the PRIVATE access texts (`type-checker.ts`, `analyzer.ts`),
+    "Output argument '…' should be a variable" (`codegen.ts` ×2): check each for same rule vs distinct. A BOOL
+    beside a date/time gets the plain text in `b / t` and the BOOL text in `t / b`.
+24. **Selection matrix baseline (found by item 7; predates it).** `tests/cli/cli-s20-selection-matrix.test.ts`
+    ratchets 132 violations per mode: a selection of ADRs only, or ADR beside an integer, is an `__XWORD` passed to
+    a POINTER TO or REF_TO input (g++ "could not convert … to IEC_Ptr<int>"); ADRs of different types into a
+    REF_TO depend on the order, and the accepted order `rd := SEL(g, ADR(x), ADR(i))` type-puns (`rd^` reads
+    3342335 with `i := -1`).
+25. **An enum initial value on a shared declaration line (found by item 7's final check).** `e1 : TE := E2` on a
+    line with other declarations does not read as E2 at run time.
+26. **Pointer arithmetic and conversions (found by item 7; predate it).** `po := r + 0` (r REF_TO) passes and
+    fails g++; `pi := pp^` (POINTER TO POINTER TO DINT into POINTER TO INT) gets no diagnostic; `ADR(x) + n`
+    beside a pointer is refused "mixes __XWORD and POINTER TO DINT".
+27. **Selection limits (found by item 7).** `SEL(g, pai, ADR(ai))^[1]` with an inline ARRAY is refused (the
+    access check needs a named ARRAY type); `SEL(TRUE, FS(ADR(s2)), ADR(s))` with FS returning POINTER TO STRING
+    is refused twice (a call's STRING pointee has no length).
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
