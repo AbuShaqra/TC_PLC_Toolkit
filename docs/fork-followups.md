@@ -16,8 +16,8 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 
 **Status (2026-12-05):** in progress — item 1 merged as fork #267 (`ab459aa`: any typed pointer accepted; TRUE
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
-merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 in review (branch
-`bugfix/s20-test-json`); 13–16 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); 5–11 and
+13–16 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -33,7 +33,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 3. **Done (#269).** **The FB_init order check (E3, U2) sees only `VAR_EXTERNAL` globals (missing warning).** Global instances
    `rd : FB_Rd; wr : FB_Wr;` where rd's FB_init reads `v := arr[0];` and wr's stores `arr[gi] := 5;` (or
    `arr[0] := 5;`) give no warning when the FBs read the global directly; with `VAR_EXTERNAL arr` it fires.
-4. **In review (branch `bugfix/s20-test-json`); decided (user, 2026-12-05): the plan follows the shipped output, and the real defects are fixed (operands as written, the fault site of a TEST/SETUP/TEARDOWN body, `diagnostics` always present).** **R18 JSON differs from `docs/R18-R19-PLAN.md`.** `version: 2` (plan: `schemaVersion: 1`); `assertion` is
+4. **Done (#270).** **Decided (user, 2026-12-05): the plan follows the shipped output, and the real defects are fixed (operands as written, the fault site of a TEST/SETUP/TEARDOWN body, `diagnostics` always present).** **R18 JSON differs from `docs/R18-R19-PLAN.md`.** `version: 2` (plan: `schemaVersion: 1`); `assertion` is
    `"ASSERT_EQ"`, not the assertion text; the message spells the path upper-case (`"C.N expected 5, got 1"`); a
    successful `--list-tests --json` has no `diagnostics` key; a fault reads "… in ?, line 14". Align the plan or
    the output (the toolkit's R18 reader depends on the current shape — change both together).
