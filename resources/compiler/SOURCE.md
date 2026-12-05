@@ -8,8 +8,8 @@ exception `COPYING.RUNTIME`). The extension's own licence does not cover these f
 ## Corresponding source
 
 - Repository: https://github.com/AbuShaqra/STruCpp
-- Commit: `74773259ae98a42d32e8fa478e2e9e531ac6232a`
-- Source at that commit: https://github.com/AbuShaqra/STruCpp/tree/74773259ae98a42d32e8fa478e2e9e531ac6232a
+- Commit: `e90c0d26c55c68b25b0e4992982da408d120fa28`
+- Source at that commit: https://github.com/AbuShaqra/STruCpp/tree/e90c0d26c55c68b25b0e4992982da408d120fa28
 - Compiler version: 0.7.0
 - Built with: `npm ci && npm run build:bundle` (Node.js 22 or newer)
 - `compiler.cjs` is that build's `dist/strucpp-bundle.cjs`, renamed; `libs/` holds two of the
@@ -29,8 +29,8 @@ from a user's program include them without the program becoming GPL-licensed.
 
 | File | Bytes | SHA-256 |
 | --- | --- | --- |
-| `compiler.cjs` | 2943716 | `e3497882718e314a627aeebee8483250d2719dc9a5a2a3c80c4599610409431a` |
-| `libs/iec-standard-fb.stlib` | 110999 | `a8f58d2980c21fba9bdc2e9389130ecea486f33ed40577d9d4753f824ac7e55b` |
+| `compiler.cjs` | 2944832 | `bddcfa11a0d86d0e94dad34f3800cc7c7c0b40483c326a9a60acfe5366e18613` |
+| `libs/iec-standard-fb.stlib` | 113179 | `5abe701335d0e9843b1fbb60ade74ad8adeec6c38d918e289e8ca454eeac2e57` |
 | `libs/iec-std-functions.stlib` | 30263 | `0429e8b9c7ecd07708eec7068ac39c04030860cc580dcab51e98bacbd334c624` |
 | `include/debug_dispatch.hpp` | 46943 | `6b375d4956f96f92ac228624ea68d644c2d7a99f7fa85e4a3f641996ac132cba` |
 | `include/debug_table.hpp` | 10755 | `fd9e417ab49cf85eb8b32ee6906f4a542f3813d1b0d3a3e1f22f3a13f94c495f` |
