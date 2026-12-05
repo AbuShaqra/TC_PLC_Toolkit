@@ -18,7 +18,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
 merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
 as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); items 8 and 9
-merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); 13–31 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); 14–32 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -81,12 +81,14 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 12. **`TO_UDINT(<pointer>)` fails g++ (found 2026-12-05 testing item 1; done in #268: the address as an integer).** `TO_UDINT(r)` with `r : REF_TO FB_Plain`, or
     `TO_UDINT(ADR(f))`, passes the check; g++: "invalid 'static_cast' from type 'strucpp::FB*' to type 'unsigned int'"
     (`iec_std_lib.hpp:1205`). Decide: convert the address (XAE x64 truncates to 32 bits?) or refuse in the checker.
-13. **A hint names an undeclared function (found by #268's review).** Under --strict, `LWORD_TO_UDINT(ADR(x))` is
-    refused with "use __XWORD_TO_LWORD", but `__XWORD_TO_LWORD` is undeclared in every mode.
+13. **Done (#284), message only.** The --strict hint names `TO_<T>` when the source has no typed conversions
+    (`__XWORD`): `LWORD_TO_UDINT(ADR(x))` now says "use TO_LWORD"; elementary sources keep `<S>_TO_<T>`.
 14. **The 64-bit address guard checks only a direct store (found by #268's re-review; predates S20).** With
     `d : DINT`, `d := xw + 1;`, `d := ADD(xw, 1) + 1;` and `d := ADD(ADR(x), 1) + 1;` are accepted and truncate;
     with `u : ULINT`, `u := ADD(ADR(x), 1) + 1;` is refused "Cannot assign INT to ULINT" (the call is typed INT
     inside a larger expression). `EQ(ADR(x), p)` is refused ("expects ANY_ELEMENTARY, got POINTER TO INT").
+    Also (item 13's review): `TO_DINT(ADR(x))`, `TO_REAL(ADR(x))` and `TO_STRING(ADR(x))` pass the guard in every
+    mode, so `DINT_TO_UDINT(TO_DINT(ADR(x)))`, which the --strict hint leads to, truncates silently.
 15. **A fault in a TEST body is lost when its TEARDOWN faults too (found by item 4's review; predates S20).** Only
     the TEARDOWN's fault is reported (`in TEARDOWN, line 6`); the body's is dropped.
 16. **Two FUNCTIONs can get one C++ name (found by item 4's review; predates S20).** FUNCTION `Div` (renamed for a
@@ -132,6 +134,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     DINT`) captured into an `RI` is refused; `r := r2` between FB REF_TO aliases is refused too.
 31. **Library FB method outputs are unchecked (found by item 8's re-review; predates it).** `f.M(o => rb)` on a
     library FB passes a mismatched REF_TO or POINTER TO output, which fails g++.
+32. **An array assignment gets a scalar conversion hint (found by item 13's review; predates it).** Under --strict,
+    `x := a` (`x : ARRAY[*] OF INT`, `a : ARRAY OF DINT`) hints `DINT_TO_INT`, and `x := DINT_TO_INT(a);` compiles;
+    whether it runs right is untested.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
