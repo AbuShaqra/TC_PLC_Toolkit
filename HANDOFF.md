@@ -306,6 +306,9 @@ Things that cost real time and could catch the next session: what happened, what
 Newest first. More, by area, in [docs/handoff-findings.md](docs/handoff-findings.md) "Process, tooling and
 environment traps".
 
+- **A fixed sleep in an async test flakes on the Windows runner (2026-12-05).** `test_compile_commands.js`'s "waits
+  for the MSYS2 registry search" slept 100 ms and then expected the build to be at the registry wait; on Node 20 in
+  PR #81 it was not there yet (0, 1), which cost a CI round. Poll for the state with a bound, then assert.
 - **A direct push to `dev` skips CI, and its breaks surface on the next PR (2026-12-05).** `8f54f00`, `2be487c`
   and `a9cd5e7` went straight to `dev`; PR #75 then failed on two breaks they carried (the next two entries) and
   cost a CI round plus a diagnosis. Land work through a PR; if a push already happened, run *CI (manual)* on `dev`.
