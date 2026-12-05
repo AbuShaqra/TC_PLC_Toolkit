@@ -14,7 +14,8 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 
 ## S20 — review follow-ups of S18, S19, R18 and the test codegen (user 2026-12-05)
 
-**Status (2026-12-05):** planned. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+**Status (2026-12-05):** in progress — item 1 on fork branch `bugfix/s20-querypointer` (any typed pointer
+accepted; TRUE with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict). Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -61,6 +62,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     copies already differ) and the runner's JSON cast unchecked; test statuses as bare strings, `"ref_to"` ×12, an
     XWORD name list ×6, a fault line scraped by regex; `type-checker.ts` at 22,862 lines.
 11. **Still open from S18 (known):** G7's library-slot message spelling, G9's typed-`p^` re-check cost.
+12. **`TO_UDINT(<pointer>)` fails g++ (found 2026-12-05 testing item 1).** `TO_UDINT(r)` with `r : REF_TO FB_Plain`, or
+    `TO_UDINT(ADR(f))`, passes the check; g++: "invalid 'static_cast' from type 'strucpp::FB*' to type 'unsigned int'"
+    (`iec_std_lib.hpp:1205`). Decide: convert the address (XAE x64 truncates to 32 bits?) or refuse in the checker.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
