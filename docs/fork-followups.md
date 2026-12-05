@@ -14,21 +14,22 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 
 ## S20 — review follow-ups of S18, S19, R18 and the test codegen (user 2026-12-05)
 
-**Status (2026-12-05):** in progress — item 1 on fork branch `bugfix/s20-querypointer` (any typed pointer
-accepted; TRUE with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict). Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+**Status (2026-12-05):** in progress — item 1 merged as fork #267 (`ab459aa`: any typed pointer accepted; TRUE
+with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
+merged as fork #268 (`94ba867`); item 3 in review (branch `bugfix/s20-fbinit-direct-globals`); 13 and 14 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
-1. **`__QUERYPOINTER` against the 2026-12-02 decision (wrong value / false refusal).** The decision: a pointee that
+1. **Done (#267).** **`__QUERYPOINTER` against the 2026-12-02 decision (wrong value / false refusal).** The decision: a pointee that
    is neither the instance's FB nor a base of it is a warning by default and an error under --strict, because XAE
    builds it. (a) `pi : POINTER TO INT; r := __QUERYPOINTER(ib, pi);` is an error in default mode ("must be a
    POINTER TO or REF_TO a FUNCTION_BLOCK, not INT"); an unrelated FB pointee correctly warns. (b) The warning says
    "the query returns FALSE", but XAE returns TRUE with a wrongly typed pointer — the fork changes the value.
    Also not asked for: a `REF_TO` destination is accepted.
-2. **S19 item 3 still open (g++ fails).** `lw := MAX(ADR(x), 0);`, `MAX(ADR(x) + 2, 0)` ("'IEC___XWORD' does not
+2. **Done (#268).** **S19 item 3 still open (g++ fails).** `lw := MAX(ADR(x), 0);`, `MAX(ADR(x) + 2, 0)` ("'IEC___XWORD' does not
    name a type"), `lw := SHL(ADR(x), 1);`, `ROL(ADR(x), 1)` ("no matching function for call to 'SHL(IEC_INT*,
    int)'") pass the check. `ABS(ADR(x))` and `SHL(p, 1)` are refused. HANDOFF lists only the MAX part.
-3. **The FB_init order check (E3, U2) sees only `VAR_EXTERNAL` globals (missing warning).** Global instances
+3. **In review (branch `bugfix/s20-fbinit-direct-globals`).** **The FB_init order check (E3, U2) sees only `VAR_EXTERNAL` globals (missing warning).** Global instances
    `rd : FB_Rd; wr : FB_Wr;` where rd's FB_init reads `v := arr[0];` and wr's stores `arr[gi] := 5;` (or
    `arr[0] := 5;`) give no warning when the FBs read the global directly; with `VAR_EXTERNAL arr` it fires.
 4. **R18 JSON differs from `docs/R18-R19-PLAN.md`.** `version: 2` (plan: `schemaVersion: 1`); `assertion` is
@@ -62,9 +63,15 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     copies already differ) and the runner's JSON cast unchecked; test statuses as bare strings, `"ref_to"` ×12, an
     XWORD name list ×6, a fault line scraped by regex; `type-checker.ts` at 22,862 lines.
 11. **Still open from S18 (known):** G7's library-slot message spelling, G9's typed-`p^` re-check cost.
-12. **`TO_UDINT(<pointer>)` fails g++ (found 2026-12-05 testing item 1).** `TO_UDINT(r)` with `r : REF_TO FB_Plain`, or
+12. **`TO_UDINT(<pointer>)` fails g++ (found 2026-12-05 testing item 1; done in #268: the address as an integer).** `TO_UDINT(r)` with `r : REF_TO FB_Plain`, or
     `TO_UDINT(ADR(f))`, passes the check; g++: "invalid 'static_cast' from type 'strucpp::FB*' to type 'unsigned int'"
     (`iec_std_lib.hpp:1205`). Decide: convert the address (XAE x64 truncates to 32 bits?) or refuse in the checker.
+13. **A hint names an undeclared function (found by #268's review).** Under --strict, `LWORD_TO_UDINT(ADR(x))` is
+    refused with "use __XWORD_TO_LWORD", but `__XWORD_TO_LWORD` is undeclared in every mode.
+14. **The 64-bit address guard checks only a direct store (found by #268's re-review; predates S20).** With
+    `d : DINT`, `d := xw + 1;`, `d := ADD(xw, 1) + 1;` and `d := ADD(ADR(x), 1) + 1;` are accepted and truncate;
+    with `u : ULINT`, `u := ADD(ADR(x), 1) + 1;` is refused "Cannot assign INT to ULINT" (the call is typed INT
+    inside a larger expression). `EQ(ADR(x), p)` is refused ("expects ANY_ELEMENTARY, got POINTER TO INT").
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
