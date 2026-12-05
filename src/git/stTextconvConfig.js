@@ -1,7 +1,7 @@
 /**
  * @file git/stTextconvConfig.js
- * @description The repository half of R19's Git textconv filter: the managed `.gitattributes`
- * block, the `diff.tcst.*` configuration, and the wrapper that runs the extractor under Node even
+ * @description The repository half of R19's Git textconv filter: the managed attribute block (in
+ * the repository's untracked `info/attributes`), the `diff.tcst.*` configuration, and the wrapper that runs the extractor under Node even
  * when the caller is the extension host. vscode-free so the command and its inverse are tested
  * directly instead of being hand-copied into a test.
  */
@@ -85,73 +85,100 @@ function textconvCommand(options) {
     return `${quote(options.execPath)} ${quote(options.script)} ${version}`;
 }
 
+/** Keys recording how `enable` found the attributes file, so `disable` restores it byte for byte. */
+const INFO_EOL_KEY = 'tctoolkit.stTextconv.infoOriginalEol';
+const INFO_CREATED_KEY = 'tctoolkit.stTextconv.infoCreatedFile';
+
 /**
- * Enable ST diffs for one repository: insert the managed attribute block, point Git at the
- * extractor and turn the cache on. Idempotent; the original trailing-newline state is recorded so
- * `disable` can restore the file byte for byte.
+ * The repository's own, never-tracked attributes file (`$GIT_COMMON_DIR/info/attributes`; a
+ * linked worktree shares it). Git reads it before `.gitattributes`.
  * @param {string} root Repository root.
- * @param {{execPath: string, script: string, version: string, electron?: boolean,
- *   storageDir?: string, platform?: string}} options
- * @returns {{inserted: boolean, command: string}}
  */
-function enable(root, options) {
-    const attrsPath = path.join(root, '.gitattributes');
-    const existed = fs.existsSync(attrsPath);
-    let attrs = existed ? fs.readFileSync(attrsPath, 'utf8') : '';
-    const inserted = !attrs.includes(GITATTR_BEGIN);
-    if (inserted) {
-        const hadEol = attrs === '' || attrs.endsWith('\n');
-        if (attrs !== '' && !attrs.endsWith('\n')) attrs += '\n';
-        fs.writeFileSync(attrsPath, attrs + attributesBlock(), 'utf8');
-        git(root, ['config', EOL_KEY, hadEol ? 'true' : 'false']);
-        // Recorded on every insert: a later enable may see a file the user re-created.
-        git(root, ['config', CREATED_KEY, existed ? 'false' : 'true']);
+function infoAttributesPath(root) {
+    return path.resolve(root, git(root, ['rev-parse', '--git-path', 'info/attributes']).trim());
+}
+
+/** Insert the managed block into `file`, recording its trailing-newline state and whether it existed. */
+function insertBlock(root, file, eolKey, createdKey) {
+    const existed = fs.existsSync(file);
+    let attrs = existed ? fs.readFileSync(file, 'utf8') : '';
+    if (attrs.includes(GITATTR_BEGIN)) return false;
+    const hadEol = attrs === '' || attrs.endsWith('\n');
+    if (attrs !== '' && !attrs.endsWith('\n')) attrs += '\n';
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, attrs + attributesBlock(), 'utf8');
+    git(root, ['config', eolKey, hadEol ? 'true' : 'false']);
+    // Recorded on every insert: a later enable may see a file the user re-created.
+    git(root, ['config', createdKey, existed ? 'false' : 'true']);
+    return true;
+}
+
+/** Remove the managed block from `file` as `insertBlock` recorded it; true when one was removed. */
+function removeBlock(root, file, eolKey, createdKey) {
+    if (!fs.existsSync(file)) return false;
+    let attrs = fs.readFileSync(file, 'utf8');
+    const escapedBegin = GITATTR_BEGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escapedEnd = GITATTR_END.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const block = new RegExp(
+        `^${escapedBegin}[^\\r\\n]*(?:\\r\\n|\\r|\\n)[\\s\\S]*?^${escapedEnd}[^\\r\\n]*(?:\\r\\n|\\r|\\n)?`,
+        'm'
+    );
+    if (!block.test(attrs)) return false;
+    let hadEol = true;
+    try {
+        hadEol = git(root, ['config', '--get', eolKey]).trim() !== 'false';
+    } catch {
+        // Enabled by an older build, or the key was removed by hand.
     }
-    const command = textconvCommand(options);
-    git(root, ['config', 'diff.tcst.textconv', command]);
-    git(root, ['config', 'diff.tcst.cachetextconv', 'true']);
-    return { inserted, command };
+    attrs = attrs.replace(block, '');
+    // Enable added exactly one LF when the file did not end with one; a bare CR stays.
+    if (!hadEol) attrs = attrs.replace(/\n$/, '');
+    let created = false;
+    try {
+        created = git(root, ['config', '--get', createdKey]).trim() === 'true';
+    } catch {
+        // Enabled by an older build.
+    }
+    if (created && attrs === '') fs.rmSync(file, { force: true });
+    else fs.writeFileSync(file, attrs, 'utf8');
+    return true;
 }
 
 /**
- * Remove only what `enable` wrote: the managed block lines (and the newline `enable` added when the
- * file had no trailing one), deleting the file when enable created it, plus the configuration keys.
+ * Enable ST diffs for one repository: insert the managed attribute block into the repository's
+ * untracked `info/attributes` (never the tracked `.gitattributes`, so enabling or disabling is no
+ * change to commit), point Git at the extractor and turn the cache on. Idempotent.
+ * @param {string} root Repository root.
+ * @param {{execPath: string, script: string, version: string, electron?: boolean,
+ *   storageDir?: string, platform?: string}} options
+ * @returns {{inserted: boolean, command: string, attributesFile: string}}
+ */
+function enable(root, options) {
+    const attributesFile = infoAttributesPath(root);
+    const inserted = insertBlock(root, attributesFile, INFO_EOL_KEY, INFO_CREATED_KEY);
+    const command = textconvCommand(options);
+    git(root, ['config', 'diff.tcst.textconv', command]);
+    git(root, ['config', 'diff.tcst.cachetextconv', 'true']);
+    return { inserted, command, attributesFile };
+}
+
+/**
+ * Remove only what `enable` wrote: the managed block in `info/attributes` (byte for byte, deleting
+ * the file when enable created it), the block an older build wrote into `.gitattributes` (only
+ * when its keys say that build inserted it), and the configuration keys.
  * @param {string} root Repository root.
  * @returns {{removed: boolean}}
  */
 function disable(root) {
-    const attrsPath = path.join(root, '.gitattributes');
-    let removed = false;
-    if (fs.existsSync(attrsPath)) {
-        let attrs = fs.readFileSync(attrsPath, 'utf8');
-        const escapedBegin = GITATTR_BEGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const escapedEnd = GITATTR_END.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const block = new RegExp(
-            `^${escapedBegin}[^\\r\\n]*(?:\\r\\n|\\r|\\n)[\\s\\S]*?^${escapedEnd}[^\\r\\n]*(?:\\r\\n|\\r|\\n)?`,
-            'm'
-        );
-        if (block.test(attrs)) {
-            let hadEol = true;
-            try {
-                hadEol = git(root, ['config', '--get', EOL_KEY]).trim() !== 'false';
-            } catch {
-                // Enabled by an older build, or the key was removed by hand.
-            }
-            attrs = attrs.replace(block, '');
-            // Enable added exactly one LF when the file did not end with one; a bare CR stays.
-            if (!hadEol) attrs = attrs.replace(/\n$/, '');
-            let created = false;
-            try {
-                created = git(root, ['config', '--get', CREATED_KEY]).trim() === 'true';
-            } catch {
-                // Enabled by an older build.
-            }
-            if (created && attrs === '') fs.rmSync(attrsPath, { force: true });
-            else fs.writeFileSync(attrsPath, attrs, 'utf8');
-            removed = true;
-        }
+    let removed = removeBlock(root, infoAttributesPath(root), INFO_EOL_KEY, INFO_CREATED_KEY);
+    let legacy;
+    try {
+        legacy = git(root, ['config', '--get', EOL_KEY]).trim() !== '';
+    } catch {
+        legacy = false;
     }
-    for (const key of ['diff.tcst.textconv', 'diff.tcst.cachetextconv', EOL_KEY, CREATED_KEY]) {
+    if (legacy && removeBlock(root, path.join(root, '.gitattributes'), EOL_KEY, CREATED_KEY)) removed = true;
+    for (const key of ['diff.tcst.textconv', 'diff.tcst.cachetextconv', EOL_KEY, CREATED_KEY, INFO_EOL_KEY, INFO_CREATED_KEY]) {
         try {
             git(root, ['config', '--unset-all', key]);
         } catch {
@@ -165,7 +192,9 @@ module.exports = {
     GITATTR_BEGIN,
     GITATTR_END,
     EOL_KEY,
+    INFO_EOL_KEY,
     attributePattern,
+    infoAttributesPath,
     attributesBlock,
     textconvCommand,
     enable,

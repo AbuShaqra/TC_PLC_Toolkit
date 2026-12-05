@@ -43,18 +43,49 @@ function discoverTestFiles(projectDir) {
 }
 
 /**
+ * Check units by object file, guarded by `(size, mtime)` like the other parse caches: a test run
+ * or listing re-exports only the objects that changed since the last one.
+ * @type {Map<string, {size: number, mtimeMs: number, unit: any}>}
+ */
+const unitCache = new Map();
+const UNIT_CACHE_LIMIT = 5000;
+
+/**
+ * The compiler-check unit of one object file (members before the body, the layout the compiler
+ * parses), or undefined when the file is missing, unreadable or holds no object.
+ * @param {string} filePath
+ */
+async function checkUnitOf(filePath) {
+    let stat;
+    try {
+        stat = await fs.promises.stat(filePath);
+    } catch {
+        unitCache.delete(filePath);
+        return undefined; // A missing object cannot be tested; the compiler reports what remains.
+    }
+    const cached = unitCache.get(filePath);
+    if (cached && cached.size === stat.size && cached.mtimeMs === stat.mtimeMs) return cached.unit ?? undefined;
+    let unit;
+    try {
+        const parsed = parseTwinCatXml(await fs.promises.readFile(filePath, 'utf8'));
+        unit = (parsed && buildCheckUnit(parsed)) || null;
+    } catch {
+        unit = null; // An unreadable or unparsable object is skipped until it changes.
+    }
+    if (unitCache.size >= UNIT_CACHE_LIMIT) unitCache.clear();
+    unitCache.set(filePath, { size: stat.size, mtimeMs: stat.mtimeMs, unit });
+    return unit ?? undefined;
+}
+
+/**
  * Write every object of `project` as ST into `tempDir`; returns the source files to compile.
  * `project.objectFiles` maps normalized keys to the real file paths.
  */
 async function exportProjectSources(project, tempDir) {
     const entries = [];
     for (const filePath of project.objectFiles.values()) {
-        try {
-            const xml = await fs.promises.readFile(filePath, 'utf8');
-            entries.push({ filePath, parsed: parseTwinCatXml(xml) });
-        } catch {
-            // A missing object cannot be tested; the compiler will report what remains.
-        }
+        const unit = await checkUnitOf(filePath);
+        if (unit !== undefined) entries.push({ filePath, unit });
     }
     const sources = [];
     const globalLists = [];
@@ -62,11 +93,7 @@ async function exportProjectSources(project, tempDir) {
     const inputs = [];
     let index = 0;
     const seen = new Set();
-    for (const { filePath, parsed } of entries) {
-        if (!parsed) continue;
-        // The check unit writes members before the body — the layout the compiler parses.
-        const unit = buildCheckUnit(parsed);
-        if (!unit) continue;
+    for (const { filePath, unit } of entries) {
         const safe = String(unit.rootName).replace(/[^A-Za-z0-9_]/g, '_');
         // A GVL's file stem is its global list name, which the compiler reads by default.
         let out = path.join(
@@ -167,7 +194,8 @@ function reportSummary(report) {
  * @param {{dir: string, plcprojPath: string, objectFiles: Map<string, string>}} project
  * @param {string[]} testFiles Absolute sidecar paths of this project.
  * @param {{extensionRoot: string, compilerPath: string, nodePath?: string, nodeEnv?: Object,
- *   gppPath: string, signal?: AbortSignal, timeoutMs?: number, tempPrefix?: string}} options
+ *   gppPath?: string, signal?: AbortSignal, timeoutMs?: number, tempPrefix?: string,
+ *   mode?: string[]}} options `mode: ['--list-tests']` lists the cases (no g++, no run).
  * @returns {Promise<{result: {exitCode: number, report: any, stderr: string, outcome: string},
  *   inputs: {filePath: string, name: string}[], notes: string[]}>} `inputs` name the exported
  *   (temporary, already deleted) files, so their diagnostics can be told apart.
@@ -191,7 +219,7 @@ async function runProjectTests(project, testFiles, options) {
                 globalLists,
                 testFiles
             },
-            [],
+            options.mode ?? [],
             { signal: options.signal, timeoutMs: options.timeoutMs }
         );
         return { result, inputs, notes: [...projectDefines.notes, ...objectDefines.notes] };

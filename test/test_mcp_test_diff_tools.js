@@ -1,6 +1,6 @@
 /**
  * @file test_mcp_test_diff_tools.js
- * @description R18/R19 MCP tools without VS Code: list_tests scans a project's sidecars,
+ * @description R18/R19 MCP tools without VS Code: list_tests returns JSON (the scanner's, when the compiler cannot list),
  * run_tests is refused while tcToolkit.mcp.allowTestRun is off, and list_st_changes/st_diff read
  * a real Git repository's TwinCAT objects as ST.
  */
@@ -54,10 +54,16 @@ async function main() {
             configDir: () => path.join(root, '.no-config')
         });
 
-        const listed = await tool(testTools, 'list_tests', {});
-        assert(listed.includes('MAIN.test.st (2 tests)'), 'list_tests names the file and count');
-        assert(listed.includes('1: first') && listed.includes('4: second'), 'list_tests shows 1-based lines and names');
-        ok('list_tests scans sidecar TEST cases');
+        // A project with no objects cannot be analysed: the listing falls back to the scanner, with the reason.
+        const listed = JSON.parse(await tool(testTools, 'list_tests', {}));
+        const demo = listed.projects[0];
+        assert(demo.project === 'Demo' && demo.source === 'scanner' && /could not list the tests/.test(demo.note || ''),
+            `list_tests falls back to the scanner and says why (${demo.source}; ${demo.note})`);
+        assert(demo.files.length === 1 && demo.files[0].path === 'MAIN.test.st' && demo.summary.tests === 2,
+            'list_tests names the file and count');
+        assert(JSON.stringify(demo.files[0].tests) === JSON.stringify([{ name: 'first', line: 1 }, { name: 'second', line: 4 }]),
+            'list_tests gives 1-based lines and names');
+        ok('list_tests returns JSON in the compiler\'s --list-tests shape');
 
         const refused = await tool(testTools, 'run_tests', {});
         assert(/allowTestRun is off/.test(refused), 'run_tests is refused while the gate is off');
@@ -175,7 +181,7 @@ async function main() {
         git(root, ['commit', '-qm', 'old']);
         fs.rmSync(gone);
         const deleted = await tool(diffTools, 'st_diff', { path: 'OLD.TcPOU' });
-        assert(deleted.includes('(absent)'), 'st_diff shows the absent working side of a deleted object');
+        assert(deleted.includes('// (not in the working tree)'), 'st_diff shows the absent working side of a deleted object with a header line');
 
         // R20: a renamed object compares with its old path, not as wholly added.
         // Rename detection needs mostly unchanged lines, as in a real object; a two-line file is not one.
@@ -189,7 +195,7 @@ async function main() {
         fs.writeFileSync(path.join(root, 'RNB.TcPOU'), longer.replace(/MAIN/g, 'RNB'), 'utf8');
         const renamed = await tool(diffTools, 'st_diff', { path: 'RNB.TcPOU' });
         assert(renamed.startsWith('RNA.TcPOU → RNB.TcPOU'), `st_diff names the rename (${renamed.split('\n')[0]})`);
-        assert(!renamed.includes('(absent)') && renamed.includes('PROGRAM RNA') && renamed.includes('PROGRAM RNB'),
+        assert(!renamed.includes('// (not in') && renamed.includes('PROGRAM RNA') && renamed.includes('PROGRAM RNB'),
             'st_diff shows the old object, not an absent side');
         ok('list_st_changes and st_diff read the repository as ST');
     } finally {

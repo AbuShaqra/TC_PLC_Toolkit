@@ -3,7 +3,7 @@
  * @description R19 end to end in a temporary Git repository, through the real command: the
  * configuration "Enable ST diffs in Git" writes makes `git diff` show ST, a metadata-only change
  * produces no diff, declaration and implementation changes appear without XML tags, and "Disable"
- * puts `.gitattributes` and the local config back.
+ * puts `.git/info/attributes` and the local config back.
  */
 
 'use strict';
@@ -89,9 +89,10 @@ try {
     ok('an implementation change is shown as ST');
 
     // Disable puts the repository back.
+    const infoAttributes = config.infoAttributesPath(dir);
     config.disable(dir);
-    assert(!fs.existsSync(path.join(dir, '.gitattributes')),
-        'disable removes a .gitattributes that enable created');
+    assert(!fs.existsSync(infoAttributes), 'disable removes an info/attributes that enable created');
+    assert(!fs.existsSync(path.join(dir, '.gitattributes')), 'no .gitattributes was ever written');
     let textconv;
     try {
         textconv = git(dir, ['config', '--get', 'diff.tcst.textconv']);

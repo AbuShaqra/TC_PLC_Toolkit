@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const childProcess = require('child_process');
-const { extractSt, objectXmlAt, renameSourceAt, repoRoot, repoRootFor } = require('../src/git/stObjectText');
+const { absentSideText, extractSt, objectXmlAt, renameSourceAt, repoRoot, repoRootFor, stTextAt } = require('../src/git/stObjectText');
 
 const ROOT = path.join(__dirname, '..');
 const POU = path.join(ROOT, 'sample/TcToolkitSample/TcToolkitSample_PLC/POUs/MAIN.TcPOU');
@@ -208,6 +208,45 @@ try {
     ok('a renamed object diffs against its old path (header change only)');
 } finally {
     fs.rmSync(renameRepo, { recursive: true, force: true });
+}
+
+// 13. R20: an absent side says why it is empty; stTextAt caches by blob and by (size, mtime).
+assert(absentSideText('HEAD') === '// (not in HEAD)\n' && absentSideText(':') === '// (not in the index)\n'
+    && absentSideText(undefined) === '// (not in the working tree)\n', 'an absent side is one header line');
+const cacheRepo = fs.mkdtempSync(path.join(require('os').tmpdir(), 'tc-st-cache-'));
+try {
+    runGit(cacheRepo, ['init', '-q']);
+    runGit(cacheRepo, ['config', 'user.email', 'test@example.com']);
+    runGit(cacheRepo, ['config', 'user.name', 'Test']);
+    const file = path.join(cacheRepo, 'MAIN.TcPOU');
+    fs.writeFileSync(file, pouXml, 'utf8');
+    runGit(cacheRepo, ['add', '.']);
+    runGit(cacheRepo, ['commit', '-qm', 'object']);
+    const head = stTextAt(cacheRepo, 'HEAD', file);
+    assert(head && head.text === extractSt(pouXml).text && stTextAt(cacheRepo, 'HEAD', file).text === head.text,
+        'the HEAD side reads the same through the cache');
+    const edited = pouXml.replace('POU Name="MAIN"', 'POU Name="MAIN_EDITED"');
+    fs.writeFileSync(file, edited, 'utf8');
+    const later = new Date(Date.now() + 5000);
+    fs.utimesSync(file, later, later);
+    assert(stTextAt(cacheRepo, undefined, file).text === extractSt(edited).text, 'an edited working file is read anew');
+    assert(stTextAt(cacheRepo, 'HEAD', file).text === head.text, 'the HEAD side is unchanged');
+    runGit(cacheRepo, ['add', '.']);
+    assert(stTextAt(cacheRepo, ':', file).text === extractSt(edited).text, 'a newly staged blob is read anew');
+    fs.writeFileSync(path.join(cacheRepo, 'NEW.TcPOU'), pouXml, 'utf8');
+    assert(stTextAt(cacheRepo, 'HEAD', path.join(cacheRepo, 'NEW.TcPOU')) === undefined, 'an untracked object is absent at HEAD');
+    fs.rmSync(file);
+    assert(stTextAt(cacheRepo, undefined, file) === undefined, 'a deleted working file is absent, not cached');
+    let refused = false;
+    try {
+        stTextAt(cacheRepo, 'no-such-rev', path.join(cacheRepo, 'NEW.TcPOU'));
+    } catch {
+        refused = true;
+    }
+    assert(refused, 'a bad revision is still reported, not shown as absent');
+    ok('absent sides carry a header line; the ST cache follows edits, staging and deletes');
+} finally {
+    fs.rmSync(cacheRepo, { recursive: true, force: true });
 }
 
 // 12. The root keeps the caller's spelling of the path. Git prints its canonical path (long names on

@@ -981,10 +981,12 @@ src/
                         scanner, which decodes names exactly as the compiler lexer does (string escapes,
                         nested comments, pragmas). A TEST in a false `{IF …}` block is still listed
     testRunner          R18's vscode-free half: discoverTestFiles, exportProjectSources (the project's
-                        objects as compiler-input ST in a temp dir), runCompiler (`--test`/`--list-tests
+                        objects as compiler-input ST in a temp dir; each object's check unit cached by
+                        `(path, size, mtime)` for the session), runCompiler (`--test`/`--list-tests
                         --json`, process-tree kill on cancel/timeout), runProjectTests (one project's run
                         for the Test Explorer and MCP run_tests alike: temp dir, export, the project's and
-                        objects' pragma defines, `--test --json`, cleanup) and reportSummary (the report's
+                        objects' pragma defines, `--test --json` — or `mode: ['--list-tests']` for MCP
+                        list_tests, no g++ — cleanup) and reportSummary (the report's
                         counts, counted from the statuses when it has no `summary`)
     compile             The compile check of one project (R3.2's orchestration): checkCompileSetup,
                         runProjectCheck (object files read through the caller's readText — the
@@ -1001,7 +1003,7 @@ src/
                         stay in src/xaeBuild.js
   git/                  R19 ST diffs, vscode-free (the command, the MCP tools and the textconv script share it)
     git                 The one `git -C <root>` runner (stderr kept on the error) and OBJECT_EXTENSIONS, the
-                        object extensions R19 reads (the watcher glob and the .gitattributes block derive
+                        object extensions R19 reads (the watcher glob and the attributes block derive
                         from it)
     stObjectText        extractSt (a header `// <type> <name>`, then Declaration/Implementation/members as
                         ST; metadata never reaches the diff; non-ST bodies marked, SFC transitions appended),
@@ -1009,13 +1011,18 @@ src/
                         side is undefined, a read failure throws), repoRoot/repoRootFor (spelled like the
                         caller's path — `--show-cdup`, never `--show-toplevel`, which prints git's canonical
                         long path and broke Windows 8.3 paths), renameSourceAt (the old path of a renamed
-                        object, from `git diff -M --name-status <ref>`)
+                        object, from `git diff -M --name-status <ref>`), stTextAt (extractSt of one side,
+                        cached by blob hash for a revision and by size+mtime for the working file) and
+                        absentSideText (the one-line `// (not in <side>)` of an absent side)
     stChanges           The changed objects of a repository (`git status --porcelain -z`), and the object a
                         tab input points at
     stVirtualDocs       The location token of a virtual-document URI, decoded exactly once
-    stTextconvConfig    Enable/disable the textconv filter: the managed `.gitattributes` block, `diff.tcst.*`
+    stTextconvConfig    Enable/disable the textconv filter: the managed block in `.git/info/attributes`
+                        (`git rev-parse --git-path`, never the tracked `.gitattributes`), `diff.tcst.*`
                         in the local Git config, and the wrapper that runs scripts/st-textconv.js under Node
-                        (ELECTRON_RUN_AS_NODE from the extension host); disable restores `.gitattributes`
+                        (ELECTRON_RUN_AS_NODE from the extension host); disable restores info/attributes byte
+                        for byte and removes a legacy `.gitattributes` block only when its key says an
+                        older build wrote it
   mcp/                  The MCP server `tc-toolkit` (R16: read, write, compile, build and setup tools). Its own process, started by
                         an MCP client through the launcher (`~/.tc-toolkit/mcp/launch.js`, which calls
                         `run`) or directly: `node src/mcp/server.js [--root <dir>]`. No vscode, no dependency

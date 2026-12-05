@@ -705,8 +705,9 @@ PLC Objects explorer's *Delete* still uses the trash). Recovery is through versi
 project in Git (or another VCS) and commit before letting an agent restructure it. `delete` never removes a
 `.plcproj`, a folder holding one, or the project root.
 
-**Test runs by an agent are off by default.** `list_tests` only reads the sidecar `*.test.st` files.
-`run_tests` compiles the project and builds and runs the generated C++ with g++ on your machine, so it is
+**Test runs by an agent are off by default.** `list_tests` returns the compiler's JSON listing of the sidecar
+`*.test.st` cases (it analyses the project but builds and runs nothing; without a usable compiler it scans the
+files and says why). `run_tests` ends with the compiler's JSON report for each project. `run_tests` compiles the project and builds and runs the generated C++ with g++ on your machine, so it is
 refused unless you turn on `tcToolkit.mcp.allowTestRun` in your **user** settings (*Settings → AI Agents*);
 a workspace's settings cannot turn it on, and `config.json` makes the server's environment unable to.
 
@@ -862,11 +863,13 @@ Right-click a TwinCAT object (or use its editor title buttons) to open **Compare
 `Id`, GUIDs, `LineIds`, timestamps and other metadata that changes without a code change are stripped, while
 TwinCAT spellings such as `REFERENCE TO` and `REF=` are kept. The **TC Toolkit ST changes** Source Control view
 lists the repository's changed objects and opens the same diff. A renamed object (`git mv`) is compared with its
-old path, so only its header line differs.
+old path, so only its header line differs. A new (untracked) object's original side, and a deleted object's working
+side, holds one line saying so (`// (not in HEAD)`).
 
 **Enable ST diffs in Git** makes plain `git diff` and `git log -p` show the same ST, by writing a `tcst`
-filter block to `.gitattributes` and `diff.tcst.*` to the repository's local Git config; **Disable** reverses
-it. This is opt-in and per clone. GitHub's web view and other Git hosts still show the raw XML, and line
+filter block to the repository's own `.git/info/attributes` and `diff.tcst.*` to its local Git config;
+**Disable** reverses it. Neither file is tracked, so enabling leaves nothing to commit. This is opt-in and per
+clone (linked worktrees share it). Disable also removes the block an older TC Toolkit wrote into `.gitattributes`. GitHub's web view and other Git hosts still show the raw XML, and line
 numbers in a textconv diff refer to the extracted text, not the XML file.
 
 ---
@@ -895,7 +898,7 @@ old entry is removed from your `settings.json`.
 | `tcToolkit.tests.enabled` | `true` | List and run sidecar `*.test.st` files in the Test Explorer. Off hides them without touching the files. |
 | `tcToolkit.tests.timeoutMs` | `30000` | Timeout for one project's test run (compile, build and execute). |
 | `tcToolkit.tests.gppPath` | *(empty)* | Full path to the `g++` that runs the tests. Empty = `tcToolkit.compiler.gppPath`, else `g++` on `PATH`. Per machine. |
-| `tcToolkit.git.stDiff` | `manual` | `on`/`off` enable or remove the ST filter from plain `git diff` in every repository in the workspace; `manual` leaves it to the **Enable/Disable ST diffs in Git** commands. The filter writes `.gitattributes` and local `diff.tcst.*` Git config. |
+| `tcToolkit.git.stDiff` | `manual` | `on`/`off` enable or remove the ST filter from plain `git diff` in every repository in the workspace; `manual` leaves it to the **Enable/Disable ST diffs in Git** commands. The filter writes the untracked `.git/info/attributes` and local `diff.tcst.*` Git config. |
 | `tcToolkit.xaeBuild.showWindow` | `false` | **Show the XAE window**: show the XAE Shell window for the whole *Build through XAE* instead of building headless. The window is always shown during activation, so a licence or download dialog can be answered, and it stays visible after an XAE version switch. Also in the editor's Actions menu. |
 | `tcToolkit.xaeBuild.configuration` | `Release` | The solution configuration *Build through XAE* builds. |
 | `tcToolkit.xaeBuild.platform` | `TwinCAT RT (x64)` | The solution platform it builds (activating onto a user-mode runtime needs its `TwinCAT OS (...)` platform). |
