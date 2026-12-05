@@ -52,7 +52,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   (pushed): (1) a SETUP FB instance never ran its `FB_init` (the struct emitted `FB_CYLINDER C;` with no
   init, so `refExtendOut`/`refRetractOut` stayed unbound); (2) a property through a file-level global
   (`GVL_System.fbCylinder.bIsExtended`) emitted as a field and failed g++ — the test main has no symbol
-  tables. Both have fork tests. **Re-vendored here at `e90c0d2`**; `scripts/vendor-compiler.js` now
+  tables. Both have fork tests; merged as fork #265 (development `8fccf71`, 2026-12-05; suite 9066 passed on Linux,
+  g++ 13.3). **Pinned here at `8fccf71`** (`compiler.cjs` identical to the `e90c0d2` build; the bundled
+  `iec-standard-fb.stlib` now embeds its sources with LF: 113179 → 110999 bytes). `scripts/vendor-compiler.js` now
   normalizes line endings (a Windows checkout was vendoring CRLF into `resources/compiler/**`, which is
   `-text` and pins bytes). Gates after the re-vendor: vendored-compiler pin, both samples 0/0, sample
   diagnostics 0, typecheck, `test_test_runner_real`, sample tests 18/18.
@@ -62,7 +64,14 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   skip on Windows, `which` from Git Bash made them run). Not a merge blocker for the toolkit.
   **Objects tree (user, 2026-12-05):** `.test.st` files are now listed as read-only `testFile` rows that open
   as text (they were hidden; plain `.st` already showed). Snapshot `test/fixtures/objects-tree-ids.json`
-  regenerated (additions only, verified); model test covers the row.
+  regenerated; model test covers the row. **Trap:** that snapshot (pushed straight to `dev` in `e0e0aa3`, no CI)
+  had recorded an untracked `sample/TcToolkitSample/.claude` folder from the Windows machine, so
+  `test_objects_tree_ids.js` failed on a clean clone; the two rows were removed 2026-12-05. The tree lists every
+  directory, so regenerate the snapshot only on a clean checkout (`git status --ignored sample`).
+- **R20 / S20 planned (user, 2026-12-05):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
+  Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". User calls
+  owed: the `tcToolkit.*` vs `twincat.*` prefix of the new command ids, and the `Co-Authored-By: Claude` trailers
+  already in `dev` (#71–#74).
 - **Released:** **v0.11.1** on GitHub (2026-11-17 16:32 UTC, Release run 44126083730, VSIX attached; notes from CHANGELOG).
   The run's publish jobs **skipped** both marketplaces (no `VSCE_PAT`/`OVSX_PAT` secrets). VS Code Marketplace has **0.11.0**
   (uploaded by hand 2026-11-17 15:25 UTC); Open VSX has nothing yet. To finish R11: add the secrets (Open VSX: create the
@@ -70,8 +79,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 - **Fork follow-ups (S13) DONE 2026-11-24:** fork #190–#213 (development `56a51c3`). User decisions and the open
   "Found in #…" follow-ups (unscheduled, user's call) are in [docs/fork-followups.md](docs/fork-followups.md); manual test
   owed by the user; From-tab row 49 summarises batches 1–4. S14 DONE 2026-11-25 (fork #214, row 35 closed).
-  **S15 (S13's follow-ups):** plan, batches A–G and 4 user decisions in docs/fork-followups.md "S15"; **S15 done 2026-11-28**: A–G merged (#215–#221; development `35c4e76`). Manual test of S13–S15 owed. S16 (S15's follow-ups) **done 2026-11-29**: A–G merged (#222–#232; development `c8b84eb`); G's open list is S17 (user 2026-11-29). **S17 resumed 2026-12-01:** merged #233 (`c3a95d9`), #234, #237 (`p^` typing), #239 (its follow-up), #235 (values, ROL/ROR width, FB_init order; user 2026-12-01 ×3: an indexed target whose index a call on the right (or an FB/PROGRAM output capture) may change keeps development's value, order made explicit in C++; `1342770`), #238 (METHOD named like its FB: renamed only where its own block declares it, inherited case via a base-class cast; `7d52837`), #236 (g++ failures and checks; `d102d2a`, development head). Batches A, B, C, E, F done. **S17 done 2026-12-02:** batch D merged as #240 (`73aa0ec`, development head); user 2026-12-02: library interface diamonds stay refused; new feature `inline_array_result` silences the inline ARRAY result warning — now in `resources/dialects/twincat3.json` with the 0ca7eec pin. **S18 = S17's leftovers — PAUSED by the user 2026-12-02 after batch B.** A merged #241, B merged #242 (development `0ca7eec`). **Resume with batch C** (7 checks and messages), then D (METHOD inline ARRAY result; may need a user call like `inline_array_result`), then E–G (S18's own follow-ups, added by the user 2026-12-02), then H (user report 2026-12-02: derived FB instance for a REFERENCE TO its base — TwinCAT allows it, support it everywhere; `__QUERYINTERFACE`). Decisions: U1–U3 as recommended; comparisons take the other operand's width (all 2026-12-02). The status, decisions and new gaps are at the top of docs/fork-followups.md "S18". Triage probes in the session scratchpad are not durable — re-probe C on the development head before starting. Gaps the reviews found: docs/fork-followups.md "S17". Fork PR flow now uses `gh api` REST only (GitHub MCP retired): open with body "x" then PATCH the body, review, fix, recheck, `gh api .../pulls/N/merge -X PUT -f merge_method=squash -f sha=<40-char>`. Session scratchpad (probes, worktrees) is not durable. Manual test of S13–S16 owed. Scheduled task checks the For tab
-  every 2 h (last answered: For row 48, For-tab rev 51; From-tab rev 39).
+  **S15 (S13's follow-ups):** plan, batches A–G and 4 user decisions in docs/fork-followups.md "S15"; **S15 done 2026-11-28**: A–G merged (#215–#221; development `35c4e76`). Manual test of S13–S15 owed. S16 (S15's follow-ups) **done 2026-11-29**: A–G merged (#222–#232; development `c8b84eb`); G's open list is S17 (user 2026-11-29). **S17 resumed 2026-12-01:** merged #233 (`c3a95d9`), #234, #237 (`p^` typing), #239 (its follow-up), #235 (values, ROL/ROR width, FB_init order; user 2026-12-01 ×3: an indexed target whose index a call on the right (or an FB/PROGRAM output capture) may change keeps development's value, order made explicit in C++; `1342770`), #238 (METHOD named like its FB: renamed only where its own block declares it, inherited case via a base-class cast; `7d52837`), #236 (g++ failures and checks; `d102d2a`, development head). Batches A, B, C, E, F done. **S17 done 2026-12-02:** batch D merged as #240 (`73aa0ec`, development head); user 2026-12-02: library interface diamonds stay refused; new feature `inline_array_result` silences the inline ARRAY result warning — now in `resources/dialects/twincat3.json` with the 0ca7eec pin. **S18 done 2026-12-04** (#241–#257), **S19 done 2026-12-04** (#259), R18 prerequisites #262, test codegen #265 (development `8fccf71`); review follow-ups are S20. Fork PR flow uses `gh api` REST only: open with body "x" then PATCH the body, review, fix, recheck, `gh api .../pulls/N/merge -X PUT -f merge_method=squash -f sha=<40-char>`. The fork's own `HANDOFF.md` holds its state and traps. Session scratchpad (probes, worktrees) is not durable. Manual test of S13–S19 owed. The coordination-doc scheduled check is disabled (user, 2026-12-05).
 - **R17 XAE confirmation in the VS Code window: MERGED** into `dev` as PR #63 (2026-12-02 12:22 UTC). Its commits
   carried a private author email, so `dev` was rewritten (user-approved) to `45b49b2` = `1d24b5b` + #63 as one commit
   under the live.com identity, same tree. Root cause it fixes: Claude Code's VS Code chat panel advertises MCP
@@ -83,7 +91,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   still mentions only the client's form, not the VS Code dialog.
 - **v0.12.0 released 2026-12-02** (GitHub release `v0.12.0` with its VSIX; dev → main #65, prep #64): R16, R17, compiler at
   fork `0ca7eec`. On the VS Code Marketplace 2026-12-02 13:08 UTC via *Publish* (the user added `VSCE_PAT`); *Release* now publishes there itself. Open VSX set aside (user 2026-12-02).
-- **Last verified:** 2026-12-05 (Windows 11, Node 26, g++ 16.2.0 via WinLibs) — `REQUIRE_FULL_SUITE=1 npm test` green
+- **Last verified:** 2026-12-05 (Linux container, Node 22, g++ 13.3, compiler `8fccf71`) — lint and typecheck exit 0,
+  `REQUIRE_FULL_SUITE=1 npm test` 159/159 FULL after the Objects-tree fixture fix. Same day on
+  Windows 11, Node 26, g++ 16.2.0 via WinLibs — `REQUIRE_FULL_SUITE=1 npm test` green
   (**159/159, Coverage: FULL**; compile-real, mcp-compile-real, cpp-real, gpp-real ran), `npm run typecheck` and `npm run lint`
   exit 0. Windows-only failures fixed on the way: `repoRoot` now normalizes git's forward-slash `--show-toplevel` output
   (two R19 tests compared it to `path` results); `test_core_objects` uses junctions (a symlink needs elevation); the POSIX
@@ -97,251 +107,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 - **Sample 1 XAE warnings (user, 2026-11-13):** C0564 x2 (GVL_System's `fbCylinder(refExtendOut := …)`, "reference to
   uninitialized variable") and C0195 (FB_Station.Cyclic line 28). Fixed in generator and sample (`GVL_Io` BOOLs `:= FALSE`,
   a guess for C0564; `INT_TO_WORD`). **Awaiting the user's XAE re-build**; if C0564 stays, ask before rebinding in code.
-- **R13 C++ generation + g++ build: MERGED** into `dev` as PR #37 (squash `02236c8`, 2026-11-13 08:40 UTC,
-  user). Design and rules: DEVELOPMENT.md "C++ generation and the g++ build (roadmap R13)"; the full Windows
-  checklist is in the PR body. **Verified on Windows by the user (2026-11-13):** TcToolkitSample2 builds with no
-  errors; TcToolkitSample shows only the known `has no member named 'STATE'` g++ error (+ the same error from the
-  C/C++ extension). **Not reported back yet:** PR checklist items 1–3 and 5–8 (dropdown sync, g++ row, too-old g++,
-  IntelliSense provider, Tc2_* library summary, edited `.hpp` / deleted `.gitignore`, cancel leaves no `cc1plus.exe`).
-  **Compiler pinned at fork `0ca7eec`** (2026-12-02, development head after S18 A/B; was release N `d9b7c01`, PR #40):
-  both samples check at 0 errors / 0 warnings under the profile and build with g++ cleanly (`KNOWN_GPP_GAPS`
-  empty). `twincat3.json` gains `fb_property`, `st_actions`, `bare_self_caret`, `enum_dot_qualify`,
-  `struct_compare`, `dynamic_memory`, `var_inst` (from fork #188 an `extends: "iec-3"` profile refuses them unless
-  listed), `call_result_access`, `library_namespaces`, `inline_array_result` (user calls). The compiler now names
-  variables as declared (`'nSimOff'`, was `'NSIMOFF'`): only `test_compile_real.js` relied on upper case; toolkit code
-  compares case-insensitively. Release N's FUNCTION `LTIME()` fix (`compilerProvidedTypeNames`) still holds.
-  **Backlog (separate item):** `ELEMENTARY` in
-  `src/libraryDecls.js` is stale since M — the compiler accepts (and g++ builds) LTIME, LDATE, LTOD, LDT, CHAR,
-  WCHAR, PVOID, XINT, UXINT, XWORD, __XINT, __UXINT; only BIT (struct members only), ANY and HRESULT are still
-  refused. Declaring them means re-pointing the synthetic "no usable declaration" fixtures off LTIME.
-  **Rule for g++ tests** (Windows CI was red once for it): never let a test reach the host's g++, PATH, MSYS2 or
-  registry: inject `machine`/`gppMachine`, `msys2Root`, `ready` and `registrySettled`.
-- **R14 Build (and Activate) through XAE: MERGED** into `dev` as PR #38 (squash `64ff7d9`, 2026-11-13 12:50 UTC) after the user's Windows check passed in full (below). Was on `claude/r14-xae` (2026-11-12; based on the R13 branch,
-  PR #37 not yet merged; nothing here ever ran PowerShell or COM — every ps1 change is checked as text only, the
-  user's Windows run is its parse check). Driver `resources/xae/build-plc-project.ps1` = the builder
-  `scripts/Build PLC project/build_plc_project.ps1` (b578199) + opt-in `-Json`/`-ShowWindow`/`-ListTargets`/
-  `-CancelFile`; hand-synced with the builder and `templates/`. Headless by default (`tcToolkit.xaeBuild.showWindow`
-  false); activation ALWAYS shows the window; a version switch keeps it visible. Commands `twincat.xaeBuild`,
-  `twincat.xaeBuildAndActivate`, `twincat.xaeShowTargets`; channel *TC Toolkit XAE Build*; Problems in `twincat-xae`.
-  Design, protocol, cancel/kill rules: DEVELOPMENT.md "XAE build (R14)" (the 28 review fixes of 2026-11-12 are in
-  git history). Phase 2 (each needs a Windows probe first): boot project, remote targets, single-project build,
-  routes, attaching to a hidden shell.
-  **Windows runs (user, 2026-11-13, XAE Shell 64 on 4026.28):** the driver parses and runs under Windows PowerShell.
-  Step 1 PASSED (sample 1 headless: BUILD SUCCEEDED, no window, no `TcXaeShell.exe` left); step 2 PASSED (window
-  shown throughout). Settled: `$dte.MainWindow.Visible` is UNREADABLE on 4026 shown or hidden (`describeUiMode`
-  reports the requested mode + SuppressUI). Sample 2's system project is a `.tspproj` (lookups fixed, 706dfde).
-  Sample 2 (3.1.4024.62) on a 4026-only machine → `progid-not-registered` → one modal offering XAE Shell 64, then
-  `-TcVersion <ProgId> -AllowVersionMismatch` (b6d831d; DEVELOPMENT "The project's XAE Shell is missing").
-  **Pane parsing + placement (this commit, Linux-verified; from the user's runs on c24dc06, sample 1 with
-  `h;` planted at MAIN implementation line 14, 4026.28, OS (x64)):** the typed reader WORKS. Headless:
-  the error list gave 2 EMPTY items + a file-less "Project 'TcToolkitSample_PLC' build for platform
-  'TwinCAT OS (x64)' failed." item (all warning level, so "3 warnings (0 placed)"), the Build pane had
-  `MAIN.TcPOU(22) : error: C0189: …` and `(21) : warning: C0139: The code 'h;` + a wrapped line; Problems
-  empty, no fallback. Window shown: the items were FILLED, `file` = `<path> (Impl)` and `line` = pane line
-  (14/15), but the suffix broke the path match → "0 placed". **Settled: the Build pane's line base is
-  'object'** (declaration lines then implementation lines: 21 = 7 + 14, 22 = 7 + 15) —
-  `PANE_LINE_BASE`, src/xaeErrorPlacement.js. Now: the pane is parsed in JS (`parseOutputPaneLines`;
-  English + German level words, wrapped messages, stop lines), list suffixes `(Impl)`/`(Decl)`/component
-  are parsed, both sources de-duplicated, empty items dropped, the project-failed item is one `XAE:`
-  channel line (not counted), counts come from the de-duplicated set, unplaced messages print their own
-  severity, the compiler code is the Problems code, and **the fallback runs whenever a confirmed exit 1
-  placed nothing** (`needsCompileFallback`). The pane's trailing `Fehler: Unbekannter Fehler (Ausnahme von
-  HRESULT: 0x80004005 (E_FAIL))` comes from the solution-level build after the PLC project failed: not a
-  message, kept in the channel only. No ps1 change. Fixtures `errors-pane-planted-headless`/`-visible`.
-  **Unverified:** how the pane numbers a method/action/property/transition of a POU (an 'object' line in
-  an object with child components is placed on the root, "(location approximate)"; a capture with an
-  error planted in a method confirms it), what the list suffix looks like for a child component (parsed
-  tolerantly: `(M_Foo Impl)`, `(FB.M_Foo Decl)`, `(State Get Impl)`), `(Decl)` itself, GVL/DUT pane
-  lines (declaration only, assumed), other UI languages' level words (English + German only).
-  **Typed error reader + compile-check fallback (c24dc06; the reader is now Windows-verified):**
-  user run on 6abbb52 (sample 1 + planted error, 4026.28, OS (x64)), headless AND `-ShowWindow`: "Projects
-  failed: 2", the late-bound error list null, the Output window null → Problems empty. **Cause (Beckhoff
-  Infosys "Reading the VS output and the error list"): late binding does not resolve
-  `ToolWindows.ErrorList.ErrorItems` in PowerShell; C# through EnvDTE does.** Now:
-  - A. all three ps1 copies carry `Get-XaeShellInstallDir` (ProgId `LocalServer32`, then
-    `Program Files[ (x86)]\Beckhoff\TcXaeShell`; vswhere NOT used — my call, the assemblies must be the
-    shell's own), `Initialize-TypedDteReader` (LoadFrom EnvDTE/EnvDTE80 [+ Microsoft.VisualStudio.Interop,
-    stdole] from `Common7\IDE\PublicAssemblies`, one `Add-Type` per run, class `TcTkTypedDteReader1` —
-    bump the suffix when the C# changes), `Read-TypedErrorList`, `Read-TypedBuildPane` ("Build" pane).
-    Typed first, late-bound only when it gave nothing; the error list after every build (warnings on
-    success); `errorDetails.route` typed/late-bound/none (+ `errorListRoute`, `outputRoute`).
-  - B. `Get-OutputPaneTexts -WindowNote` names the real window mode (it was hard-coded "hidden").
-  - C. route none on a confirmed exit 1 → `twincat.compileProject` once per solution project with
-    `{fromXae, append}` (no popup/notification/C++ of its own; append keeps the earlier project's
-    problems), one combined notification saying the errors are TC Toolkit's check, not XAE's, and can
-    differ; no compiler → "skipped: no compiler is configured for it (…)". Not on exit 4 / exit 2.
-    *Build again with the window shown* now starts only after the reporting run ends (`whenIdle`).
-  **Settled on 4026.28:** the C# compiles under PS 5.1 Add-Type, the DTE2 cast works, ErrorItems is filled
-  (window shown) after `Build($true)`. **Unverified:** the 4024 (32-bit) shell's assemblies in 64-bit
-  PowerShell, a localized pane name (only "Build" is looked for).
-  **Also on this branch:** the toolbar's Build entry and the start page's tile are labelled **Build** / *Build
-  project* (user request), and (user, 2026-11-13) every user-read "Compile Project" is now "Build Project";
-  command ids, context/setting keys, the `TC Toolkit compile` source and the output channel are unchanged.
-  **Windows results later on 2026-11-13 (user):** errors placed and jump by the code link (MAIN body; a method via
-  `<file>@<Component> (Impl):N`, fixed b3b7a17); *Switch and remember* writes the setting; the platform dropdown;
-  cancel during a build; *Show Activation Targets*; sample 2 onto UmRT_Default refused before XAE (wording now
-  names Configuration Manager, 7f4e560) — all PASSED. Open: sample 2 *Build through XAE* on XAE Shell 64 + git status.
-  **For the Windows check** (point the `test-*.ps1` at the driver with `-ScriptPath
-  ..\..\resources\xae\build-plc-project.ps1`):
-  1. sample 1 + `h;` planted (as before), headless AND shown: C0189 on MAIN impl line 15, C0139 on 14,
-     each ONCE, not approximate, "1 error, 1 warning (2 placed)", no fallback; then an error planted in a
-     METHOD of FB_Station (pane line numbering of a child; the list suffix's form) — capture `-Json`
-     **from the sample only**; a clean build with a warning lists it;
-  2. (PASSED on 9ed8b7a) *Build and Activate* onto UmRT_Default with the switch question; still to see after the
-     review fixes: *Switch and remember* lands in the user (or workspace) settings, and a stalled/failed headless
-     activation re-run asks no second target pick or modal; with `tcToolkit.xaeBuild.configuration` set to a name
-     the solution lacks, the activation is refused before the modal;
-  3. sample 2 (no OS (x64) declared) onto UmRT_Default: refused before XAE starts, naming the platform to add;
-  4. Settings UI: the platform shows as a dropdown with descriptions; a custom string in settings.json still runs;
-  5. re-run sample 2 on 4026: one shell modal, then a build (does XAE upgrade the `.tspproj`?); the reverse (a
-     4026 project where only the 4024 shell is installed, if such a machine exists) must offer nothing;
-  6. `-TcVersion` forcing a switch: `ui` reason `version-switch`; 7. `probe-sysmanager.ps1` with/without `-Pump`;
-  8. cancel during build (exit 4, shell closed), during the error reads of a failed headless build (exit 4, no
-     "Build again" offer) and during activation (refused); 9. *Show Activation Targets*;
-  off Windows the commands refuse; 10. with a developer XAE Shell open: a new shell or `shell-not-ours`; a
-  solution under `Line [2]` and one on a UNC share build.
-  **Open questions (defaults in place):** settings key section `tcToolkit.xaeBuild` (one section); hide the window
-  during activation (no); hide after a version switch (keep visible); boot project / remote targets (phase 2);
-  child-component numbering in the Build pane (approximate until a capture); PS 5.1
-  ConvertTo-Json shapes (one-element arrays), nested `BuildProject`, whether a hidden shell ever hangs on a dialog.
-- **Change the solution's target after a gate-3 refusal (user decision 2026-11-16): BUILT on
-  `claude/focused-ptolemy-m6acaz`, Linux-verified only.** Case: the `.tsproj` named an old user-mode runtime
-  (10.0.0.4.1.1) after a restart gave the new one 10.0.0.5.1.1. Now gate 3's text says "not a runtime on this
-  PC" and names the local runtimes (`Get-RuntimeLabels` → `-RuntimeLabels`, builder + driver identical), the fatal
-  carries `projectNetId`/`tsproj`/`local[]`, and the extension offers *Change the solution's target…* → pick (local
-  runtimes only) → modal (file + both NetIds) → `src/tsprojTarget.js` rewrites the one value byte-for-byte → the
-  same activation again. My call (not the user's): the re-run carries the activation confirmation only when the new
-  target IS the runtime already confirmed; otherwise it asks for the target again. Design: DEVELOPMENT.md "XAE
-  build (R14)", "The solution's target is not a runtime on this PC". **Needs the user's Windows check:**
-  `test-activation-target.ps1` (new cases; never run — no PowerShell here) against both the builder and
-  `-ScriptPath ..\..\resources\xae\build-plc-project.ps1`; a real refusal (point a copy's `.tsproj` at a foreign
-  NetId): the runtimes named, the change written (diff = that one value; XAE opens it and *Choose Target System*
-  shows the new target), the re-run activates; **unverified:** that a real `.tsproj` holds exactly ONE
-  `TargetNetId` (if XAE writes it twice, e.g. in another element, the button is never offered — then decide which
-  one counts) and that XAE keeps no other copy of the target (e.g. a `.user` file) that would win over it.
-- **Build and Activate installs the boot project with autostart (user decision 2026-11-16): BUILT, Linux-verified only
-  (ps1 text-checked; no PowerShell here).** Calls: SetTargetNetId+readback → `ActivateConfiguration()` → per PLC under
-  `TIPC`: `BootProjectAutostart` (root item `TIPC^<name>`, nested `<name> Project` as fallback) set only when False →
-  `GenerateBootProject($true)` → `StartRestartTwinCAT()` → after RUN each PLC's ADS state on its `AmsPort`. Never saves
-  (`Close($false)`): no project file changes. A boot failure keeps exit 0 but the summary is a warning ("…has no
-  program: log in from XAE…"). Design: DEVELOPMENT.md "XAE build (R14)", "Boot project with autostart". **Needs the
-  user's Windows check:** `test-boot-project.ps1` against builder and driver; Build and Activate onto UmRT_Default →
-  channel `Boot project: <name> installed…`, `PLC <name> (port 851): RUN.`; restart the runtime → PLC back in RUN;
-  `git status` clean. **Unverified:** which item answers on 4024/4026, GenerateBootProject accepted between activation
-  and restart (no dialog, no implicit save), `Get-TcAdsState -Port 851` returning the PLC state.
-- **Stale user-mode NetId (user's 4026 machine, 2026-11-16): FIXED on `claude/focused-ptolemy-m6acaz`, Linux-verified
-  only (ps1 text-checked; no PowerShell here).** Each instance start rewrites the shared `TcRegistry.xml`, so a
-  closed second instance left a NetId nothing answers to, offered as "(project)". Rule (decided): trusted when a
-  `TcSystemServiceUm.exe` with `-n "<name>"` runs AND the file's LastWriteTime <= newest such start + 5 s
-  (`NetIdSource` 'file-time'). **A running runtime also rewrites its own file** (user's data: start 16:49:08, write
-  16:50:40, same instance, during activation → first Build and Activate refused as "rewritten", second worked — why
-  the second passed is still unexplained), so `rewritten`/`unverifiable` are now confirmed over ADS before failing:
-  `Confirm-UserModeNetIdTrust` (pure, probe injected) → `Test-UserModeNetIdOverAds` → `Read-TcAdsState` (port 10000,
-  2 s, cached per NetId per run; `Get-TcAdsState` now wraps it). Valid AdsState → trusted, `NetIdSource` 'ads';
-  else unknown, fail closed, reason "the configuration file changed after this runtime started; its AmsNetId could
-  not be confirmed over ADS: no runtime answered at <NetId> (ADS error 0x7)". `not-running` is never probed.
-  Design: DEVELOPMENT.md "A user-mode runtime's AmsNetId is trusted only for a running instance". **Needs the user's
-  Windows check:** `test-activation-target.ps1` (never run) against builder and driver; Build and Activate onto
-  UmRT_Default right after an activation → no refusal, *Show Activation Targets* shows "AmsNetId confirmed over ADS";
-  close the runtime → "not running", never offered. **Unverified:** `AdsSyncSetTimeout` honoured by the 4026
-  TcAdsDll; an answer at a stale NetId cannot come from elsewhere (a route to a remote system with that NetId would
-  be trusted); `Win32_Process.CommandLine` readable unelevated; the TcAdsDll search (Common64 under Program Files
-  only — a 4024 `C:\TwinCAT\Common64` is not searched; `tcToolkit.adsDll.nativeDllFolder` now covers it).
-- **ADS DLL paths configurable (user request 2026-11-16): BUILT on `claude/focused-ptolemy-m6acaz`, Linux-verified
-  only (no `.ps1` ran).** `tcToolkit.adsDll.dotNetLibrary` (TwinCAT.Ads.dll → helper `-AdsDll`) and `nativeDllFolder`
-  (TcAdsDll.dll folder → helper `-AdsNativeDir`, driver/builder `-AdsDllDir`); machine scope, empty = search as before;
-  a set path is used as given (not found → said with the path, no fallback). Hints + "Open Setting" on Go Online's DLL
-  failures, the activation summary (`activation.dllProblem`), the no-targets error and Show Activation Targets.
-  Design: DEVELOPMENT.md (online "Helper", XAE `-AdsDllDir`); `probe-sysmanager.ps1` left hardcoded. **Needs the user's Windows check:**
-  helper/smoke with a wrong `-AdsDll`/`-AdsNativeDir` → ready `dll-not-found` naming the path; a right one → loads; the
-  driver with `-AdsDllDir <wrong>` on Build and Activate → ACTIVATION INCOMPLETE with the folder, Open Setting works.
-- **R15 phase 3a, "Local runtime" targets the user-mode runtime's own NetId (user decision 2026-11-16): BUILT on
-  `worktree-agent-afcabb7ac39b6a6e3` (off `5a60a8e`), Linux-verified only.** `src/online/localRuntime.js` runs the XAE driver's `-ListTargets`
-  WITHOUT `-SlnPath` (no COM/XAE; no `.ps1` change) when the Go Online pick opens (Windows, router mode, router on
-  this PC), plus `tasklist` for `TcSysSrv.exe`; after a *Local runtime* pick (progress while it still runs): 1
-  trusted user-mode runtime and no possible kernel runtime → its NetId, logged "Local runtime: user-mode runtime
-  UmRT_Default at <NetId> (read from its configuration, instance running). (discovery N ms)"; several, or a
-  "Real-time runtime" record while TcSysSrv.exe is not known absent → a pick (router runtime row = localhost); none
-  or a failed discovery → localhost as before, and the "Enter AMS Net ID…" hint adds why. Never cached; recent list
-  keeps the concrete NetId. Design: DEVELOPMENT.md "The local runtime in user mode". Harness
-  `test/test_local_runtime.js`. **Unverified:** the discovery's real cost (expected 1-3 s); `TcSysSrv.exe` being
-  the kernel-mode service's image name; whether a kernel-mode PC with a running user-mode runtime reports the
-  real-time record (the user's UM PC reported none). **User's Windows steps:** (a) user-mode PC, runtime running:
-  *Go Online… → Local runtime* → progress "finding the local runtime", then `Online: Local runtime (UmRT_Default) ·
-  Run`; copy the channel's "Local runtime: …" line (with the discovery ms) and the "Going online:" line (NetId must
-  be the console window's `AmsNetId`); (b) restart the runtime (or reboot, NetIds swap) → Go Online again uses the
-  new NetId without asking; the old one shows as *Used before*; (c) close the runtime's console → Local runtime →
-  fails with the Enter AMS Net ID hint plus "UmRT_Default: this runtime is not running …"; (d) in a terminal,
-  `tasklist /FI "IMAGENAME eq TcSysSrv.exe" /FO CSV /NH` on this PC (and on a kernel-mode PC if one exists) —
-  copy the output; (e) on a kernel-mode PC: Local runtime still reaches the PLC (no pick unless a user-mode
-  runtime runs too).
-- **R15 phase 2, user-mode fallback through TwinCAT's ADS DLL: DONE on `claude/focused-ptolemy-m6acaz`, Linux-verified
-  only (2026-11-16).** Measured on the user's 4026 user-mode PC: `TcSystemServiceUm` resets ads-client's TCP connection
-  to 127.0.0.1:48898 (`socket error -4077`), `EnableAmsTcpLoopback=1` + reboot did not help, Beckhoff's .NET stack
-  works. Now: on Windows, router mode, router on this PC, and a reset/refused/closed connect or a failed port
-  registration (`adsClient.isRouterRefusal`) → the same ads-client code over `resources/online/ads-helper.ps1`
-  (powershell.exe, JSON lines, raw ADS only; `src/online/helperClient.js` subclasses `Client`, overriding only the
-  transport; notifications polled, one sum read per 100 ms tick). Design, protocol, limits: DEVELOPMENT.md "User-mode
-  fallback". Harness `test/test_ads_helper.js` (real ads-client over `test/_fakeAdsHelper.js`). The misleading "No ADS
-  router answered" for a RESET is now "…answered but reset this client's TCP connection" (backlog item folded in).
-  **Nothing of it has run on Windows.** Unverified: the `.ps1` itself (no PowerShell here: overloads `Read`/`Write`/
-  `ReadWrite` with `AdsStream, offset, length`, `Connect(port)` for 127.0.0.1.1.1, `ClientAddress`, the `ErrorCode` walk,
-  the registry value names); a 4 MiB read buffer for SymbolInfoByNameEx/DataTypeInfoByNameEx (ads-client asks
-  0xFFFFFFFF); the latency. **User's Windows steps:** (1) `powershell -NoProfile -ExecutionPolicy Bypass -File
-  "scripts\Online helper smoke\smoke-ads-helper.ps1" -NetId <runtime NetId>` — copy the whole output (ready line, port
-  10000 and 851 answers, ProjectName, ms per request); (2) in VS Code: *Go Online… → Enter AMS Net ID…* with the
-  runtime NetId → expect the *TC Toolkit Online* lines "…refused this client's TCP connection…", "Connected through
-  TwinCAT's ADS DLL (…)", "Online: … over TwinCAT's ADS DLL (user-mode fallback)"; then the R15 check list below
-  (items 4-10) through it; (3) *Local runtime*: now phase 3a below; (4) close VS Code while online: no
-  `powershell.exe` left (Task Manager).
-- **R15 ADS online monitoring: phase 1 merged into `claude/focused-ptolemy-m6acaz`** (built 2026-11-13 on `r15-ads`,
-  based on `c9ace3f`; no PR yet). Decisions D1-D9: DEVELOPMENT.md "Online monitoring (roadmap R15)".
-  Design and file map: DEVELOPMENT.md "Online monitoring (roadmap R15)". `ads-client` **2.2.0 pinned** (pure JS; loads on
-  Node 16.13 and 22; licences of it and its 5 deps in THIRD-PARTY-NOTICES, all six licence files listed by `vsce ls`).
-  Harnesses `test_ads_*.js` run against an in-memory PLC (`test/_fakeAds.js`); **nothing has touched a real PLC or router.**
-  **Review rounds 1-4 (2026-11-13): every confirmed finding fixed and committed**, each pinned by a block
-  of `test/test_ads_regressions.js` (`R2#n`, `R3#n`), `run_online.js` or `test_definition_frames.js`; the per-finding
-  detail is in those tests and the `r15-ads` commit messages. Still worth knowing: the round-3 frame fix (xmlIndexer
-  ranges now in raw-unit coordinates via `unitLineMap`) costs ~+27 us per indexed file; `compileCommands.currentText`
-  deliberately ignores a stale stash and never drops one.
-  Behaviour changes to note for the Windows check: the modal/log target now reads `Local runtime (localhost:851)`;
-  an unqualified name inside an FB that extends a library FB shows no inline value (cannot tell member from global).
-  **Mismatch guard (coordinator review, 2026-11-13):** a name match alone does not prove the same code, so
-  `src/online/codeIdentity.js` checks name + variable layout (last build's `.tmc` symbols vs the PLC's symbol upload,
-  name and size) + sources edited after the `.tmc`. It cannot see a body-only change built but not downloaded (XAE's
-  compile id has no documented ADS read); UI and README say so.
-  **Decisions taken by the implementer (confirm or overturn):** writes need the setting AND a per-session enable
-  modal (D5's "per session"); the status-bar item is hidden while offline; no toolbar/start-page Go Online button
-  (palette, Watch view title, status-bar menu); target picker = local runtime + recent + typed NetId (no route listing:
-  the router's route table has no documented ADS read, R14's listing needs XAE and only lists local runtimes); with
-  several FB instances the first is shown and the user is told once; property accessor bodies and arrays of FB
-  instances are not monitored; a name-matching project with layout/edit differences still shows values (read by
-  name) but blocks writes; per-symbol type mismatch shows "type differs".
-  **Windows check list for the user (needs a real PLC; record results here):**
-  1. Note the TwinCAT build, kernel vs user mode, Hyper-V/VBS on or off.
-  2. Local runtime in RUN with the sample (or any project) downloaded: *Go Online…* → *Local runtime*. Expect the status
-     bar `Online: Local runtime · Run`; if it fails, copy the notification and the *TC Toolkit Online* channel text
-     (the 4026 user-mode case now falls back to TwinCAT's ADS DLL — see "R15 phase 2" above).
-  3. A remote PLC with a route made in XAE: *Enter AMS Net ID…*. While XAE is logged in to the same PLC, confirm XAE
-     stays connected.
-  4. Open MAIN and a GVL: values at line ends (declarations) and after variables (implementation), refreshing; open an
-     FB: the "Instance: …" note and values; an FB with several instances: the note and *Select FB Instance…*.
-  5. **Code check probes:** (a) is `_AppInfo.ProjectName` exactly the `.plcproj` name (case)? (b) after a fresh XAE
-     build + download, does the channel say "Code check: passed" with N symbols matching? If it reports layout
-     differences, copy the first lines (the `.tmc` vs upload name/size mapping is the unverified part, e.g. I/O-mapped
-     or `{attribute 'hide'}` symbols). (c) edit a POU, save → "edited since its last build", writes blocked;
-     (d) copy the logged `_AppInfo.AppTimestamp` and the `.tmc`'s modified time after a build+download — do they relate?
-     (e) is there a `_CompileInfo` folder, and does its newest `.compileinfo` name change on every build?
-  6. Forces: force a variable in XAE → status bar "Forces active" (4026.21+); on 4024 the tooltip says "not reported".
-  7. Writes: with `tcToolkit.online.allowWrites` off → refused with *Open Setting*; on → enable modal, write modal
-     (target, path, old/new, PLC state), value changes in XAE, line in the channel; unsaved edit → refused.
-  8. PLC Watch: add from the editor and by typing a path; a struct/FB expands; a LINT/ULINT entry updates (library
-     issue #189 path) without an error; set `maxNotifications` to 2 and add 3 → message once.
-  9. Is a symbol path found when typed in another case (`main.ncyclecount`)?
-  10. Go Offline, and close VS Code while online: no lingering ADS port registration (XAE's ADS monitor or `netstat -ano | findstr 48898`).
-  11. **Start/Stop PLC** (Linux-verified only): the Actions menu's entry / PLC Watch title shows *Stop* in Run → modal → XAE
-     shows Stop, entry turns *Start* at once, "PLC stop on …: done" logged; then Start. Repeat over the user-mode helper
-     (`writecontrol` = `WriteControl(StateInfo(AdsState, short))`, unverified against TwinCAT.Ads 4.3.32).
+- **R13–R15 (merged 2026-11-13 … 11-16) and their follow-ups:** findings, owed hand checks and traps moved to
+  [docs/handoff-findings.md](docs/handoff-findings.md) "R13–R15: shipped detail".
 - **R3.2–R9, settings keys `tcToolkit.*`, R3.5 MERGED** (PRs #32–#35; details in git history and ROADMAP "Done").
   After a branch switch that changes package-lock.json, run `npm ci`. Toolkit lane is done except R10 (trigger-only)
   and R11 (publishing; 0.11.1 released, marketplace uploads pending above). VS Code cannot show an uppercase "TC" from a setting key.

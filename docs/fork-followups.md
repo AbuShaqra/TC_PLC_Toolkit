@@ -12,6 +12,56 @@ program, the generated C++ does not compile (nothing wrong runs, but the error c
 
 Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 on 2026-11-23 (`e179e2c`). Re-check each item before fixing it.
 
+## S20 — review follow-ups of S18, S19, R18 and the test codegen (user 2026-12-05)
+
+**Status (2026-12-05):** planned. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
+`8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
+
+1. **`__QUERYPOINTER` against the 2026-12-02 decision (wrong value / false refusal).** The decision: a pointee that
+   is neither the instance's FB nor a base of it is a warning by default and an error under --strict, because XAE
+   builds it. (a) `pi : POINTER TO INT; r := __QUERYPOINTER(ib, pi);` is an error in default mode ("must be a
+   POINTER TO or REF_TO a FUNCTION_BLOCK, not INT"); an unrelated FB pointee correctly warns. (b) The warning says
+   "the query returns FALSE", but XAE returns TRUE with a wrongly typed pointer — the fork changes the value.
+   Also not asked for: a `REF_TO` destination is accepted.
+2. **S19 item 3 still open (g++ fails).** `lw := MAX(ADR(x), 0);`, `MAX(ADR(x) + 2, 0)` ("'IEC___XWORD' does not
+   name a type"), `lw := SHL(ADR(x), 1);`, `ROL(ADR(x), 1)` ("no matching function for call to 'SHL(IEC_INT*,
+   int)'") pass the check. `ABS(ADR(x))` and `SHL(p, 1)` are refused. HANDOFF lists only the MAX part.
+3. **The FB_init order check (E3, U2) sees only `VAR_EXTERNAL` globals (missing warning).** Global instances
+   `rd : FB_Rd; wr : FB_Wr;` where rd's FB_init reads `v := arr[0];` and wr's stores `arr[gi] := 5;` (or
+   `arr[0] := 5;`) give no warning when the FBs read the global directly; with `VAR_EXTERNAL arr` it fires.
+4. **R18 JSON differs from `docs/R18-R19-PLAN.md`.** `version: 2` (plan: `schemaVersion: 1`); `assertion` is
+   `"ASSERT_EQ"`, not the assertion text; the message spells the path upper-case (`"C.N expected 5, got 1"`); a
+   successful `--list-tests --json` has no `diagnostics` key; a fault reads "… in ?, line 14". Align the plan or
+   the output (the toolkit's R18 reader depends on the current shape — change both together).
+5. **Test codegen limits (from #265's review).** An FB instance in a TEST's own VAR block gets no FB_init
+   (`generateVarDeclaration`, `test-main-gen.ts`: `lc : Counter(start := 9)` reads 0); init arguments in a test
+   file are never checked (`analyzeTestFile` skips `validateFbInitArguments`): positional arguments are dropped
+   silently (wrong values, an unbound reference), a misspelled name compiles, an undeclared one fails as a raw g++
+   error; a global `REFERENCE TO <FB>` read as `pr.Prop` in a test emits a field (`PR.get_ISON()` on the
+   reference; check the production compile too); the #265 tests are string checks only — add a g++ e2e test.
+6. **Diagnostic texts not distinct (user rule).** "Operator '…' does not apply to … and …" from the new temporal
+   AND/OR/XOR and BOOL-beside-date/time checks (`type-checker.ts` ~5109, ~7213, same as ~7171); "REF_TO
+   initializers are not supported…" from 2 sites; "…a REF_TO can only hold a reference to its declared type"
+   from 3; "…a REF_TO output needs…" from 2.
+7. **Severity audit (user rule).** These new checks are errors by default; each must have failed g++ or run wrong
+   on development before, else a warning by default: `__QUERYINTERFACE`/`__QUERYPOINTER` "needs an interface
+   variable" and "must EXTEND __SYSTEM.IQueryInterface", the pointer operand of AND/OR/XOR, SEL/MUX "mixes … a
+   selection takes one type".
+8. **Possible bug:** `sameReferenceShape(target, value, allowDerived = true)` is called `(paramShape, targetShape,
+   false)` at ~18026 but `(targetShape, outShape)` at ~19408 — opposite argument order, and the two analogous
+   checks disagree on derived FBs.
+9. **To check:** `d := ps^.di + ps^.r` (3 + 4.6) gives 7 (truncated) while `d := rv` with `rv = 4.6` gives 4...
+   rounds to 5? — an implicit REAL→DINT conversion of an expression and of a variable differ; may predate S18.
+   g++ warns "inline variables are only available with -std=c++17" for `inline COUNTER GC{}` and
+   `inline const bool __fb_init_segmentN` in a C++14 build.
+10. **Code health (judgement calls).** A comment over 256 chars with rationale (`type-checker.ts` ~10129–10133);
+    ~40 duplicated lines checking a REF_TO output binding (~18008–18052 vs ~19385–19440); `respellParameters`
+    repeated inline in `library-methods.ts`; the test-report JSON shape built by hand 4 times in `cli.ts` (the
+    copies already differ) and the runner's JSON cast unchecked; test statuses as bare strings, `"ref_to"` ×12, an
+    XWORD name list ×6, a fault line scraped by regex; `type-checker.ts` at 22,862 lines.
+11. **Still open from S18 (known):** G7's library-slot message spelling, G9's typed-`p^` re-check cost.
+
 ## S18 — S17's follow-ups (user 2026-12-02)
 
 **Status (paused 2026-12-02 by the user, after batch B):** A merged as #241, B as #242 (development `0ca7eec`).
