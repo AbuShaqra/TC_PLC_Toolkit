@@ -145,10 +145,10 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       <div class="eyebrow">VS Code extension · twincat-plc-toolkit</div>
       <h1>TC Toolkit Roadmap</h1>
       <div class="meta">
-        <span>Updated <b>2026-12-02</b></span>
+        <span>Updated <b>2026-12-05</b></span>
         <span>Release <b>v0.13.0</b></span>
         <span>Re-measured <b>Nov 11</b></span>
-        <span>Next <b>R18 unit tests, R19 ST Git diffs</b></span>
+        <span>Next <b>R20, S20 review follow-ups</b></span>
         <span>Publish date <b>Nov 17</b></span>
         <span>Lanes <b>2</b> (toolkit · STruC++ fork)</span>
       </div>
@@ -698,24 +698,53 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
 
     <details class="card" id="r18">
       <summary>
-        <div class="card-top"><span>#20</span><span class="id">R18</span><span class="pill wait">Planned</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-top"><span>#20</span><span class="id">R18</span><span class="pill done">Done</span><span class="chev" aria-hidden="true">›</span></div>
         <div class="card-title">Unit test framework</div>
-        <div class="card-foot"><span>~2–3 d</span><span>Dec 10 – Dec 12</span></div>
+        <div class="card-foot"><span>~2–3 d → ~3 h</span><span>Dec 4</span></div>
       </summary>
       <div class="body">
         <div class="block wide"><h4>Scope</h4><p>Sidecar <code>*.test.st</code> files — never added to a <code>.plcproj</code>, so XAE ignores them — discovered in the Test Explorer and run through the compiler's <code>--test</code> path against the project's exported objects, with pass/fail per case and Start Page / Build integration (user, 2026-12-04).</p></div>
         <div class="block wide"><h4>Fork prerequisite</h4><p><code>--test --json</code> and <code>--list-tests --json</code>, plus <b>test-mode parity</b> (user, 2026-12-04): TEST/SETUP/TEARDOWN may read and write internal <code>VAR</code>/<code>VAR_TEMP</code> members of same-project POUs, as the original compiler allows; production code and library internals keep the fork's refusal. Test files run on the host with g++, never in XAE. Plan: <code>docs/superpowers/specs/2026-12-04-r18-unit-test-framework.md</code>; fork prerequisites in STruCpp <code>docs/R18-R19-PLAN.md</code>.</p></div>
+        <div class="block wide settled"><h4>Done · Dec 4 · PRs #71–#74</h4><p>Merged into <code>dev</code> with R19; fork prerequisites in fork #262, test-codegen fixes in fork #265 (pinned here at <code>8fccf71</code>). Sample unit tests 18/18 on Dec 5. Review follow-ups are R20 (toolkit) and S20 (fork).</p></div>
       </div>
     </details>
 
     <details class="card" id="r19">
       <summary>
-        <div class="card-top"><span>#21</span><span class="id">R19</span><span class="pill wait">Planned</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-top"><span>#21</span><span class="id">R19</span><span class="pill done">Done</span><span class="chev" aria-hidden="true">›</span></div>
         <div class="card-title">Git diffs with stripped XML wrappers</div>
-        <div class="card-foot"><span>~1–2 d</span><span>Dec 12 – Dec 15</span></div>
+        <div class="card-foot"><span>~1–2 d → ~3 h</span><span>Dec 4</span></div>
       </summary>
       <div class="body">
         <div class="block wide"><h4>Scope</h4><p>Compare and review TwinCAT XML in Git as ST: diff only the <code>Declaration</code> and <code>Implementation</code> bodies, ignoring XML metadata, GUIDs and <code>LineIds</code>, so a review shows the code that changed rather than the wrapper (user, 2026-12-04). Plan: <code>docs/superpowers/specs/2026-12-04-r19-st-git-diffs.md</code>; toolkit-only.</p></div>
+        <div class="block wide settled"><h4>Done · Dec 4 · PRs #71–#72</h4><p>Compare with HEAD or the index as ST, a Source Control group of changed objects, and a Git textconv driver for plain <code>git diff</code>. Review follow-ups are R20.</p></div>
+      </div>
+    </details>
+
+    <details class="card" id="r20">
+      <summary>
+        <div class="card-top"><span>#22</span><span class="id">R20</span><span class="pill wait">Planned</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-title">R18/R19 review follow-ups</div>
+        <div class="card-foot"><span>~1.5–2 d</span><span>Dec 8 – Dec 9</span></div>
+      </summary>
+      <div class="body">
+        <div class="block wide"><h4>Wrong behaviour</h4><p>A renamed object diffs as wholly added; MCP <code>run_tests</code> throws on a report without <code>summary</code>.</p></div>
+        <div class="block wide"><h4>Spec gaps</h4><p><code>runAll</code>/<code>runFile</code> commands, a Start Page Run all with last counts, test files outside a project, <code>run_tests</code> confirmation and JSON report, <code>list_tests</code> returning the compiler's list, an untracked file's header line, compare-with-index in a menu, the R18/R19 caches.</p></div>
+        <div class="block wide"><h4>Naming and docs</h4><p>"TwinCAT" names new UI (views, commands, the test controller) and the contributions test missed it; the new command ids use <code>tcToolkit.*</code> where CLAUDE.md says <code>twincat.*</code> — your call. DEVELOPMENT.md's file map and test table miss the new modules and 9 harnesses.</p></div>
+        <div class="block wide"><h4>Code</h4><p>The run-tests flow duplicated between the command and the MCP tool, a <code>git()</code> helper in 4 files, the object-extension list in ~10 places, a refresh timer never cleared; Disable edits this repo's tracked <code>.gitattributes</code>.</p></div>
+        <div class="block wide"><h4>Your calls</h4><p>The <code>Co-Authored-By: Claude</code> trailers already in <code>dev</code> (#71–#74; removing them rewrites <code>dev</code>), and three direct pushes to <code>dev</code> that CI never ran. The pin PR (#75) found two breaks from them, both fixed there: <code>e0e0aa3</code>'s Objects-tree fixture had recorded an untracked local <code>.claude</code> folder, and R19's repository root used git's long path against the Windows runner's 8.3 temp path.</p></div>
+      </div>
+    </details>
+
+    <details class="card" id="s20">
+      <summary>
+        <div class="card-top"><span>#23</span><span class="id">S20</span><span class="pill wait">Planned</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-title">S18/S19/R18 review follow-ups in the fork</div>
+        <div class="card-foot"><span>~2–3 d</span><span>Dec 8 – Dec 10</span></div>
+      </summary>
+      <div class="body">
+        <div class="block wide"><h4>Scope</h4><p>Listed in <code>docs/fork-followups.md</code> under "S20": <code>__QUERYPOINTER</code> into <code>POINTER TO INT</code> is a default-mode error and a wrong pointee returns FALSE where XAE returns TRUE; S19 item 3's <code>MAX(ADR(x), 0)</code> and <code>SHL</code>/<code>ROL(ADR(x), 1)</code> still fail g++; the FB_init order check sees only <code>VAR_EXTERNAL</code> globals; R18 JSON vs its plan; test-codegen limits; non-distinct diagnostic texts; a severity audit of the new default-mode errors; code health.</p></div>
+        <div class="block wide"><h4>Order</h4><p>Re-probe on the development head, then the wrong values and g++ failures first.</p></div>
       </div>
     </details>
 
@@ -851,9 +880,11 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
     <details class="card" id="done">
       <summary>
         <div class="card-top"><span>Done</span><span class="chev" aria-hidden="true">›</span></div>
-        <div class="card-title">Finished items · compiler pin 0ca7eec, R17, R16, v0.11.0 (R15 and more), R14, R13, R12, R3.5, R3.3–R9, R3.2, R2, R4, R3.1, R5, R1 · fork S17, S16, S15, S14, S13, S7, release N (S6), M (S10, S5), L (S4), E–K (S3b, S11), F (S9), S3a, S2, S1</div>
+        <div class="card-title">Finished items · compiler pin 8fccf71, R18, R19, compiler pin 0ca7eec, R17, R16, v0.11.0 (R15 and more), R14, R13, R12, R3.5, R3.3–R9, R3.2, R2, R4, R3.1, R5, R1 · fork #265, R18 prerequisites, S19, S18, S17, S16, S15, S14, S13, S7, release N (S6), M (S10, S5), L (S4), E–K (S3b, S11), F (S9), S3a, S2, S1</div>
       </summary>
       <div class="body">
+        <div class="block wide settled"><h4>Compiler pinned at fork 8fccf71 · Dec 5</h4><p>The fork's development head after #265 (R18 test-codegen fixes: a SETUP FB instance's FB_init runs, a member path through a file-level global resolves). <code>compiler.cjs</code> rebuilt on Linux; the bundled <code>.stlib</code> now stores its sources with LF. Fork suite 9066 passed; toolkit suite FULL.</p></div>
+        <div class="block wide settled"><h4>R18 unit tests, R19 ST Git diffs · Dec 4</h4><p><a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/71">PRs #71</a>–<a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/74">#74</a> into <code>dev</code>: <code>*.test.st</code> sidecars in the Test Explorer, ST-only Git diffs, Start Page cards, MCP test and diff tools; after v0.13.0, so unreleased. Fork side: #262 (<code>--test --json</code>, test-mode access), S19 #259, S18 #241–#257.</p></div>
         <div class="block wide settled"><h4>Compiler pinned at fork 0ca7eec · Dec 2</h4><p>Release N → the fork's development head <code>0ca7eec</code> (S13–S18 A and B), for v0.13.0. The TwinCAT profile gains S7's seven features plus <code>call_result_access</code>, <code>library_namespaces</code> and <code>inline_array_result</code>. Both samples check at 0 errors and 0 warnings and build with g++. The changelog gets a Compiler part.</p></div>
         <div class="block wide settled"><h4>R17 XAE confirmation in VS Code · Dec 2</h4><p>An agent's XAE build now asks in your VS Code window, as a modal dialog; TC Toolkit starts in any folder holding a <code>.plcproj</code>. <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/63">PR #63</a> into <code>dev</code>. Hand check owed.</p></div>
         <div class="block wide settled"><h4>R16 follow-ups · Dec 2</h4><p>Connect AI Agent entry points; the XAE build confirmation form ("Build now") and the <code>tcToolkit.mcp.confirmXaeBuild</code> opt-out. <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/62">PR #62</a> into <code>dev</code>.</p></div>
@@ -942,6 +973,9 @@ var PLAN = [
   { lane: 'TC Toolkit', num: 16, id: 'R11', card: 'r11', name: 'Marketplace publishing', est: '0.5 d → ~1 h', start: '2026-11-17', end: '2026-11-17', days: 0.3, offset: 0, machine: true, status: 'done', actualStart: '2026-11-17T10:12:00Z', actualEnd: '2026-12-02T13:08:32Z' },
   { lane: 'TC Toolkit', num: 17, id: 'R16', card: 'r16', name: 'MCP server', est: '~6–8 d (my sizing)', start: '2026-12-01', end: '2026-12-10', status: 'done', actualStart: '2026-12-01T16:00:00Z', actualEnd: '2026-12-01T21:12:44Z' },
   { lane: 'TC Toolkit', num: 18, id: 'R17', card: 'r17', name: 'XAE confirm in VS Code', est: '~1 d (my sizing)', start: '2026-12-02', end: '2026-12-03', status: 'done', actualStart: '2026-12-02T11:16:00Z', actualEnd: '2026-12-02T12:22:25Z' },
+  { lane: 'TC Toolkit',     num: 20, id: 'R18', card: 'r18', name: 'Unit test framework', est: '~2–3 d → ~3 h', start: '2026-12-04', end: '2026-12-04', status: 'done', actualStart: '2026-12-04T14:11:04Z', actualEnd: '2026-12-04T17:26:36Z' },
+  { lane: 'TC Toolkit',     num: 21, id: 'R19', card: 'r19', name: 'Git diffs of ST in XML', est: '~1–2 d → ~3 h', start: '2026-12-04', end: '2026-12-04', status: 'done', actualStart: '2026-12-04T14:11:04Z', actualEnd: '2026-12-04T17:10:00Z' },
+  { lane: 'TC Toolkit',     num: 22, id: 'R20', card: 'r20', name: 'R18/R19 follow-ups', est: '~1.5–2 d', start: '2026-12-08', end: '2026-12-09' },
   { lane: 'STruC++ fork',   num: 1, id: 'S2',   card: 's2',   name: 'Fork compiler gaps',     est: '27.5 d → ~11.2 h', start: '2026-11-09', end: '2026-11-09', status: 'done', actualStart: '2026-11-09T12:04:17Z', actualEnd: '2026-11-09T23:16:55Z' },
   { lane: 'STruC++ fork',   num: 2, id: 'S3a',  card: 's3a',  name: 'False positives',        est: '3 d → ~1 h',  start: '2026-11-09', end: '2026-11-10', days: 0.3, status: 'done', actualStart: '2026-11-09T23:18:00Z', actualEnd: '2026-11-10T00:12:35Z' },
   { lane: 'STruC++ fork',   num: 3, id: 'S3b',  card: 's3b',  name: 'S2 follow-ups',          est: '7 d → ~3.5 h', start: '2026-11-10', end: '2026-11-12', days: 1.2, offset: 0.3, status: 'done', actualStart: '2026-11-10T00:14:00Z', actualEnd: '2026-11-12T00:20:00Z' },
@@ -957,8 +991,7 @@ var PLAN = [
   { lane: 'STruC++ fork',   num: 17, id: 'S17', card: 's17', name: "S16's follow-ups", est: '~40 items → ~2–3 d', start: '2026-11-29', end: '2026-12-02', status: 'done', actualStart: '2026-11-29T15:40:00Z', actualEnd: '2026-12-02T07:11:07Z' },
   { lane: 'STruC++ fork',   num: 18, id: 'S18', card: 's18', name: "S17's follow-ups", est: '28 items → ~2–3 d', start: '2026-12-02', end: '2026-12-05', status: 'done', actualStart: '2026-12-02T07:40:00Z', actualEnd: '2026-12-04T11:08:58Z' },
   { lane: 'STruC++ fork',   num: 19, id: 'S19', card: 's19', name: "S18's follow-ups", est: '4 items → ~1–2 d', start: '2026-12-05', end: '2026-12-09', status: 'done', actualStart: '2026-12-04T09:30:00Z', actualEnd: '2026-12-04T14:02:34Z' },
-  { lane: 'TC Toolkit',     num: 20, id: 'R18', card: 'r18', name: 'Unit test framework', est: '~2–3 d', start: '2026-12-10', end: '2026-12-12' },
-  { lane: 'TC Toolkit',     num: 21, id: 'R19', card: 'r19', name: 'Git diffs of ST in XML', est: '~1–2 d', start: '2026-12-12', end: '2026-12-15' },
+  { lane: 'STruC++ fork',   num: 23, id: 'S20', card: 's20', name: "Review follow-ups", est: '~2–3 d', start: '2026-12-08', end: '2026-12-10' },
   { lane: 'STruC++ fork',   num: 10, id: 'S8',   card: 's8',   name: 'Default → iec-4 (on hold)', est: '0.5 d → ~20 min', start: '2026-12-01', end: '2026-12-01', days: 0.2, offset: 0.5 },
   { lane: 'STruC++ fork',   num: 11, id: 'S9',   card: 's9',   name: 'Raw memory layout',      est: '4 d → ~2.5 h',  start: '2026-11-10', end: '2026-11-10', days: 1.0, offset: 0, status: 'done', actualStart: '2026-11-10T09:40:00Z', actualEnd: '2026-11-10T12:07:39Z' },
   { lane: 'STruC++ fork',   num: 12, id: 'S10', card: 's10',  name: 'Vendor types + forms',           est: '3 d → ~1.5 h', start: '2026-11-12', end: '2026-11-13', status: 'done', actualStart: '2026-11-12T17:10:00Z', actualEnd: '2026-11-13T13:53:07Z' },

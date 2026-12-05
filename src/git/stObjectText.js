@@ -98,11 +98,16 @@ function isAbsentPath(error, ref) {
     return ref === 'HEAD' && /invalid object name 'HEAD'|ambiguous argument 'HEAD:/.test(stderr);
 }
 
-/** The repository root of `dir` (undefined when it is no Git work tree). */
+/**
+ * The repository root of `dir` (undefined when it is no Git work tree), spelled like `dir`.
+ * `--show-toplevel` prints git's canonical path (long names, symlinks resolved; e.g. `RUNNER~1` →
+ * `runneradmin`), which `path.relative` against a caller's path turns into `../..` escapes.
+ */
 function repoRoot(dir) {
     try {
-        // Git prints `/`-separated paths even on Windows; callers compare them with `path` results.
-        return path.normalize(git(dir, ['rev-parse', '--show-toplevel']).trim());
+        const output = git(dir, ['rev-parse', '--is-inside-work-tree', '--show-cdup']).split(/\r?\n/);
+        if (output[0].trim() !== 'true') return undefined;
+        return path.resolve(dir, (output[1] || '').trim() || '.');
     } catch {
         return undefined;
     }

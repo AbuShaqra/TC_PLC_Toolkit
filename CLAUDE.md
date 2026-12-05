@@ -2,20 +2,36 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Handoff file — read this first, keep it current
+## Handoff file — read it first, keep it current
 
-**At the start of every session, read [HANDOFF.md](HANDOFF.md) before doing anything else.** It carries what this file cannot: the *current* state of the work — what changed recently and whether it is committed, which tests pass or fail and why, known bugs with their root causes, and the pending task pipeline with the decisions already made. CLAUDE.md describes the project as it is designed; HANDOFF.md describes where the work actually stands right now.
+**Start every session by reading [HANDOFF.md](HANDOFF.md).** CLAUDE.md is the project as designed; HANDOFF.md is
+where the work stands *now*: what changed and whether it is committed, which tests pass or fail and why, known bugs
+with their root causes, and the pending work with the decisions already made. Work on the STruC++ fork has its own
+`HANDOFF.md` at the fork's root, under the same rules; read it before touching the fork.
 
-**Keep it updated as you work.** Update HANDOFF.md whenever you:
-- finish a task, or leave one deliberately unfinished (say what remains and why);
-- discover a bug, root-cause it, or decide not to fix it (record the finding — a diagnosis you throw away gets re-derived at cost);
-- change test status (a new harness, a newly failing or newly passing gate);
-- make or receive a decision that constrains future work (record the decision *and its rationale*);
-- commit, so "uncommitted work" stays accurate.
+**Update it in the same change as the work.** Each of these is an update:
+- a task finishes, or is left unfinished on purpose — say what remains and why;
+- a bug is found, root-caused, or deliberately left — record the diagnosis, so no one has to work it out again;
+- something costs real time or effort (a wrong turn, a tool or environment surprise, a slip a reviewer or the user
+  caught) — add it to HANDOFF's **Traps** section: what happened, what it cost, what to do instead. A shared memory
+  note may carry it too, but the Traps entry is required;
+- a test changes status — a new harness, a gate that newly fails or newly passes;
+- a decision constrains future work — record the decision, who made it, when, and why;
+- a commit lands — so "uncommitted work" stays true.
 
-Rules for the file: it reflects the present, not a changelog — replace stale entries instead of appending to them, and delete items once they are done and committed. Never let it contradict the repo; if they disagree, the repo wins and HANDOFF.md is what needs fixing. Prefer specifics (`file:line`, real counts, real error text) over summaries.
+**Done means:** before you end a turn that changed the repo, every statement in HANDOFF.md is true of the repo as it
+now stands.
 
-**Keep HANDOFF.md under 500 lines** (user ruling 2026-11-09; it was 100). It is read at the start of every session, so length is a real cost. Treat going over as a signal to prune, not to append: delete what is finished, and fold detail into the git history or a linked file. But the limit serves the reader, not the other way round — if information is genuinely necessary to act and cannot be shortened without losing it, keep it and run over. Never drop or garble a real finding just to hit the number.
+**How to write it:**
+- The present, not a history: replace a stale entry in place, and delete an item once it is done and committed —
+  the git history keeps the past.
+- The repo is the source of truth: where they disagree, fix HANDOFF.md.
+- Specifics over summaries: `file:line`, real counts, real error text, commit hashes.
+
+**Length: at most 500 lines** (user ruling 2026-11-09). Every session reads the whole file, so each line costs every
+time. Before adding, prune: delete what is finished and move detail into a linked file or the commit message. A real
+finding outranks the limit — when it cannot be shortened without losing what someone needs to act, keep it whole and
+run over.
 
 ## Shared memory — read it, and write to it
 
