@@ -17,8 +17,8 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 **Status (2026-12-05):** in progress — item 1 merged as fork #267 (`ab459aa`: any typed pointer accepted; TRUE
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
 merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
-as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); 8–11 and
-13–27 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); items 8 and 9
+merged as fork #278 (`849d342`); 10, 11 and 13–31 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -56,10 +56,14 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
    on development before, else a warning by default: `__QUERYINTERFACE`/`__QUERYPOINTER` "needs an interface
    variable" and "must EXTEND __SYSTEM.IQueryInterface", the pointer operand of AND/OR/XOR, SEL/MUX "mixes … a
    selection takes one type".
-8. **Possible bug:** `sameReferenceShape(target, value, allowDerived = true)` is called `(paramShape, targetShape,
+8. **Done (#278): not a bug.** With `allowDerived = false` the check is symmetric; the two sites differ on derived
+   FBs on purpose (a function/method output binds by C++ reference, so a base REF_TO fails g++; an FB output is
+   copied). Fixed beside it: interface method outputs were never checked, and a function/method POINTER TO output
+   (also to an ARRAY, or into a REF_TO) of another type passed and failed g++. **Possible bug:** `sameReferenceShape(target, value, allowDerived = true)` is called `(paramShape, targetShape,
    false)` at ~18026 but `(targetShape, outShape)` at ~19408 — opposite argument order, and the two analogous
    checks disagree on derived FBs.
-9. **To check:** `d := ps^.di + ps^.r` (3 + 4.6) gives 7 (truncated) while `d := rv` with `rv = 4.6` gives 4...
+9. **Done (#278): does not reproduce.** Every implicit REAL→DINT truncates alike; `REAL_TO_DINT` rounds (the
+   documented open question in the fork's `docs/IEC_COMPLIANCE.md`); a g++ test pins it. **To check:** `d := ps^.di + ps^.r` (3 + 4.6) gives 7 (truncated) while `d := rv` with `rv = 4.6` gives 4...
    rounds to 5? — an implicit REAL→DINT conversion of an expression and of a variable differ; may predate S18.
    g++ warns "inline variables are only available with -std=c++17" for `inline COUNTER GC{}` and
    `inline const bool __fb_init_segmentN` in a C++14 build.
@@ -115,6 +119,14 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 27. **Selection limits (found by item 7).** `SEL(g, pai, ADR(ai))^[1]` with an inline ARRAY is refused (the
     access check needs a named ARRAY type); `SEL(TRUE, FS(ADR(s2)), ADR(s))` with FS returning POINTER TO STRING
     is refused twice (a call's STRING pointee has no length).
+28. **`THIS^` as an operand (found by item 8).** `REF(THIS^)` is a parse error; `o := ADR(THIS^)` into a
+    `REF_TO FDer` output reads "Cannot assign __XWORD to FDer".
+29. **A REFERENCE TO output fails g++ (found by item 8's review; predates it).** A function or method `REFERENCE
+    TO` output fails g++ even captured into its own type; it is accepted, against the severity rule.
+30. **A REF_TO alias output is refused (found by item 8's review; predates it).** `o : RI` (`TYPE RI : REF_TO
+    DINT`) captured into an `RI` is refused; `r := r2` between FB REF_TO aliases is refused too.
+31. **Library FB method outputs are unchecked (found by item 8's re-review; predates it).** `f.M(o => rb)` on a
+    library FB passes a mismatched REF_TO or POINTER TO output, which fails g++.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
