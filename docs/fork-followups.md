@@ -18,7 +18,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
 merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
 as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); items 8 and 9
-merged as fork #278 (`849d342`); 10, 11 and 13–31 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); 11 and 13–31 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -67,7 +67,10 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
    rounds to 5? — an implicit REAL→DINT conversion of an expression and of a variable differ; may predate S18.
    g++ warns "inline variables are only available with -std=c++17" for `inline COUNTER GC{}` and
    `inline const bool __fb_init_segmentN` in a C++14 build.
-10. **Code health (judgement calls).** A comment over 256 chars with rationale (`type-checker.ts` ~10129–10133);
+10. **Done (#280), output identical.** One REF_TO output-capture check, typed reference kinds, one XWORD name
+    list, one parameter respelling, one test-summary builder and a runner-line guard, 5 long comments shortened. Left:
+    splitting `type-checker.ts`; the test JSON's differing copies (list-tests summary, two failure diagnostics
+    without a position) kept as TC Toolkit reads them. **Code health (judgement calls).** A comment over 256 chars with rationale (`type-checker.ts` ~10129–10133);
     ~40 duplicated lines checking a REF_TO output binding (~18008–18052 vs ~19385–19440); `respellParameters`
     repeated inline in `library-methods.ts`; the test-report JSON shape built by hand 4 times in `cli.ts` (the
     copies already differ) and the runner's JSON cast unchecked; test statuses as bare strings, `"ref_to"` ×12, an
