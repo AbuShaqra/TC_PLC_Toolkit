@@ -12,6 +12,9 @@ with their root causes, and the pending work with the decisions already made. Wo
 **Update it in the same change as the work.** Each of these is an update:
 - a task finishes, or is left unfinished on purpose — say what remains and why;
 - a bug is found, root-caused, or deliberately left — record the diagnosis, so no one has to work it out again;
+- something costs real time or effort (a wrong turn, a tool or environment surprise, a slip a reviewer or the user
+  caught) — add it to HANDOFF's **Traps** section: what happened, what it cost, what to do instead. A shared memory
+  note may carry it too, but the Traps entry is required;
 - a test changes status — a new harness, a gate that newly fails or newly passes;
 - a decision constrains future work — record the decision, who made it, when, and why;
 - a commit lands — so "uncommitted work" stays true.

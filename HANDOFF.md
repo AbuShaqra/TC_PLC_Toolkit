@@ -10,9 +10,6 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   47353431634): compiler re-vendored at fork `ff326fdd` (S18 batch H + S19), the `twincat3` profile gains
   `query_interface`/`query_pointer`, the editor highlights/completes those operators. Published to the VS Code
   Marketplace and Open VSX by the *Release* run (both jobs succeeded). Suite 150/150 FULL, CI green.
-  **Trap from this release:** merging `main` into `dev` auto-merged `resources/compiler/include/iec_std_lib.hpp`
-  and duplicated a 100-line block (fixed in `1fb06c9`); for `resources/compiler/**` take the dev side explicitly
-  when merging main, then run `test_vendored_compiler.js`.
 - **R18/R19 implemented 2026-12-04 (merged to `dev` as PR #71):** compiler re-vendored to fork
   `74773259ae98a42d32e8fa478e2e9e531ac6232a` (R18 `--test --json`/`--list-tests`, test-mode internal access;
   `THIRD-PARTY-NOTICES.md`/`SOURCE.md` updated). Designs:
@@ -64,15 +61,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   skip on Windows, `which` from Git Bash made them run). Not a merge blocker for the toolkit.
   **Objects tree (user, 2026-12-05):** `.test.st` files are now listed as read-only `testFile` rows that open
   as text (they were hidden; plain `.st` already showed). Snapshot `test/fixtures/objects-tree-ids.json`
-  regenerated; model test covers the row. **Trap:** that snapshot (pushed straight to `dev` in `e0e0aa3`, no CI)
-  had recorded an untracked `sample/TcToolkitSample/.claude` folder from the Windows machine, so
-  `test_objects_tree_ids.js` failed on a clean clone; the two rows were removed 2026-12-05. The tree lists every
-  directory, so regenerate the snapshot only on a clean checkout (`git status --ignored sample`).
-  **Second break found by CI on PR #75 (Windows runner):** `repoRoot` used `git rev-parse --show-toplevel`,
-  which prints git's canonical path; the runner's temp dir is the 8.3 name `C:\Users\RUNNER~1\…`, so
-  `relativeTo` made `../../RUNNER~1/…` and `st_diff` / two R19 tests failed (the Windows dev machine has no
-  short-name mismatch). `src/git/stObjectText.js` now resolves `--show-cdup` against the caller's directory, so
-  the root keeps the caller's spelling; `test_st_object_text.js` reproduces it with a directory link.
+  regenerated; model test covers the row. Two breaks it and its neighbours shipped are in Traps.
 - **R20 / S20 planned (user, 2026-12-05):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
   Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". User calls
   owed: the `tcToolkit.*` vs `twincat.*` prefix of the new command ids, and the `Co-Authored-By: Claude` trailers
@@ -286,8 +275,38 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `resources/dialects/twincat3.json` — that file is the only external input. **Do not name, link or describe where
   it came from** in any file, commit or comment (user rule 2026-11-09: the source is a private repository the user
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
-- **Cloud-session traps (2026-11-09):** the git proxy accepts pushes ONLY to the session branch (deleting other
-  branches failed every time); `git reset --hard` was refused by the auto-mode classifier — use revert + merge.
+
+## Traps
+Things that cost real time and could catch the next session: what happened, what it cost, what to do instead.
+Newest first. More, by area, in [docs/handoff-findings.md](docs/handoff-findings.md) "Process, tooling and
+environment traps".
+
+- **A direct push to `dev` skips CI, and its breaks surface on the next PR (2026-12-05).** `41c8c2c`, `e0e0aa3`
+  and `e0d0bb6` went straight to `dev`; PR #75 then failed on two breaks they carried (the next two entries) and
+  cost a CI round plus a diagnosis. Land work through a PR; if a push already happened, run *CI (manual)* on `dev`.
+- **Windows 8.3 short paths vs git's canonical path (CI, 2026-12-05).** `git rev-parse --show-toplevel` prints
+  the long, symlink-resolved path; the GitHub Windows runner's temp dir is `C:\Users\RUNNER~1\…`, so
+  `path.relative` made `../../RUNNER~1/…` and `st_diff` plus two R19 tests failed only on CI (the user's Windows
+  machine has no short name in its paths). Never `path.relative` a caller's path against a path git printed;
+  `repoRoot` (`src/git/stObjectText.js`) resolves `--show-cdup` against the caller's directory instead, and
+  `test_st_object_text.js` reproduces the mismatch with a directory link on every OS.
+- **A snapshot fixture records whatever is on disk (2026-12-05).** `test/fixtures/objects-tree-ids.json` was
+  regenerated on a machine with an untracked `sample/TcToolkitSample/.claude` folder (Claude Code had been run in
+  the sample), so `test_objects_tree_ids.js` failed on every clean clone. Regenerate snapshots only on a clean
+  checkout (`git status --ignored sample` empty), and read the snapshot diff before committing.
+- **The roadmap timeline groups by `PLAN` order (2026-12-05).** `docs/roadmap.html` prints a lane heading at every
+  lane change, so a row appended after the other lane's rows gets a second "TC Toolkit" / "STruC++ fork" heading
+  (R18/R19 were put after S19, R20/S20 next to them; the user asked why). Insert a row inside its lane's block;
+  the page must show exactly two `.g-lane` headings. Also in `.claude/memory/roadmap-plan-order-is-lane-grouping.md`.
+- **Merging `main` into `dev` corrupts vendored compiler files (v0.13.0, 2026-12-04).** Git auto-merged
+  `resources/compiler/include/iec_std_lib.hpp` and duplicated a 100-line block (fixed in `1fb06c9`). For
+  `resources/compiler/**` take the dev side explicitly, then run `test_vendored_compiler.js`.
+- **A vendored build differs by line endings (2026-12-05).** A build from a CRLF Windows checkout embeds CRLF
+  sources in `resources/compiler/libs/*.stlib` (`-text`, bytes pinned): re-vendoring `8fccf71` on Linux shrank
+  `iec-standard-fb.stlib` 113179 → 110999 bytes with no content change. Expect it when the build machine changes;
+  check the difference is line endings only before committing.
+- **Cloud sessions (2026-11-09):** the git proxy accepts pushes ONLY to the session branch (deleting other branches
+  fails every time); `git reset --hard` is refused by the auto-mode classifier — use revert + merge.
 
 ## Open / deferred (each with the reason it waits)
 - Deepening roadmap: everything but P7 (now roadmap R4) is shipped or ruled (P9 no-go; rulings in the findings file).
