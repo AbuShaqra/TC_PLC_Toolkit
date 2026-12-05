@@ -18,7 +18,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
 merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
 as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); items 8 and 9
-merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); 11 and 13–31 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); 13–31 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -75,7 +75,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     repeated inline in `library-methods.ts`; the test-report JSON shape built by hand 4 times in `cli.ts` (the
     copies already differ) and the runner's JSON cast unchecked; test statuses as bare strings, `"ref_to"` ×12, an
     XWORD name list ×6, a fault line scraped by regex; `type-checker.ts` at 22,862 lines.
-11. **Still open from S18 (known):** G7's library-slot message spelling, G9's typed-`p^` re-check cost.
+11. **Done (#282).** G7: a METHOD named like its block is reported as written (`METHOD 'fb_c' of 'FB_C' …`); interface
+    METHODs and lowered ACTIONs keep the upper-cased form. G9: the typed-`p^` re-check clones only the statement's own
+    parts, not nested statements (3.9 s → 2.0 s at depth 30, 5.7 s → 2.3 s at depth 60); a small linear cost remains.
 12. **`TO_UDINT(<pointer>)` fails g++ (found 2026-12-05 testing item 1; done in #268: the address as an integer).** `TO_UDINT(r)` with `r : REF_TO FB_Plain`, or
     `TO_UDINT(ADR(f))`, passes the check; g++: "invalid 'static_cast' from type 'strucpp::FB*' to type 'unsigned int'"
     (`iec_std_lib.hpp:1205`). Decide: convert the address (XAE x64 truncates to 32 bits?) or refuse in the checker.
