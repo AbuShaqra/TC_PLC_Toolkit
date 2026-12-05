@@ -120,7 +120,10 @@ ok('disable restores the previous .gitattributes byte for byte');
         assert(fs.existsSync(wrapper), 'the wrapper is written');
         const content = fs.readFileSync(wrapper, 'utf8');
         assert(content.includes('ELECTRON_RUN_AS_NODE=1'), 'the wrapper sets ELECTRON_RUN_AS_NODE');
-        assert(content.includes(SCRIPT), 'the wrapper runs the extractor');
+        // The shell wrapper quotes the path, escaping `\` and `"` (a Windows checkout's script path
+        // carries backslashes even in the POSIX wrapper).
+        const quotedScript = '"' + SCRIPT.replace(/(["\\$`])/g, '\\$1') + '"';
+        assert(content.includes(quotedScript), 'the wrapper runs the extractor');
         assert(command.startsWith('"') && command.includes('--tc-version=9.9.9'),
             'the command quotes the wrapper and carries the version');
 
@@ -141,6 +144,8 @@ ok('disable restores the previous .gitattributes byte for byte');
             'the .cmd wrapper quotes the Windows executable');
 
         // Run the POSIX wrapper itself: a plain Node is a stand-in for the Electron binary.
+        // Windows Node cannot start a `.sh` file (Git supplies a shell only inside Git Bash); the
+        // wrapper's text is asserted above, and Linux CI runs it.
         const sample = ROOT_SAMPLE;
         const runnable = config.textconvCommand({
             execPath: process.execPath,
@@ -150,12 +155,16 @@ ok('disable restores the previous .gitattributes byte for byte');
             storageDir: storage,
             platform: 'linux'
         });
-        const wrapperPath = runnable.slice(1, runnable.indexOf('" --tc-version='));
-        const output = childProcess.execFileSync(wrapperPath, ['--tc-version=9.9.9', sample], {
-            encoding: 'utf8'
-        });
-        assert(output === extractSt(fs.readFileSync(sample, 'utf8')).text,
-            'the wrapper runs the extractor and prints its ST');
+        if (process.platform === 'win32') {
+            console.log('[SKIP] running the POSIX wrapper: Windows Node cannot start a .sh file');
+        } else {
+            const wrapperPath = runnable.slice(1, runnable.indexOf('" --tc-version='));
+            const output = childProcess.execFileSync(wrapperPath, ['--tc-version=9.9.9', sample], {
+                encoding: 'utf8'
+            });
+            assert(output === extractSt(fs.readFileSync(sample, 'utf8')).text,
+                'the wrapper runs the extractor and prints its ST');
+        }
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
         fs.rmSync(storage, { recursive: true, force: true });

@@ -101,7 +101,8 @@ function isAbsentPath(error, ref) {
 /** The repository root of `dir` (undefined when it is no Git work tree). */
 function repoRoot(dir) {
     try {
-        return git(dir, ['rev-parse', '--show-toplevel']).trim();
+        // Git prints `/`-separated paths even on Windows; callers compare them with `path` results.
+        return path.normalize(git(dir, ['rev-parse', '--show-toplevel']).trim());
     } catch {
         return undefined;
     }

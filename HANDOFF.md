@@ -44,6 +44,24 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   are not evaluated at discovery) and is reported skipped when the compiler's report omits it; a file whose
   tests are all in false branches produces no report and shows the run's "no report" error. Manual test owed
   by the user.
+  **Sample tests (2026-12-05):** `sample/TcToolkitSample/TcToolkitSample_PLC/Tests/` has four sidecar files
+  (18 TESTs): `F_Scale`, `FB_Cylinder` through the project's bound `GVL_System.fbCylinder`, `FB_Station` /
+  `FB_StationDerived` (incl. internal `_nErrorId`/`_stStatus` access), `ST_Recipe`. **Executed 18/18 passed**
+  with g++ 16.2.0 (WinLibs, installed 2026-12-05; user PATH). Sample gates still 0 diagnostics.
+  **Two codegen gaps they exposed, fixed in the fork** on `bugfix/r18-test-codegen` (not yet committed or
+  re-vendored): (1) a SETUP FB instance never ran its `FB_init` (the struct emitted `FB_CYLINDER C;` with no
+  init, so `refExtendOut`/`refRetractOut` stayed unbound); (2) a property through a file-level global
+  (`GVL_System.fbCylinder.bIsExtended`) emitted as a field and failed g++ — the test main has no symbol
+  tables. Both have fork tests; the toolkit's compiler needs the re-vendor to carry them.
+  **Paused 2026-12-05:** nothing committed or pushed yet; the fork branch waits for commit + push, then
+  `npm run build:bundle` in the fork and `node scripts/vendor-compiler.js ../STruCpp` here. The fork's full
+  suite on Windows (g++ 16.2.0) ran 8621 passed / 411 failed, every failure `spawnSync cmd.exe ETIMEDOUT`
+  at `compileAndRunStandalone`'s 5 s run of a freshly built `.exe` — reproduced with one file alone, not yet
+  explained (not the changed code; the g++ e2e suites normally skip on Windows, `which` from Git Bash
+  made them run).
+  **Objects tree (user, 2026-12-05):** `.test.st` files are now listed as read-only `testFile` rows that open
+  as text (they were hidden; plain `.st` already showed). Snapshot `test/fixtures/objects-tree-ids.json`
+  regenerated (additions only, verified); model test covers the row.
 - **Released:** **v0.11.1** on GitHub (2026-11-17 16:32 UTC, Release run 44126083730, VSIX attached; notes from CHANGELOG).
   The run's publish jobs **skipped** both marketplaces (no `VSCE_PAT`/`OVSX_PAT` secrets). VS Code Marketplace has **0.11.0**
   (uploaded by hand 2026-11-17 15:25 UTC); Open VSX has nothing yet. To finish R11: add the secrets (Open VSX: create the
@@ -64,9 +82,12 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   still mentions only the client's form, not the VS Code dialog.
 - **v0.12.0 released 2026-12-02** (GitHub release `v0.12.0` with its VSIX; dev → main #65, prep #64): R16, R17, compiler at
   fork `0ca7eec`. On the VS Code Marketplace 2026-12-02 13:08 UTC via *Publish* (the user added `VSCE_PAT`); *Release* now publishes there itself. Open VSX set aside (user 2026-12-02).
-- **Last verified:** 2026-12-02 (Linux container, the 0ca7eec pin on `claude/focused-ptolemy-m6acaz`) — `REQUIRE_FULL_SUITE=1
-  npm test` green (**150/150, Coverage: FULL**; compile-real, mcp-compile-real, cpp-real, gpp-real ran), `npm run typecheck` and
-  `npm run lint` exit 0. Last VSIX check 2026-11-17: `vsce@4.1.1 package` (no flags) 772 files / 5.08 MB; browser harnesses (2026-11-16) `run.js` 135, `run_online.js` 53, `run_pragmas.js` 47,
+- **Last verified:** 2026-12-05 (Windows 11, Node 26, g++ 16.2.0 via WinLibs) — `REQUIRE_FULL_SUITE=1 npm test` green
+  (**159/159, Coverage: FULL**; compile-real, mcp-compile-real, cpp-real, gpp-real ran), `npm run typecheck` and `npm run lint`
+  exit 0. Windows-only failures fixed on the way: `repoRoot` now normalizes git's forward-slash `--show-toplevel` output
+  (two R19 tests compared it to `path` results); `test_core_objects` uses junctions (a symlink needs elevation); the POSIX
+  textconv wrapper is not executed on Windows (Node cannot start a `.sh`; its text is still asserted). Earlier: 2026-12-02
+  (Linux container, `0ca7eec`) 150/150 FULL. Last VSIX check 2026-11-17: `vsce@4.1.1 package` (no flags) 772 files / 5.08 MB; browser harnesses (2026-11-16) `run.js` 135, `run_online.js` 53, `run_pragmas.js` 47,
   `run_start_page.js` 126 (browsers in `/opt/pw-browsers`). Dev-host last run 2026-11-12 (103 pass / 1 known P8 fail).
 - **Native editor header, start page and logo** (user decisions 2026-11-16; shipped in v0.11.0; DEVELOPMENT.md "The
   editor header"). **Left stale:** `media/icon.png` (social preview: old mark and old name; its generator needs Windows'

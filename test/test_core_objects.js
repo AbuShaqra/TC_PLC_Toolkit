@@ -155,7 +155,8 @@ function faultyIo(faults) {
     await rejects(async () => project.confineToRoot(ROOT, '../outside'), 'outside-root', 'confineToRoot: ".." out of the root refused');
     await rejects(async () => project.confineToRoot(ROOT, TMP), 'outside-root', 'confineToRoot: an absolute path outside refused');
     await rejects(async () => project.confineToRoot(ROOT, ROOT + '-sibling'), 'outside-root', 'confineToRoot: a sibling sharing the prefix refused');
-    fs.symlinkSync(TMP, path.join(ROOT, 'link-out'));
+    // A junction needs no elevation on Windows; realpathSync resolves it as it does a symlink.
+    fs.symlinkSync(TMP, path.join(ROOT, 'link-out'), process.platform === 'win32' ? 'junction' : 'dir');
     await rejects(async () => project.confineToRoot(ROOT, 'link-out/x'), 'outside-root', 'confineToRoot: a symlink leading out refused');
 
     // ── objects: create / delete / move ─────────────────────────────────────────────────────────
@@ -347,11 +348,12 @@ function faultyIo(faults) {
     await rejects(() => objects.createObject(io, { dir: POUS, kind: 'FB', name: 'CON' }), 'bad-name', 'createObject "CON": a device name refused');
 
     // 3: a dangling symlink out of the root, and a NUL character.
-    fs.symlinkSync(path.join(TMP, 'not-there', 'x'), path.join(ROOT, 'dangling'));
+    const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+    fs.symlinkSync(path.join(TMP, 'not-there', 'x'), path.join(ROOT, 'dangling'), linkType);
     await rejects(async () => project.confineToRoot(ROOT, 'dangling'), 'outside-root', 'confineToRoot: a dangling symlink pointing out refused');
     await rejects(async () => project.confineToRoot(ROOT, 'dangling/deeper/file'), 'outside-root', 'confineToRoot: a path through a dangling symlink refused');
     await rejects(async () => project.confineToRoot(ROOT, 'a\u0000b'), 'bad-path', 'confineToRoot: a NUL character refused');
-    fs.symlinkSync('inside-target', path.join(ROOT, 'dangling-in'));
+    fs.symlinkSync('inside-target', path.join(ROOT, 'dangling-in'), linkType);
     assert(project.confineToRoot(ROOT, 'dangling-in') === path.join(ROOT, 'dangling-in'), 'confineToRoot: a dangling symlink pointing inside accepted');
 
     // 9b: a member edit that finds no place to edit is an error, not a silent success.
