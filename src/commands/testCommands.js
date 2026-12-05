@@ -9,17 +9,11 @@
 
 const vscode = require('vscode');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
-const {
-    discoverTestFiles,
-    exportProjectSources,
-    runCompiler
-} = require('../core/testRunner');
+const { discoverTestFiles, runProjectTests } = require('../core/testRunner');
 const { resolveGpp, thisMachine, gppTooOldText } = require('../gpp');
 const { checkSetup } = require('../compileCheck');
 const { testsInSource } = require('../core/testFiles');
-const { projectDefineArgs, fileDefineArgs } = require('../compilerDefines');
 
 /** Every project of the host's project map. */
 function projectsOf(projectMap) {
@@ -175,30 +169,17 @@ function registerTestCommands(context, options = {}) {
             });
             for (const [project, entries] of byProject) {
                 if (abort.signal.aborted) break;
-                const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tctoolkit-tests-'));
                 try {
-                    const { sources, globalLists, inputs } = await exportProjectSources(project, temp);
-                    // The project's conditional-pragma defines choose the compile unit's branches,
-                    // exactly as Compile Project passes them; a per-object define follows its object.
-                    const projectDefines = projectDefineArgs(project.plcprojPath);
-                    const objectDefines = fileDefineArgs(projectDefines.objects, inputs, project.plcprojPath);
-                    for (const note of [...projectDefines.notes, ...objectDefines.notes]) output.appendLine(note);
-                    const result = await runCompiler(
-                        {
-                            compilerPath: setup.compilerPath,
-                            nodePath: setup.nodeCommand,
-                            nodeEnv: setup.nodeEnv,
-                            dialectFile: path.join(context.extensionPath, 'resources', 'dialects', 'twincat3.json'),
-                            cxxFlags: `-I "${path.join(context.extensionPath, 'resources', 'compiler', 'include')}"`,
-                            defineArgs: [...projectDefines.args, ...objectDefines.args],
-                            gppPath: gpp.path,
-                            sources,
-                            globalLists,
-                            testFiles: entries.map((e) => e.file)
-                        },
-                        [],
-                        { signal: abort.signal, timeoutMs }
-                    );
+                    const { result, inputs, notes } = await runProjectTests(project, entries.map((e) => e.file), {
+                        extensionRoot: context.extensionPath,
+                        compilerPath: setup.compilerPath,
+                        nodePath: setup.nodeCommand,
+                        nodeEnv: setup.nodeEnv,
+                        gppPath: gpp.path,
+                        signal: abort.signal,
+                        timeoutMs
+                    });
+                    for (const note of notes) output.appendLine(note);
                     const report = result.report;
                     const reportDiagnostics = (report && Array.isArray(report.diagnostics)) ? report.diagnostics : [];
                     if (report) publishDiagnostics(report, inputs);
@@ -281,8 +262,6 @@ function registerTestCommands(context, options = {}) {
                     for (const { item } of entries) {
                         for (const child of childrenOf(item)) run.errored(child, new vscode.TestMessage(message));
                     }
-                } finally {
-                    fs.rmSync(temp, { recursive: true, force: true });
                 }
             }
         } finally {

@@ -136,6 +136,15 @@ node test/test_objects_tree_ids.js   # every Objects-tree id pinned on sample/ (
 node test/test_mcp_server.js  # the MCP server over stdio on a copy of sample/ (read, write, compile and XAE build tools)
 node test/test_mcp_connect.js # config.json, settings precedence, the launcher, Connect's config writer, the XAE lock, the setup tools
 node test/test_pending_conflict.js   # pending edits kept as a conflict after an outside write
+node test/test_test_runner.js # R18: sidecar discovery, project export as compiler input, reportSummary
+node test/test_test_runner_real.js    # R18 end to end: the sample's TEST cases through the compiler and g++
+node test/test_test_runner_timeout.js # R18: a timeout kills the compiler's own children (skipped on Windows)
+node test/test_mcp_test_diff_tools.js # R18/R19 MCP tools: list_tests, gated run_tests, list_st_changes, st_diff
+node test/test_st_object_text.js     # R19: the ST view of an object, absent sides, renames, repository roots
+node test/test_st_changes.js  # R19: changed objects from git status (spaces, untracked dirs, renames)
+node test/test_st_virtual_docs.js    # R19: the virtual-document location token round-trips
+node test/test_st_textconv_config.js # R19: enable/disable the textconv filter, byte-exact restore
+node test/test_st_textconv_git.js    # R19 end to end: `git diff` shows ST through the real filter
 node src/mcp/server.js --root sample  # run the MCP server by hand (stdio; logs on stderr)
 npm run typecheck             # type-check gate: tsc --noEmit (no emit — runtime stays plain JS)
 npm run lint                  # ESLint 10, flat config — a DEFECT check, not a style check; the
@@ -603,6 +612,18 @@ src/
                         `twincat.mcp.connect` (Connect AI Agent…: client pick, modal naming the files,
                         mcp/clientConfig merge, the "TC Toolkit AI Agents" channel); the Copilot server
                         definition provider (vscode.lm.registerMcpServerDefinitionProvider, feature-detected)
+    testCommands        R18 unit tests in VS Code: the "TC Toolkit tests" TestController (one item per
+                        sidecar `*.test.st` file and TEST case, through core/testFiles), a run per project
+                        through core/testRunner (export → `--test --json` → g++), results per case with the
+                        failure line, compiler diagnostics in Problems, cancel/timeout kill the whole
+                        process tree (the run itself is core/testRunner.runProjectTests);
+                        `tcToolkit.tests.refresh` / `tcToolkit.tests.open`
+    stDiffCommands      R19 ST diffs: Compare with Git / Index / Revision (ST) as a vscode.diff of two
+                        virtual documents (scheme `tctoolkit-st`, location token from git/stVirtualDocs,
+                        read when VS Code asks, never cached); a renamed object compares with its old path
+                        (git/stObjectText renameSourceAt); the "TC Toolkit ST changes" Source Control view
+                        (git/stChanges); Enable/Disable ST diffs in Git (git/stTextconvConfig) and the
+                        `tcToolkit.git.stDiff` mode (manual/on/off) applied to every workspace repository
     onlineCommands      R15 online monitoring: `twincat.goOnline` / `goOffline`, `twincat.online.*`
                         (enableWrites, selectInstance, showLog, statusMenu), `twincat.watch.*`, the
                         status-bar item, the "TC Toolkit Online" output channel, the "PLC Watch" view,
@@ -954,6 +975,15 @@ src/
                         method/property/action/transition (any case: ST has no overloads) and a virtual
                         folder that exists under the same parent are refused (`exists`); a pasted
                         member that inserts nothing is a `no-anchor` error (mustChange)
+    testFiles           R18's naming rule (`*.test.st` sidecars, never PLC objects) and the TEST-case
+                        scanner, which decodes names exactly as the compiler lexer does (string escapes,
+                        nested comments, pragmas). A TEST in a false `{IF …}` block is still listed
+    testRunner          R18's vscode-free half: discoverTestFiles, exportProjectSources (the project's
+                        objects as compiler-input ST in a temp dir), runCompiler (`--test`/`--list-tests
+                        --json`, process-tree kill on cancel/timeout), runProjectTests (one project's run
+                        for the Test Explorer and MCP run_tests alike: temp dir, export, the project's and
+                        objects' pragma defines, `--test --json`, cleanup) and reportSummary (the report's
+                        counts, counted from the statuses when it has no `summary`)
     compile             The compile check of one project (R3.2's orchestration): checkCompileSetup,
                         runProjectCheck (object files read through the caller's readText — the
                         extension folds unsaved and pending edits in —, check units, library
@@ -967,6 +997,23 @@ src/
                         the log lines, whether TC Toolkit's own check should stand in),
                         runCompileFallback, targetListLines, projectTcBuild. The pure protocol and texts
                         stay in src/xaeBuild.js
+  git/                  R19 ST diffs, vscode-free (the command, the MCP tools and the textconv script share it)
+    git                 The one `git -C <root>` runner (stderr kept on the error) and OBJECT_EXTENSIONS, the
+                        object extensions R19 reads (the watcher glob and the .gitattributes block derive
+                        from it)
+    stObjectText        extractSt (a header `// <type> <name>`, then Declaration/Implementation/members as
+                        ST; metadata never reaches the diff; non-ST bodies marked, SFC transitions appended),
+                        objectXmlAt (one side: a revision, `:` for the index, or the working file; an absent
+                        side is undefined, a read failure throws), repoRoot/repoRootFor (spelled like the
+                        caller's path — `--show-cdup`, never `--show-toplevel`, which prints git's canonical
+                        long path and broke Windows 8.3 paths), renameSourceAt (the old path of a renamed
+                        object, from `git diff -M --name-status <ref>`)
+    stChanges           The changed objects of a repository (`git status --porcelain -z`), and the object a
+                        tab input points at
+    stVirtualDocs       The location token of a virtual-document URI, decoded exactly once
+    stTextconvConfig    Enable/disable the textconv filter: the managed `.gitattributes` block, `diff.tcst.*`
+                        in the local Git config, and the wrapper that runs scripts/st-textconv.js under Node
+                        (ELECTRON_RUN_AS_NODE from the extension host); disable restores `.gitattributes`
   mcp/                  The MCP server `tc-toolkit` (R16: read, write, compile, build and setup tools). Its own process, started by
                         an MCP client through the launcher (`~/.tc-toolkit/mcp/launch.js`, which calls
                         `run`) or directly: `node src/mcp/server.js [--root <dir>]`. No vscode, no dependency
@@ -999,9 +1046,11 @@ src/
                         mapDiagnosticsToLocal), find_symbol (objects, members, GVL variables, read from the
                         files), references (custom/references by position, custom/referencesForSymbol by
                         name), hover (custom/hover for a pragma, else custom/definition + the declaration line)
-    testTools.js        list_tests (the sidecar scanner), run_tests (gated by
-                        tcToolkit.mcp.allowTestRun; export → compile → g++ → the version 2 report)
-    diffTools.js        list_st_changes, st_diff (git/stChanges + git/stObjectText, read-only)
+    testTools.js        write_test (a sidecar `*.test.st`, atomic, symlink-safe), list_tests (the sidecar
+                        scanner), run_tests (gated by tcToolkit.mcp.allowTestRun; export → compile → g++ →
+                        the version 2 report, counted through testRunner.reportSummary)
+    diffTools.js        list_st_changes, st_diff (git/stChanges + git/stObjectText, read-only; a renamed
+                        object is compared with its old path)
     writeTools.js       write_object, create_object, create_member, create_folder, delete — all through
                         core/objects (staged, .plcproj in step) with the Node io (permanent deletes).
                         Refuses, before writing: a path or .plcproj outside the root, a file a live
@@ -1170,8 +1219,11 @@ resources/
                         build_plc_project.ps1 (-Json, -ShowWindow, -ListTargets, -CancelFile; exit 4).
                         Ships in the VSIX; hand-synced with the builder (see "XAE build (R14)")
 scripts/
+  st-textconv.js        R19's Git textconv filter: prints a TwinCAT object's ST (git/stObjectText) for
+                        `git diff` / `git log -p`. SHIPPED (the enabled repository runs it from the
+                        installed extension); `--tc-version=<n>` only invalidates Git's textconv cache
   vendor-compiler.js    Copies a BUILT, clean fork checkout into resources/compiler/ and records its
-                        commit. Dev-only, .vscodeignored
+                        commit (line endings normalized to LF). Dev-only, .vscodeignored
   build-project-templates.js  Derives resources/templates/tc3.1.40xx/ from the XAE skeletons;
                         `--check` exits 1 when the committed copies are stale. .vscodeignored
   make-icon.js          Renders scripts/logo/tc-toolkit-mark.svg (the mark: flat tile, geometric "TC",

@@ -10,7 +10,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const childProcess = require('child_process');
+const { git } = require('./git');
 const { parseTwinCatXml } = require('../xmlParser');
 const { buildCheckUnit } = require('../checkUnit');
 
@@ -75,15 +75,6 @@ function extractSt(xmlText, displayPath) {
     let text = `// ${unit.rootType} ${unit.rootName}\n${unit.stText}`;
     for (const section of extraSections(parsed)) text += `\n\n${section}`;
     return { text: normalize(text).replace(/\n*$/, '\n'), parsed: true };
-}
-
-/** Run git in `root`; returns stdout. Throws on a non-zero exit. */
-function git(root, args) {
-    return childProcess.execFileSync('git', ['-C', root, ...args], {
-        encoding: 'utf8',
-        maxBuffer: 32 * 1024 * 1024,
-        stdio: ['ignore', 'pipe', 'pipe']
-    });
 }
 
 /**

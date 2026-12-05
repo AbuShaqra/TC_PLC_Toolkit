@@ -12,7 +12,9 @@ const path = require('path');
 const childProcess = require('child_process');
 const { parseTwinCatXml } = require('../xmlParser');
 const { buildCheckUnit } = require('../checkUnit');
+const os = require('os');
 const { runChild } = require('../compileCheck');
+const { projectDefineArgs, fileDefineArgs } = require('../compilerDefines');
 
 const TEST_FILE = /\.test\.st$/i;
 
@@ -158,4 +160,44 @@ function reportSummary(report) {
     return counts;
 }
 
-module.exports = { discoverTestFiles, exportProjectSources, reportSummary, runCompiler, TEST_FILE };
+/**
+ * One project's test run, shared by the Test Explorer and MCP `run_tests`: export the project's
+ * objects to a temporary directory, pass the project's and each object's conditional-pragma
+ * defines (as Compile Project does), run the compiler's `--test --json`, and delete the directory.
+ * @param {{dir: string, plcprojPath: string, objectFiles: Map<string, string>}} project
+ * @param {string[]} testFiles Absolute sidecar paths of this project.
+ * @param {{extensionRoot: string, compilerPath: string, nodePath?: string, nodeEnv?: Object,
+ *   gppPath: string, signal?: AbortSignal, timeoutMs?: number, tempPrefix?: string}} options
+ * @returns {Promise<{result: {exitCode: number, report: any, stderr: string, outcome: string},
+ *   inputs: {filePath: string, name: string}[], notes: string[]}>} `inputs` name the exported
+ *   (temporary, already deleted) files, so their diagnostics can be told apart.
+ */
+async function runProjectTests(project, testFiles, options) {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), options.tempPrefix || 'tctoolkit-tests-'));
+    try {
+        const { sources, globalLists, inputs } = await exportProjectSources(project, temp);
+        const projectDefines = projectDefineArgs(project.plcprojPath);
+        const objectDefines = fileDefineArgs(projectDefines.objects, inputs, project.plcprojPath);
+        const result = await runCompiler(
+            {
+                compilerPath: options.compilerPath,
+                nodePath: options.nodePath,
+                nodeEnv: options.nodeEnv,
+                dialectFile: path.join(options.extensionRoot, 'resources', 'dialects', 'twincat3.json'),
+                cxxFlags: `-I "${path.join(options.extensionRoot, 'resources', 'compiler', 'include')}"`,
+                defineArgs: [...projectDefines.args, ...objectDefines.args],
+                gppPath: options.gppPath,
+                sources,
+                globalLists,
+                testFiles
+            },
+            [],
+            { signal: options.signal, timeoutMs: options.timeoutMs }
+        );
+        return { result, inputs, notes: [...projectDefines.notes, ...objectDefines.notes] };
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+}
+
+module.exports = { discoverTestFiles, exportProjectSources, reportSummary, runCompiler, runProjectTests, TEST_FILE };

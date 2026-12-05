@@ -16,12 +16,10 @@
 'use strict';
 
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
-const { discoverTestFiles, exportProjectSources, reportSummary, runCompiler } = require('../core/testRunner');
+const { discoverTestFiles, reportSummary, runProjectTests: runTestsInProject } = require('../core/testRunner');
 const { testsInSource } = require('../core/testFiles');
 const { checkCompileSetup } = require('../core/compile');
-const { projectDefineArgs, fileDefineArgs } = require('../compilerDefines');
 const { resolveGpp, thisMachine } = require('../gpp');
 const { readServerSettings, ALLOW_TEST_RUN } = require('./settings');
 const { mcpDir, readMcpConfig } = require('../core/mcpConfig');
@@ -93,63 +91,53 @@ async function runProjectTests(root, project, settings, env, ctx) {
         return [`${project.name}: no usable g++ for the tests. Set tcToolkit.tests.gppPath or tcToolkit.compiler.gppPath.`];
     }
     const timeoutMs = Math.max(1000, Number(settings.get('tcToolkit.tests.timeoutMs')) || 30000);
-    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tctoolkit-mcp-tests-'));
-    try {
-        const objectFiles = new Map(project.objectFiles.map((file) => [file, file]));
-        const { sources, globalLists, inputs } = await exportProjectSources({ dir: project.dir, objectFiles }, temp);
-        const projectDefines = projectDefineArgs(project.plcprojPath);
-        const objectDefines = fileDefineArgs(projectDefines.objects, inputs, project.plcprojPath);
-        const abort = new AbortController();
-        ctx.onCancelled(() => abort.abort());
-        const result = await runCompiler(
-            {
-                compilerPath: setup.compilerPath,
-                nodePath: setup.nodeCommand,
-                nodeEnv: setup.nodeEnv,
-                dialectFile: path.join(env.extensionRoot || EXTENSION_ROOT, 'resources', 'dialects', 'twincat3.json'),
-                cxxFlags: `-I "${path.join(env.extensionRoot || EXTENSION_ROOT, 'resources', 'compiler', 'include')}"`,
-                defineArgs: [...projectDefines.args, ...objectDefines.args],
-                gppPath: gpp.path,
-                sources,
-                globalLists,
-                testFiles: files
-            },
-            [],
-            { signal: abort.signal, timeoutMs }
-        );
-        const lines = [];
-        const report = result.report;
-        if (result.outcome === 'cancelled') return [`${project.name}: cancelled.`];
-        if (!report || !Array.isArray(report.files)
-            || (report.files.length === 0 && (report.diagnostics ?? []).length > 0)) {
-            lines.push(`${project.name}: could not run the tests.`);
-            for (const diagnostic of report?.diagnostics ?? []) {
-                lines.push(`- ${diagnostic.file ?? ''}:${diagnostic.line ?? 0}: ${diagnostic.message}`);
-            }
-            const stderr = result.stderr.trim();
-            if (stderr !== '') lines.push(...stderr.split(/\r?\n/).slice(0, 20));
-            return lines;
+    const objectFiles = new Map(project.objectFiles.map((file) => [file, file]));
+    const abort = new AbortController();
+    ctx.onCancelled(() => abort.abort());
+    const { result } = await runTestsInProject(
+        { dir: project.dir, plcprojPath: project.plcprojPath, objectFiles },
+        files,
+        {
+            extensionRoot: env.extensionRoot || EXTENSION_ROOT,
+            compilerPath: setup.compilerPath,
+            nodePath: setup.nodeCommand,
+            nodeEnv: setup.nodeEnv,
+            gppPath: gpp.path,
+            signal: abort.signal,
+            timeoutMs,
+            tempPrefix: 'tctoolkit-mcp-tests-'
         }
-        const summary = reportSummary(report);
-        lines.push(`${project.name}: ${summary.passed} passed, ${summary.failed} failed, `
-            + `${summary.faulted} faulted, ${summary.skipped} skipped.`);
-        lines.push(`Test files: ${files.map((file) => displayPath(root, file)).join(', ')}`);
-        for (const entry of report.files) {
-            lines.push(`- ${displayPath(root, path.resolve(entry.path))}`);
-            for (const test of entry.tests ?? []) {
-                lines.push(`    ${test.status.toUpperCase()} ${test.name}${test.line ? ` (line ${test.line})` : ''}`);
-                for (const failure of test.failures ?? []) {
-                    lines.push(`        ${failure.assertion || 'FAIL'}: ${failure.message}${failure.line ? ` (line ${failure.line})` : ''}`);
-                }
-            }
+    );
+    const lines = [];
+    const report = result.report;
+    if (result.outcome === 'cancelled') return [`${project.name}: cancelled.`];
+    if (!report || !Array.isArray(report.files)
+        || (report.files.length === 0 && (report.diagnostics ?? []).length > 0)) {
+        lines.push(`${project.name}: could not run the tests.`);
+        for (const diagnostic of report?.diagnostics ?? []) {
+            lines.push(`- ${diagnostic.file ?? ''}:${diagnostic.line ?? 0}: ${diagnostic.message}`);
         }
-        for (const diagnostic of report.diagnostics ?? []) {
-            lines.push(`Diagnostic: ${diagnostic.file ?? ''}:${diagnostic.line ?? 0}: ${diagnostic.message}`);
-        }
+        const stderr = result.stderr.trim();
+        if (stderr !== '') lines.push(...stderr.split(/\r?\n/).slice(0, 20));
         return lines;
-    } finally {
-        fs.rmSync(temp, { recursive: true, force: true });
     }
+    const summary = reportSummary(report);
+    lines.push(`${project.name}: ${summary.passed} passed, ${summary.failed} failed, `
+        + `${summary.faulted} faulted, ${summary.skipped} skipped.`);
+    lines.push(`Test files: ${files.map((file) => displayPath(root, file)).join(', ')}`);
+    for (const entry of report.files) {
+        lines.push(`- ${displayPath(root, path.resolve(entry.path))}`);
+        for (const test of entry.tests ?? []) {
+            lines.push(`    ${test.status.toUpperCase()} ${test.name}${test.line ? ` (line ${test.line})` : ''}`);
+            for (const failure of test.failures ?? []) {
+                lines.push(`        ${failure.assertion || 'FAIL'}: ${failure.message}${failure.line ? ` (line ${failure.line})` : ''}`);
+            }
+        }
+    }
+    for (const diagnostic of report.diagnostics ?? []) {
+        lines.push(`Diagnostic: ${diagnostic.file ?? ''}:${diagnostic.line ?? 0}: ${diagnostic.message}`);
+    }
+    return lines;
 }
 
 /**
