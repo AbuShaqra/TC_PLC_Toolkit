@@ -295,6 +295,9 @@ Things that cost real time and could catch the next session: what happened, what
 Newest first. More, by area, in [docs/handoff-findings.md](docs/handoff-findings.md) "Process, tooling and
 environment traps".
 
+- **A wall-clock bound in a test flakes on the Windows runner (2026-12-05).** `test_mcp_connect.js` asserted a 40 ms
+  guard wait gave up in < 200 ms; Node 16 took 273 ms on records-only PR #84, which cost a CI round. The bound is now
+  < 1500 ms (still far under the 3000 ms default it must not wait for). Bound a timing check by what it must tell apart.
 - **A fixed sleep in an async test flakes on the Windows runner (2026-12-05).** `test_compile_commands.js`'s "waits
   for the MSYS2 registry search" slept 100 ms and then expected the build to be at the registry wait; on Node 20 in
   PR #81 it was not there yet (0, 1), which cost a CI round. Poll for the state with a bound, then assert.

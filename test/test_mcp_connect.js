@@ -675,7 +675,8 @@ function runLauncher(args, env, messages = []) {
         const tStart = Date.now();
         const r4 = acquireXaeLock(tl, { slnPath: tsln, owner: 'vscode' }, { guardWaitMs: 40 });
         const took = Date.now() - tStart;
-        assert(!r4.ok && took < 200 && fs.existsSync(path.join(g, 'owner')), `LOCK: a held guard makes a short-wait acquire give up within its budget (${took} ms), the guard left alone`);
+        // Far under the 3000 ms default wait; a tighter bound flaked on a loaded Windows runner (273 ms).
+        assert(!r4.ok && took < 1500 && fs.existsSync(path.join(g, 'owner')), `LOCK: a held guard makes a short-wait acquire give up within its budget (${took} ms), the guard left alone`);
         fs.rmSync(g, { recursive: true });
     }
 
