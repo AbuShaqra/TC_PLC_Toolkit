@@ -16,7 +16,8 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 
 **Status (2026-12-05):** in progress — item 1 merged as fork #267 (`ab459aa`: any typed pointer accepted; TRUE
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
-merged as fork #268 (`94ba867`); item 3 in review (branch `bugfix/s20-fbinit-direct-globals`); 13 and 14 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); 5–11 and
+13–16 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -29,10 +30,10 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 2. **Done (#268).** **S19 item 3 still open (g++ fails).** `lw := MAX(ADR(x), 0);`, `MAX(ADR(x) + 2, 0)` ("'IEC___XWORD' does not
    name a type"), `lw := SHL(ADR(x), 1);`, `ROL(ADR(x), 1)` ("no matching function for call to 'SHL(IEC_INT*,
    int)'") pass the check. `ABS(ADR(x))` and `SHL(p, 1)` are refused. HANDOFF lists only the MAX part.
-3. **In review (branch `bugfix/s20-fbinit-direct-globals`).** **The FB_init order check (E3, U2) sees only `VAR_EXTERNAL` globals (missing warning).** Global instances
+3. **Done (#269).** **The FB_init order check (E3, U2) sees only `VAR_EXTERNAL` globals (missing warning).** Global instances
    `rd : FB_Rd; wr : FB_Wr;` where rd's FB_init reads `v := arr[0];` and wr's stores `arr[gi] := 5;` (or
    `arr[0] := 5;`) give no warning when the FBs read the global directly; with `VAR_EXTERNAL arr` it fires.
-4. **R18 JSON differs from `docs/R18-R19-PLAN.md`.** `version: 2` (plan: `schemaVersion: 1`); `assertion` is
+4. **Done (#270).** **Decided (user, 2026-12-05): the plan follows the shipped output, and the real defects are fixed (operands as written, the fault site of a TEST/SETUP/TEARDOWN body, `diagnostics` always present).** **R18 JSON differs from `docs/R18-R19-PLAN.md`.** `version: 2` (plan: `schemaVersion: 1`); `assertion` is
    `"ASSERT_EQ"`, not the assertion text; the message spells the path upper-case (`"C.N expected 5, got 1"`); a
    successful `--list-tests --json` has no `diagnostics` key; a fault reads "… in ?, line 14". Align the plan or
    the output (the toolkit's R18 reader depends on the current shape — change both together).
@@ -72,6 +73,11 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `d : DINT`, `d := xw + 1;`, `d := ADD(xw, 1) + 1;` and `d := ADD(ADR(x), 1) + 1;` are accepted and truncate;
     with `u : ULINT`, `u := ADD(ADR(x), 1) + 1;` is refused "Cannot assign INT to ULINT" (the call is typed INT
     inside a larger expression). `EQ(ADR(x), p)` is refused ("expects ANY_ELEMENTARY, got POINTER TO INT").
+15. **A fault in a TEST body is lost when its TEARDOWN faults too (found by item 4's review; predates S20).** Only
+    the TEARDOWN's fault is reported (`in TEARDOWN, line 6`); the body's is dropped.
+16. **Two FUNCTIONs can get one C++ name (found by item 4's review; predates S20).** FUNCTION `Div` (renamed for a
+    runtime clash) and FUNCTION `Div_` both emit as `DIV_`: the compiler reports success, then g++ fails
+    "redefinition of DIV_".
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
