@@ -73,7 +73,13 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   testCommands/stDiffCommands, `scripts/st-textconv.js` and the 9 R18/R19 harnesses. (5) One project's test run
   is `runProjectTests` (`src/core/testRunner.js`), used by the Test Explorer and MCP `run_tests`; one `git()` and
   OBJECT_EXTENSIONS in `src/git/git.js` for the R19 modules; the Source Control refresh timer is cleared on dispose.
-  Left: (2) spec gaps; and one design question for the user — this repo's own `.gitattributes` is tracked and
+  (2) Spec gaps closed: `tcToolkit.tests.runAll` / `runFile` (editor title and context menus of a `*.test.st`),
+  the start page's *Run all tests* tile with the last run's counts (workspaceState `tcToolkit.tests.lastRun`,
+  `lastTestsText`), test files outside every project listed as "not in a PLC project" (they cannot run), Compare
+  with Index (ST) in the editor and Explorer context menus. Open spec gaps, the user's call: MCP `run_tests`
+  confirmation like `xae_build` and a JSON report, `list_tests` returning the compiler's list JSON (both return
+  text today), the header line on an untracked file's empty side (R19), the R18/R19 caches (perf). And one
+  design question for the user — this repo's own `.gitattributes` is tracked and
   holds the managed `tcst` block (`8f54f00`), so *Disable ST diffs* here edits a tracked file. Older object-extension
   lists outside R19 (`codeIdentity`, `xaeErrorPlacement`, `customEditorProvider`) differ on purpose and stay.
 - **R20 / S20 planned (user, 2026-12-05):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
@@ -300,6 +306,9 @@ Things that cost real time and could catch the next session: what happened, what
 Newest first. More, by area, in [docs/handoff-findings.md](docs/handoff-findings.md) "Process, tooling and
 environment traps".
 
+- **A fixed sleep in an async test flakes on the Windows runner (2026-12-05).** `test_compile_commands.js`'s "waits
+  for the MSYS2 registry search" slept 100 ms and then expected the build to be at the registry wait; on Node 20 in
+  PR #81 it was not there yet (0, 1), which cost a CI round. Poll for the state with a bound, then assert.
 - **A direct push to `dev` skips CI, and its breaks surface on the next PR (2026-12-05).** `8f54f00`, `2be487c`
   and `a9cd5e7` went straight to `dev`; PR #75 then failed on two breaks they carried (the next two entries) and
   cost a CI round plus a diagnosis. Land work through a PR; if a push already happened, run *CI (manual)* on `dev`.

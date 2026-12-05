@@ -225,6 +225,20 @@ const { TEMPLATE_VERSIONS } = require(path.join(REPO, 'src', 'projectTemplate.js
         await send({ type: 'state', location: 'C:\\Projects', sep: '\\', hasProject: true, compilerReady: false, recents: [] });
         assert(await disabled('#compile-project') && await visible('#compile-missing'), 'an override path to a missing file disables it again');
 
+        // ── R20: the tests card shows the last run's counts, and Run all tests runs the command ─────
+        assert(!(await visible('#tests-last')), 'no last-run line before a run');
+        await send({ type: 'state', location: 'C:\\Projects', sep: '\\', hasProject: true, recents: [],
+            testsLast: 'Last run: 17 passed, 1 failed (2026-12-05 10:30 UTC).' });
+        assert(await visible('#tests-last')
+            && (await page.textContent('#tests-last')) === 'Last run: 17 passed, 1 failed (2026-12-05 10:30 UTC).',
+            'the last run appears on the tests card');
+        await send({ type: 'state', location: 'C:\\Projects', sep: '\\', hasProject: true, recents: [], testsLast: '' });
+        assert(!(await visible('#tests-last')), 'an empty last-run line hides again');
+        await clearPosted();
+        await page.click('[data-command="tcToolkit.tests.runAll"]');
+        msgs = await posted();
+        assert(msgs.length === 1 && msgs[0].command === 'tcToolkit.tests.runAll', 'Run all tests posts tcToolkit.tests.runAll');
+
         // ── R13: the Compile dropdown (two checkboxes over the C++ settings) ──────────────────────
         const optState = () => page.evaluate(() => ({
             open: !document.getElementById('compile-options').hidden,

@@ -36,9 +36,19 @@ function childrenOf(item) {
     return out;
 }
 
-/** Register the test controller, its refresh command and the sidecar watcher. */
+const LAST_RUN_KEY = 'tcToolkit.tests.lastRun';
+const COUNTED = ['passed', 'failed', 'errored', 'skipped'];
+
+/**
+ * Register the test controller, its run/refresh commands and the sidecar watcher.
+ * @param {vscode.ExtensionContext} context
+ * @param {{getProjectMap?: () => any, onRunFinished?: () => void}} [options] `onRunFinished` after
+ *   every run (the start page re-reads the last counts).
+ * @returns {{lastRun: () => ({passed: number, failed: number, errored: number, skipped: number, at: string}|undefined)}}
+ */
 function registerTestCommands(context, options = {}) {
-    if (!vscode.tests?.createTestController) return;
+    const lastRun = () => context.workspaceState.get(LAST_RUN_KEY);
+    if (!vscode.tests?.createTestController) return { lastRun };
     const getProjectMap = options.getProjectMap || (() => undefined);
     const output = vscode.window.createOutputChannel('TC Toolkit Tests');
     const diagnostics = vscode.languages.createDiagnosticCollection('tcToolkitTests');
@@ -46,37 +56,48 @@ function registerTestCommands(context, options = {}) {
     context.subscriptions.push(controller, output, diagnostics);
     const fileItems = new Map();
 
+    let generation = 0;
     const discover = () => {
+        const current = ++generation;
         controller.items.replace([]);
         fileItems.clear();
         if (vscode.workspace.getConfiguration('tcToolkit.tests').get('enabled') === false) return;
         const seen = new Set();
-        for (const project of projectsOf(getProjectMap())) {
-            for (const file of discoverTestFiles(project.dir)) {
-                const absolute = path.resolve(file);
-                if (seen.has(absolute)) continue;
-                seen.add(absolute);
-                const uri = vscode.Uri.file(absolute);
-                const item = controller.createTestItem(`file:${absolute}`, path.basename(file), uri);
-                let text = '';
-                try {
-                    text = fs.readFileSync(file, 'utf8');
-                } catch {
-                    // An unreadable test file is listed; the run reports it
-                }
-                for (const test of testsInSource(text)) {
-                    const child = controller.createTestItem(
-                        `${absolute}:${test.line}:${test.name}`,
-                        test.name,
-                        uri
-                    );
-                    child.range = new vscode.Range(test.line, 0, test.line, 400);
-                    item.children.add(child);
-                }
-                controller.items.add(item);
-                fileItems.set(absolute, item);
+        const addFile = (file, outside) => {
+            const absolute = path.resolve(file);
+            if (seen.has(absolute)) return;
+            seen.add(absolute);
+            const uri = vscode.Uri.file(absolute);
+            const item = controller.createTestItem(`file:${absolute}`, path.basename(file), uri);
+            let text = '';
+            try {
+                text = fs.readFileSync(file, 'utf8');
+            } catch {
+                // An unreadable test file is listed; the run reports it
             }
+            for (const test of testsInSource(text)) {
+                const child = controller.createTestItem(
+                    `${absolute}:${test.line}:${test.name}`,
+                    test.name,
+                    uri
+                );
+                child.range = new vscode.Range(test.line, 0, test.line, 400);
+                item.children.add(child);
+            }
+            // The spec lists a test file outside every project but it cannot run (no objects to test).
+            if (outside) item.description = 'not in a PLC project';
+            controller.items.add(item);
+            fileItems.set(absolute, item);
+        };
+        for (const project of projectsOf(getProjectMap())) {
+            for (const file of discoverTestFiles(project.dir)) addFile(file, false);
         }
+        Promise.resolve(vscode.workspace.findFiles('**/*.test.st', '**/{node_modules,ST_Files,.git}/**')).then((uris) => {
+            if (current !== generation) return;
+            for (const uri of uris || []) {
+                if (uri.scheme === 'file' && projectOf(getProjectMap(), uri.fsPath) === undefined) addFile(uri.fsPath, true);
+            }
+        }, () => {});
     };
 
     /**
@@ -105,7 +126,22 @@ function registerTestCommands(context, options = {}) {
     };
 
     const runHandler = async (request) => {
-        const run = controller.createTestRun(request);
+        const counts = { passed: 0, failed: 0, errored: 0, skipped: 0 };
+        const rawRun = controller.createTestRun(request);
+        // Every result goes through the run; counting there keeps the tally in step with what is shown.
+        const run = new Proxy(rawRun, {
+            get(target, key) {
+                const value = target[key];
+                if (typeof value !== 'function') return value;
+                if (COUNTED.includes(String(key))) {
+                    return (...args) => {
+                        counts[key]++;
+                        return value.apply(target, args);
+                    };
+                }
+                return value.bind(target);
+            }
+        });
         diagnostics.clear();
         try {
             const include = Array.isArray(request.include) ? request.include : [];
@@ -266,9 +302,19 @@ function registerTestCommands(context, options = {}) {
             }
         } finally {
             run.end();
+            if (COUNTED.some((key) => counts[key] > 0)) {
+                await context.workspaceState.update(LAST_RUN_KEY, { ...counts, at: new Date().toISOString() });
+                if (options.onRunFinished) options.onRunFinished();
+            }
         }
     };
-    controller.createRunProfile('Run', vscode.TestRunProfileKind.Run, runHandler, true);
+    const profile = controller.createRunProfile('Run', vscode.TestRunProfileKind.Run, runHandler, true);
+    /** The sidecar file a command was given, or the active editor's. */
+    const testFileOf = (uri) => {
+        const file = uri && uri.fsPath ? uri.fsPath
+            : vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath;
+        return file && /\.test\.st$/i.test(file) ? path.resolve(file) : undefined;
+    };
     const sidecars = vscode.workspace.createFileSystemWatcher('**/*.test.st');
     const projects = vscode.workspace.createFileSystemWatcher('**/*.plcproj');
     const refresh = () => discover();
@@ -280,6 +326,28 @@ function registerTestCommands(context, options = {}) {
         sidecars,
         projects,
         vscode.commands.registerCommand('tcToolkit.tests.refresh', discover),
+        vscode.commands.registerCommand('tcToolkit.tests.runAll', async () => {
+            discover();
+            if (fileItems.size === 0) {
+                vscode.window.showInformationMessage('TC Toolkit: no *.test.st files in the PLC projects.');
+                return;
+            }
+            await runHandler(new vscode.TestRunRequest(undefined, undefined, profile));
+        }),
+        vscode.commands.registerCommand('tcToolkit.tests.runFile', async (uri) => {
+            const file = testFileOf(uri);
+            if (file === undefined) {
+                vscode.window.showInformationMessage('TC Toolkit: open or select a *.test.st file first.');
+                return;
+            }
+            discover();
+            const item = fileItems.get(file);
+            if (item === undefined) {
+                vscode.window.showInformationMessage('TC Toolkit: this test file is not inside a PLC project.');
+                return;
+            }
+            await runHandler(new vscode.TestRunRequest([item], undefined, profile));
+        }),
         vscode.commands.registerCommand('tcToolkit.tests.open', async () => {
             discover();
             await vscode.commands.executeCommand('workbench.view.testing.focus');
@@ -292,6 +360,7 @@ function registerTestCommands(context, options = {}) {
         })
     );
     discover();
+    return { lastRun };
 }
 
 module.exports = { registerTestCommands };

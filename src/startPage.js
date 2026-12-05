@@ -17,7 +17,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { renderStartPageHtml, PROJECT_ACTIONS, XAE_ACTIONS, TESTS_ACTIONS, DIFF_ACTIONS } = require('./startPageHtml');
+const { renderStartPageHtml, lastTestsText, PROJECT_ACTIONS, XAE_ACTIONS, TESTS_ACTIONS, DIFF_ACTIONS } = require('./startPageHtml');
 const { TEMPLATE_VERSIONS } = require('./projectTemplate');
 const { recentsShownLimit } = require('./recentProjects');
 const { XAE_SHELL_SECTION, describeConfiguredShells } = require('./xaeShellDetect');
@@ -69,7 +69,7 @@ class StartPageController {
      *   setCompileOption?: (key: string, value: boolean) => Promise<boolean>,
      *   gppMachine?: () => Parameters<typeof describeGppSetting>[1],
  *   xaeOptions?: () => {available: boolean, showWindow: boolean, running: boolean, configuration: string, platform: string},
- *   setXaeOption?: (key: string, value: boolean) => Promise<boolean>, onlineState?: () => string}} deps `compilerReady`: the
+ *   setXaeOption?: (key: string, value: boolean) => Promise<boolean>, onlineState?: () => string, lastTests?: () => (Object|undefined)}} deps `compilerReady`: the
      *   compiler file exists (the bundled one, or the override); `compileOptions` / `setCompileOption`:
      *   the Compile dropdown's two switches (R13); `gppMachine`: how the g++ path is checked and
      *   detected (the real machine by default; the tests pass their own); `xaeOptions` / `setXaeOption`:
@@ -154,7 +154,8 @@ class StartPageController {
             gpp: this.describeGpp(),
             xaeOptions: this.deps.xaeOptions ? this.deps.xaeOptions()
                 : { available: false, showWindow: false, running: false, configuration: 'Release', platform: 'TwinCAT RT (x64)' },
-            online: this.deps.onlineState ? String(this.deps.onlineState()) : 'offline'
+            online: this.deps.onlineState ? String(this.deps.onlineState()) : 'offline',
+            testsLast: lastTestsText(this.deps.lastTests ? this.deps.lastTests() : undefined)
         });
     }
 

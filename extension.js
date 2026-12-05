@@ -655,7 +655,10 @@ function activate(context) {
     // "Connect AI Agent…", and the server for VS Code's own agent mode where that API exists.
     registerMcpCommands(context);
     registerStDiffCommands(context);
-    registerTestCommands(context, { getProjectMap: () => hostProjectMap });
+    const tests = registerTestCommands(context, {
+        getProjectMap: () => hostProjectMap,
+        onRunFinished: () => { if (start) start.startPage.postState(); }
+    });
     // Online monitoring over ADS (R15): Go Online/Offline, inline values, Write value…, PLC Watch.
     // Nothing connects until the user goes online; deactivate() closes whatever is open.
     const onlineCommands = registerOnlineCommands(context, { provider, getProjectMap: () => hostProjectMap });
@@ -671,7 +674,8 @@ function activate(context) {
         isCompilerAvailable: compile.isAvailable,
         compileOptions: compile.compileOptions, setCompileOption: compile.setCompileOption,
         xaeOptions: xaeBuild.xaeOptions, setXaeOption: xaeBuild.setXaeOption,
-        onlineState: () => onlineSession.state
+        onlineState: () => onlineSession.state,
+        lastTests: () => tests.lastRun()
     });
     /** @type {any} */ (start).recordOpenSolutions();
 

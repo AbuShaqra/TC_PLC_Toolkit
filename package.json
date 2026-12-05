@@ -93,6 +93,8 @@
     "onCommand:tcToolkit.enableStTextconv",
     "onCommand:tcToolkit.disableStTextconv",
     "onCommand:tcToolkit.refreshStChanges",
+    "onCommand:tcToolkit.tests.runAll",
+    "onCommand:tcToolkit.tests.runFile",
     "onCommand:tcToolkit.tests.refresh",
     "onCommand:tcToolkit.tests.open"
   ],
@@ -546,6 +548,18 @@
         "category": "TC Toolkit"
       },
       {
+        "command": "tcToolkit.tests.runAll",
+        "title": "Run All Unit Tests",
+        "category": "TC Toolkit",
+        "icon": "$(run-all)"
+      },
+      {
+        "command": "tcToolkit.tests.runFile",
+        "title": "Run Unit Test File",
+        "category": "TC Toolkit",
+        "icon": "$(run)"
+      },
+      {
         "command": "tcToolkit.tests.refresh",
         "title": "Refresh Unit Tests",
         "category": "TC Toolkit"
@@ -670,8 +684,18 @@
           "group": "navigation@9"
         },
         {
+          "command": "tcToolkit.compareStWithIndex",
+          "when": "resourceExtname =~ /^\\.([Tt][Cc][Pp][Oo][Uu]|[Tt][Cc][Gg][Vv][Ll]|[Tt][Cc][Dd][Uu][Tt]|[Tt][Cc][Ii][Oo]|[Tt][Cc][Tt][Ll][Ee][Oo]|[Tt][Cc][Pp][Rr][Gg])$/",
+          "group": "navigation@9"
+        },
+        {
           "command": "tcToolkit.compareStWithRevision",
           "when": "resourceExtname =~ /^\\.([Tt][Cc][Pp][Oo][Uu]|[Tt][Cc][Gg][Vv][Ll]|[Tt][Cc][Dd][Uu][Tt]|[Tt][Cc][Ii][Oo]|[Tt][Cc][Tt][Ll][Ee][Oo]|[Tt][Cc][Pp][Rr][Gg])$/",
+          "group": "navigation@9"
+        },
+        {
+          "command": "tcToolkit.tests.runFile",
+          "when": "resourceFilename =~ /\\.[Tt][Ee][Ss][Tt]\\.[Ss][Tt]$/",
           "group": "navigation@9"
         }
       ],
@@ -679,6 +703,16 @@
         {
           "command": "tcToolkit.compareStWithGit",
           "when": "resourceExtname =~ /^\\.([Tt][Cc][Pp][Oo][Uu]|[Tt][Cc][Gg][Vv][Ll]|[Tt][Cc][Dd][Uu][Tt]|[Tt][Cc][Ii][Oo]|[Tt][Cc][Tt][Ll][Ee][Oo]|[Tt][Cc][Pp][Rr][Gg])$/",
+          "group": "navigation@9"
+        },
+        {
+          "command": "tcToolkit.compareStWithIndex",
+          "when": "resourceExtname =~ /^\\.([Tt][Cc][Pp][Oo][Uu]|[Tt][Cc][Gg][Vv][Ll]|[Tt][Cc][Dd][Uu][Tt]|[Tt][Cc][Ii][Oo]|[Tt][Cc][Tt][Ll][Ee][Oo]|[Tt][Cc][Pp][Rr][Gg])$/",
+          "group": "navigation@9"
+        },
+        {
+          "command": "tcToolkit.tests.runFile",
+          "when": "resourceFilename =~ /\\.[Tt][Ee][Ss][Tt]\\.[Ss][Tt]$/",
           "group": "navigation@9"
         }
       ],
@@ -915,6 +949,11 @@
           "command": "tcToolkit.enableStTextconv",
           "when": "activeCustomEditorId == twincat.xmlViewer",
           "group": "navigation@6"
+        },
+        {
+          "command": "tcToolkit.tests.runFile",
+          "when": "resourceFilename =~ /\\.[Tt][Ee][Ss][Tt]\\.[Ss][Tt]$/",
+          "group": "navigation@5"
         }
       ]
     },

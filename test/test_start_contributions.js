@@ -15,7 +15,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { renderStartPageHtml, HELP_LINKS, PROJECT_ACTIONS, XAE_ACTIONS } = require('../src/startPageHtml');
+const { renderStartPageHtml, lastTestsText, HELP_LINKS, PROJECT_ACTIONS, XAE_ACTIONS, TESTS_ACTIONS } = require('../src/startPageHtml');
 const { TEMPLATE_VERSIONS } = require('../src/projectTemplate');
 const { MAX_RECENTS, DEFAULT_RECENTS_SHOWN } = require('../src/recentProjects');
 const { XAE_SHELL_VERSIONS } = require('../src/xaeShellDetect');
@@ -109,6 +109,21 @@ assert((c.views['twincat-references-panel'] || []).find(v => v.id === 'twincatRe
     }
     assert(runtimeLabels.length === 3 && runtimeLabels.every(label => !/TwinCAT/i.test(label)),
         `the Source Control and Testing labels do not name "TwinCAT" (${JSON.stringify(runtimeLabels)})`);
+}
+
+// ── R18 on the start page: Run all tests, and the last run's counts (R20) ────────────────────
+{
+    assert(TESTS_ACTIONS[0].command === 'tcToolkit.tests.runAll' && c.commands.some(cmd => cmd.command === 'tcToolkit.tests.runAll')
+        && c.commands.some(cmd => cmd.command === 'tcToolkit.tests.runFile'),
+        'the tests card runs all tests first; tcToolkit.tests.runAll and runFile are contributed');
+    assert(lastTestsText(undefined) === '', 'no line before the first run');
+    assert(lastTestsText({ passed: 17, failed: 1, errored: 0, skipped: 0, at: '2026-12-05T10:30:00.000Z' })
+        === 'Last run: 17 passed, 1 failed (2026-12-05 10:30 UTC).', 'the last run: passed, failed and when');
+    assert(lastTestsText({ passed: 0, failed: 0, errored: 2, skipped: 1 }) === 'Last run: 0 passed, 0 failed, 2 could not run, 1 skipped.',
+        'errored and skipped appear only when present');
+    const menus = c.menus['editor/context'].concat(c.menus['explorer/context']).map(m => m.command);
+    assert(menus.includes('tcToolkit.compareStWithIndex') && menus.includes('tcToolkit.tests.runFile'),
+        'Compare with Index (ST) and Run Unit Test File are in the editor and Explorer context menus');
 }
 
 // ── Command ids: new commands use tcToolkit.* (user decision 2026-12-05); the existing twincat.* stay ──

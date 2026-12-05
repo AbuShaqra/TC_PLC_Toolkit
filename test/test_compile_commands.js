@@ -956,7 +956,11 @@ const settle = () => new Promise(r => setTimeout(r, 10));
             answers.message.length = 0;
             answers.message.push(undefined);
             const waiting = run('twincat.compileProject');
-            await new Promise(r => setTimeout(r, 100));
+            // Wait until the build reaches the registry search (a slow runner needs more than 100 ms).
+            for (let waited = 0; gppReadyCalls === readyBefore && waited < 10000; waited += 20) {
+                await new Promise(r => setTimeout(r, 20));
+            }
+            await new Promise(r => setTimeout(r, 50));
             assert(gppReadyCalls === readyBefore + 1 && gppCalls().length === gppBeforeOld + 1,
                 `R13 GPP: the build waits for the MSYS2 registry search before it resolves and runs g++ (${gppReadyCalls - readyBefore}, ${gppCalls().length - gppBeforeOld})`);
             releaseRegistry();

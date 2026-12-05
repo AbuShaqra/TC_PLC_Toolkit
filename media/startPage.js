@@ -389,6 +389,13 @@
                 renderCompileOptions(msg.compileOptions);
                 renderXaeOptions(msg.xaeOptions, !!msg.hasProject);
                 renderOnlineTile(typeof msg.online === 'string' ? msg.online : 'offline', !!msg.hasProject);
+                {
+                    const testsLast = $('tests-last');
+                    if (testsLast) {
+                        testsLast.textContent = typeof msg.testsLast === 'string' ? msg.testsLast : '';
+                        testsLast.hidden = !testsLast.textContent;
+                    }
+                }
                 refresh();
                 break;
             case 'location':

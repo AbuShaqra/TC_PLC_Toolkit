@@ -37,6 +37,7 @@ const PROJECT_ACTIONS = Object.freeze([
  * A test file is a sidecar `*.test.st`, never a project object.
  */
 const TESTS_ACTIONS = Object.freeze([
+    Object.freeze({ id: 'tests-run-all', command: 'tcToolkit.tests.runAll', label: 'Run all tests', detail: 'Run every TEST of every project through the compiler and g++' }),
     Object.freeze({ id: 'tests-open', command: 'tcToolkit.tests.open', label: 'Open Test Explorer', detail: 'List and run the project’s sidecar TEST files' }),
     Object.freeze({ id: 'tests-refresh', command: 'tcToolkit.tests.refresh', label: 'Refresh tests', detail: 'Re-scan the projects for *.test.st files and their TEST cases' })
 ]);
@@ -215,6 +216,7 @@ function renderStartPageHtml(o) {
             <section class="card" id="tests" aria-labelledby="tests-title">
                 <h2 id="tests-title"><span class="badge">${icon('tests')}</span>Unit tests</h2>
                 <p class="hint">Tests live in sidecar <code>*.test.st</code> files next to the project; TwinCAT never compiles them.</p>
+                <p class="hint" id="tests-last" hidden></p>
                 <ul class="actions">${testsTiles}</ul>
             </section>
             <section class="card" id="stdiff" aria-labelledby="stdiff-title">
@@ -264,6 +266,22 @@ function renderStartPageHtml(o) {
 </html>`;
 }
 
+/**
+ * The start page's line about the last unit-test run (R18), or '' before the first run.
+ * @param {{passed?: number, failed?: number, errored?: number, skipped?: number, at?: string}|undefined} last
+ * @returns {string}
+ */
+function lastTestsText(last) {
+    if (!last || typeof last !== 'object') return '';
+    const n = (value) => (Number.isFinite(value) ? Number(value) : 0);
+    const parts = [`${n(last.passed)} passed`, `${n(last.failed)} failed`];
+    if (n(last.errored) > 0) parts.push(`${n(last.errored)} could not run`);
+    if (n(last.skipped) > 0) parts.push(`${n(last.skipped)} skipped`);
+    const when = typeof last.at === 'string' && !Number.isNaN(Date.parse(last.at))
+        ? ` (${new Date(last.at).toISOString().slice(0, 16).replace('T', ' ')} UTC)` : '';
+    return `Last run: ${parts.join(', ')}${when}.`;
+}
+
 module.exports = {
-    renderStartPageHtml, escapeHtml, HELP_LINKS, PROJECT_ACTIONS, XAE_ACTIONS, TESTS_ACTIONS, DIFF_ACTIONS
+    renderStartPageHtml, escapeHtml, lastTestsText, HELP_LINKS, PROJECT_ACTIONS, XAE_ACTIONS, TESTS_ACTIONS, DIFF_ACTIONS
 };
