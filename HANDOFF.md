@@ -76,7 +76,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   (2) Spec gaps closed: `tcToolkit.tests.runAll` / `runFile` (editor title and context menus of a `*.test.st`),
   the start page's *Run all tests* tile with the last run's counts (workspaceState `tcToolkit.tests.lastRun`,
   `lastTestsText`), test files outside every project listed as "not in a PLC project" (they cannot run), Compare
-  with Index (ST) in the editor and Explorer context menus. **Part 4 (PR #PARTPR, the user's calls of
+  with Index (ST) in the editor and Explorer context menus. **Part 4 (PR #82, the user's calls of
   2026-12-05):** MCP `run_tests` appends the compiler's JSON report (paths made project-relative), with **no
   confirmation** (user: "JSON, no confirm"); `list_tests` returns `{projects:[…]}` JSON from the compiler's
   `--list-tests --json` (`listProjectTestsJson`, `src/mcp/testTools.js`), falling back to the scanner with
