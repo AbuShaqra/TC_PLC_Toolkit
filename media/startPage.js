@@ -98,6 +98,7 @@
     $('xae-change').addEventListener('click', () => vscode.postMessage({ type: 'openSettings', section: 'xaeShell' }));
     $('gpp-change').addEventListener('click', () => vscode.postMessage({ type: 'openSettings', section: 'gpp' }));
     $('xae-build-change').addEventListener('click', () => vscode.postMessage({ type: 'openSettings', section: 'xaeBuild' }));
+    $('st-diff-setting-change').addEventListener('click', () => vscode.postMessage({ type: 'openSettings', section: 'stDiff' }));
 
     /** The last recent list and row limit the host sent; kept so the toggle can re-render without it. */
     let lastRecents = [];

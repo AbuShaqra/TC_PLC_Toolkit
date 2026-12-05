@@ -18,6 +18,8 @@ projects. The [README](../README.md) gives the short overview, install steps and
 - [Build and activate through XAE](#build-and-activate-through-xae)
 - [Online monitoring](#online-monitoring-live-values-write-plc-watch), including the
   [TwinCAT 3.1.4026 user-mode runtime](#twincat-314026-user-mode-runtime)
+- [Unit tests](#unit-tests)
+- [Compare TwinCAT XML as ST](#compare-twincat-xml-as-st)
 - [For AI coding assistants](#for-ai-coding-assistants)
 - [AI agents (MCP server)](#ai-agents-mcp-server): [connect](#connect-an-agent),
   [what an agent can do](#what-an-agent-can-do) and [cannot do](#what-an-agent-cannot-do),
@@ -78,6 +80,9 @@ page in an editor tab with:
   [Build project](#build-project)), then *Build through XAE*, *Build and Activate through XAE…* and
   *Show Activation Targets* (on Windows, where XAE can run) and *Go Online…*, which becomes *Go Offline*
   while you are online.
+- **Unit tests** — *Open Test Explorer* and *Refresh tests* (see [Unit tests](#unit-tests)).
+- **Git diffs as ST** — *Enable ST diffs in Git*, *Disable ST diffs in Git* and *Refresh ST changes* (see
+  [Compare TwinCAT XML as ST](#compare-twincat-xml-as-st)); the same choice is the `tcToolkit.git.stDiff` setting.
 - **Help and links**, and **Settings** — which also shows where the XAE Shell of each TwinCAT version
   was found (see [Settings](#settings)), with *Change…* and *Detect again*, and the same for **g++**
   (optional, used only by *Build with g++*): the path set in `tcToolkit.compiler.gppPath`, or — while it
@@ -103,7 +108,9 @@ needed to create one; you need TwinCAT XAE to build and run it.
 
 Browse POUs, interfaces, GVLs, DUTs and their methods, properties, actions and virtual folders.
 Create and delete files, folders, methods, properties and actions — the nearest `.plcproj` is kept in
-sync automatically. The tree follows you: while the PLC Objects view is showing, switching editors reveals and highlights the matching item; when you open the view later, it goes to the file you are in.
+sync automatically. A project's generated `.st` files and its sidecar unit tests (`*.test.st`, see
+[Unit tests](#unit-tests)) are listed too; they open as Structured Text and take no TwinCAT command.
+The tree follows you: while the PLC Objects view is showing, switching editors reveals and highlights the matching item; when you open the view later, it goes to the file you are in.
 Its title bar has the editor tab's buttons — Build through XAE, Build and Activate, Go Online / Go Offline
 and Show Activation Targets — while the workspace has a PLC project (VS Code shows a view's title buttons
 when the pointer is over the view or it has focus).
@@ -645,6 +652,8 @@ resources. Its tools:
 |-------|-------|--------------|
 | Read and navigate | `list_projects`, `list_objects`, `read_object`, `find_symbol`, `references`, `hover` | List the PLC projects and their object trees; read a component's declaration and implementation with the editor's pane line numbers; find where a project symbol is declared and every use of it. |
 | Check | `diagnostics`, `compile` | The language checks the editor shows (advisory), and the bundled compiler's full language check of a project — the same check as **Build Project**, without C++ or g++. Both check the files **as saved on disk**. |
+| Tests | `write_test`, `list_tests`, `run_tests` | Create or replace a sidecar `*.test.st` file, list a project's test cases, or compile the project and run them with g++. `write_test`/`list_tests` never add anything to the `.plcproj`; `run_tests` is **off unless you allow it** (below). |
+| Review diffs | `list_st_changes`, `st_diff` | The repository's changed TwinCAT objects, and one object's Structured Text on two sides (HEAD/a revision/the index vs the working tree), with XML metadata stripped — the same view as **Compare with Git (ST)**. Read-only. |
 | Write | `write_object`, `create_object`, `create_member`, `create_folder`, `delete` | Replace a declaration or implementation; create function blocks, programs, functions, interfaces, GVLs and structures, methods, properties (Get and/or Set) and actions, physical and virtual folders; delete any of them. |
 | Build | `xae_build` | Build the solution in the XAE Shell, headless — **off unless you allow it** (below). |
 | Set up | `create_project`, `install_agent_guide`, `install_build_script` | Create a new solution with one PLC project from the same templates as *Create New Project*; copy the project guide into your project as `CLAUDE.md` or `AGENTS.md`, and the headless build script into `Scripts/`. None of them overwrites a file. |
@@ -694,6 +703,11 @@ unsaved edits simply shows the new text.
 PLC Objects explorer's *Delete* still uses the trash). Recovery is through version control, so keep the
 project in Git (or another VCS) and commit before letting an agent restructure it. `delete` never removes a
 `.plcproj`, a folder holding one, or the project root.
+
+**Test runs by an agent are off by default.** `list_tests` only reads the sidecar `*.test.st` files.
+`run_tests` compiles the project and builds and runs the generated C++ with g++ on your machine, so it is
+refused unless you turn on `tcToolkit.mcp.allowTestRun` in your **user** settings (*Settings → AI Agents*);
+a workspace's settings cannot turn it on, and `config.json` makes the server's environment unable to.
 
 **Rename is not available** (see above): an agent that renames by editing text breaks references the
 toolkit's rename would have followed.
@@ -800,6 +814,59 @@ server next starts.
 
 ---
 
+## Unit tests
+
+Put tests in sidecar files named `*.test.st` next to the project (for example a `Tests/` folder). They are
+never added to the `.plcproj`, so TwinCAT and XAE never compile them. A file holds optional `SETUP` and
+`TEARDOWN` blocks and one or more `TEST 'name' … END_TEST` blocks using `ASSERT_EQ`, `ASSERT_TRUE` and the
+other assertions. TEST/SETUP/TEARDOWN may read and write the internal `VAR`/`VAR_TEMP` of the project's own
+POUs, as TwinCAT allows; library internals stay hidden.
+
+A test file for a counter FB, for example `Tests/FB_Counter.test.st`:
+
+```st
+SETUP
+    VAR c : FB_Counter; END_VAR
+END_SETUP
+
+TEST 'starts at zero'
+    ASSERT_EQ(c.Count, 0);
+END_TEST
+
+TEST 'counts up'
+    c.Count := 0;
+    c.Count := c.Count + 1;
+    ASSERT_EQ(c.Count, 1);
+    ASSERT_TRUE(c.Done = FALSE);
+END_TEST
+```
+
+`TEST` takes a quoted name (single or double quotes; `$` escapes as in any ST string), `SETUP` runs
+before each test and `TEARDOWN` after it, and an assertion message is optional and must be a
+single-quoted string: `ASSERT_EQ(c.Count, 1, 'one step')`. Give every test a distinct name (the report
+matches tests by name).
+
+The Test Explorer lists each file and its TEST cases. Running them exports the project's objects to a
+temporary folder, compiles them with the compiler bundled in the extension (Node.js 22+ is required) and
+builds the generated C++ with g++. Set `tcToolkit.tests.gppPath` if g++ is not on `PATH`, and
+`tcToolkit.tests.timeoutMs` (default 30000) or `tcToolkit.tests.enabled` as needed. A failing assertion jumps
+to its line in the test file; compiler messages appear in the **TC Toolkit Tests** output.
+
+## Compare TwinCAT XML as ST
+
+Right-click a TwinCAT object (or use its editor title buttons) to open **Compare with Git (ST)**,
+**Compare with Index (ST)** or **Compare with Revision (ST)**. The diff shows only the ST: XML declarations,
+`Id`, GUIDs, `LineIds`, timestamps and other metadata that changes without a code change are stripped, while
+TwinCAT spellings such as `REFERENCE TO` and `REF=` are kept. The **TwinCAT ST changes** Source Control view
+lists the repository's changed objects and opens the same diff.
+
+**Enable ST diffs in Git** makes plain `git diff` and `git log -p` show the same ST, by writing a `tcst`
+filter block to `.gitattributes` and `diff.tcst.*` to the repository's local Git config; **Disable** reverses
+it. This is opt-in and per clone. GitHub's web view and other Git hosts still show the raw XML, and line
+numbers in a textconv diff refer to the extracted text, not the XML file.
+
+---
+
 ## Settings
 
 The settings are under `tcToolkit.*`. Versions up to 0.10.1 named them `twincat.*`; a value you set
@@ -821,6 +888,10 @@ old entry is removed from your `settings.json`.
 | `tcToolkit.compiler.generateCpp` | `false` | **Generate C++**: after a check with no errors, write the project as C++ into `CPP_Files/` next to its `.plcproj`. Turning it off also turns off the g++ build. Also in the editor's Actions menu. |
 | `tcToolkit.compiler.buildWithGpp` | `false` | **Build with g++**: also compile that C++ with g++ (a compile check; errors in the Problems panel). Turning it on also turns on *Generate C++*. Also in the editor's Actions menu. |
 | `tcToolkit.compiler.gppPath` | *(detected)* | Full path to `g++` (`g++.exe` on Windows). Empty = `g++` on `PATH`, then the usual Windows install folders; filled with the one found when the build is turned on, never overwritten. Per machine. |
+| `tcToolkit.tests.enabled` | `true` | List and run sidecar `*.test.st` files in the Test Explorer. Off hides them without touching the files. |
+| `tcToolkit.tests.timeoutMs` | `30000` | Timeout for one project's test run (compile, build and execute). |
+| `tcToolkit.tests.gppPath` | *(empty)* | Full path to the `g++` that runs the tests. Empty = `tcToolkit.compiler.gppPath`, else `g++` on `PATH`. Per machine. |
+| `tcToolkit.git.stDiff` | `manual` | `on`/`off` enable or remove the ST filter from plain `git diff` in every repository in the workspace; `manual` leaves it to the **Enable/Disable ST diffs in Git** commands. The filter writes `.gitattributes` and local `diff.tcst.*` Git config. |
 | `tcToolkit.xaeBuild.showWindow` | `false` | **Show the XAE window**: show the XAE Shell window for the whole *Build through XAE* instead of building headless. The window is always shown during activation, so a licence or download dialog can be answered, and it stays visible after an XAE version switch. Also in the editor's Actions menu. |
 | `tcToolkit.xaeBuild.configuration` | `Release` | The solution configuration *Build through XAE* builds. |
 | `tcToolkit.xaeBuild.platform` | `TwinCAT RT (x64)` | The solution platform it builds (activating onto a user-mode runtime needs its `TwinCAT OS (...)` platform). |
@@ -841,6 +912,7 @@ old entry is removed from your `settings.json`.
 | `tcToolkit.adsDll.nativeDllFolder` | *(empty)* | Folder holding `TcAdsDll.dll`, Beckhoff's native ADS DLL (usually `C:\Program Files (x86)\Beckhoff\TwinCAT\Common64`), used by the online monitoring fallback and by Build and Activate through XAE (the RUN check, confirming a user-mode runtime's AmsNetId). Empty = search the usual folders. Per machine. |
 | `tcToolkit.mcp.allowXaeBuild` | `false` | Allow AI agents connected to the TC Toolkit MCP server to build through XAE (its `xae_build` tool; Windows with TwinCAT XAE only, never activation). User settings only. |
 | `tcToolkit.mcp.confirmXaeBuild` | `true` | Ask before each XAE build by an agent, where its client can ask (a *Build now* form). Turn off only if your client cannot show the form. User settings only. |
+| `tcToolkit.mcp.allowTestRun` | `false` | Allow AI agents connected to the TC Toolkit MCP server to run a project's unit tests (`run_tests`): compiles and builds with the bundled compiler and g++ on this machine. `list_tests` stays read-only and available. User settings only. |
 
 **XAE Shell paths.** On Windows the two `tcToolkit.xaeShell.*` settings are filled automatically with the
 installation found on your machine: first from the shell's COM registration, then from the default

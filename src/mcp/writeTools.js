@@ -629,4 +629,4 @@ function createWriteTools(env) {
     ];
 }
 
-module.exports = { createWriteTools, headerProblem, virtualPath, eolFor, KIND_IN };
+module.exports = { createWriteTools, headerProblem, virtualPath, eolFor, KIND_IN, refuseLinks };

@@ -45,6 +45,11 @@ const STANDARD_KEYWORDS = new Set([
     'OVERRIDE'
 ]);
 
+// System functions offered at an expression caret. The rest of STANDARD_FUNCTIONS (timers, string
+// functions, conversions) is not listed: a project's own symbols and the keywords are what a caret
+// reaches for, and the full set would flood the list.
+const QUERY_OPERATORS = ['__QUERYINTERFACE', '__QUERYPOINTER'];
+
 // Standard functions and function blocks (always in scope).
 const STANDARD_FUNCTIONS = new Set([
     // Math
@@ -113,6 +118,7 @@ module.exports = {
     STANDARD_TYPES,
     STANDARD_KEYWORDS,
     STANDARD_FUNCTIONS,
+    QUERY_OPERATORS,
     IMPLICIT_GLOBALS,
     isConversionFunction,
     isBuiltin

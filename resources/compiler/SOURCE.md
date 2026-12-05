@@ -8,8 +8,8 @@ exception `COPYING.RUNTIME`). The extension's own licence does not cover these f
 ## Corresponding source
 
 - Repository: https://github.com/AbuShaqra/STruCpp
-- Commit: `0ca7eece88f64fdeefdf70c733b7a035da3a6dd2`
-- Source at that commit: https://github.com/AbuShaqra/STruCpp/tree/0ca7eece88f64fdeefdf70c733b7a035da3a6dd2
+- Commit: `e90c0d26c55c68b25b0e4992982da408d120fa28`
+- Source at that commit: https://github.com/AbuShaqra/STruCpp/tree/e90c0d26c55c68b25b0e4992982da408d120fa28
 - Compiler version: 0.7.0
 - Built with: `npm ci && npm run build:bundle` (Node.js 22 or newer)
 - `compiler.cjs` is that build's `dist/strucpp-bundle.cjs`, renamed; `libs/` holds two of the
@@ -29,8 +29,8 @@ from a user's program include them without the program becoming GPL-licensed.
 
 | File | Bytes | SHA-256 |
 | --- | --- | --- |
-| `compiler.cjs` | 2872415 | `0eb1c2a097cc67093e062b9e3d1c32ccc2a7502ff88ad0fa19e5806247fe503e` |
-| `libs/iec-standard-fb.stlib` | 110999 | `a8f58d2980c21fba9bdc2e9389130ecea486f33ed40577d9d4753f824ac7e55b` |
+| `compiler.cjs` | 2944832 | `bddcfa11a0d86d0e94dad34f3800cc7c7c0b40483c326a9a60acfe5366e18613` |
+| `libs/iec-standard-fb.stlib` | 113179 | `5abe701335d0e9843b1fbb60ade74ad8adeec6c38d918e289e8ca454eeac2e57` |
 | `libs/iec-std-functions.stlib` | 30263 | `0429e8b9c7ecd07708eec7068ac39c04030860cc580dcab51e98bacbd334c624` |
 | `include/debug_dispatch.hpp` | 46943 | `6b375d4956f96f92ac228624ea68d644c2d7a99f7fa85e4a3f641996ac132cba` |
 | `include/debug_table.hpp` | 10755 | `fd9e417ab49cf85eb8b32ee6906f4a542f3813d1b0d3a3e1f22f3a13f94c495f` |
@@ -45,14 +45,14 @@ from a user's program include them without the program becoming GPL-licensed.
 | `include/iec_global.hpp` | 5973 | `d2704b71e9ef020abc7a291a908eec2529ba1bc229170a76f63d8a8a0555fa79` |
 | `include/iec_located.hpp` | 7767 | `b0977c93a798453c4d2d2c202658a4e70a13aac0c88924c2f9d58a1a6cecdb48` |
 | `include/iec_memory.hpp` | 2488 | `a1f957d08c1ad0b73ee8c13f736bd510b9d43a79e6d4655debcbcfe8ae109d80` |
-| `include/iec_pointer.hpp` | 35545 | `86360744474f03bc54fa8f0b77d8bac0ca8fd09662b91b10ef8bfac42a1fdb50` |
+| `include/iec_pointer.hpp` | 39430 | `af73393d6c312faee041a38b361c021b08807443178d5e5b037aa28cc9309657` |
 | `include/iec_ptr.hpp` | 15315 | `34d01e2c16bf8f4708adc00e1bb4f0a018b974aa2f12414f86ba5f1628c0ede3` |
 | `include/iec_retain.hpp` | 13561 | `50c76344ed8069c9accb948f65187a2497a84d86182307b26fa15e8ef8d89600` |
-| `include/iec_std_lib.hpp` | 105048 | `cd611da025486dc3d71624f2bbfe3844f9b7f8b637c0a6c58684fb3d210adff6` |
+| `include/iec_std_lib.hpp` | 105073 | `e2dab8a485b0feeffd3e38b7f0c4d395df387445df203cd55dd8bb2d6691b62e` |
 | `include/iec_string.hpp` | 40793 | `21c34ef8462d127d94f0275e6e4a62ec959b276d173b21d98e2bf5c91b7e080a` |
 | `include/iec_struct.hpp` | 4132 | `9cfa97b745600e15fde1de598ce53b926df86ab6e1e1fc10a10614a09a19e110` |
 | `include/iec_subrange.hpp` | 11126 | `0e4a4a956dd2e017fbb4a9ca8e93a8aa89a5b9c84dae81d3464896c1032ae8d1` |
-| `include/iec_test.hpp` | 22750 | `2c4dedb8836981ae546d46262ffa88fc983905d80d2799e4a709cd1420599452` |
+| `include/iec_test.hpp` | 22996 | `086d91919056b06726429799085922291064741bd2ade590287952be57bfe94c` |
 | `include/iec_time.hpp` | 8046 | `718bd8bd52358596a4b014fb1ef319dd0f965cfbbf2ee1fc15166b73a27a90f2` |
 | `include/iec_tod.hpp` | 6961 | `1d12d0730135bf1e1c1a2c4749bf79679ca1f14b3c3890e677f1c1e7e5068dbf` |
 | `include/iec_traits.hpp` | 24328 | `14bb3437d29dc47efca6ebd3462646edc4cb21c92cdd7662e206b0495f6b9376` |

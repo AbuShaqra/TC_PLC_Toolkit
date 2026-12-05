@@ -6,6 +6,63 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 [docs/handoff-findings.md](docs/handoff-findings.md)** — read the section covering what you are about to touch.
 
 ## Status
+- **v0.13.0 released 2026-12-04** (GitHub release `v0.13.0` with its VSIX; `dev → main` PR #69, release run
+  47353431634): compiler re-vendored at fork `ff326fdd` (S18 batch H + S19), the `twincat3` profile gains
+  `query_interface`/`query_pointer`, the editor highlights/completes those operators. Published to the VS Code
+  Marketplace and Open VSX by the *Release* run (both jobs succeeded). Suite 150/150 FULL, CI green.
+  **Trap from this release:** merging `main` into `dev` auto-merged `resources/compiler/include/iec_std_lib.hpp`
+  and duplicated a 100-line block (fixed in `1fb06c9`); for `resources/compiler/**` take the dev side explicitly
+  when merging main, then run `test_vendored_compiler.js`.
+- **R18/R19 implemented 2026-12-04 (merged to `dev` as PR #71):** compiler re-vendored to fork
+  `74773259ae98a42d32e8fa478e2e9e531ac6232a` (R18 `--test --json`/`--list-tests`, test-mode internal access;
+  `THIRD-PARTY-NOTICES.md`/`SOURCE.md` updated). Designs:
+  [R18](docs/superpowers/specs/2026-12-04-r18-unit-test-framework.md),
+  [R19](docs/superpowers/specs/2026-12-04-r19-st-git-diffs.md).
+  **R18:** sidecar `*.test.st` (a scanner that matches the lexer: 2-hex escapes in `'…'`, 4 in `"…"`,
+  doubled single quotes, nested `(* … *)`, pragmas, strings and line comments, a name after hidden
+  tokens or on the next line, CRLF/CR),
+  Test Explorer per file/TEST, project export as compiler-check units, one compiler run per project with the
+  vendored runtime include path and the project's conditional-pragma defines, Node 22 discovery through
+  Compile Project's `checkSetup` (never a raw `process.execPath`), whole-process-tree kill on cancel/timeout,
+  real-file diagnostics in Problems (temporary units in the output), `tests.timeoutMs`, failure location,
+  `tests.enabled`. The real R18 run found a blocker the unit tests could not: the test build omitted
+  `-I resources/compiler/include` (fixed, now covered by `test_test_runner_real.js`; the timeout/process-tree
+  path by `test_test_runner_timeout.js`). `engines.vscode` is now `^1.67.0`: the Testing API's tab resolution
+  used by both R18/R19 does not exist on 1.66.
+  **R19:** compare with Git/index/revision, a Source Control group of changed objects, Git textconv with an
+  Electron wrapper and a version token; query tokens are decoded once, absent sides (staged deletion, unborn
+  HEAD) read as empty, and the SCM view resolves a deleted directory's repository.
+  **Start page and MCP (2026-12-04):** the page has a Unit tests card (open Test Explorer / refresh) and a
+  Git diffs as ST card (enable/disable/refresh), the Settings card opens `tcToolkit.git.stDiff`, and the MCP
+  server gains `write_test` (sidecar creation/replacement, symlink-safe, atomic), `list_tests`, gated
+  `run_tests` (`tcToolkit.mcp.allowTestRun`, user scope only), `list_st_changes` and `st_diff`; the
+  served agent guide has a Unit tests section. `tcToolkit.git.stDiff` (manual/on/off) applies the textconv filter to every
+  workspace repository; the enable/disable commands fall back to the workspace's first repository, so the
+  start page works with no object open.
+  **Not in v1:** `tests.globs`, run-on-build, debugging, test-file Problems for
+  temp units mapped back to `.TcPOU` panes. A TEST inside a false `{IF …}` block is still listed (conditions
+  are not evaluated at discovery) and is reported skipped when the compiler's report omits it; a file whose
+  tests are all in false branches produces no report and shows the run's "no report" error. Manual test owed
+  by the user.
+  **Sample tests (2026-12-05):** `sample/TcToolkitSample/TcToolkitSample_PLC/Tests/` has four sidecar files
+  (18 TESTs): `F_Scale`, `FB_Cylinder` through the project's bound `GVL_System.fbCylinder`, `FB_Station` /
+  `FB_StationDerived` (incl. internal `_nErrorId`/`_stStatus` access), `ST_Recipe`. **Executed 18/18 passed**
+  with g++ 16.2.0 (WinLibs, installed 2026-12-05; user PATH). Sample gates still 0 diagnostics.
+  **Two codegen gaps they exposed, fixed in the fork** on `bugfix/r18-test-codegen`, commit `e90c0d2`
+  (pushed): (1) a SETUP FB instance never ran its `FB_init` (the struct emitted `FB_CYLINDER C;` with no
+  init, so `refExtendOut`/`refRetractOut` stayed unbound); (2) a property through a file-level global
+  (`GVL_System.fbCylinder.bIsExtended`) emitted as a field and failed g++ — the test main has no symbol
+  tables. Both have fork tests. **Re-vendored here at `e90c0d2`**; `scripts/vendor-compiler.js` now
+  normalizes line endings (a Windows checkout was vendoring CRLF into `resources/compiler/**`, which is
+  `-text` and pins bytes). Gates after the re-vendor: vendored-compiler pin, both samples 0/0, sample
+  diagnostics 0, typecheck, `test_test_runner_real`, sample tests 18/18.
+  **Fork full suite on Windows (g++ 16.2.0), 2026-12-05:** 8621 passed / 411 failed, every failure
+  `spawnSync cmd.exe ETIMEDOUT` at `compileAndRunStandalone`'s 5 s run of a freshly built `.exe` —
+  reproduced with one file alone, still unexplained (not the changed code; those g++ e2e suites normally
+  skip on Windows, `which` from Git Bash made them run). Not a merge blocker for the toolkit.
+  **Objects tree (user, 2026-12-05):** `.test.st` files are now listed as read-only `testFile` rows that open
+  as text (they were hidden; plain `.st` already showed). Snapshot `test/fixtures/objects-tree-ids.json`
+  regenerated (additions only, verified); model test covers the row.
 - **Released:** **v0.11.1** on GitHub (2026-11-17 16:32 UTC, Release run 44126083730, VSIX attached; notes from CHANGELOG).
   The run's publish jobs **skipped** both marketplaces (no `VSCE_PAT`/`OVSX_PAT` secrets). VS Code Marketplace has **0.11.0**
   (uploaded by hand 2026-11-17 15:25 UTC); Open VSX has nothing yet. To finish R11: add the secrets (Open VSX: create the
@@ -13,8 +70,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 - **Fork follow-ups (S13) DONE 2026-11-24:** fork #190–#213 (development `56a51c3`). User decisions and the open
   "Found in #…" follow-ups (unscheduled, user's call) are in [docs/fork-followups.md](docs/fork-followups.md); manual test
   owed by the user; From-tab row 49 summarises batches 1–4. S14 DONE 2026-11-25 (fork #214, row 35 closed).
-  **S15 (S13's follow-ups):** plan, batches A–G and 4 user decisions in docs/fork-followups.md "S15"; **S15 done 2026-11-28**: A–G merged (#215–#221; development `35c4e76`). Manual test of S13–S15 owed. S16 (S15's follow-ups) **done 2026-11-29**: A–G merged (#222–#232; development `c8b84eb`); G's open list is S17 (user 2026-11-29). **S17 resumed 2026-12-01:** merged #233 (`c3a95d9`), #234, #237 (`p^` typing), #239 (its follow-up), #235 (values, ROL/ROR width, FB_init order; user 2026-12-01 ×3: an indexed target whose index a call on the right (or an FB/PROGRAM output capture) may change keeps development's value, order made explicit in C++; `1342770`), #238 (METHOD named like its FB: renamed only where its own block declares it, inherited case via a base-class cast; `7d52837`), #236 (g++ failures and checks; `d102d2a`, development head). Batches A, B, C, E, F done. **S17 done 2026-12-02:** batch D merged as #240 (`73aa0ec`, development head); user 2026-12-02: library interface diamonds stay refused; new feature `inline_array_result` silences the inline ARRAY result warning — now in `resources/dialects/twincat3.json` with the 0ca7eec pin. **The fork now has its own HANDOFF.md** (fork #243/#244, 2026-12-03, docs only; development `81cabb0`): keep it current alongside this file; the upstream process rules in the fork's CLAUDE.md do not apply (user). **S18 = S17's leftovers — PAUSED by the user 2026-12-02 after batch B.** A merged #241, B merged #242 (development `0ca7eec`). **Resume with batch C** (7 checks and messages), then D (METHOD inline ARRAY result; may need a user call like `inline_array_result`), then E–G (S18's own follow-ups, added by the user 2026-12-02), then H (user report 2026-12-02: derived FB instance for a REFERENCE TO its base — TwinCAT allows it, support it everywhere; `__QUERYINTERFACE`). Decisions: U1–U3 as recommended; comparisons take the other operand's width (all 2026-12-02). The status, decisions and new gaps are at the top of docs/fork-followups.md "S18". Triage probes in the session scratchpad are not durable — re-probe C on the development head before starting. Gaps the reviews found: docs/fork-followups.md "S17". Fork PR flow now uses `gh api` REST only (GitHub MCP retired): open with body "x" then PATCH the body, review, fix, recheck, `gh api .../pulls/N/merge -X PUT -f merge_method=squash -f sha=<40-char>`. Session scratchpad (probes, worktrees) is not durable. Manual test of S13–S16 owed. The 2-hourly scheduled check of the For tab was
-  stopped by the user 2026-12-03 (trigger disabled; read the tab at session start instead) (last answered: For row 48, For-tab rev 51; From-tab rev 39).
+  **S15 (S13's follow-ups):** plan, batches A–G and 4 user decisions in docs/fork-followups.md "S15"; **S15 done 2026-11-28**: A–G merged (#215–#221; development `35c4e76`). Manual test of S13–S15 owed. S16 (S15's follow-ups) **done 2026-11-29**: A–G merged (#222–#232; development `c8b84eb`); G's open list is S17 (user 2026-11-29). **S17 resumed 2026-12-01:** merged #233 (`c3a95d9`), #234, #237 (`p^` typing), #239 (its follow-up), #235 (values, ROL/ROR width, FB_init order; user 2026-12-01 ×3: an indexed target whose index a call on the right (or an FB/PROGRAM output capture) may change keeps development's value, order made explicit in C++; `1342770`), #238 (METHOD named like its FB: renamed only where its own block declares it, inherited case via a base-class cast; `7d52837`), #236 (g++ failures and checks; `d102d2a`, development head). Batches A, B, C, E, F done. **S17 done 2026-12-02:** batch D merged as #240 (`73aa0ec`, development head); user 2026-12-02: library interface diamonds stay refused; new feature `inline_array_result` silences the inline ARRAY result warning — now in `resources/dialects/twincat3.json` with the 0ca7eec pin. **S18 = S17's leftovers — PAUSED by the user 2026-12-02 after batch B.** A merged #241, B merged #242 (development `0ca7eec`). **Resume with batch C** (7 checks and messages), then D (METHOD inline ARRAY result; may need a user call like `inline_array_result`), then E–G (S18's own follow-ups, added by the user 2026-12-02), then H (user report 2026-12-02: derived FB instance for a REFERENCE TO its base — TwinCAT allows it, support it everywhere; `__QUERYINTERFACE`). Decisions: U1–U3 as recommended; comparisons take the other operand's width (all 2026-12-02). The status, decisions and new gaps are at the top of docs/fork-followups.md "S18". Triage probes in the session scratchpad are not durable — re-probe C on the development head before starting. Gaps the reviews found: docs/fork-followups.md "S17". Fork PR flow now uses `gh api` REST only (GitHub MCP retired): open with body "x" then PATCH the body, review, fix, recheck, `gh api .../pulls/N/merge -X PUT -f merge_method=squash -f sha=<40-char>`. Session scratchpad (probes, worktrees) is not durable. Manual test of S13–S16 owed. Scheduled task checks the For tab
+  every 2 h (last answered: For row 48, For-tab rev 51; From-tab rev 39).
 - **R17 XAE confirmation in the VS Code window: MERGED** into `dev` as PR #63 (2026-12-02 12:22 UTC). Its commits
   carried a private author email, so `dev` was rewritten (user-approved) to `45b49b2` = `1d24b5b` + #63 as one commit
   under the live.com identity, same tree. Root cause it fixes: Claude Code's VS Code chat panel advertises MCP
@@ -26,9 +83,12 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   still mentions only the client's form, not the VS Code dialog.
 - **v0.12.0 released 2026-12-02** (GitHub release `v0.12.0` with its VSIX; dev → main #65, prep #64): R16, R17, compiler at
   fork `0ca7eec`. On the VS Code Marketplace 2026-12-02 13:08 UTC via *Publish* (the user added `VSCE_PAT`); *Release* now publishes there itself. Open VSX set aside (user 2026-12-02).
-- **Last verified:** 2026-12-02 (Linux container, the 0ca7eec pin on `claude/focused-ptolemy-m6acaz`) — `REQUIRE_FULL_SUITE=1
-  npm test` green (**150/150, Coverage: FULL**; compile-real, mcp-compile-real, cpp-real, gpp-real ran), `npm run typecheck` and
-  `npm run lint` exit 0. Last VSIX check 2026-11-17: `vsce@4.1.1 package` (no flags) 772 files / 5.08 MB; browser harnesses (2026-11-16) `run.js` 135, `run_online.js` 53, `run_pragmas.js` 47,
+- **Last verified:** 2026-12-05 (Windows 11, Node 26, g++ 16.2.0 via WinLibs) — `REQUIRE_FULL_SUITE=1 npm test` green
+  (**159/159, Coverage: FULL**; compile-real, mcp-compile-real, cpp-real, gpp-real ran), `npm run typecheck` and `npm run lint`
+  exit 0. Windows-only failures fixed on the way: `repoRoot` now normalizes git's forward-slash `--show-toplevel` output
+  (two R19 tests compared it to `path` results); `test_core_objects` uses junctions (a symlink needs elevation); the POSIX
+  textconv wrapper is not executed on Windows (Node cannot start a `.sh`; its text is still asserted). Earlier: 2026-12-02
+  (Linux container, `0ca7eec`) 150/150 FULL. Last VSIX check 2026-11-17: `vsce@4.1.1 package` (no flags) 772 files / 5.08 MB; browser harnesses (2026-11-16) `run.js` 135, `run_online.js` 53, `run_pragmas.js` 47,
   `run_start_page.js` 126 (browsers in `/opt/pw-browsers`). Dev-host last run 2026-11-12 (103 pass / 1 known P8 fail).
 - **Native editor header, start page and logo** (user decisions 2026-11-16; shipped in v0.11.0; DEVELOPMENT.md "The
   editor header"). **Left stale:** `media/icon.png` (social preview: old mark and old name; its generator needs Windows'

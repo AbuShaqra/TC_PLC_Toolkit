@@ -83,6 +83,7 @@ const ICONS = {
     union: 'layers',
     alias: 'symbol-type-parameter',
     stFile: 'file-code',
+    testFile: 'beaker',
     folder: 'folder',
     // Components inside a POU or interface
     method: 'symbol-method',
@@ -126,6 +127,7 @@ const LABELS = {
     union: 'Union',
     alias: 'Alias',
     stFile: 'Structured Text',
+    testFile: 'Unit test',
     folder: 'Folder',
     method: 'Method',
     property: 'Property',

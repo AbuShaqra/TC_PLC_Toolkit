@@ -101,7 +101,9 @@ const FILES = {
     [P('LineA', 'PLC', 'CPP_Files', 'PLC.hpp')]: '#pragma once',
     [P('LineA', 'PLC', 'CPP_Files', 'PLC.o')]: 'obj',
     [P('LineA', 'PLC', 'CPP_Files', 'Stray.TcPOU')]: pou('PROGRAM Stray2'),
-    [P('LineB', 'PLC', 'POUs', 'MAIN.TcPOU')]: pou('PROGRAM MAIN')
+    [P('LineB', 'PLC', 'POUs', 'MAIN.TcPOU')]: pou('PROGRAM MAIN'),
+    [P('LineB', 'PLC', 'Tests', 'MAIN.test.st')]: "TEST 'x'\nEND_TEST\n",
+    [P('LineB', 'PLC', 'Notes.st')]: '// notes\n'
 };
 
 let readDirectoryCalls = 0;
@@ -186,6 +188,9 @@ const labels = (nodes) => nodes.map(n => n.label).join(',');
     assert(cls('a.TcDUT', 'TYPE A : (X); END_TYPE').fileContext === 'dutFile', 'FILE: DUT');
     assert(cls('a.TcGVL', '').fileContext === 'gvlFile' && cls('a.st', '').fileContext === 'stFile', 'FILE: GVL and .st');
     assert(cls('a.txt', '') === null && cls('a.TcTTO', '') === null, 'FILE: other files are not shown');
+    const testFileRow = cls('a.test.st', '');
+    assert(testFileRow !== null && testFileRow.fileContext === 'testFile' && testFileRow.kind === 'testFile'
+        && testFileRow.collapsible === 'none', 'FILE: a sidecar test is its own row, never a TwinCAT object');
 
     // ── 4. shape rule ────────────────────────────────────────────────────────────────────────────
     assert(groupRootsByProject(null).length === 0 && groupRootsByProject(oneProject).length === 0,
@@ -288,6 +293,19 @@ const labels = (nodes) => nodes.map(n => n.label).join(',');
     const unreadable = await grouped.childrenOf(uriAsDirectory(P('Nope')));
     console.error = quietError;
     assert(unreadable.length === 0, 'DIR: an unreadable directory lists nothing');
+
+    // A Tests folder and the .test.st files in it are shown and open as text; a plain .st anywhere
+    // keeps its ordinary row.
+    const rowsB = await grouped.childrenOf(groupRoots[1]);
+    assert(labels(rowsB) === 'POUs,Tests,Notes.st', `DIR: a project's Tests folder and plain .st are listed (${labels(rowsB)})`);
+    const testRows = await grouped.childrenOf(rowsB.find(n => n.label === 'Tests'));
+    assert(testRows.length === 1 && testRows[0].label === 'MAIN.test.st' && testRows[0].contextValue === 'testFile'
+        && testRows[0].opens === 'root' && testRows[0].collapsible === 'none' && testRows[0].icon.id === 'beaker',
+    `DIR: a .test.st is a read-only row that opens as text (${testRows[0] && testRows[0].contextValue})`);
+    assert(rowsB.find(n => n.label === 'Notes.st').contextValue === 'stFile', 'DIR: a plain .st keeps the stFile row');
+    assert(!/testFile/.test(JSON.stringify(pkg0.contributes.menus)) && describeDragged0(testRows[0]) === null
+        && describeCopied0(testRows[0]) === null,
+    'DIR: no menu, drag or copy rule takes a test-file row');
 
     // ── 6. members: virtual folders, components, property accessors ──────────────────────────────
     const motor = byName['FB_Motor.TcPOU'];

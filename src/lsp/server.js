@@ -10,6 +10,7 @@ const {
     TextDocumentSyncKind
 } = require('vscode-languageserver/node');
 const { TextDocument } = require('vscode-languageserver-textdocument');
+const { isTestFile } = require('../core/testFiles');
 
 const {
     parseAndIndexDocument
@@ -216,7 +217,7 @@ function isGeneratedSt(uri) {
 // Standard Document Event Handlers (for .st text documents opened directly).
 documents.onDidChangeContent(async (change) => {
     const doc = change.document;
-    if (isGeneratedSt(doc.uri)) return; // ignore generated exports
+    if (isGeneratedSt(doc.uri) || isTestFile(doc.uri)) return; // generated exports and test sidecars
     await workspaceState.settledFor(doc.uri);
     try {
         const index = currentWorkspace().indexForUri(doc.uri);

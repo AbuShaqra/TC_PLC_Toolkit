@@ -303,6 +303,9 @@ try {
         `…and no snippets (got [${snippetsOf(cVal).join(', ')}])`);
     assert(!has(cVal, 'VAR') && !has(cVal, 'VAR_INPUT') && !has(cVal, 'METHOD') && !has(cVal, 'IF'),
         '…and no declaration or statement keywords');
+    const queryFn = cVal.find(i => i.label === '__QUERYINTERFACE');
+    assert(queryFn && queryFn.kind === 3,
+        '…and the query system functions are offered as functions');
     assert(has(cVal, 'nCount') && has(cVal, 'fbMotor') && has(cVal, 'g_bRunning') && has(cVal, 'GVL_System'),
         '…while variables, FB instances and globals are all offered');
     assert(has(cVal, 'TRUE') && has(cVal, 'FALSE') && has(cVal, 'NOT'),
