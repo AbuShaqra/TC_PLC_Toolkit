@@ -13,7 +13,7 @@ const path = require('path');
 const { git, OBJECT_EXTENSIONS } = require('../git/git');
 const os = require('os');
 const { absentSideText, objectXmlAt, renameSourceAt, repoRoot, repoRootFor, relativeTo, stTextAt } = require('../git/stObjectText');
-const { isObjectFile, changedObjectsOf, objectFileOfTabInput } = require('../git/stChanges');
+const { isObjectFile, changedObjectsOf, objectFileOfTabInput, scmDiffOfTabInput } = require('../git/stChanges');
 const { encodeLocation, decodeLocation } = require('../git/stVirtualDocs');
 const textconvConfig = require('../git/stTextconvConfig');
 
@@ -48,11 +48,25 @@ function sideText(root, ref, file) {
     return st === undefined ? absentSideText(ref) : st.text;
 }
 
+/** The diff-title name of a side: `Working`, `Index`, `Stage N`, `HEAD`, or a short revision. */
+function sideLabel(ref) {
+    if (ref === undefined) return 'Working';
+    if (ref === ':') return 'Index';
+    if (/^:\d$/.test(ref)) return `Stage ${ref[1]}`;
+    return /^[0-9a-f]{40}$/i.test(ref) ? ref.slice(0, 8) : ref;
+}
+
 /**
- * Open the ST diff of `file` between `ref` (HEAD, a revision, or ':' for the index) and the
- * working tree.
+ * Open the ST diff of `file` between `ref` (HEAD, a revision, or ':' for the index) and `rightRef`
+ * (the working tree by default; Source Control's Staged Changes compare HEAD with the index).
+ * @param {string|undefined} file
+ * @param {string} ref
+ * @param {string} label The left side's name in the title.
+ * @param {{rightRef?: string, rightLabel?: string, leftFile?: string,
+ *   showOptions?: {viewColumn?: number, preview?: boolean, preserveFocus?: boolean}}} [options]
+ *   `leftFile` names the left side's path when it differs (a Git URI of a renamed object).
  */
-async function compare(file, ref, label) {
+async function compare(file, ref, label, options = {}) {
     if (!file || !isObjectFile(file)) {
         vscode.window.showInformationMessage('TC Toolkit: select a TwinCAT XML object first.');
         return;
@@ -62,21 +76,64 @@ async function compare(file, ref, label) {
         vscode.window.showInformationMessage('TC Toolkit: this file is not in a Git repository.');
         return;
     }
+    const rightRef = options.rightRef;
     // Read both sides once so a bad revision or an unmerged index entry is reported now; the
     // provider reads them again when VS Code asks, so an open diff is never a stale snapshot.
     // A renamed object compares with its old path, so the diff shows the header change only.
-    const source = objectXmlAt(root, ref, file) === undefined ? renameSourceAt(root, ref, file) : undefined;
+    const named = options.leftFile !== undefined && options.leftFile !== file ? options.leftFile : undefined;
+    const source = named !== undefined || objectXmlAt(root, ref, file) !== undefined
+        ? named
+        : renameSourceAt(root, ref, file);
     const before = source || file;
     sideText(root, ref, before);
-    sideText(root, undefined, file);
+    sideText(root, rightRef, file);
     const target = relativeTo(root, file);
     const title = source ? `${relativeTo(root, source)} → ${target}` : target;
     await vscode.commands.executeCommand(
         'vscode.diff',
         makeUri(before, String(ref)),
-        makeUri(file, WORKTREE),
-        `${title} (${label} ↔ Working)`
+        makeUri(file, rightRef === undefined ? WORKTREE : rightRef),
+        `${title} (${label} ↔ ${options.rightLabel || sideLabel(rightRef)})`,
+        options.showOptions
     );
+}
+
+/** Diff tabs being replaced right now, so the tab events a replacement fires do not repeat it. */
+const replacing = new Set();
+
+/**
+ * Replace every diff tab VS Code's git extension opened on a TwinCAT object (Source Control's
+ * Changes and Staged Changes, Timeline, …) with the ST diff of the same two sides. Its own diff
+ * reads XML through `git show --textconv`, so it shows the XML, or fails outright when a textconv
+ * filter is set but cannot run; this one reads both sides with plain `git show`.
+ */
+async function replaceScmDiffTabs() {
+    if (vscode.workspace.getConfiguration('tcToolkit.git').get('stDiffInSourceControl') === false) return;
+    if (!vscode.window.tabGroups || typeof vscode.TabInputTextDiff !== 'function') return;
+    for (const group of vscode.window.tabGroups.all) {
+        for (const tab of group.tabs) {
+            if (!(tab.input instanceof vscode.TabInputTextDiff)) continue;
+            const diff = scmDiffOfTabInput(tab.input);
+            // A working-tree left side is not a Git view this replaces.
+            if (diff === undefined || diff.left.ref === undefined) continue;
+            const key = `${tab.input.original.toString()}\n${tab.input.modified.toString()}`;
+            if (replacing.has(key)) continue;
+            replacing.add(key);
+            try {
+                const showOptions = { viewColumn: group.viewColumn, preview: tab.isPreview, preserveFocus: !tab.isActive };
+                await vscode.window.tabGroups.close(tab, true);
+                await compare(diff.right.file, diff.left.ref, sideLabel(diff.left.ref), {
+                    rightRef: diff.right.ref,
+                    leftFile: diff.left.file,
+                    showOptions
+                });
+            } catch (error) {
+                vscode.window.showErrorMessage(`TC Toolkit: ${error instanceof Error ? error.message : String(error)}`);
+            } finally {
+                replacing.delete(key);
+            }
+        }
+    }
 }
 
 /** The active object: the command's argument, the active tab (incl. the XML custom editor), or a text editor. */
@@ -111,16 +168,18 @@ function workspaceRepositoryRoot() {
 
 /**
  * Apply the `tcToolkit.git.stDiff` setting: `on` enables the filter for every workspace repository,
- * `off` disables it, and `manual` (the default) leaves the repository to the commands.
+ * `off` disables it, and `manual` (the default) leaves the repository to the commands — only
+ * re-pointing an enabled one at this build's files.
  */
 function applyStDiffMode(context) {
     const mode = vscode.workspace.getConfiguration('tcToolkit.git').get('stDiff');
-    if (mode !== 'on' && mode !== 'off') return;
     let failure;
     for (const root of workspaceRepositoryRoots()) {
         try {
             if (mode === 'on') textconvConfig.enable(root, commandOptions(context));
-            else textconvConfig.disable(root);
+            else if (mode === 'off') textconvConfig.disable(root);
+            // `manual`: a repository enabled by an earlier build still names that build's files.
+            else textconvConfig.refresh(root, commandOptions(context));
         } catch (error) {
             failure = failure || error;
         }
@@ -271,6 +330,7 @@ function registerStDiffCommands(context) {
     watcher.onDidChange(refresh);
     watcher.onDidDelete(refresh);
     applyStDiffMode(context);
+    replaceScmDiffTabs();
     context.subscriptions.push(
         watcher,
         // A refresh still pending at deactivation would run against a disposed Source Control.
@@ -283,6 +343,9 @@ function registerStDiffCommands(context) {
         }),
         vscode.workspace.onDidChangeWorkspaceFolders(() => applyStDiffMode(context)),
         vscode.commands.registerCommand('tcToolkit.refreshStChanges', () => refreshChanges(scm, group)),
+        vscode.window.tabGroups.onDidChangeTabs((event) => {
+            if (event.opened.length > 0 || event.changed.length > 0) replaceScmDiffTabs();
+        }),
         scm,
         vscode.commands.registerCommand('tcToolkit.compareStWithGit', (uri) => open(activeObjectFile(uri), 'HEAD', 'HEAD')),
         vscode.commands.registerCommand('tcToolkit.compareStWithIndex', (uri) => open(activeObjectFile(uri), ':', 'Index')),

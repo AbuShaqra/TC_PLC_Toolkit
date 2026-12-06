@@ -1076,6 +1076,12 @@
             "default": "manual",
             "scope": "window",
             "markdownDescription": "Use the extractor's Structured Text instead of raw XML in plain `git diff` and `git log -p`, for every Git repository in this workspace. `on`/`off` apply at startup and when changed; `manual` leaves it to **TC Toolkit: Enable/Disable ST diffs in Git for this repository**. The commands and the setting edit the repository's untracked `.git/info/attributes` and local `diff.tcst.*` Git config (nothing to commit); GitHub's web view still shows XML, and line numbers in a textconv diff refer to the extracted text."
+          },
+          "tcToolkit.git.stDiffInSourceControl": {
+            "type": "boolean",
+            "default": true,
+            "scope": "window",
+            "markdownDescription": "Show a TwinCAT object's Source Control diff (Changes, Staged Changes, Timeline) as Structured Text on both sides: the diff VS Code opens is replaced with TC Toolkit's ST diff of the same two versions. Needs no Git filter. Turn off to see VS Code's own diff of the XML."
           }
         }
       },

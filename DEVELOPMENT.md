@@ -139,12 +139,15 @@ node test/test_pending_conflict.js   # pending edits kept as a conflict after an
 node test/test_test_runner.js # R18: sidecar discovery, project export as compiler input, reportSummary
 node test/test_test_runner_real.js    # R18 end to end: the sample's TEST cases through the compiler and g++
 node test/test_test_runner_timeout.js # R18: a timeout kills the compiler's own children (skipped on Windows)
+node test/test_test_run_output.js     # R21: the text a run records for the Test Results panel (CRLF, per-test lines, summary)
+node test/test_test_run_panel.js      # R21: the real run handler under a stubbed vscode records the sample's run (needs g++)
 node test/test_mcp_test_diff_tools.js # R18/R19 MCP tools: list_tests, gated run_tests, list_st_changes, st_diff
 node test/test_st_object_text.js     # R19: the ST view of an object, absent sides, renames, repository roots
 node test/test_st_changes.js  # R19: changed objects from git status (spaces, untracked dirs, renames)
 node test/test_st_virtual_docs.js    # R19: the virtual-document location token round-trips
 node test/test_st_textconv_config.js # R19: enable/disable the textconv filter, byte-exact restore
 node test/test_st_textconv_git.js    # R19 end to end: `git diff` shows ST through the real filter
+node test/test_st_scm_diff.js        # R21: a Source Control diff tab of an object is replaced with the ST diff
 node src/mcp/server.js --root sample  # run the MCP server by hand (stdio; logs on stderr)
 npm run typecheck             # type-check gate: tsc --noEmit (no emit — runtime stays plain JS)
 npm run lint                  # ESLint 10, flat config — a DEFECT check, not a style check; the
@@ -619,13 +622,21 @@ src/
                         process tree (the run itself is core/testRunner.runProjectTests);
                         `tcToolkit.tests.runAll` / `runFile` / `refresh` / `open`; each run's counts go to
                         workspaceState `tcToolkit.tests.lastRun`, which the start page's tests card shows
-                        (startPageHtml.lastTestsText, state field `testsLast`)
+                        (startPageHtml.lastTestsText, state field `testsLast`); every line also goes to the
+                        TestRun (`appendOutput`, text from core/testRunOutput) — the Test Results panel
+                        shows nothing else
     stDiffCommands      R19 ST diffs: Compare with Git / Index / Revision (ST) as a vscode.diff of two
                         virtual documents (scheme `tctoolkit-st`, location token from git/stVirtualDocs,
                         read when VS Code asks, never cached); a renamed object compares with its old path
                         (git/stObjectText renameSourceAt); the "TC Toolkit ST changes" Source Control view
                         (git/stChanges); Enable/Disable ST diffs in Git (git/stTextconvConfig) and the
                         `tcToolkit.git.stDiff` mode (manual/on/off) applied to every workspace repository
+                        (`manual` re-points an enabled repository's command at the running build:
+                        stTextconvConfig.refresh). A diff tab VS Code's git extension opens on an object
+                        (`git:` URIs: Source Control Changes/Staged Changes, Timeline) is closed and
+                        replaced with the ST diff of the same two refs (git/stChanges scmDiffOfTabInput;
+                        `tcToolkit.git.stDiffInSourceControl`, on by default): its own diff reads through
+                        `git show --textconv`, which shows XML or fails when the filter cannot run
     onlineCommands      R15 online monitoring: `twincat.goOnline` / `goOffline`, `twincat.online.*`
                         (enableWrites, selectInstance, showLog, statusMenu), `twincat.watch.*`, the
                         status-bar item, the "TC Toolkit Online" output channel, the "PLC Watch" view,
@@ -980,6 +991,8 @@ src/
     testFiles           R18's naming rule (`*.test.st` sidecars, never PLC objects) and the TEST-case
                         scanner, which decodes names exactly as the compiler lexer does (string escapes,
                         nested comments, pragmas). A TEST in a false `{IF …}` block is still listed
+    testRunOutput       R21: the text a test run records for VS Code's Test Results panel (CRLF lines, one
+                        per result with duration or first failure line, the closing summary)
     testRunner          R18's vscode-free half: discoverTestFiles, exportProjectSources (the project's
                         objects as compiler-input ST in a temp dir; each object's check unit cached by
                         `(path, size, mtime)` for the session), runCompiler (`--test`/`--list-tests

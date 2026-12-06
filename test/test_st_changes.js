@@ -11,7 +11,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const childProcess = require('child_process');
-const { isObjectFile, changedObjectsOf, objectFileOfTabInput } = require('../src/git/stChanges');
+const { isObjectFile, changedObjectsOf, objectFileOfTabInput, refOfGitUriRef, scmDiffOfTabInput } = require('../src/git/stChanges');
 const { repoRootFor } = require('../src/git/stObjectText');
 
 let errors = 0;
@@ -41,6 +41,29 @@ assert(objectFileOfTabInput({ original: { scheme: 'file', fsPath: '/p/A.TcGVL' }
 assert(objectFileOfTabInput({ uri: { scheme: 'untitled', fsPath: '/p/A.TcPOU' } }) === undefined,
     'a non-file tab is ignored');
 assert(objectFileOfTabInput(undefined) === undefined, 'no tab resolves to no object');
+
+// Source Control diffs (VS Code's git extension URIs: `{path, ref}` as JSON in the query).
+const gitUri = (p, ref, extra = {}) => ({ scheme: 'git', fsPath: p, query: JSON.stringify({ path: p, ref, ...extra }) });
+const fileUri = (p) => ({ scheme: 'file', fsPath: p });
+assert(refOfGitUriRef('') === ':' && refOfGitUriRef('~') === ':', "'' and '~' read the index");
+assert(refOfGitUriRef('~2') === ':2', "'~N' reads merge stage N");
+assert(refOfGitUriRef('HEAD') === 'HEAD' && refOfGitUriRef('abc123') === 'abc123', 'a revision is kept');
+const changes = scmDiffOfTabInput({ original: gitUri('/p/MAIN.TcPOU', '~'), modified: fileUri('/p/MAIN.TcPOU') });
+assert(changes && changes.left.ref === ':' && changes.right.ref === undefined && changes.right.file === '/p/MAIN.TcPOU',
+    'Changes: the index against the working tree');
+const staged = scmDiffOfTabInput({ original: gitUri('/p/MAIN.TcPOU', 'HEAD'), modified: gitUri('/p/MAIN.TcPOU', '') });
+assert(staged && staged.left.ref === 'HEAD' && staged.right.ref === ':', 'Staged Changes: HEAD against the index');
+const renamed = scmDiffOfTabInput({ original: gitUri('/p/Old.TcPOU', 'HEAD'), modified: gitUri('/p/New.TcPOU', '') });
+assert(renamed && renamed.left.file === '/p/Old.TcPOU' && renamed.right.file === '/p/New.TcPOU', 'a staged rename keeps both paths');
+assert(scmDiffOfTabInput({ original: fileUri('/p/A.TcPOU'), modified: fileUri('/p/B.TcPOU') }) === undefined,
+    'a diff of two working files is not a Git diff');
+assert(scmDiffOfTabInput({ original: gitUri('/p/a.txt', 'HEAD'), modified: fileUri('/p/a.txt') }) === undefined,
+    'a non-object file is left to VS Code');
+assert(scmDiffOfTabInput({ original: gitUri('/p/M.TcPOU', 'HEAD', { submoduleOf: '/p' }), modified: fileUri('/p/M.TcPOU') }) === undefined,
+    'a submodule file is left to VS Code');
+assert(scmDiffOfTabInput({ original: { scheme: 'git', fsPath: '/p/M.TcPOU', query: 'not json' }, modified: fileUri('/p/M.TcPOU') }) === undefined,
+    'an unreadable Git URI is left to VS Code');
+assert(scmDiffOfTabInput({ uri: fileUri('/p/M.TcPOU') }) === undefined, 'a non-diff tab is not replaced');
 ok('resolves the object of a tab input');
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-st-changes-'));

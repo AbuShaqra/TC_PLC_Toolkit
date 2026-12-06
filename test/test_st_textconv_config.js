@@ -245,6 +245,25 @@ ok('a linked worktree shares info/attributes');
 }
 ok('wraps the Electron executable so Git can run it as Node');
 
+// After an update the configured command names the previous build's files; refresh re-points an
+// enabled repository and leaves one without the filter alone.
+{
+    const root = tempRepo();
+    const other = tempRepo();
+    try {
+        config.enable(root, options({ script: '/old/extension-0.12.0/scripts/st-textconv.js', version: '0.12.0' }));
+        assert(config.refresh(root, options()) === true, 'refresh rewrites a stale command');
+        assert(configValue(root, 'diff.tcst.textconv') === config.textconvCommand(options()), 'the command now names this build');
+        assert(config.refresh(root, options()) === false, 'a current command is left as is');
+        assert(config.refresh(other, options()) === false, 'a repository without the filter is not enabled by refresh');
+        assert(configValue(other, 'diff.tcst.textconv') === undefined, 'no command was written there');
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+        fs.rmSync(other, { recursive: true, force: true });
+    }
+}
+ok('refresh re-points an enabled repository at this build');
+
 if (errors) {
     console.error(`\n${errors} assertion(s) failed`);
     process.exit(1);

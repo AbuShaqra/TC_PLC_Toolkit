@@ -768,6 +768,20 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
         <div class="block wide settled"><h4>Item 22 · merged Dec 6 · fork #302</h4><p>Your call Dec 6: generated code is built as C++17, which removes the "inline variables" warning. Codegen uses no other C++17 feature, so boards that compile it as C++14 still build it, with that warning; the runtime headers stay C++14-clean.</p></div>
         <div class="block wide settled"><h4>Items 33 and 34 · merged Dec 6 · fork #304</h4><p><code>xw - ADR(y)</code> with an <code>__XWORD</code> is now a difference of two addresses, as <code>ADR(x) - ADR(y)</code> is; before, it was refused and, once allowed, the build failed. <code>xw * 2</code>, <code>xw MOD 4</code> and <code>10 - xw</code> are 64-bit unsigned numbers now, not INT, so a narrower target warns instead of truncating silently. MIN, MAX, LIMIT and MUX of such a term keep the values they gave before.</p></div>
         <div class="block wide settled"><h4>Items 39 and 40 · merged Dec 6 · fork #306</h4><p>Your call Dec 6: in a threaded build, reading or writing through a <code>REFERENCE TO</code> a shared global now takes that global's lock; before, another task could change it mid-read, or a rebind could mix two targets in one statement. Indices that read other shared globals are read before the lock, so two tasks cannot deadlock. A shared global indexing itself, such as <code>s.arr[s.a] := 1</code>, used to hang a threaded build forever; it no longer does. An unbound reference now faults with its name and line. The lock gaps the review found remain as follow-ups 52–54.</p></div>
+        <div class="block wide settled"><h4>Item 32 · merged Dec 6 · fork #308</h4><p>A conversion function given an ARRAY (<code>DINT_TO_INT(a)</code>, <code>TO_LINT(a)</code>, also through a pointer or of a library ARRAY type) passed the check and failed g++; it is now refused in every mode with "convert each element".</p></div>
+        <div class="block wide"><h4>Item 56 · added Dec 6 (your call)</h4><p>Test mode may call a same-project FB's PRIVATE and PROTECTED methods (the check passed them and g++ failed) and name a program's members as <code>MAIN.x</code> (was refused): one program instance whose state carries from test to test, like globals. A library FB's non-public methods stay refused, now with a clear error. TC Toolkit re-pins the compiler once it merges.</p></div>
+      </div>
+    </details>
+
+    <details class="card" id="r21">
+      <summary>
+        <div class="card-top"><span>#24</span><span class="id">R21</span><span class="pill progress">In progress</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-title">Test Explorer output and Source Control ST diffs</div>
+        <div class="card-foot"><span>~0.5 d</span><span>Dec 6</span></div>
+      </summary>
+      <div class="body">
+        <div class="block wide"><h4>Test output (your report Dec 6)</h4><p>The Test Results panel said "The test run did not record any output": every line went to the output channel only. A run now also records each line itself, one line per test with its duration or failure, and a closing summary.</p></div>
+        <div class="block wide"><h4>Source Control diffs as ST (your call Dec 6)</h4><p>Opening a <code>.TcPOU</code> from Source Control failed ("The editor could not be opened"): VS Code reads it with <code>git show --textconv</code>, and the ST filter's command named a removed extension build. With the filter off it showed XML. Now the diff VS Code opens is replaced with the ST diff of the same two versions (Changes: index ↔ working tree; Staged Changes: HEAD ↔ index), with no Git filter needed; setting <code>tcToolkit.git.stDiffInSourceControl</code>, on by default. An enabled repository's filter is re-pointed at the running build at startup.</p></div>
       </div>
     </details>
 
@@ -1001,6 +1015,7 @@ var PLAN = [
   { lane: 'TC Toolkit',     num: 20, id: 'R18', card: 'r18', name: 'Unit test framework', est: '~2–3 d → ~3 h', start: '2026-12-04', end: '2026-12-04', status: 'done', actualStart: '2026-12-04T14:11:04Z', actualEnd: '2026-12-04T17:26:36Z' },
   { lane: 'TC Toolkit',     num: 21, id: 'R19', card: 'r19', name: 'Git diffs of ST in XML', est: '~1–2 d → ~3 h', start: '2026-12-04', end: '2026-12-04', status: 'done', actualStart: '2026-12-04T14:11:04Z', actualEnd: '2026-12-04T17:10:00Z' },
   { lane: 'TC Toolkit',     num: 22, id: 'R20', card: 'r20', name: 'R18/R19 follow-ups', est: '~1.5–2 d', start: '2026-12-05', end: '2026-12-08', status: 'done', actualStart: '2026-12-05T10:30:00Z', actualEnd: '2026-12-05T13:06:02Z' },
+  { lane: 'TC Toolkit',     num: 24, id: 'R21', card: 'r21', name: 'Test output, SCM ST diffs', est: '~0.5 d (my sizing)', start: '2026-12-06', end: '2026-12-06', status: 'progress', actualStart: '2026-12-06T12:00:00Z' },
   { lane: 'STruC++ fork',   num: 1, id: 'S2',   card: 's2',   name: 'Fork compiler gaps',     est: '27.5 d → ~11.2 h', start: '2026-11-09', end: '2026-11-09', status: 'done', actualStart: '2026-11-09T12:04:17Z', actualEnd: '2026-11-09T23:16:55Z' },
   { lane: 'STruC++ fork',   num: 2, id: 'S3a',  card: 's3a',  name: 'False positives',        est: '3 d → ~1 h',  start: '2026-11-09', end: '2026-11-10', days: 0.3, status: 'done', actualStart: '2026-11-09T23:18:00Z', actualEnd: '2026-11-10T00:12:35Z' },
   { lane: 'STruC++ fork',   num: 3, id: 'S3b',  card: 's3b',  name: 'S2 follow-ups',          est: '7 d → ~3.5 h', start: '2026-11-10', end: '2026-11-12', days: 1.2, offset: 0.3, status: 'done', actualStart: '2026-11-10T00:14:00Z', actualEnd: '2026-11-12T00:20:00Z' },

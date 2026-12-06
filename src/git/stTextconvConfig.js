@@ -163,6 +163,28 @@ function enable(root, options) {
 }
 
 /**
+ * Re-point a repository that already has the filter at this extension build: the command names
+ * the extension's versioned install folder (and the wrapper the editor's executable), so after an
+ * update Git would run a removed script and VS Code's own diff of the object would fail. Leaves a
+ * repository without the filter untouched.
+ * @param {string} root Repository root.
+ * @param {Parameters<typeof textconvCommand>[0]} options
+ * @returns {boolean} Whether the command was rewritten.
+ */
+function refresh(root, options) {
+    let current;
+    try {
+        current = git(root, ['config', '--get', 'diff.tcst.textconv']).trim();
+    } catch {
+        return false;
+    }
+    if (current === '') return false;
+    const command = textconvCommand(options);
+    if (command !== current) git(root, ['config', 'diff.tcst.textconv', command]);
+    return command !== current;
+}
+
+/**
  * Remove only what `enable` wrote: the managed block in `info/attributes` (byte for byte, deleting
  * the file when enable created it), the block an older build wrote into `.gitattributes` (only
  * when its keys say that build inserted it), and the configuration keys.
@@ -189,6 +211,7 @@ function disable(root) {
 }
 
 module.exports = {
+    refresh,
     GITATTR_BEGIN,
     GITATTR_END,
     EOL_KEY,
