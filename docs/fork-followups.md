@@ -18,7 +18,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
 merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
 as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); items 8 and 9
-merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); item 17 merged as fork #292 (`2037ddc`); item 18 merged as fork #294 (`9ad6eb5`); item 19 merged as fork #296 (`17730ec`); item 20 merged as fork #298 (`9d1d4aa`); item 21 merged as fork #300 (`a038eb9`); item 22 merged as fork #302 (`2cec099`); items 33 and 34 merged as fork #304 (`ab711a4`); items 39 and 40 merged as fork #306 (`e353954`); item 32 merged as fork #308 (`eb2b5fb`); item 37 merged as fork #310 (`de7f55a`); item 20 merged as fork #298 (`9d1d4aa`); 23–32, 35–38 and 41–55 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); item 17 merged as fork #292 (`2037ddc`); item 18 merged as fork #294 (`9ad6eb5`); item 19 merged as fork #296 (`17730ec`); item 20 merged as fork #298 (`9d1d4aa`); item 21 merged as fork #300 (`a038eb9`); item 22 merged as fork #302 (`2cec099`); items 33 and 34 merged as fork #304 (`ab711a4`); items 39 and 40 merged as fork #306 (`e353954`); item 32 merged as fork #308 (`eb2b5fb`); item 37 merged as fork #310 (`de7f55a`); item 38 merged as fork #312 (`b552b7c`); item 20 merged as fork #298 (`9d1d4aa`); 23–32, 35–38 and 41–55 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -159,7 +159,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `de7f55a`):** the reference is found through the EXTENDS chain, reads and writes alike.
 38. **A library base member beside a same-named global (found by item 17's review; predates it).** With
     `VAR_GLOBAL pf : INT;` and `pf : LibFB` in a library base, `pf.P := 3` in a derived FB is refused ("A value of
-    type 'INT' has no member 'P'"): the checker reads the global, the generated code the base member.
+    type 'INT' has no member 'P'"): the checker reads the global, the generated code the base member. **Merged (#312,
+    `b552b7c`):** an FB scope looks up its bases' variables (not `VAR PRIVATE` ones) before the parent scope.
 39. **Done (#306).** **A `REFERENCE TO` global bound to another shared global bypasses its lock (found by item 18's review).** In a
     threaded build, `gr REF= s` (both CONFIGURATION globals) reaches `s` without `s`'s lock, and `gr.q + gr.P`
     reads the binding twice, so a rebind by another task between them mixes targets. **Decided (user, 2026-12-06):** lock the target —
@@ -203,6 +204,11 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `MAIN.m` in a TEST was refused ("declare a variable of type 'MAIN' first"). Decided (user, 2026-12-06): test mode
     allows both. `MAIN.x` names one program instance whose state carries across tests, as globals do (the fork's
     TESTING.md). A library FB's non-public methods stay refused, at analysis. The toolkit re-pins after it merges.
+57. **Test-mode gaps left by item 56 (found by its work; predate it).** A test can read a library FB's PRIVATE
+    property (the library manifest does not record property visibility; fixing it changes the archive format). In a
+    test, `p.g` (`p : MAIN`, `g` its VAR_EXTERNAL) and an unknown member (`a.zz`, `MAIN.fa.zz`) pass analysis and
+    fail g++. A library private method on an array element (`arr[1].LPriv()`) is not refused at analysis. A
+    test-only program instance gets a test variable's FB_init, not production's start-up segment.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
