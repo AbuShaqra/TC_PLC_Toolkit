@@ -18,7 +18,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
 merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
 as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); items 8 and 9
-merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); 17–38 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); item 17 merged as fork #292 (`2037ddc`); 18–40 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -96,9 +96,10 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 16. **Done (#290).** A declaration renamed `NAME_` for a runtime clash takes more underscores when `NAME_` is
     taken: `Div` beside `Div_` gives `DIV__`; the same for an FB beside a TYPE, globals, and a global or PROGRAM
     `Div_` beside a FUNCTION `Div`. All failed g++ before.
-17. **A library FB PROPERTY through a library base's member (found by item 5; predates S20; near S3b 20d).**
-    `pf.P := 3` in `D EXTENDS LibBase` (or `d.pf.P` in a test), `pf` a library FB with PROPERTY `P`, emits a field:
-    g++ "'LIBFB' has no member named 'P'".
+17. **Done (#292).** A library FB's PROPERTY through a member a library base declares (`pf.P`, `THIS.pf.P` in
+    `D EXTENDS LibBase`) builds: codegen now knows the types of a library base's members. The review found it also
+    fixed `arr[1].P`, `pf.sub.Q`, `ptr^.P`, `SUPER^.pf.P` and a library base two levels up. `d.pf.P` in a test stays
+    refused on purpose: a test reaches only the project's own internals, never a library's.
 18. **A CONFIGURATION `REFERENCE TO` global through VAR_EXTERNAL (found by item 5's review; predates S20).** The
     shared-global path emits `with_lock(...)` on the reference (g++ "has no member named 'set_P'"); `gr(...)` there
     crashes the compiler ("Shared global … not yet supported").
@@ -153,6 +154,11 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 38. **A library base member beside a same-named global (found by item 17's review; predates it).** With
     `VAR_GLOBAL pf : INT;` and `pf : LibFB` in a library base, `pf.P := 3` in a derived FB is refused ("A value of
     type 'INT' has no member 'P'"): the checker reads the global, the generated code the base member.
+39. **A `REFERENCE TO` global bound to another shared global bypasses its lock (found by item 18's review).** In a
+    threaded build, `gr REF= s` (both CONFIGURATION globals) reaches `s` without `s`'s lock, and `gr.q + gr.P`
+    reads the binding twice, so a rebind by another task between them mixes targets.
+40. **An unbound `REFERENCE TO INT` global's fault names nothing (found by item 18's review; predates it).**
+    `x := ri + 1` faults "Null reference dereference in REFERENCE TO" without the reference's name or the line.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
