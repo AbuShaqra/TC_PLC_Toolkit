@@ -50,8 +50,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   init, so `refExtendOut`/`refRetractOut` stayed unbound); (2) a property through a file-level global
   (`GVL_System.fbCylinder.bIsExtended`) emitted as a field and failed g++ — the test main has no symbol
   tables. Both have fork tests; merged as fork #265 (development `8fccf71`, 2026-12-05; suite 9066 passed on Linux,
-  g++ 13.3). **Pinned here at `8fccf71`** (`compiler.cjs` identical to the `e90c0d2` build; the bundled
-  `iec-standard-fb.stlib` now embeds its sources with LF: 113179 → 110999 bytes); merged as PR #75 (`0b7a06e`). `scripts/vendor-compiler.js` now
+  g++ 13.3). Pinned here at `8fccf71` by PR #75 (`0b7a06e`). **Now pinned at fork `22c26b0`** (user, 2026-12-06): S20
+  items 1–22, 33, 34, 39 and 40; the bundle and 9 runtime headers changed, the two libraries are byte-identical. `scripts/vendor-compiler.js` now
   normalizes line endings (a Windows checkout was vendoring CRLF into `resources/compiler/**`, which is
   `-text` and pins bytes). Gates after the re-vendor: vendored-compiler pin, both samples 0/0, sample
   diagnostics 0, typecheck, `test_test_runner_real`, sample tests 18/18.
@@ -99,9 +99,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   still mentions only the client's form, not the VS Code dialog.
 - **v0.12.0 released 2026-12-02** (GitHub release `v0.12.0` with its VSIX; dev → main #65, prep #64): R16, R17, compiler at
   fork `0ca7eec`. On the VS Code Marketplace 2026-12-02 13:08 UTC via *Publish* (the user added `VSCE_PAT`); *Release* now publishes there itself. Open VSX set aside (user 2026-12-02).
-- **Last verified:** 2026-12-05 (Linux container, Node 22, g++ 13.3, compiler `8fccf71`) — lint and typecheck exit 0,
-  `REQUIRE_FULL_SUITE=1 npm test` 159/159 FULL after the Objects-tree fixture fix. Same day on
-  Windows 11, Node 26, g++ 16.2.0 via WinLibs — `REQUIRE_FULL_SUITE=1 npm test` green
+- **Last verified:** 2026-12-06 (Linux container, Node 22, g++ 13.3, compiler `22c26b0`) — lint and typecheck exit 0,
+  `REQUIRE_FULL_SUITE=1 npm test` 159/159 FULL (compile-real, mcp-compile-real, cpp-real, gpp-real ran). On 2026-12-05,
+  with compiler `8fccf71`, on Windows 11, Node 26, g++ 16.2.0 via WinLibs — `REQUIRE_FULL_SUITE=1 npm test` green
   (**159/159, Coverage: FULL**; compile-real, mcp-compile-real, cpp-real, gpp-real ran), `npm run typecheck` and `npm run lint`
   exit 0. Windows-only failures fixed on the way: `repoRoot` now normalizes git's forward-slash `--show-toplevel` output
   (two R19 tests compared it to `path` results); `test_core_objects` uses junctions (a symlink needs elevation); the POSIX
