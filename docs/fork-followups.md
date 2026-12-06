@@ -196,7 +196,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     refused. A test builds all 152 pairings and requires a diagnostic exactly where the value is wrong.
 47. **A pointer from a call compared with a REAL still fails g++ (found by item 35's review; predates it).**
     `GetP(ADR(x)) = 1.5`, `f.GetP() = 1.5`, a property `f.PP = 1.5`, a SEL/MUX/LIMIT of REALs beside a pointer,
-    `THIS = 1.5` and `p * 2 = 1.5` compile in ST and fail g++ ("no match for 'operator=='").
+    `THIS = 1.5` and `p * 2 = 1.5` compile in ST and fail g++ ("no match for 'operator=='"). **Merged (#332,
+    `b0c0aa8`):** all refused; the SEL/MUX/LIMIT-of-REALs form was already refused on development.
 48. **`THIS.rf.P` through a `REFERENCE TO` FB member fails g++ (found by item 37's work; predates it).** Own or
     inherited reference alike, `THIS.rf.P := 4` calls `set_P` on the reference wrapper; `rf.P` without THIS builds.
 49. **Two libraries' globals can share one C++ name with no diagnostic (found by item 36's work).** Two independent
@@ -224,6 +225,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     test, `p.g` (`p : MAIN`, `g` its VAR_EXTERNAL) and an unknown member (`a.zz`, `MAIN.fa.zz`) pass analysis and
     fail g++. A library private method on an array element (`arr[1].LPriv()`) is not refused at analysis. A
     test-only program instance gets a test variable's FB_init, not production's start-up segment.
+58. **`THIS` compared with anything fails g++ (found by item 47's work; predates it).** Codegen writes `THIS` as
+    `(*this)`, so `THIS <> 0` and `THIS = p` fail ("no match for 'operator!='"). Item 47 refuses only `THIS` beside
+    a REAL, STRING or BOOL.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
