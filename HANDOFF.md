@@ -20,7 +20,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 - **Test-mode access (user report 2026-12-06):** pins `22c26b0` and `e90c0d2` allowed FB internals in tests but failed
   on PRIVATE/PROTECTED method calls (g++ "is private within this context") and refused `MAIN.x`. User's call: allow
   both → fork S20 item 56, merged as fork #314 (`95fa9e7`); `MAIN.x` is one program instance whose state carries
-  across tests, like globals. Re-pinned here at `95fa9e7` (records PR below).
+  across tests, like globals. Re-pinned here at `95fa9e7`: suite 162/162 FULL, sample tests 18/18.
 - **v0.13.0 released 2026-12-04** (GitHub release `v0.13.0` with its VSIX; `dev → main` PR #69, release run
   47353431634): compiler re-vendored at fork `ff326fdd` (S18 batch H + S19), the `twincat3` profile gains
   `query_interface`/`query_pointer`, the editor highlights/completes those operators. Published to the VS Code
@@ -114,8 +114,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   still mentions only the client's form, not the VS Code dialog.
 - **v0.12.0 released 2026-12-02** (GitHub release `v0.12.0` with its VSIX; dev → main #65, prep #64): R16, R17, compiler at
   fork `0ca7eec`. On the VS Code Marketplace 2026-12-02 13:08 UTC via *Publish* (the user added `VSCE_PAT`); *Release* now publishes there itself. Open VSX set aside (user 2026-12-02).
-- **Last verified:** 2026-12-06 (Linux container, Node 22, g++ 13.3, compiler `22c26b0`) — lint and typecheck exit 0,
-  `REQUIRE_FULL_SUITE=1 npm test` 159/159 FULL (compile-real, mcp-compile-real, cpp-real, gpp-real ran). On 2026-12-05,
+- **Last verified:** 2026-12-06 (Linux container, Node 22, g++ 13.3, compiler `95fa9e7`) — lint and typecheck exit 0,
+  `REQUIRE_FULL_SUITE=1 npm test` 162/162 FULL (compile-real, mcp-compile-real, cpp-real, gpp-real ran). On 2026-12-05,
   with compiler `8fccf71`, on Windows 11, Node 26, g++ 16.2.0 via WinLibs — `REQUIRE_FULL_SUITE=1 npm test` green
   (**159/159, Coverage: FULL**; compile-real, mcp-compile-real, cpp-real, gpp-real ran), `npm run typecheck` and `npm run lint`
   exit 0. Windows-only failures fixed on the way: `repoRoot` now normalizes git's forward-slash `--show-toplevel` output
