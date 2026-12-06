@@ -18,7 +18,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
 merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
 as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); items 8 and 9
-merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); item 17 merged as fork #292 (`2037ddc`); item 18 merged as fork #294 (`9ad6eb5`); item 19 merged as fork #296 (`17730ec`); item 20 merged as fork #298 (`9d1d4aa`); item 21 merged as fork #300 (`a038eb9`); item 22 merged as fork #302 (`2cec099`); item 20 merged as fork #298 (`9d1d4aa`); 21–44 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); item 17 merged as fork #292 (`2037ddc`); item 18 merged as fork #294 (`9ad6eb5`); item 19 merged as fork #296 (`17730ec`); item 20 merged as fork #298 (`9d1d4aa`); item 21 merged as fork #300 (`a038eb9`); item 22 merged as fork #302 (`2cec099`); items 33 and 34 merged as fork #304 (`ab711a4`); item 20 merged as fork #298 (`9d1d4aa`); 23–32 and 35–54 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -144,9 +144,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 32. **An array assignment gets a scalar conversion hint (found by item 13's review; predates it).** Under --strict,
     `x := a` (`x : ARRAY[*] OF INT`, `a : ARRAY OF DINT`) hints `DINT_TO_INT`, and `x := DINT_TO_INT(a);` compiles;
     whether it runs right is untested.
-33. **`xw - ADR(y)` is refused (found by item 14; predates it).** A difference of an `__XWORD` and an address is
+33. **Done (#304).** **`xw - ADR(y)` is refused (found by item 14; predates it).** A difference of an `__XWORD` and an address is
     refused ("An address can only be offset by + or - an integer"), though `ADR(x) - ADR(y)` is accepted.
-34. **`xw * 2`, `xw MOD 4` and `10 - xw` are typed INT (found by item 14's review; predates it).** Into a DINT they
+34. **Done (#304).** **`xw * 2`, `xw MOD 4` and `10 - xw` are typed INT (found by item 14's review; predates it).** Into a DINT they
     truncate silently; into a ULINT they are refused "Cannot assign INT to ULINT".
 35. **Pointer comparisons beside a REAL or STRING (found by item 14's review; predates it).** `p = 1.5` fails g++,
     `p > 'abc'` builds and gives FALSE; `EQ(NULL, 0)` fails g++.
@@ -182,6 +182,18 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `THIS = 1.5` and `p * 2 = 1.5` compile in ST and fail g++ ("no match for 'operator=='").
 48. **`THIS.rf.P` through a `REFERENCE TO` FB member fails g++ (found by item 37's work; predates it).** Own or
     inherited reference alike, `THIS.rf.P := 4` calls `set_P` on the reference wrapper; `rf.P` without THIS builds.
+49. **Two libraries' globals can share one C++ name with no diagnostic (found by item 36's work).** Two independent
+    libraries each declaring a global `SQRT` both emit `SQRT__`.
+50. **`--test` spells a library global by its declared name (found by item 36's work).** `ctx.assert_eq(SQRT…)` in
+    generated test code names the ST name, not the C++ one.
+51. **Inherited-reference uses that still fail g++ (found by item 37's review; predate it).** A library private VAR
+    `rp`, `rf.M(5)`, `rf(i:=21)`, a VAR_IN_OUT `TAKE(RF)`, `SUPER^.rf.P`, `CONCAT(rstr, …)`.
+52. **Lock gaps left by item 39.** Local and FB-member references to a shared global, bit writes and reads, the
+    initial binding, ADR / VAR_IN_OUT / `lr REF= gr`, and lost updates on `gr.a := gr.a + 1` across tasks.
+53. **A plain composite global indexed by another may deadlock in a threaded build (inferred by item 39's work).**
+    `s.arr[s2.a]` in one task against `s2.arr[s.a]` in another.
+54. **A subrange `REFERENCE TO` binds a converted temporary (found by item 39's review; predates it).** `y := rsr + 1`
+    gives 1.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
