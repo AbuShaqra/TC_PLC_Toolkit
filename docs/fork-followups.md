@@ -203,13 +203,16 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     **Merged (#334, `aeab7a6`):** `THIS.rf.P` and `SUPER.rf.P` reach the bound FB, as `rf.P` does, for an in-unit or
     library base.
 49. **Two libraries' globals can share one C++ name with no diagnostic (found by item 36's work).** Two independent
-    libraries each declaring a global `SQRT` both emit `SQRT__`.
+    libraries each declaring a global `SQRT` both emit `SQRT__`. **Merged (#336, `28a2e45`):** a program that needs
+    both is refused, naming both globals and the C++ name; one that needs only one library's builds.
 50. **`--test` spells a library global by its declared name (found by item 36's work).** `ctx.assert_eq(SQRT…)` in
     generated test code names the ST name, not the C++ one.
 51. **Inherited-reference uses that still fail g++ (found by item 37's review; predate it).** A library private VAR
     `rp`, `rf.M(5)`, `rf(i:=21)`, a VAR_IN_OUT `TAKE(RF)`, `SUPER^.rf.P`, `CONCAT(rstr, …)`.
 52. **Lock gaps left by item 39.** Local and FB-member references to a shared global, bit writes and reads, the
     initial binding, ADR / VAR_IN_OUT / `lr REF= gr`, and lost updates on `gr.a := gr.a + 1` across tasks.
+    **Decided (user, 2026-12-06):** read-modify-write stays two locked steps, as for a plain shared global
+    (`s.a := s.a + 1`); the fork's docs say so. Fix only the accesses that skip the lock.
 53. **A plain composite global indexed by another may deadlock in a threaded build (inferred by item 39's work).**
     `s.arr[s2.a]` in one task against `s2.arr[s.a]` in another.
 54. **A subrange `REFERENCE TO` binds a converted temporary (found by item 39's review; predates it).** `y := rsr + 1`
