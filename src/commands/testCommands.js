@@ -37,7 +37,7 @@ function childrenOf(item) {
 }
 
 const LAST_RUN_KEY = 'tcToolkit.tests.lastRun';
-const COUNTED = ['passed', 'failed', 'errored', 'skipped'];
+const { COUNTED, runOutputText, resultLine, summaryLine } = require('../core/testRunOutput');
 
 /**
  * Register the test controller, its run/refresh commands and the sidecar watcher.
@@ -129,6 +129,12 @@ function registerTestCommands(context, options = {}) {
         const counts = { passed: 0, failed: 0, errored: 0, skipped: 0 };
         const rawRun = controller.createTestRun(request);
         // Every result goes through the run; counting there keeps the tally in step with what is shown.
+        // The Test Results panel shows only what the run itself records (CRLF line endings), so
+        // every line goes to the run as well as to the output channel.
+        const log = (text) => {
+            output.appendLine(text);
+            rawRun.appendOutput(runOutputText(text));
+        };
         const run = new Proxy(rawRun, {
             get(target, key) {
                 const value = target[key];
@@ -136,6 +142,8 @@ function registerTestCommands(context, options = {}) {
                 if (COUNTED.includes(String(key))) {
                     return (...args) => {
                         counts[key]++;
+                        const [item] = args;
+                        target.appendOutput(runOutputText(resultLine(String(key), item, args[1], args[2])), undefined, item);
                         return value.apply(target, args);
                     };
                 }
@@ -165,7 +173,7 @@ function registerTestCommands(context, options = {}) {
             if (setup.ok !== true) {
                 const message = setup.problems.map((problem) => problem.message).join('\n')
                     || 'The compiler is not available to run the tests.';
-                output.appendLine(message);
+                log(message);
                 output.show(true);
                 for (const [, item] of selected) {
                     for (const child of childrenOf(item)) run.errored(child, new vscode.TestMessage(message));
@@ -178,7 +186,7 @@ function registerTestCommands(context, options = {}) {
                 const message = gpp.ok === true && gpp.tooOld === true
                     ? gppTooOldText(gpp.version || '?')
                     : 'No usable g++ found for the tests; set tcToolkit.tests.gppPath.';
-                output.appendLine(message);
+                log(message);
                 output.show(true);
                 for (const [, item] of selected) {
                     for (const child of childrenOf(item)) run.errored(child, new vscode.TestMessage(message));
@@ -215,23 +223,23 @@ function registerTestCommands(context, options = {}) {
                         signal: abort.signal,
                         timeoutMs
                     });
-                    for (const note of notes) output.appendLine(note);
+                    for (const note of notes) log(note);
                     const report = result.report;
                     const reportDiagnostics = (report && Array.isArray(report.diagnostics)) ? report.diagnostics : [];
                     if (report) publishDiagnostics(report, inputs);
                     for (const d of reportDiagnostics) {
-                        output.appendLine(`${d.file ?? ''}:${d.line ?? 0}: ${d.message}`);
+                        log(`${d.file ?? ''}:${d.line ?? 0}: ${d.message}`);
                     }
                     // Compiler warnings (ignored pragmas etc.) arrive on stderr, also on success.
                     const stderrText = result.stderr.trim();
-                    if (stderrText !== '') output.appendLine(stderrText);
+                    if (stderrText !== '') log(stderrText);
                     // No test report at all, or only diagnostics (a compile/parse error): every
                     // selected test failed to run for a reason the output now shows.
                     if (!report || !Array.isArray(report.files)
                         || (report.files.length === 0 && reportDiagnostics.length > 0)) {
                         const first = reportDiagnostics[0];
                         const detail = stderrText || `exit ${result.exitCode}`;
-                        if (stderrText === '') output.appendLine(detail);
+                        if (stderrText === '') log(detail);
                         output.show(true);
                         const message = first && first.message
                             ? `${first.file ?? ''}:${first.line ?? 0}: ${first.message}`
@@ -293,7 +301,7 @@ function registerTestCommands(context, options = {}) {
                     }
                 } catch (e) {
                     const message = e instanceof Error ? e.message : String(e);
-                    output.appendLine(message);
+                    log(message);
                     output.show(true);
                     for (const { item } of entries) {
                         for (const child of childrenOf(item)) run.errored(child, new vscode.TestMessage(message));
@@ -301,6 +309,7 @@ function registerTestCommands(context, options = {}) {
                 }
             }
         } finally {
+            if (COUNTED.some((key) => counts[key] > 0)) rawRun.appendOutput(runOutputText(summaryLine(counts)));
             run.end();
             if (COUNTED.some((key) => counts[key] > 0)) {
                 await context.workspaceState.update(LAST_RUN_KEY, { ...counts, at: new Date().toISOString() });

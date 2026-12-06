@@ -18,7 +18,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
 merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
 as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); items 8 and 9
-merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); item 17 merged as fork #292 (`2037ddc`); item 18 merged as fork #294 (`9ad6eb5`); item 19 merged as fork #296 (`17730ec`); item 20 merged as fork #298 (`9d1d4aa`); item 21 merged as fork #300 (`a038eb9`); item 22 merged as fork #302 (`2cec099`); items 33 and 34 merged as fork #304 (`ab711a4`); items 39 and 40 merged as fork #306 (`e353954`); item 20 merged as fork #298 (`9d1d4aa`); 23–32, 35–38 and 41–55 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); item 17 merged as fork #292 (`2037ddc`); item 18 merged as fork #294 (`9ad6eb5`); item 19 merged as fork #296 (`17730ec`); item 20 merged as fork #298 (`9d1d4aa`); item 21 merged as fork #300 (`a038eb9`); item 22 merged as fork #302 (`2cec099`); items 33 and 34 merged as fork #304 (`ab711a4`); items 39 and 40 merged as fork #306 (`e353954`); item 32 merged as fork #308 (`eb2b5fb`); item 20 merged as fork #298 (`9d1d4aa`); 23–32, 35–38 and 41–55 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -143,7 +143,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     library FB passes a mismatched REF_TO or POINTER TO output, which fails g++.
 32. **An array assignment gets a scalar conversion hint (found by item 13's review; predates it).** Under --strict,
     `x := a` (`x : ARRAY[*] OF INT`, `a : ARRAY OF DINT`) hints `DINT_TO_INT`, and `x := DINT_TO_INT(a);` compiles;
-    whether it runs right is untested.
+    whether it runs right is untested. **Merged (#308, `eb2b5fb`):** `DINT_TO_INT(a)` of an ARRAY failed g++; it is refused
+    in every mode, and the --strict hint names the per-element conversion.
 33. **Done (#304).** **`xw - ADR(y)` is refused (found by item 14; predates it).** A difference of an `__XWORD` and an address is
     refused ("An address can only be offset by + or - an integer"), though `ADR(x) - ADR(y)` is accepted.
 34. **Done (#304).** **`xw * 2`, `xw MOD 4` and `10 - xw` are typed INT (found by item 14's review; predates it).** Into a DINT they
@@ -196,6 +197,11 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     gives 1.
 55. **A comparison of UDINT and DINT compares unsigned (found by item 46's work; predates it).** `ud > d` with
     `ud := 14`, `d := -5` gives FALSE, with no diagnostic.
+56. **Test mode: non-public methods and program members (user report and call, 2026-12-06).** A TEST calling a
+    same-project FB's PRIVATE or PROTECTED method passed the check and failed g++ ("is private within this context");
+    `MAIN.m` in a TEST was refused ("declare a variable of type 'MAIN' first"). Decided (user, 2026-12-06): test mode
+    allows both. `MAIN.x` names one program instance whose state carries across tests, as globals do (the fork's
+    TESTING.md). A library FB's non-public methods stay refused, at analysis. The toolkit re-pins after it merges.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 

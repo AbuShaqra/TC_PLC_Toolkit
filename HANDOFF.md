@@ -6,6 +6,20 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 [docs/handoff-findings.md](docs/handoff-findings.md)** — read the section covering what you are about to touch.
 
 ## Status
+- **R21 (2026-12-06, commit `c27a6f8` on `claude/focused-ptolemy-m6acaz`, suite 162/162 FULL; PR into `dev` next):** (1) the Test Results panel said "The test
+  run did not record any output" — `testCommands.js` wrote only to the output channel; every line now also goes to
+  `TestRun.appendOutput` (CRLF), plus a line per result and a summary (`src/core/testRunOutput.js`; harnesses
+  `test_test_run_output.js`, `test_test_run_panel.js` = the real handler on the sample, 18/18). (2) Source Control
+  diffs of a `.TcPOU` failed with `EntryNotFound` from the git extension's `readFile` (user, Windows): it reads
+  `git show --textconv`, and the R19 filter's command names the extension's versioned install folder, stale after
+  an update (cause inferred, not reproduced on Windows); with the filter off it showed XML. Now a `git:` diff tab
+  on an object is replaced with the ST diff of the same refs (`replaceScmDiffTabs`, `stChanges.scmDiffOfTabInput`;
+  `~`/`''` = index, `~N` = stage N; setting `tcToolkit.git.stDiffInSourceControl`, default on; harness
+  `test_st_scm_diff.js`), and `manual` mode re-points an enabled repository's command at startup
+  (`stTextconvConfig.refresh`). Manual check owed by the user: Changes / Staged Changes / Timeline in real VS Code.
+- **Test-mode access (user report 2026-12-06):** the pin `22c26b0` (and `e90c0d2` before it) allows FB internals in
+  tests but fails on PRIVATE/PROTECTED method calls (g++ "is private within this context") and refuses `MAIN.x`.
+  User's call: allow both → fork S20 item 56 (branch `bugfix/s20-test-private-access`, in progress); re-pin after.
 - **v0.13.0 released 2026-12-04** (GitHub release `v0.13.0` with its VSIX; `dev → main` PR #69, release run
   47353431634): compiler re-vendored at fork `ff326fdd` (S18 batch H + S19), the `twincat3` profile gains
   `query_interface`/`query_pointer`, the editor highlights/completes those operators. Published to the VS Code

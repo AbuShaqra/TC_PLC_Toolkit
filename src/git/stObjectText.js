@@ -161,14 +161,14 @@ function objectXmlAt(root, ref, file) {
 /**
  * The path `file` had at `ref` when Git sees it as renamed or copied since (`git mv`, or a rename
  * detected against the working tree), so a renamed object diffs as a header change rather than
- * as wholly added. Undefined for the index side, for no rename, or when git cannot tell.
+ * as wholly added. Undefined for the index side or a merge stage, for no rename, or when git cannot tell.
  * @param {string} root Repository root.
  * @param {string|undefined} ref Revision (`HEAD`, a commit), `:` or undefined.
  * @param {string} file Absolute path in the working tree.
  * @returns {string|undefined} The absolute old path.
  */
 function renameSourceAt(root, ref, file) {
-    if (ref === undefined || ref === ':' || ref.startsWith('-')) return undefined;
+    if (ref === undefined || ref.startsWith(':') || ref.startsWith('-')) return undefined;
     let out;
     try {
         out = git(root, ['-c', 'diff.relative=false', 'diff', '-z', '-M', '--name-status', ref, '--']);
@@ -194,6 +194,7 @@ function renameSourceAt(root, ref, file) {
 function sideName(ref) {
     if (ref === undefined) return 'the working tree';
     if (ref === ':') return 'the index';
+    if (/^:\d$/.test(String(ref))) return `merge stage ${String(ref)[1]}`;
     return String(ref);
 }
 
