@@ -176,6 +176,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     **Merged (#320, `674c511`):** the getter becomes a non-const member when a library base's method changes the instance.
 42. **A value-less METHOD or an ACTION used as a value reaches g++ (found by item 19's review; predates it).**
     `v := gr(k := 2)`: "no match for 'operator=' … and 'void'". Library archives list ACTIONs as methods.
+    **Merged (#322, `6cb8f1f`):** refused, "METHOD 'GR' returns no value: call it as a statement". Still missed: a library
+    METHOD through an array element or a pointer (`arr[0].Bump(k := 1)`, `p^.Bump(…)`).
 43. **A PRIVATE base METHOD called from a derived FB reaches g++ (found by item 19's review; predates it).** "is
     private within this context": the checker does no access check on methods.
 44. **A user FUNCTION and a library base METHOD of one name (found by item 19's review; predates it).** With
