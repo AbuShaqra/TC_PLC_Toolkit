@@ -6,7 +6,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 [docs/handoff-findings.md](docs/handoff-findings.md)** — read the section covering what you are about to touch.
 
 ## Status
-- **R21 (2026-12-06, uncommitted on `claude/focused-ptolemy-m6acaz`):** (1) the Test Results panel said "The test
+- **R21 (2026-12-06, commit `c27a6f8` on `claude/focused-ptolemy-m6acaz`, suite 162/162 FULL; PR into `dev` next):** (1) the Test Results panel said "The test
   run did not record any output" — `testCommands.js` wrote only to the output channel; every line now also goes to
   `TestRun.appendOutput` (CRLF), plus a line per result and a summary (`src/core/testRunOutput.js`; harnesses
   `test_test_run_output.js`, `test_test_run_panel.js` = the real handler on the sample, 18/18). (2) Source Control
