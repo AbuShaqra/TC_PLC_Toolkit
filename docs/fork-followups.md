@@ -191,6 +191,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     every mode, both ways, as `i := a` is; a user FUNCTION MOVE is left alone.
 46. **MIN, MAX and LIMIT of a ULINT beside a signed operand compare unsigned (found by item 34's review; predates
     it).** `MAX(u, l)` with `u : ULINT := 14` and `l : LINT := -5` gives -5, with only a narrowing warning.
+    **Merged (#330, `ed17749`):** wider than first recorded (UDINT, ULINT and bit strings beside a signed operand).
+    Values unchanged; a signed variable warns (an error under --strict), a negative constant beside ULINT or LWORD is
+    refused. A test builds all 152 pairings and requires a diagnostic exactly where the value is wrong.
 47. **A pointer from a call compared with a REAL still fails g++ (found by item 35's review; predates it).**
     `GetP(ADR(x)) = 1.5`, `f.GetP() = 1.5`, a property `f.PP = 1.5`, a SEL/MUX/LIMIT of REALs beside a pointer,
     `THIS = 1.5` and `p * 2 = 1.5` compile in ST and fail g++ ("no match for 'operator=='").
