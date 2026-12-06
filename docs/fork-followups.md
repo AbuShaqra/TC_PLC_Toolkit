@@ -154,7 +154,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     compared with a REAL, STRING, CHAR, BOOL, date/time, STRUCT or FB is refused; NULL given to EQ..LE, MAX, MIN or LIMIT
     is refused; `p = b` of two variables warns (an error under iec-3 and --strict). Calls and SEL/MUX stay item 47.
 36. **Library globals `Sqrt` and `Sqrt_` get one C++ name (found by item 16's review; predates it).** Under
-    `--compile-lib` both emit `SQRT_`, so a program built against that library fails g++.
+    `--compile-lib` both emit `SQRT_`, so a program built against that library fails g++. **Merged (#318, `1ab6320`):**
+    each global gets its own name (`SQRT_`, `SQRT__`), the manifest records it, and an archive with a renamed global is
+    written as `formatVersion: 2` (your call 2026-12-06) so an older compiler refuses it. Two libraries can still collide (item 49).
 37. **A property write through an inherited `REFERENCE TO` FB member (found by item 17's review; predates it).**
     `rf.P := 7` in a derived FB, `rf : REFERENCE TO LocFB` declared in the base, emits `RF.set_P(7)`: g++ "has no
     member named 'set_P'". An own or method-local reference works. Library or local base alike. **Merged (#310,
