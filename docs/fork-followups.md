@@ -173,6 +173,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `x := ri + 1` faults "Null reference dereference in REFERENCE TO" without the reference's name or the line.
 41. **A PROPERTY getter calling a library base METHOD fails g++ (found by item 19's review; predates it).**
     `P := GR(k := 4)` in a getter: "passing 'const D' as 'this' argument discards qualifiers". An in-unit base runs.
+    **Merged (#320, `674c511`):** the getter becomes a non-const member when a library base's method changes the instance.
 42. **A value-less METHOD or an ACTION used as a value reaches g++ (found by item 19's review; predates it).**
     `v := gr(k := 2)`: "no match for 'operator=' … and 'void'". Library archives list ACTIONs as methods.
 43. **A PRIVATE base METHOD called from a derived FB reaches g++ (found by item 19's review; predates it).** "is
