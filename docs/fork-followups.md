@@ -206,7 +206,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     libraries each declaring a global `SQRT` both emit `SQRT__`. **Merged (#336, `28a2e45`):** a program that needs
     both is refused, naming both globals and the C++ name; one that needs only one library's builds.
 50. **`--test` spells a library global by its declared name (found by item 36's work).** `ctx.assert_eq(SQRT…)` in
-    generated test code names the ST name, not the C++ one.
+    generated test code names the ST name, not the C++ one. **Merged (#338, `0d4554c`):** a TEST reads and writes a
+    library global through the C++ name the program uses.
 51. **Inherited-reference uses that still fail g++ (found by item 37's review; predate it).** A library private VAR
     `rp`, `rf.M(5)`, `rf(i:=21)`, a VAR_IN_OUT `TAKE(RF)`, `SUPER^.rf.P`, `CONCAT(rstr, …)`.
 52. **Lock gaps left by item 39.** Local and FB-member references to a shared global, bit writes and reads, the
