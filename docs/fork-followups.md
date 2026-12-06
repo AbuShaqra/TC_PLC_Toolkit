@@ -14,11 +14,11 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 
 ## S20 — review follow-ups of S18, S19, R18 and the test codegen (user 2026-12-05)
 
-**Status (2026-12-05):** in progress — item 1 merged as fork #267 (`ab459aa`: any typed pointer accepted; TRUE
+**Status (2026-12-06):** in progress — item 1 merged as fork #267 (`ab459aa`: any typed pointer accepted; TRUE
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
 merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
 as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); items 8 and 9
-merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); item 17 merged as fork #292 (`2037ddc`); item 18 merged as fork #294 (`9ad6eb5`); item 19 merged as fork #296 (`17730ec`); item 20 merged as fork #298 (`9d1d4aa`); 21–44 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); item 17 merged as fork #292 (`2037ddc`); item 18 merged as fork #294 (`9ad6eb5`); item 19 merged as fork #296 (`17730ec`); item 20 merged as fork #298 (`9d1d4aa`); item 21 merged as fork #300 (`a038eb9`); item 20 merged as fork #298 (`9d1d4aa`); 21–44 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -109,8 +109,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     ("'gr' is a FUNCTION_BLOCK instance: its call has no value"); the same with an in-unit base compiles.
 20. **Done (#298).** The fault names `GVL_A.gr` as written (a renamed member by its declared name, also through a method call); a plain global reference read now faults with its name and line, and several such uses that failed g++ build. Left: a library or test-file global is named upper-case. **The unbound-reference fault names the C++ name (found by item 5's review).** A named-list global reference
     faults as `GVL_A__GR`, not `GVL_A.gr`.
-21. **`REF=` in a declaration (found by item 5).** `pr : REFERENCE TO Counter REF= g;` is a parse error ("Symbol 'g'
-    already defined"). Whether TwinCAT accepts the form is unverified; check before fixing. **Decided (user, 2026-12-06):** Beckhoff documents `REFERENCE TO INT REF= value` as `:= value`; both bind (fork branch `bugfix/s20-ref-decl-init`, in review).
+21. **Done (#300).** A REFERENCE TO declaration binds by `REF= x` and by `:= x` of a variable, both as `:= REF(x)`
+    (user decision 2026-12-06: Beckhoff documents `REFERENCE TO INT REF= value` as `:= value`). `REF=` on anything
+    else, a literal and an enumeration value are refused. Was: `pr : REFERENCE TO Counter REF= g;` a parse error.
 22. **A C++17 warning in test builds (found by item 5).** g++ warns "inline variables are only available with
     -std=c++17" for `inline const bool __fb_init_segment…` in the generated header. **Decided (user, 2026-12-06):** generated code is built and documented as C++17; codegen uses no C++17 feature beyond inline variables (Arduino mbed cores may compile it at gnu++14); the runtime headers stay C++14-clean (fork branch `bugfix/s20-inline-vars`, in review).
 23. **Other shared diagnostic texts (found by item 6).** `Cannot assign X to Y` (9 sites), `Argument '…' of '…'
@@ -169,6 +170,10 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 44. **A user FUNCTION and a library base METHOD of one name (found by item 19's review; predates it).** With
     `FUNCTION GR(z)` and a library base `METHOD GR(k)`, the analyzer checks the call against the FUNCTION while the
     generated code calls the method: `GR(k := 5)` is refused, `GR(z := 5)` runs the method.
+45. **`MOVE` of an ARRAY into a scalar fails g++ (found by item 32's work; predates it).** `i := MOVE(a)` with
+    `a : ARRAY OF INT` and `i : INT` compiles in ST and fails the C++ build.
+46. **MIN, MAX and LIMIT of a ULINT beside a signed operand compare unsigned (found by item 34's review; predates
+    it).** `MAX(u, l)` with `u : ULINT := 14` and `l : LINT := -5` gives -5, with only a narrowing warning.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
