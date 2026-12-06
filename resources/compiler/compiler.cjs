@@ -20962,6 +20962,27 @@ var Scope = class {
     this.name = name;
     this.parent = parent;
   }
+  /** The scope of the base FB, for an FB scope whose block EXTENDS one. */
+  inheritedScope;
+  /** Make the variables of `base` (an FB's base) visible here, before the parent scopes. */
+  setInheritedScope(base) {
+    this.inheritedScope = base;
+  }
+  /** Upper-cased names of the `VAR PRIVATE` variables, which a derived FB does not inherit. */
+  privateNames = /* @__PURE__ */ new Set();
+  setPrivateNames(names) {
+    this.privateNames = names;
+  }
+  /** A variable this scope or its bases declare (not the parent scopes) that a derived FB sees. */
+  lookupInheritedVariable(upper, depth = 0) {
+    const symbol = this.symbols.get(upper);
+    if (symbol?.kind === "variable") {
+      return this.privateNames.has(upper) || symbol.access === "PRIVATE" ? void 0 : symbol;
+    }
+    if (symbol !== void 0 || depth > 32)
+      return void 0;
+    return this.inheritedScope?.lookupInheritedVariable(upper, depth + 1);
+  }
   /**
    * Define a symbol in this scope.
    * @throws DuplicateSymbolError if symbol already exists in this scope
@@ -21016,6 +21037,9 @@ var Scope = class {
     if (symbol !== void 0) {
       return symbol;
     }
+    const inherited = this.inheritedScope?.lookupInheritedVariable(normalizedName);
+    if (inherited !== void 0)
+      return inherited;
     if (this.parent !== void 0) {
       return this.parent.lookup(normalizedName);
     }
@@ -21134,6 +21158,53 @@ var SymbolTables = class {
     const scope = new Scope(name, this.globalScope);
     this.fbScopes.set(name.toUpperCase(), scope);
     return scope;
+  }
+  /**
+   * Link each FB scope of `fbs` to its base's: an in-unit base's scope, or a
+   * scope of a library base's inputs, outputs, in-outs and VARs.
+   */
+  linkInheritedScopes(fbs) {
+    for (const fb of fbs) {
+      const names = fb.varBlocks.filter((b) => b.blockType === "VAR" && b.access?.[0] === "PRIVATE").flatMap((b) => b.declarations.flatMap((d) => d.names)).map((n) => n.toUpperCase());
+      if (names.length > 0) {
+        this.fbScopes.get(fb.name.toUpperCase())?.setPrivateNames(new Set(names));
+      }
+    }
+    const libraryScopes = /* @__PURE__ */ new Map();
+    const baseScope = (base, depth) => {
+      const upper = base.toUpperCase();
+      const own = this.fbScopes.get(upper);
+      if (own !== void 0)
+        return own;
+      const cached = libraryScopes.get(upper);
+      if (cached !== void 0)
+        return cached;
+      const sym = this.globalScope.lookupLocal(upper);
+      if (sym?.kind !== "functionBlock" || sym.libraryName === void 0) {
+        return void 0;
+      }
+      const scope = new Scope(sym.name);
+      libraryScopes.set(upper, scope);
+      for (const v of [
+        ...sym.inputs,
+        ...sym.outputs,
+        ...sym.inouts,
+        ...sym.locals
+      ]) {
+        if (!scope.hasLocal(v.name))
+          scope.define(v);
+      }
+      const next = sym.declaration?.extends;
+      if (next !== void 0 && depth < 32) {
+        scope.setInheritedScope(baseScope(next, depth + 1));
+      }
+      return scope;
+    };
+    for (const fb of fbs) {
+      if (fb.extends === void 0)
+        continue;
+      this.fbScopes.get(fb.name.toUpperCase())?.setInheritedScope(baseScope(fb.extends, 0));
+    }
   }
   /**
    * Create a new scope for a program.
@@ -29235,11 +29306,14 @@ var TypeChecker = class _TypeChecker {
     this.featureMessage = featureMessage;
     this.inOutErrors = inOutErrors;
   }
+  /** Checking a TEST, SETUP or TEARDOWN body: the project's blocks' internals are open to it. */
+  testBody = false;
   /**
    * The output bindings of the calls in TEST, SETUP and TEARDOWN bodies (see
    * checkOutputBindings), which are not otherwise type-checked.
    */
   checkTestOutputBindings(roots, scope, ast) {
+    this.testBody = true;
     this.errors = [];
     this.warnings = [];
     this.ast = ast;
@@ -29259,6 +29333,7 @@ var TypeChecker = class _TypeChecker {
    * checkAddressStore): initial values, assignments and call arguments.
    */
   checkTestAddressStores(varBlocks, roots, scope, ast) {
+    this.testBody = true;
     this.errors = [];
     this.warnings = [];
     this.ast = ast;
@@ -29340,6 +29415,7 @@ var TypeChecker = class _TypeChecker {
    * values are typed, and their calls checked, by checkTestAddressStores.
    */
   checkTestBoundCalls(roots, scope, ast) {
+    this.testBody = true;
     this.errors = [];
     this.warnings = [];
     this.ast = ast;
@@ -29359,6 +29435,7 @@ var TypeChecker = class _TypeChecker {
    * Operand types come from declarations and literals; nothing is inferred.
    */
   checkTestStatementOperands(roots, scope, ast, strictOperands = false) {
+    this.testBody = true;
     this.errors = [];
     this.warnings = [];
     this.ast = ast;
@@ -29506,6 +29583,7 @@ var TypeChecker = class _TypeChecker {
    * not otherwise type-checked: refused where struct_compare is off.
    */
   checkTestStructComparisons(roots, scope, ast) {
+    this.testBody = true;
     if (this.features.has("struct_compare"))
       return [];
     this.errors = [];
@@ -30040,6 +30118,8 @@ var TypeChecker = class _TypeChecker {
    * methods (`context`: the current block).
    */
   refuseHiddenProperty(typeName2, member, expr, context) {
+    if (this.testBody)
+      return;
     const upper = member.toUpperCase();
     const seen = /* @__PURE__ */ new Set();
     let current = typeName2.toUpperCase();
@@ -30087,6 +30167,9 @@ var TypeChecker = class _TypeChecker {
     if (owner.access === "PUBLIC")
       return;
     const ownerUpper = owner.name.toUpperCase();
+    if (this.testBody && owner.kind === "internal" && this.ast?.functionBlocks.some((f) => f.name.toUpperCase() === ownerUpper) === true) {
+      return;
+    }
     const inside = context !== void 0 && (owner.access === "PRIVATE" ? context.toUpperCase() === ownerUpper : this.fbLineage(context).has(ownerUpper));
     if (inside)
       return;
@@ -31174,8 +31257,8 @@ var TypeChecker = class _TypeChecker {
     const enumValueType = this.enumValueType(expr, symbol);
     if (enumValueType)
       return enumValueType;
-    const programMember = symbol.kind === "program" && this.features.has("program_methods") && (expr.accessChain?.[0]?.kind === "field" || expr.accessChain === void 0 && expr.fieldAccess.length > 0);
-    if (symbol.kind !== "variable" && symbol.kind !== "constant" && !programMember) {
+    const programMember2 = symbol.kind === "program" && this.features.has("program_methods") && (expr.accessChain?.[0]?.kind === "field" || expr.accessChain === void 0 && expr.fieldAccess.length > 0);
+    if (symbol.kind !== "variable" && symbol.kind !== "constant" && !programMember2) {
       return void 0;
     }
     let currentType = symbol.kind === "program" ? void 0 : symbol.type;
@@ -33802,6 +33885,7 @@ var TypeChecker = class _TypeChecker {
       if (this.strict)
         this.checkStrictConversionArgument(expr, scope);
       this.checkConversionArgument(expr, scope);
+      this.refuseArrayConversion(expr, scope);
       this.checkAddressConversion(expr, scope);
     }
     const nameUpper = expr.functionName.toUpperCase();
@@ -40468,7 +40552,7 @@ var TypeChecker = class _TypeChecker {
         const t = to.name.toUpperCase();
         const v = from.name.toUpperCase();
         if (!strictIsExactWidening(v, t)) {
-          this.addStrictError(strictConversionMessage(v, t), value);
+          this.addStrictError(`Implicit conversion of each element from ${v} to ${t} is not allowed; convert each element with ${conversionFunctionFor(v, t)}`, value);
         }
       } else {
         this.validateAssignment(to, from, target, value);
@@ -43773,6 +43857,69 @@ var TypeChecker = class _TypeChecker {
         return;
       }
     }
+  }
+  /**
+   * `DINT_TO_INT(a)` or `TO_LINT(a)` of an ARRAY: a conversion takes one
+   * value, and did not build. An error in every mode.
+   */
+  refuseArrayConversion(expr, scope) {
+    const upper = expr.functionName.toUpperCase();
+    if (this.stdRegistry?.resolveConversion(upper) === void 0 && !/^TO_\w+$/.test(upper)) {
+      return;
+    }
+    if (!this.isStandardFunctionCall(expr, scope))
+      return;
+    const args = stripEnEno(expr.arguments);
+    const arg = args[0];
+    if (arg === void 0 || args.length !== 1)
+      return;
+    let value = arg.value;
+    while (value.kind === "ParenthesizedExpression")
+      value = value.expression;
+    if (value.kind === "VariableExpression" && (value.enumType !== void 0 || this.isEnumGlobalName(value, scope) && this.sourceEnumOwning(value.name) !== void 0)) {
+      return;
+    }
+    if (!this.isArrayValue(arg.value, scope))
+      return;
+    this.addError(`Argument 'IN' of '${upper}' is an ARRAY: a conversion takes one value; convert each element`, arg.value.sourceSpan.startLine, arg.value.sourceSpan.startCol, arg.value.sourceSpan.file);
+  }
+  /** `value` is a whole ARRAY: by its declaration (through `p^`, fields) or its resolved type. */
+  isArrayValue(value, scope) {
+    const type = this.resolveExprType(value, scope);
+    if (type?.typeKind === "array")
+      return true;
+    let name = type?.typeKind === "elementary" ? type.name : void 0;
+    if (value.kind === "VariableExpression") {
+      const sym = scope.lookup(value.name);
+      const declared = sym?.kind === "variable" ? sym.declaration?.type : void 0;
+      const access = declared !== void 0 && this.hasMemberAccess(value) ? resolveAccessType(declared, value, this.accessLookup) : declared;
+      if (access !== void 0) {
+        if (access.referenceKind === "none" && access.referenceChain === void 0 && access.arrayDimensions !== void 0) {
+          return true;
+        }
+        if (access.referenceKind === "none")
+          name = access.name;
+      }
+    }
+    return name !== void 0 && this.isArrayTypeName(name);
+  }
+  /** `name` names an ARRAY type: inline, variable-length, a TYPE of this compile or a library one. */
+  isArrayTypeName(name) {
+    let current = name.toUpperCase();
+    for (let depth = 0; depth < 16; depth++) {
+      if (/^__(INLINE_ARRAY_|VLA_)/.test(current))
+        return true;
+      const own = this.ast?.types.find((t) => t.name.toUpperCase() === current)?.definition ?? (this.symbolTables.globalScope.definedByLibrary(current) ? this.symbolTables.lookupType(current)?.declaration?.definition : void 0);
+      if (own?.kind === "ArrayDefinition")
+        return true;
+      const def = own?.kind === "TypeReference" ? own : void 0;
+      if (def === void 0 || def.referenceKind !== "none")
+        return false;
+      if (def.arrayDimensions !== void 0)
+        return true;
+      current = def.name.toUpperCase();
+    }
+    return false;
   }
   /**
    * `expr` calls a standard function, not a user callable of the name (a
@@ -48094,6 +48241,7 @@ var SemanticAnalyzer = class {
         }
       }
     }
+    this.symbolTables.linkInheritedScopes(ast.functionBlocks);
     for (const ifaceDecl of ast.interfaces) {
       try {
         const resolvedType = {
@@ -52174,6 +52322,19 @@ var SemanticAnalyzer = class {
     }
     if (sym.kind === "program" && this.reachedMemberNodes.has(expr))
       return;
+    if (sym.kind === "program" && this.testInternalAccess) {
+      const member = expr.accessChain?.[0]?.kind === "field" ? expr.accessChain[0].name : expr.fieldAccess[0];
+      if (member === void 0)
+        return;
+      const found = programMember(sym.declaration, member);
+      const span = expr.sourceSpan;
+      if (found === void 0) {
+        this.addError(`PROGRAM ${sym.declaration.name} has no variable '${member}'`, span.startLine, span.startCol, span.file);
+      } else if (found.blockType === "VAR_EXTERNAL") {
+        this.addError(`'${member}' is a VAR_EXTERNAL of PROGRAM ${sym.declaration.name}; a test names the global itself`, span.startLine, span.startCol, span.file);
+      }
+      return;
+    }
     if (sym.kind === "program" && this.features.has("program_methods") && ctx.programName?.toUpperCase() === expr.name.toUpperCase()) {
       this.addError(`PROGRAM ${expr.name.toUpperCase()} has no variable '${expr.fieldAccess[0] ?? expr.accessChain?.find((s) => s.kind === "field")?.name ?? ""}'`, expr.sourceSpan.startLine, expr.sourceSpan.startCol, expr.sourceSpan.file);
       return;
@@ -52795,11 +52956,22 @@ var SemanticAnalyzer = class {
           return;
         const expr = node;
         const sym = scope.lookup(expr.name);
-        if (sym?.kind !== "variable")
+        const steps = expr.accessChain ?? expr.fieldAccess.map((name) => ({ kind: "field", name }));
+        let typeName2;
+        let first2 = 0;
+        if (sym?.kind === "variable") {
+          typeName2 = sym.declaration?.type?.name;
+        } else if (sym?.kind === "program") {
+          const head2 = steps[0];
+          if (head2?.kind !== "field")
+            return;
+          typeName2 = programMember(sym.declaration, head2.name)?.type;
+          first2 = 1;
+        } else {
           return;
-        let typeName2 = sym.declaration?.type?.name;
+        }
         const path = [expr.name.toUpperCase()];
-        for (const step of expr.accessChain ?? expr.fieldAccess.map((name) => ({ kind: "field", name }))) {
+        for (const step of steps.slice(first2)) {
           if (step.kind !== "field" || typeName2 === void 0)
             return;
           const fb = this.symbolTables.lookupFunctionBlock(typeName2);
@@ -52827,6 +52999,79 @@ var SemanticAnalyzer = class {
           typeName2 = found.type;
         }
       });
+    }
+    for (const stmt of roots) {
+      walkAST(stmt, (node) => this.checkTestLibraryMethodCall(node, scope));
+    }
+  }
+  /**
+   * A method a test calls on a library block must be PUBLIC: test access to
+   * PRIVATE and PROTECTED methods covers the project's own blocks only (the
+   * archive's C++ keeps the declared access).
+   */
+  checkTestLibraryMethodCall(node, scope) {
+    let path;
+    let method;
+    let span;
+    if (node.kind === "MethodCallExpression") {
+      const call = node;
+      if (call.object.kind !== "VariableExpression")
+        return;
+      const obj = call.object;
+      const steps = obj.accessChain ?? obj.fieldAccess.map((name) => ({ kind: "field", name }));
+      if (obj.subscripts.length > 0 || steps.some((s) => s.kind !== "field")) {
+        return;
+      }
+      path = [obj.name, ...steps.map((s) => s.name)];
+      method = call.methodName;
+      span = call.methodNameSpan ?? call.sourceSpan;
+    } else if (node.kind === "FunctionCallExpression") {
+      const call = node;
+      const parts = call.functionName.split(".");
+      if (parts.length < 2 || call.instance !== void 0)
+        return;
+      path = parts.slice(0, -1);
+      method = parts[parts.length - 1];
+      span = call.sourceSpan;
+    } else {
+      return;
+    }
+    const sym = scope.lookup(path[0]);
+    let typeName2;
+    let rest = path.slice(1);
+    if (sym?.kind === "variable") {
+      typeName2 = sym.declaration?.type?.name;
+    } else if (sym?.kind === "program" && rest.length > 0) {
+      typeName2 = programMember(sym.declaration, rest[0])?.type;
+      rest = rest.slice(1);
+    } else {
+      return;
+    }
+    for (const field of rest) {
+      const fb = typeName2 === void 0 ? void 0 : this.symbolTables.lookupFunctionBlock(typeName2);
+      if (fb === void 0)
+        return;
+      typeName2 = testMemberOf(this.symbolTables, fb.name, field)?.type;
+    }
+    const upper = method.toUpperCase();
+    const seen = /* @__PURE__ */ new Set();
+    while (typeName2 !== void 0 && !seen.has(typeName2.toUpperCase())) {
+      seen.add(typeName2.toUpperCase());
+      const fb = this.symbolTables.lookupFunctionBlock(typeName2);
+      if (fb === void 0)
+        return;
+      const library = fb.libraryName !== void 0;
+      const methods = library ? fb.libraryMethods?.() : fb.declaration.methods;
+      if (methods === void 0)
+        return;
+      const found = methods.find((m) => m.name.toUpperCase() === upper);
+      if (found !== void 0) {
+        if (library && found.visibility !== "PUBLIC") {
+          this.addError(`Cannot call ${found.visibility} method '${method}' of library FUNCTION_BLOCK '${fb.name}' from a test; a test calls only the PUBLIC methods of a library block`, span.startLine, span.startCol, span.file);
+        }
+        return;
+      }
+      typeName2 = fb.declaration.extends;
     }
   }
   /** Scope holding the TYPEs hoisted from a test file's inline enumerations and subranges. */
@@ -53108,6 +53353,17 @@ function typeText(type) {
   const chain = type.referenceChain ?? ((type.referenceKind ?? "none") === "none" ? [] : [type.referenceKind]);
   const text = type.maxLength === void 0 ? type.name : `${type.name}(${String(type.maxLength)})`;
   return `${referencePrefix(chain)}${text}`;
+}
+function programMember(prog, member) {
+  const upper = member.toUpperCase();
+  for (const block of prog.varBlocks) {
+    for (const decl of block.declarations) {
+      if (decl.names.some((n) => n.toUpperCase() === upper)) {
+        return { type: decl.type.name, blockType: block.blockType };
+      }
+    }
+  }
+  return void 0;
 }
 function testMemberOf(tables, fbName, member) {
   const upper = member.toUpperCase();
@@ -57738,6 +57994,9 @@ var CodeGenerator = class _CodeGenerator {
    * A PROGRAM's methods pass `nonVirtual`: plain members, so the program
    * class's vtable (the ProgramBase overrides) stays as it is (the analyzer
    * refuses ABSTRACT and OVERRIDE on them; FINAL needs no specifier).
+   * A test build declares them all public: a TEST calls PRIVATE and PROTECTED
+   * methods of the project's blocks from a free function (the analyzer checks
+   * access); other builds keep the declared C++ access.
    */
   generateMethodDeclarations(methods, nonVirtual = false, owner) {
     const groups = {
@@ -57752,7 +58011,7 @@ var CodeGenerator = class _CodeGenerator {
     for (const [visibility, visMethods] of Object.entries(groups)) {
       if (visMethods.length === 0)
         continue;
-      const cppVisibility = visibility.toLowerCase();
+      const cppVisibility = this.options.isTestBuild ? "public" : visibility.toLowerCase();
       if (cppVisibility !== currentVisibility) {
         this.emitHeader(`${cppVisibility}:`);
         currentVisibility = cppVisibility;
@@ -61964,6 +62223,11 @@ var CodeGenerator = class _CodeGenerator {
     const upper = expr.name.toUpperCase();
     return (this.currentScopeVarRefKinds.get(upper) === "reference_to" || this.isReferenceToAliasName(this.currentScopeVarTypeRefs.get(upper)?.name)) && !this.isCurrentFunctionResult(upper) && !expr.isDereference && expr.fieldAccess.length === 0 && expr.subscripts.length === 0 && (expr.accessChain?.length ?? 0) === 0;
   }
+  /** `rf`, with no access, a REFERENCE TO member a base declares and the scope does not hide. */
+  isPlainInheritedReference(expr) {
+    const upper = expr.name.toUpperCase();
+    return !this.currentScopeVarTypes.has(upper) && this.inheritedReferenceKind(upper) === "reference_to" && !expr.isDereference && expr.fieldAccess.length === 0 && expr.subscripts.length === 0 && (expr.accessChain?.length ?? 0) === 0;
+  }
   /** `rr`, a REFERENCE TO STRING / WSTRING variable of the scope, with no access. */
   isPlainStringReference(expr) {
     const upper = expr.name.toUpperCase();
@@ -61983,7 +62247,8 @@ var CodeGenerator = class _CodeGenerator {
    */
   reachesThroughReference(expr) {
     const upper = expr.name.toUpperCase();
-    if (this.currentScopeVarRefKinds.get(upper) !== "reference_to" && !this.isGlobalReferenceRoot(upper) || this.isCurrentFunctionResult(upper) || expr.isDereference) {
+    const kind = this.currentScopeVarTypes.has(upper) ? this.currentScopeVarRefKinds.get(upper) : this.inheritedReferenceKind(upper);
+    if (kind !== "reference_to" && !this.isGlobalReferenceRoot(upper) || this.isCurrentFunctionResult(upper) || expr.isDereference) {
       return false;
     }
     const first2 = expr.accessChain?.[0];
@@ -61994,6 +62259,37 @@ var CodeGenerator = class _CodeGenerator {
       return true;
     const field = expr.fieldAccess[0];
     return field !== void 0 && !/^\d+$/.test(field) && !(expr.namedBitIndex === true && expr.fieldAccess.length === 1);
+  }
+  /**
+   * The reference kind of member `upper` a base of the current FB declares
+   * (`rf : REFERENCE TO LocFB` in `Mid`, read in `D EXTENDS Mid`): an in-unit
+   * base's declaration, or a library base's recorded field shape.
+   */
+  inheritedReferenceKind(upper) {
+    if (this.currentFBName === void 0)
+      return void 0;
+    const own = this.currentFBName.toUpperCase();
+    let current = this.ast?.functionBlocks.find((f) => f.name.toUpperCase() === own)?.extends?.toUpperCase();
+    for (let depth = 0; current !== void 0 && depth < 32; depth++) {
+      const owner = current;
+      const fb = this.ast?.functionBlocks.find((f) => f.name.toUpperCase() === owner);
+      if (!fb) {
+        const shape = this.libraryFBFieldTypeRefs.get(`${owner}.${upper}`);
+        if (shape !== void 0)
+          return shape.referenceKind;
+        if (this.libraryFBFieldTypes.has(`${owner}.${upper}`))
+          return void 0;
+        current = this.libraryFBExtends.get(owner);
+        continue;
+      }
+      for (const block of fb.varBlocks) {
+        const decl = block.declarations.find((d) => d.names.some((n) => n.toUpperCase() === upper));
+        if (decl !== void 0)
+          return decl.type.referenceKind;
+      }
+      current = fb.extends?.toUpperCase();
+    }
+    return void 0;
   }
   /** `upper` names a file-level or library REFERENCE TO global, in a body, that nothing in scope hides. */
   isGlobalReferenceRoot(upper) {
@@ -64619,7 +64915,7 @@ var CodeGenerator = class _CodeGenerator {
         }
       }
       const generated = this.generateVariableExpression(baseExpr);
-      const base = this.isPlainGlobalReference(baseExpr) ? this.refTarget(generated, baseExpr.name, expr) : generated;
+      const base = this.isPlainGlobalReference(baseExpr) || this.isPlainInheritedReference(baseExpr) ? this.refTarget(generated, baseExpr.name, expr) : generated;
       objectCode = this.isInterfaceType(currentType) ? `itf_ref(${base}).` : `${base}.`;
     }
     return { objectCode, propertyName: propName };
@@ -74339,6 +74635,8 @@ var TestCodeGenerator = class extends CodeGenerator {
   userFunctionNames = /* @__PURE__ */ new Set();
   /** Feature fb_init: a declared instance's FB_init runs at start-up. */
   fbInitEnabled;
+  /** The PROGRAMs the project's own code reaches by name: their one instance is the header's. */
+  productionPrograms = /* @__PURE__ */ new Set();
   constructor(pous, options = {}) {
     super(void 0, options);
     this.fbInitEnabled = options.fbInit === true;
@@ -74355,6 +74653,31 @@ var TestCodeGenerator = class extends CodeGenerator {
         this.userFunctionNames.add(pou.name.toUpperCase());
       }
     }
+  }
+  /**
+   * PROGRAMs a TEST, SETUP or TEARDOWN names (`MAIN.x`) that the project's
+   * code does not: each gets one instance in the test main, named by
+   * {@link testProgramInstances}. Returns those names as declared.
+   */
+  reachProgramsFromTests(names) {
+    const added = (this.ast?.programs ?? []).map((p) => p.name).filter((name) => names.has(name.toUpperCase()) && !this.productionPrograms.has(name.toUpperCase()));
+    this.reachedPrograms = /* @__PURE__ */ new Set([
+      ...this.productionPrograms,
+      ...added.map((n) => n.toUpperCase())
+    ]);
+    return added;
+  }
+  /** C++ name of the test main's one instance of PROGRAM `name`, which the project's code does not reach. */
+  testProgramInstance(name) {
+    return `__test_program_${name}`;
+  }
+  /** `MAIN.x` in a test: the header's instance when the project reaches MAIN by name, else the test main's. */
+  sharedProgramInstance(name) {
+    return this.productionPrograms.has(name.toUpperCase()) ? super.sharedProgramInstance(name) : this.testProgramInstance(name);
+  }
+  /** `p : MAIN` names the header's instance only; a program reached only from tests stays fresh per variable. */
+  sharedInstanceOfType(typeName2) {
+    return this.productionPrograms.has(typeName2.toUpperCase()) ? super.sharedProgramInstance(typeName2.toUpperCase()) : void 0;
   }
   /** Emit with run-time faults sited in `section` (`TEST`, `SETUP` or `TEARDOWN`; the task names the TEST). */
   withTestFaultSite(section, emit) {
@@ -74416,6 +74739,7 @@ var TestCodeGenerator = class extends CodeGenerator {
       this.knownProgramTypes.add(prog.name.toUpperCase());
     }
     this.reachedPrograms = programsReachedByName(ast);
+    this.productionPrograms = this.reachedPrograms;
     for (const func of ast.functions) {
       this.userFunctionNames.add(func.name.toUpperCase());
     }
@@ -74712,6 +75036,16 @@ function emitTestMain(testFiles, options) {
     lines.push("} // namespace strucpp");
     lines.push("");
   }
+  const testPrograms = testCodegen.reachProgramsFromTests(rootNamesInTests(testFiles));
+  if (testPrograms.length > 0) {
+    lines.push("namespace strucpp {");
+    for (const name of testPrograms) {
+      const args = testCodegen.programInstanceArgs(name);
+      lines.push(`inline Program_${name} ${testCodegen.testProgramInstance(name)}${args !== void 0 ? `(${args})` : ""};`);
+    }
+    lines.push("} // namespace strucpp");
+    lines.push("");
+  }
   if (inlineTypes.length > 0) {
     lines.push("namespace strucpp {");
     lines.push(new TypeCodeGenerator().generateTypes(inlineTypes));
@@ -74833,6 +75167,36 @@ function emitTestMain(testFiles, options) {
     })));
   }
   return lines.join("\n");
+}
+function rootNamesInTests(testFiles) {
+  const names = /* @__PURE__ */ new Set();
+  const visit = (value) => {
+    if (Array.isArray(value)) {
+      for (const item of value)
+        visit(item);
+      return;
+    }
+    if (value === null || typeof value !== "object")
+      return;
+    const node = value;
+    if (node.kind === "VariableExpression") {
+      names.add(node.name.toUpperCase());
+    } else if (node.kind === "FunctionCallExpression") {
+      const call = node;
+      names.add(call.functionName.split(".")[0].toUpperCase());
+    }
+    for (const [key, child] of Object.entries(value)) {
+      if (key !== "sourceSpan")
+        visit(child);
+    }
+  };
+  for (const tf of testFiles) {
+    visit(tf.setup?.body);
+    visit(tf.teardown?.body);
+    for (const tc of tf.testCases)
+      visit(tc.body);
+  }
+  return names;
 }
 function collectMockedFunctions(body, names) {
   for (const stmt of body) {

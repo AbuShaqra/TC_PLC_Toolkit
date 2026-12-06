@@ -17,9 +17,10 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `~`/`''` = index, `~N` = stage N; setting `tcToolkit.git.stDiffInSourceControl`, default on; harness
   `test_st_scm_diff.js`), and `manual` mode re-points an enabled repository's command at startup
   (`stTextconvConfig.refresh`). Manual check owed by the user: Changes / Staged Changes / Timeline in real VS Code.
-- **Test-mode access (user report 2026-12-06):** the pin `22c26b0` (and `e90c0d2` before it) allows FB internals in
-  tests but fails on PRIVATE/PROTECTED method calls (g++ "is private within this context") and refuses `MAIN.x`.
-  User's call: allow both → fork S20 item 56 (branch `bugfix/s20-test-private-access`, in progress); re-pin after.
+- **Test-mode access (user report 2026-12-06):** pins `22c26b0` and `e90c0d2` allowed FB internals in tests but failed
+  on PRIVATE/PROTECTED method calls (g++ "is private within this context") and refused `MAIN.x`. User's call: allow
+  both → fork S20 item 56, merged as fork #314 (`95fa9e7`); `MAIN.x` is one program instance whose state carries
+  across tests, like globals. Re-pinned here at `95fa9e7`: suite 162/162 FULL, sample tests 18/18.
 - **v0.13.0 released 2026-12-04** (GitHub release `v0.13.0` with its VSIX; `dev → main` PR #69, release run
   47353431634): compiler re-vendored at fork `ff326fdd` (S18 batch H + S19), the `twincat3` profile gains
   `query_interface`/`query_pointer`, the editor highlights/completes those operators. Published to the VS Code
@@ -64,8 +65,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   init, so `refExtendOut`/`refRetractOut` stayed unbound); (2) a property through a file-level global
   (`GVL_System.fbCylinder.bIsExtended`) emitted as a field and failed g++ — the test main has no symbol
   tables. Both have fork tests; merged as fork #265 (development `8fccf71`, 2026-12-05; suite 9066 passed on Linux,
-  g++ 13.3). Pinned here at `8fccf71` by PR #75 (`0b7a06e`). **Now pinned at fork `22c26b0`** (user, 2026-12-06): S20
-  items 1–22, 33, 34, 39 and 40; the bundle and 9 runtime headers changed, the two libraries are byte-identical. `scripts/vendor-compiler.js` now
+  g++ 13.3). Pinned here at `8fccf71` by PR #75 (`0b7a06e`). **Now pinned at fork `95fa9e7`** (2026-12-06, after S20 item 56; before it `22c26b0`): S20
+  items 1–22, 32–34, 37–40 and 56; at `95fa9e7` only the bundle changed (headers and libraries byte-identical). `scripts/vendor-compiler.js` now
   normalizes line endings (a Windows checkout was vendoring CRLF into `resources/compiler/**`, which is
   `-text` and pins bytes). Gates after the re-vendor: vendored-compiler pin, both samples 0/0, sample
   diagnostics 0, typecheck, `test_test_runner_real`, sample tests 18/18.
@@ -113,8 +114,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   still mentions only the client's form, not the VS Code dialog.
 - **v0.12.0 released 2026-12-02** (GitHub release `v0.12.0` with its VSIX; dev → main #65, prep #64): R16, R17, compiler at
   fork `0ca7eec`. On the VS Code Marketplace 2026-12-02 13:08 UTC via *Publish* (the user added `VSCE_PAT`); *Release* now publishes there itself. Open VSX set aside (user 2026-12-02).
-- **Last verified:** 2026-12-06 (Linux container, Node 22, g++ 13.3, compiler `22c26b0`) — lint and typecheck exit 0,
-  `REQUIRE_FULL_SUITE=1 npm test` 159/159 FULL (compile-real, mcp-compile-real, cpp-real, gpp-real ran). On 2026-12-05,
+- **Last verified:** 2026-12-06 (Linux container, Node 22, g++ 13.3, compiler `95fa9e7`) — lint and typecheck exit 0,
+  `REQUIRE_FULL_SUITE=1 npm test` 162/162 FULL (compile-real, mcp-compile-real, cpp-real, gpp-real ran). On 2026-12-05,
   with compiler `8fccf71`, on Windows 11, Node 26, g++ 16.2.0 via WinLibs — `REQUIRE_FULL_SUITE=1 npm test` green
   (**159/159, Coverage: FULL**; compile-real, mcp-compile-real, cpp-real, gpp-real ran), `npm run typecheck` and `npm run lint`
   exit 0. Windows-only failures fixed on the way: `repoRoot` now normalizes git's forward-slash `--show-toplevel` output
@@ -305,6 +306,17 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **A fork gate can silently test the wrong commit (2026-12-06, item 56):** the scratchpad gate script ran
+  `git fetch && git checkout $sha` in a worktree of another clone, where the unpushed item 56 commit did not exist; the
+  failed checkout fell through and the gate passed on the previous item's commit (identical counts, 640/9267, gave it
+  away). Cost: one wasted ~30 min gate. A gate must push the commit first and verify `git rev-parse HEAD` equals the
+  requested sha before running anything; check the log's first line and the new test files' presence.
+- **`test_mcp_server.js` fails intermittently on CI's Windows Node 16 leg (2026-12-06, records PR #103's first head
+  `deee033`; the next head passed, as did #102):** "a cancel while the dialog is open ends the call" never passed. Its
+  `xae_build` hit the 5 s answer timeout (`askWindow`, `src/core/xaeConfirm.js`) although the test cancels within
+  ~2 s and the loop checks `cancelled()` first on every 10 ms poll, and the timeout's `CoreError` ended the suite.
+  Root cause unproven (a stalled event loop on the runner is the only reading the code allows). Cost: ~15 min
+  tracing a docs-only PR. If it recurs, make that case's `answerTimeoutMs` far larger than the cancel wait.
 Things that cost real time and could catch the next session: what happened, what it cost, what to do instead.
 Newest first. More, by area, in [docs/handoff-findings.md](docs/handoff-findings.md) "Process, tooling and
 environment traps".
