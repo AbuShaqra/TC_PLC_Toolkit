@@ -305,6 +305,11 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **A fork gate can silently test the wrong commit (2026-12-06, item 56):** the scratchpad gate script ran
+  `git fetch && git checkout $sha` in a worktree of another clone, where the unpushed item 56 commit did not exist; the
+  failed checkout fell through and the gate passed on the previous item's commit (identical counts, 640/9267, gave it
+  away). Cost: one wasted ~30 min gate. A gate must push the commit first and verify `git rev-parse HEAD` equals the
+  requested sha before running anything; check the log's first line and the new test files' presence.
 - **`test_mcp_server.js` fails intermittently on CI's Windows Node 16 leg (2026-12-06, records PR #103's first head
   `deee033`; the next head passed, as did #102):** "a cancel while the dialog is open ends the call" never passed. Its
   `xae_build` hit the 5 s answer timeout (`askWindow`, `src/core/xaeConfirm.js`) although the test cancels within
