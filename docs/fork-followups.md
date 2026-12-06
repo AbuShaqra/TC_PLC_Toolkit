@@ -18,7 +18,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
 merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
 as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); items 8 and 9
-merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); item 17 merged as fork #292 (`2037ddc`); 18–40 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); item 17 merged as fork #292 (`2037ddc`); item 18 merged as fork #294 (`9ad6eb5`); 19–44 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -100,9 +100,10 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `D EXTENDS LibBase`) builds: codegen now knows the types of a library base's members. The review found it also
     fixed `arr[1].P`, `pf.sub.Q`, `ptr^.P`, `SUPER^.pf.P` and a library base two levels up. `d.pf.P` in a test stays
     refused on purpose: a test reaches only the project's own internals, never a library's.
-18. **A CONFIGURATION `REFERENCE TO` global through VAR_EXTERNAL (found by item 5's review; predates S20).** The
-    shared-global path emits `with_lock(...)` on the reference (g++ "has no member named 'set_P'"); `gr(...)` there
-    crashes the compiler ("Shared global … not yet supported").
+18. **Done (#294).** A CONFIGURATION `REFERENCE TO` global used through VAR_EXTERNAL builds and runs: its
+    binding is read under the global's lock and the object it refers to is reached outside it. Calling it no longer
+    crashes the compiler. Fixed beside it: `ADR(gr)` gave the reference's own address (a silent wrong value), and
+    passing it to a VAR_IN_OUT or to string functions failed g++.
 19. **A library METHOD named like a global reference (found by item 5's re-review; predates S20).** With a library
     base declaring `METHOD GR : INT` and a global `gr : REFERENCE TO FPt`, `v := gr();` in the subclass is refused
     ("'gr' is a FUNCTION_BLOCK instance: its call has no value"); the same with an in-unit base compiles.
@@ -159,6 +160,15 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     reads the binding twice, so a rebind by another task between them mixes targets.
 40. **An unbound `REFERENCE TO INT` global's fault names nothing (found by item 18's review; predates it).**
     `x := ri + 1` faults "Null reference dereference in REFERENCE TO" without the reference's name or the line.
+41. **A PROPERTY getter calling a library base METHOD fails g++ (found by item 19's review; predates it).**
+    `P := GR(k := 4)` in a getter: "passing 'const D' as 'this' argument discards qualifiers". An in-unit base runs.
+42. **A value-less METHOD or an ACTION used as a value reaches g++ (found by item 19's review; predates it).**
+    `v := gr(k := 2)`: "no match for 'operator=' … and 'void'". Library archives list ACTIONs as methods.
+43. **A PRIVATE base METHOD called from a derived FB reaches g++ (found by item 19's review; predates it).** "is
+    private within this context": the checker does no access check on methods.
+44. **A user FUNCTION and a library base METHOD of one name (found by item 19's review; predates it).** With
+    `FUNCTION GR(z)` and a library base `METHOD GR(k)`, the analyzer checks the call against the FUNCTION while the
+    generated code calls the method: `GR(k := 5)` is refused, `GR(z := 5)` runs the method.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
