@@ -305,6 +305,12 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **`test_mcp_server.js` fails intermittently on CI's Windows Node 16 leg (2026-12-06, records PR #103's first head
+  `deee033`; the next head passed, as did #102):** "a cancel while the dialog is open ends the call" never passed. Its
+  `xae_build` hit the 5 s answer timeout (`askWindow`, `src/core/xaeConfirm.js`) although the test cancels within
+  ~2 s and the loop checks `cancelled()` first on every 10 ms poll, and the timeout's `CoreError` ended the suite.
+  Root cause unproven (a stalled event loop on the runner is the only reading the code allows). Cost: ~15 min
+  tracing a docs-only PR. If it recurs, make that case's `answerTimeoutMs` far larger than the cancel wait.
 Things that cost real time and could catch the next session: what happened, what it cost, what to do instead.
 Newest first. More, by area, in [docs/handoff-findings.md](docs/handoff-findings.md) "Process, tooling and
 environment traps".
