@@ -760,6 +760,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
         <div class="block wide settled"><h4>Item 15 · merged Dec 6 · fork #288</h4><p>When a test's TEARDOWN fails too, the report keeps the failure that came first; before, only TEARDOWN's was shown. A failed check before the failure is kept as well.</p></div>
         <div class="block wide settled"><h4>Item 16 · merged Dec 6 · fork #290</h4><p>Two declarations, such as <code>Div</code> and <code>Div_</code>, no longer get the same C++ name; before, the compiler reported success and the build failed. Its review found a library case and two older gaps, now items 36–38.</p></div>
         <div class="block wide settled"><h4>Item 17 · merged Dec 6 · fork #292</h4><p>A property of a library block reached through a member that a library base declares now builds; before, the build failed. The review found the same fix repairs several related shapes, such as a property through an array element or a pointer.</p></div>
+        <div class="block wide settled"><h4>Item 18 · merged Dec 6 · fork #294</h4><p>A <code>REFERENCE TO</code> global of a configuration, used through <code>VAR_EXTERNAL</code>, now builds and runs; before, the build failed and calling it crashed the compiler. Fixed beside it: <code>ADR</code> of such a reference gave the wrong address without any error.</p></div>
       </div>
     </details>
 
