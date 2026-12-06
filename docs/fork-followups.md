@@ -199,8 +199,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `THIS = 1.5` and `p * 2 = 1.5` compile in ST and fail g++ ("no match for 'operator=='"). **Merged (#332,
     `b0c0aa8`):** all refused; the SEL/MUX/LIMIT-of-REALs form was already refused on development.
 48. **`THIS.rf.P` through a `REFERENCE TO` FB member fails g++ (found by item 37's work; predates it).** Own or
-    inherited reference alike, `THIS.rf.P := 4` calls `set_P` on the reference wrapper; `rf.P` without THIS builds. **Merged (#334, `aeab7a6`):** `THIS.rf.P`
-    and `SUPER.rf.P` reach the bound FB, as `rf.P` does, for an in-unit or library base.
+    inherited reference alike, `THIS.rf.P := 4` calls `set_P` on the reference wrapper; `rf.P` without THIS builds.
+    **Merged (#334, `aeab7a6`):** `THIS.rf.P` and `SUPER.rf.P` reach the bound FB, as `rf.P` does, for an in-unit or
+    library base.
 49. **Two libraries' globals can share one C++ name with no diagnostic (found by item 36's work).** Two independent
     libraries each declaring a global `SQRT` both emit `SQRT__`.
 50. **`--test` spells a library global by its declared name (found by item 36's work).** `ctx.assert_eq(SQRT…)` in
