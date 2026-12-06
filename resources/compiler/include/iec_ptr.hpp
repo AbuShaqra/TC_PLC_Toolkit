@@ -346,6 +346,20 @@ bool operator==(std::nullptr_t, IEC_Ptr<T> p) noexcept { return p == nullptr; }
 template<typename T>
 bool operator!=(std::nullptr_t, IEC_Ptr<T> p) noexcept { return p != nullptr; }
 
+// Reverse comparison: a raw address (ADR(x)) on the left of an IEC_Ptr
+template<typename U, typename T>
+auto operator==(U* a, IEC_Ptr<T> p) noexcept -> decltype(p == a) { return p == a; }
+template<typename U, typename T>
+auto operator!=(U* a, IEC_Ptr<T> p) noexcept -> decltype(p != a) { return p != a; }
+template<typename U, typename T>
+auto operator<(U* a, IEC_Ptr<T> p) noexcept -> decltype(p > a) { return p > a; }
+template<typename U, typename T>
+auto operator>(U* a, IEC_Ptr<T> p) noexcept -> decltype(p < a) { return p < a; }
+template<typename U, typename T>
+auto operator<=(U* a, IEC_Ptr<T> p) noexcept -> decltype(p >= a) { return p >= a; }
+template<typename U, typename T>
+auto operator>=(U* a, IEC_Ptr<T> p) noexcept -> decltype(p <= a) { return p <= a; }
+
 // Arithmetic: n + ptr (reverse order)
 template<typename T>
 IEC_Ptr<T> operator+(std::ptrdiff_t n, IEC_Ptr<T> p) noexcept { return p + n; }

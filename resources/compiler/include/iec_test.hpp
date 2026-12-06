@@ -274,6 +274,23 @@ struct TestContext {
     }
 
     /**
+     * Record a run-time fault beside the one the test is reported for (a
+     * TEARDOWN that faults after the body faulted).
+     */
+    void record_fault(const std::string& what) {
+        if (json_mode) {
+            FailureRecord rec;
+            rec.assert_type = "EXCEPTION";
+            rec.detail = what;
+            rec.file = test_file;
+            failure_records.push_back(std::move(rec));
+        } else {
+            printf("         Fault: %s\n", what.c_str());
+        }
+        failures++;
+    }
+
+    /**
      * ASSERT_EQ: check actual == expected (same type)
      */
     template<typename T>
@@ -439,6 +456,21 @@ struct TestContext {
 // TestRunner
 // ============================================================================
 
+/**
+ * Run TEARDOWN after a fault in SETUP or the body: a fault of its own is
+ * recorded, and the caller rethrows the first one, which the test reports.
+ */
+template<typename F>
+void teardown_after_fault(TestContext& ctx, F&& teardown) {
+    try {
+        teardown();
+    } catch (const std::exception& e) {
+        ctx.record_fault(e.what());
+    } catch (...) {
+        ctx.record_fault("unknown exception");
+    }
+}
+
 using TestFunc = std::function<bool(TestContext&)>;
 
 struct TestCaseEntry {
@@ -540,8 +572,10 @@ private:
                 result.failures = std::move(ctx.failure_records);
             } catch (const std::exception& e) {
                 result.exception_msg = e.what();
+                result.failures = std::move(ctx.failure_records);
             } catch (...) {
                 result.exception_msg = "unknown exception";
+                result.failures = std::move(ctx.failure_records);
             }
 
             if (result.passed) passed_++;
@@ -572,7 +606,7 @@ private:
                            json_escape(test_file_).c_str());
                 }
                 for (size_t j = 0; j < r.failures.size(); j++) {
-                    if (j > 0) printf(",");
+                    if (j > 0 || !r.exception_msg.empty()) printf(",");
                     const auto& f = r.failures[j];
                     printf("{\"assertType\":\"%s\","
                            "\"detail\":\"%s\","

@@ -30,7 +30,7 @@
  * characters, so bytes written through another member never give a length
  * beyond N.
  *
- * C++14 only (the runtime is compiled at -std=c++14).
+ * C++14-clean, as every runtime header (see iec_var.hpp).
  */
 
 #pragma once

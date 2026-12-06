@@ -377,6 +377,38 @@ inline auto iec_ref(R&& r, const char* name, iec_site site) -> decltype(r.target
     return r.target();
 }
 
+/**
+ * iec_ref, then `f` on a pointer to the target under the lock of the shared
+ * global the reference was bound into (IEC_REFERENCE_TO::with_lock).
+ */
+template<typename R, typename F>
+inline auto iec_ref_lock(const R& r, const char* name, iec_site site, F&& f)
+    -> decltype(r.with_lock(std::forward<F>(f))) {
+#ifndef STRUCPP_NO_BOUNDS_CHECK
+    if (r.is_null()) {
+        detail::fault_text text;
+        text.add("Unbound REFERENCE TO ").add(name);
+        iec_raise_fault(IecFault::NullReference, text, site);
+    }
+#else
+    (void)name; (void)site;
+#endif
+    return r.with_lock(std::forward<F>(f));
+}
+
+/** The value of the target of `r`, read under its shared global's lock (iec_ref_lock). */
+template<typename R>
+inline auto iec_ref_read(const R& r, const char* name, iec_site site)
+    -> typename std::decay<R>::type::value_type {
+    return iec_ref_lock(r, name, site, [&](auto*) { return r.get(); });
+}
+
+/** Write `v` into the target of `r` under its shared global's lock (iec_ref_lock). */
+template<typename R, typename V>
+inline void iec_ref_store(R r, const char* name, iec_site site, const V& v) {
+    iec_ref_lock(r, name, site, [&](auto*) { r.set(v); });
+}
+
 /** An Ed. 3 `s[i]` outside the string's current length (1..LEN). */
 [[noreturn]] inline void iec_string_index_fault() {
 #if STRUCPP_HAS_EXCEPTIONS

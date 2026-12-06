@@ -726,12 +726,12 @@ class LeafGuard {
 public:
     explicit LeafGuard(void* lock) noexcept : lock_(lock) {
 #ifdef STRUCPP_THREADED
-        if (lock_ != nullptr) static_cast<std::mutex*>(lock_)->lock();
+        if (lock_ != nullptr) static_cast<std::recursive_mutex*>(lock_)->lock();
 #endif
     }
     ~LeafGuard() {
 #ifdef STRUCPP_THREADED
-        if (lock_ != nullptr) static_cast<std::mutex*>(lock_)->unlock();
+        if (lock_ != nullptr) static_cast<std::recursive_mutex*>(lock_)->unlock();
 #endif
     }
     LeafGuard(const LeafGuard&) = delete;
