@@ -18,7 +18,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
 merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
 as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); items 8 and 9
-merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); item 17 merged as fork #292 (`2037ddc`); item 18 merged as fork #294 (`9ad6eb5`); item 19 merged as fork #296 (`17730ec`); item 20 merged as fork #298 (`9d1d4aa`); item 21 merged as fork #300 (`a038eb9`); item 20 merged as fork #298 (`9d1d4aa`); 21–44 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); item 17 merged as fork #292 (`2037ddc`); item 18 merged as fork #294 (`9ad6eb5`); item 19 merged as fork #296 (`17730ec`); item 20 merged as fork #298 (`9d1d4aa`); item 21 merged as fork #300 (`a038eb9`); item 22 merged as fork #302 (`2cec099`); item 20 merged as fork #298 (`9d1d4aa`); 21–44 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -112,8 +112,10 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 21. **Done (#300).** A REFERENCE TO declaration binds by `REF= x` and by `:= x` of a variable, both as `:= REF(x)`
     (user decision 2026-12-06: Beckhoff documents `REFERENCE TO INT REF= value` as `:= value`). `REF=` on anything
     else, a literal and an enumeration value are refused. Was: `pr : REFERENCE TO Counter REF= g;` a parse error.
-22. **A C++17 warning in test builds (found by item 5).** g++ warns "inline variables are only available with
-    -std=c++17" for `inline const bool __fb_init_segment…` in the generated header. **Decided (user, 2026-12-06):** generated code is built and documented as C++17; codegen uses no C++17 feature beyond inline variables (Arduino mbed cores may compile it at gnu++14); the runtime headers stay C++14-clean (fork branch `bugfix/s20-inline-vars`, in review).
+22. **Done (#302).** Generated code targets C++17 (user decision 2026-12-06): `GENERATED_CXX_STD` sets the g++
+    calls and the tests; codegen uses no C++17 feature beyond inline variables, so boards that compile at C++14 still
+    build it with a warning, and the runtime headers stay C++14-clean. Was: g++ warned "inline variables are only
+    available with -std=c++17"
 23. **Other shared diagnostic texts (found by item 6).** `Cannot assign X to Y` (9 sites), `Argument '…' of '…'
     expects` (4), `Cannot compare X with Y` (3), the PRIVATE access texts (`type-checker.ts`, `analyzer.ts`),
     "Output argument '…' should be a variable" (`codegen.ts` ×2): check each for same rule vs distinct. A BOOL
@@ -158,7 +160,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     type 'INT' has no member 'P'"): the checker reads the global, the generated code the base member.
 39. **A `REFERENCE TO` global bound to another shared global bypasses its lock (found by item 18's review).** In a
     threaded build, `gr REF= s` (both CONFIGURATION globals) reaches `s` without `s`'s lock, and `gr.q + gr.P`
-    reads the binding twice, so a rebind by another task between them mixes targets.
+    reads the binding twice, so a rebind by another task between them mixes targets. **Decided (user, 2026-12-06):** lock the target —
+    each access through a shared reference takes the bound global's lock, reading the binding once per statement.
 40. **An unbound `REFERENCE TO INT` global's fault names nothing (found by item 18's review; predates it).**
     `x := ri + 1` faults "Null reference dereference in REFERENCE TO" without the reference's name or the line.
 41. **A PROPERTY getter calling a library base METHOD fails g++ (found by item 19's review; predates it).**
@@ -174,6 +177,11 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `a : ARRAY OF INT` and `i : INT` compiles in ST and fails the C++ build.
 46. **MIN, MAX and LIMIT of a ULINT beside a signed operand compare unsigned (found by item 34's review; predates
     it).** `MAX(u, l)` with `u : ULINT := 14` and `l : LINT := -5` gives -5, with only a narrowing warning.
+47. **A pointer from a call compared with a REAL still fails g++ (found by item 35's review; predates it).**
+    `GetP(ADR(x)) = 1.5`, `f.GetP() = 1.5`, a property `f.PP = 1.5`, a SEL/MUX/LIMIT of REALs beside a pointer,
+    `THIS = 1.5` and `p * 2 = 1.5` compile in ST and fail g++ ("no match for 'operator=='").
+48. **`THIS.rf.P` through a `REFERENCE TO` FB member fails g++ (found by item 37's work; predates it).** Own or
+    inherited reference alike, `THIS.rf.P := 4` calls `set_P` on the reference wrapper; `rf.P` without THIS builds.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
