@@ -150,7 +150,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 34. **Done (#304).** **`xw * 2`, `xw MOD 4` and `10 - xw` are typed INT (found by item 14's review; predates it).** Into a DINT they
     truncate silently; into a ULINT they are refused "Cannot assign INT to ULINT".
 35. **Pointer comparisons beside a REAL or STRING (found by item 14's review; predates it).** `p = 1.5` fails g++,
-    `p > 'abc'` builds and gives FALSE; `EQ(NULL, 0)` fails g++.
+    `p > 'abc'` builds and gives FALSE; `EQ(NULL, 0)` fails g++. **Merged (#316, `cc3688b`):** a pointer or an address
+    compared with a REAL, STRING, CHAR, BOOL, date/time, STRUCT or FB is refused; NULL given to EQ..LE, MAX, MIN or LIMIT
+    is refused; `p = b` of two variables warns (an error under iec-3 and --strict). Calls and SEL/MUX stay item 47.
 36. **Library globals `Sqrt` and `Sqrt_` get one C++ name (found by item 16's review; predates it).** Under
     `--compile-lib` both emit `SQRT_`, so a program built against that library fails g++.
 37. **A property write through an inherited `REFERENCE TO` FB member (found by item 17's review; predates it).**
