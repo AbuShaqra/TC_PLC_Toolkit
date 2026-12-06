@@ -179,7 +179,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     **Merged (#322, `6cb8f1f`):** refused, "METHOD 'GR' returns no value: call it as a statement". Still missed: a library
     METHOD through an array element or a pointer (`arr[0].Bump(k := 1)`, `p^.Bump(…)`).
 43. **A PRIVATE base METHOD called from a derived FB reaches g++ (found by item 19's review; predates it).** "is
-    private within this context": the checker does no access check on methods.
+    private within this context": the checker does no access check on methods. **Merged (#324, `71de000`):** refused in
+    every mode (bare, `THIS.`, `SUPER.` calls; library PRIVATE/PROTECTED methods). Still missed: inside an FB-call
+    argument, a PROPERTY setter's body, and a library PRIVATE method through an array.
 44. **A user FUNCTION and a library base METHOD of one name (found by item 19's review; predates it).** With
     `FUNCTION GR(z)` and a library base `METHOD GR(k)`, the analyzer checks the call against the FUNCTION while the
     generated code calls the method: `GR(k := 5)` is refused, `GR(z := 5)` runs the method.
