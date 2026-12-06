@@ -219,7 +219,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 54. **A subrange `REFERENCE TO` binds a converted temporary (found by item 39's review; predates it).** `y := rsr + 1`
     gives 1.
 55. **A comparison of UDINT and DINT compares unsigned (found by item 46's work; predates it).** `ud > d` with
-    `ud := 14`, `d := -5` gives FALSE, with no diagnostic.
+    `ud := 14`, `d := -5` gives FALSE, with no diagnostic. **Decided (user, 2026-12-06):** compare by value and
+    warn (an error under --strict); a ULINT or LWORD beside a signed operand also gives the value, through a
+    runtime helper, since no wider type exists. GT/GE/EQ/LE/LT/NE too. Fixed on `bugfix/s20-mixed-sign-compare`.
 56. **Test mode: non-public methods and program members (user report and call, 2026-12-06).** A TEST calling a
     same-project FB's PRIVATE or PROTECTED method passed the check and failed g++ ("is private within this context");
     `MAIN.m` in a TEST was refused ("declare a variable of type 'MAIN' first"). Decided (user, 2026-12-06): test mode
@@ -234,6 +236,11 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 58. **`THIS` compared with anything fails g++ (found by item 47's work; predates it).** Codegen writes `THIS` as
     `(*this)`, so `THIS <> 0` and `THIS = p` fail ("no match for 'operator!='"). Item 47 refuses only `THIS` beside
     a REAL, STRING or BOOL.
+59. **A VAR_IN_OUT of type `REFERENCE TO` given a reference fails g++ (found by item 52's work; predates it).**
+    `f(io := gr)` for an FB and `Fn(v := lr)` for a function, where the argument is itself a `REFERENCE TO`.
+60. **A library compiled on its own does not lock its local references to shared globals (item 52's limit).**
+    Item 52 locks a local or member reference only in a unit with a `REF=`/`REF()` of a CONFIGURATION global; a
+    library has none, so one of its FBs given a reference bound to a shared global reaches it unlocked.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
