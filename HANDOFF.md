@@ -17,9 +17,10 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `~`/`''` = index, `~N` = stage N; setting `tcToolkit.git.stDiffInSourceControl`, default on; harness
   `test_st_scm_diff.js`), and `manual` mode re-points an enabled repository's command at startup
   (`stTextconvConfig.refresh`). Manual check owed by the user: Changes / Staged Changes / Timeline in real VS Code.
-- **Test-mode access (user report 2026-12-06):** the pin `22c26b0` (and `e90c0d2` before it) allows FB internals in
-  tests but fails on PRIVATE/PROTECTED method calls (g++ "is private within this context") and refuses `MAIN.x`.
-  User's call: allow both → fork S20 item 56 (branch `bugfix/s20-test-private-access`, in progress); re-pin after.
+- **Test-mode access (user report 2026-12-06):** pins `22c26b0` and `e90c0d2` allowed FB internals in tests but failed
+  on PRIVATE/PROTECTED method calls (g++ "is private within this context") and refused `MAIN.x`. User's call: allow
+  both → fork S20 item 56, merged as fork #314 (`95fa9e7`); `MAIN.x` is one program instance whose state carries
+  across tests, like globals. Re-pinned here at `95fa9e7` (records PR below).
 - **v0.13.0 released 2026-12-04** (GitHub release `v0.13.0` with its VSIX; `dev → main` PR #69, release run
   47353431634): compiler re-vendored at fork `ff326fdd` (S18 batch H + S19), the `twincat3` profile gains
   `query_interface`/`query_pointer`, the editor highlights/completes those operators. Published to the VS Code
@@ -64,8 +65,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   init, so `refExtendOut`/`refRetractOut` stayed unbound); (2) a property through a file-level global
   (`GVL_System.fbCylinder.bIsExtended`) emitted as a field and failed g++ — the test main has no symbol
   tables. Both have fork tests; merged as fork #265 (development `8fccf71`, 2026-12-05; suite 9066 passed on Linux,
-  g++ 13.3). Pinned here at `8fccf71` by PR #75 (`0b7a06e`). **Now pinned at fork `22c26b0`** (user, 2026-12-06): S20
-  items 1–22, 33, 34, 39 and 40; the bundle and 9 runtime headers changed, the two libraries are byte-identical. `scripts/vendor-compiler.js` now
+  g++ 13.3). Pinned here at `8fccf71` by PR #75 (`0b7a06e`). **Now pinned at fork `95fa9e7`** (2026-12-06, after S20 item 56; before it `22c26b0`): S20
+  items 1–22, 32–34, 37–40 and 56; at `95fa9e7` only the bundle changed (headers and libraries byte-identical). `scripts/vendor-compiler.js` now
   normalizes line endings (a Windows checkout was vendoring CRLF into `resources/compiler/**`, which is
   `-text` and pins bytes). Gates after the re-vendor: vendored-compiler pin, both samples 0/0, sample
   diagnostics 0, typecheck, `test_test_runner_real`, sample tests 18/18.
