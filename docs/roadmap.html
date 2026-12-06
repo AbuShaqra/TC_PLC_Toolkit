@@ -777,6 +777,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
         <div class="block wide settled"><h4>Item 41 · merged Dec 6 · fork #320</h4><p>A PROPERTY getter calling a method of a library base FB (<code>P := GR(k := 4)</code>) failed g++; the getter now follows library bases when deciding whether it changes the instance.</p></div>
         <div class="block wide settled"><h4>Item 42 · merged Dec 6 · fork #322</h4><p>A method without a result type, or an action, used as a value (<code>v := gr(k := 2)</code>) failed g++; it is now refused: "METHOD 'GR' returns no value: call it as a statement". Still missed: a library method through an array element or a pointer.</p></div>
         <div class="block wide settled"><h4>Item 43 · merged Dec 6 · fork #324</h4><p>A derived FB calling its base's PRIVATE method (<code>Pm()</code>, <code>THIS.Pm()</code>, <code>SUPER.Pm()</code>), or a library block's PRIVATE or PROTECTED method called on an instance, failed g++; it is now refused in every mode. Still missed: such a call inside an FB-call argument, in a property setter, or through an array element.</p></div>
+        <div class="block wide settled"><h4>Item 44 · merged Dec 6 · fork #326</h4><p>With a project <code>FUNCTION GR(z)</code> and a library base <code>METHOD GR(k)</code>, the derived block's <code>GR(k := 5)</code> was refused against the function while the generated code calls the method. The check now sees the library method too.</p></div>
       </div>
     </details>
 

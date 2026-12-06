@@ -184,7 +184,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     argument, a PROPERTY setter's body, and a library PRIVATE method through an array.
 44. **A user FUNCTION and a library base METHOD of one name (found by item 19's review; predates it).** With
     `FUNCTION GR(z)` and a library base `METHOD GR(k)`, the analyzer checks the call against the FUNCTION while the
-    generated code calls the method: `GR(k := 5)` is refused, `GR(z := 5)` runs the method.
+    generated code calls the method: `GR(k := 5)` is refused, `GR(z := 5)` runs the method. **Merged (#326,
+    `6701034`):** the checker now sees a library block's methods, so the call is checked against the method.
 45. **`MOVE` of an ARRAY into a scalar fails g++ (found by item 32's work; predates it).** `i := MOVE(a)` with
     `a : ARRAY OF INT` and `i : INT` compiles in ST and fails the C++ build.
 46. **MIN, MAX and LIMIT of a ULINT beside a signed operand compare unsigned (found by item 34's review; predates
