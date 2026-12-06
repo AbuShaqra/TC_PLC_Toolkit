@@ -18,7 +18,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
 merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
 as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); items 8 and 9
-merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); 15–35 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); 16–36 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -90,8 +90,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     with a pointer or address beside an address, pointer, integer or bit string are built as the operator (your
     call); EN/ENO, a third operand or REAL/STRING keep the refusal. `ADR(x) = p` with the ADR on the left failed
     g++ (fixed in `iec_ptr.hpp`).
-15. **A fault in a TEST body is lost when its TEARDOWN faults too (found by item 4's review; predates S20).** Only
-    the TEARDOWN's fault is reported (`in TEARDOWN, line 6`); the body's is dropped.
+15. **Done (#288).** A fault in SETUP or a TEST body is no longer lost when TEARDOWN faults too: TEARDOWN's fault
+    is recorded beside it, and a failed assertion before a fault is kept in the JSON report. TEARDOWN after a
+    failed SETUP runs once (it ran twice when it faulted).
 16. **Two FUNCTIONs can get one C++ name (found by item 4's review; predates S20).** FUNCTION `Div` (renamed for a
     runtime clash) and FUNCTION `Div_` both emit as `DIV_`: the compiler reports success, then g++ fails
     "redefinition of DIV_".
@@ -144,6 +145,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     truncate silently; into a ULINT they are refused "Cannot assign INT to ULINT".
 35. **Pointer comparisons beside a REAL or STRING (found by item 14's review; predates it).** `p = 1.5` fails g++,
     `p > 'abc'` builds and gives FALSE; `EQ(NULL, 0)` fails g++.
+36. **Library globals `Sqrt` and `Sqrt_` get one C++ name (found by item 16's review; predates it).** Under
+    `--compile-lib` both emit `SQRT_`, so a program built against that library fails g++.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
