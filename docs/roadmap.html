@@ -145,7 +145,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       <div class="eyebrow">VS Code extension · twincat-plc-toolkit</div>
       <h1>TC Toolkit Roadmap</h1>
       <div class="meta">
-        <span>Updated <b>2026-12-05</b></span>
+        <span>Updated <b>2026-12-06</b></span>
         <span>Release <b>v0.13.0</b></span>
         <span>Re-measured <b>Nov 11</b></span>
         <span>Next <b>S20 fork review follow-ups</b></span>
@@ -756,6 +756,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
         <div class="block wide settled"><h4>Item 10 · merged Dec 5 · fork #280</h4><p>Code health, with the compiler's output byte-identical to before: one shared check for REF_TO output captures, typed reference kinds, one list of the XWORD names and one test-summary builder. Splitting the 23,000-line type checker is left out on purpose.</p></div>
         <div class="block wide settled"><h4>Item 11 · merged Dec 5 · fork #282</h4><p>Two S18 leftovers: a METHOD named like its block is now reported with its name as written, and the re-check of a statement that reads through a typed pointer copies only that statement, not the statements nested inside it — about twice as fast on deeply nested code.</p></div>
         <div class="block wide settled"><h4>Item 13 · merged Dec 5 · fork #284</h4><p>The strict-mode hint for converting an address no longer names a function that does not exist: it now says <code>TO_LWORD</code>. Only the message changed. The review found that <code>TO_DINT(ADR(x))</code> still truncates an address silently (now part of item 14) and a new item 32.</p></div>
+        <div class="block wide settled"><h4>Item 14 · merged Dec 6 · fork #286</h4><p>The 64-bit address check now sees an address inside an expression (<code>d := xw + 1</code> into a DINT is refused like <code>d := xw</code>). Converting an address to a narrower type with <code>TO_DINT</code> and the like warns, and is an error under iec-3 and --strict (your call). <code>EQ</code>, <code>NE</code> and the other comparison functions accept a pointer as the operators do (your call), and <code>ADR(x) = p</code>, which failed to build with the ADR on the left, now builds. Three older gaps found on the way became items 33–35.</p></div>
       </div>
     </details>
 
