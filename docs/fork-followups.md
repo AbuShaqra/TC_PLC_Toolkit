@@ -150,9 +150,13 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 34. **Done (#304).** **`xw * 2`, `xw MOD 4` and `10 - xw` are typed INT (found by item 14's review; predates it).** Into a DINT they
     truncate silently; into a ULINT they are refused "Cannot assign INT to ULINT".
 35. **Pointer comparisons beside a REAL or STRING (found by item 14's review; predates it).** `p = 1.5` fails g++,
-    `p > 'abc'` builds and gives FALSE; `EQ(NULL, 0)` fails g++.
+    `p > 'abc'` builds and gives FALSE; `EQ(NULL, 0)` fails g++. **Merged (#316, `cc3688b`):** a pointer or an address
+    compared with a REAL, STRING, CHAR, BOOL, date/time, STRUCT or FB is refused; NULL given to EQ..LE, MAX, MIN or LIMIT
+    is refused; `p = b` of two variables warns (an error under iec-3 and --strict). Calls and SEL/MUX stay item 47.
 36. **Library globals `Sqrt` and `Sqrt_` get one C++ name (found by item 16's review; predates it).** Under
-    `--compile-lib` both emit `SQRT_`, so a program built against that library fails g++.
+    `--compile-lib` both emit `SQRT_`, so a program built against that library fails g++. **Merged (#318, `1ab6320`):**
+    each global gets its own name (`SQRT_`, `SQRT__`), the manifest records it, and an archive with a renamed global is
+    written as `formatVersion: 2` (your call 2026-12-06) so an older compiler refuses it. Two libraries can still collide (item 49).
 37. **A property write through an inherited `REFERENCE TO` FB member (found by item 17's review; predates it).**
     `rf.P := 7` in a derived FB, `rf : REFERENCE TO LocFB` declared in the base, emits `RF.set_P(7)`: g++ "has no
     member named 'set_P'". An own or method-local reference works. Library or local base alike. **Merged (#310,
@@ -169,17 +173,27 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `x := ri + 1` faults "Null reference dereference in REFERENCE TO" without the reference's name or the line.
 41. **A PROPERTY getter calling a library base METHOD fails g++ (found by item 19's review; predates it).**
     `P := GR(k := 4)` in a getter: "passing 'const D' as 'this' argument discards qualifiers". An in-unit base runs.
+    **Merged (#320, `674c511`):** the getter becomes a non-const member when a library base's method changes the instance.
 42. **A value-less METHOD or an ACTION used as a value reaches g++ (found by item 19's review; predates it).**
     `v := gr(k := 2)`: "no match for 'operator=' … and 'void'". Library archives list ACTIONs as methods.
+    **Merged (#322, `6cb8f1f`):** refused, "METHOD 'GR' returns no value: call it as a statement". Still missed: a library
+    METHOD through an array element or a pointer (`arr[0].Bump(k := 1)`, `p^.Bump(…)`).
 43. **A PRIVATE base METHOD called from a derived FB reaches g++ (found by item 19's review; predates it).** "is
-    private within this context": the checker does no access check on methods.
+    private within this context": the checker does no access check on methods. **Merged (#324, `71de000`):** refused in
+    every mode (bare, `THIS.`, `SUPER.` calls; library PRIVATE/PROTECTED methods). Still missed: inside an FB-call
+    argument, a PROPERTY setter's body, and a library PRIVATE method through an array.
 44. **A user FUNCTION and a library base METHOD of one name (found by item 19's review; predates it).** With
     `FUNCTION GR(z)` and a library base `METHOD GR(k)`, the analyzer checks the call against the FUNCTION while the
-    generated code calls the method: `GR(k := 5)` is refused, `GR(z := 5)` runs the method.
+    generated code calls the method: `GR(k := 5)` is refused, `GR(z := 5)` runs the method. **Merged (#326,
+    `6701034`):** the checker now sees a library block's methods, so the call is checked against the method.
 45. **`MOVE` of an ARRAY into a scalar fails g++ (found by item 32's work; predates it).** `i := MOVE(a)` with
-    `a : ARRAY OF INT` and `i : INT` compiles in ST and fails the C++ build.
+    `a : ARRAY OF INT` and `i : INT` compiles in ST and fails the C++ build. **Merged (#328, `f3a4238`):** refused in
+    every mode, both ways, as `i := a` is; a user FUNCTION MOVE is left alone.
 46. **MIN, MAX and LIMIT of a ULINT beside a signed operand compare unsigned (found by item 34's review; predates
     it).** `MAX(u, l)` with `u : ULINT := 14` and `l : LINT := -5` gives -5, with only a narrowing warning.
+    **Merged (#330, `ed17749`):** wider than first recorded (UDINT, ULINT and bit strings beside a signed operand).
+    Values unchanged; a signed variable warns (an error under --strict), a negative constant beside ULINT or LWORD is
+    refused. A test builds all 152 pairings and requires a diagnostic exactly where the value is wrong.
 47. **A pointer from a call compared with a REAL still fails g++ (found by item 35's review; predates it).**
     `GetP(ADR(x)) = 1.5`, `f.GetP() = 1.5`, a property `f.PP = 1.5`, a SEL/MUX/LIMIT of REALs beside a pointer,
     `THIS = 1.5` and `p * 2 = 1.5` compile in ST and fail g++ ("no match for 'operator=='").
