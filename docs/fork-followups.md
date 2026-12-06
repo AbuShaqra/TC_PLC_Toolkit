@@ -18,7 +18,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
 merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
 as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); items 8 and 9
-merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); 16–36 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); 17–38 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -93,9 +93,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 15. **Done (#288).** A fault in SETUP or a TEST body is no longer lost when TEARDOWN faults too: TEARDOWN's fault
     is recorded beside it, and a failed assertion before a fault is kept in the JSON report. TEARDOWN after a
     failed SETUP runs once (it ran twice when it faulted).
-16. **Two FUNCTIONs can get one C++ name (found by item 4's review; predates S20).** FUNCTION `Div` (renamed for a
-    runtime clash) and FUNCTION `Div_` both emit as `DIV_`: the compiler reports success, then g++ fails
-    "redefinition of DIV_".
+16. **Done (#290).** A declaration renamed `NAME_` for a runtime clash takes more underscores when `NAME_` is
+    taken: `Div` beside `Div_` gives `DIV__`; the same for an FB beside a TYPE, globals, and a global or PROGRAM
+    `Div_` beside a FUNCTION `Div`. All failed g++ before.
 17. **A library FB PROPERTY through a library base's member (found by item 5; predates S20; near S3b 20d).**
     `pf.P := 3` in `D EXTENDS LibBase` (or `d.pf.P` in a test), `pf` a library FB with PROPERTY `P`, emits a field:
     g++ "'LIBFB' has no member named 'P'".
@@ -147,6 +147,12 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `p > 'abc'` builds and gives FALSE; `EQ(NULL, 0)` fails g++.
 36. **Library globals `Sqrt` and `Sqrt_` get one C++ name (found by item 16's review; predates it).** Under
     `--compile-lib` both emit `SQRT_`, so a program built against that library fails g++.
+37. **A property write through an inherited `REFERENCE TO` FB member (found by item 17's review; predates it).**
+    `rf.P := 7` in a derived FB, `rf : REFERENCE TO LocFB` declared in the base, emits `RF.set_P(7)`: g++ "has no
+    member named 'set_P'". An own or method-local reference works. Library or local base alike.
+38. **A library base member beside a same-named global (found by item 17's review; predates it).** With
+    `VAR_GLOBAL pf : INT;` and `pf : LibFB` in a library base, `pf.P := 3` in a derived FB is refused ("A value of
+    type 'INT' has no member 'P'"): the checker reads the global, the generated code the base member.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
