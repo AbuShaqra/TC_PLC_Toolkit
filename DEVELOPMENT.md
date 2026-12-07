@@ -132,7 +132,7 @@ every push to `main` that touches them (and by hand). None of it ships in the VS
   code-server with `HOME=/home/engineer` so its paths read naturally). The logo is not copied here: the build
   takes it from `media/marketplace-icon.png`.
 - **`scripts/landing-page/build-site.js`** — builds `_site/` (git-ignored): copies `site/` and those
-  images, and renders the docs pages from `docs/user-guide.md` (one page per `##` section), README's
+  images, and renders the docs pages from `docs/user-guide.md` (with its screenshots from `docs/images/`) (one page per `##` section), README's
   *Install* section and `CHANGELOG.md`, with `marked` (installed `--no-save` by the workflow; not a
   dependency). The sidebar groups live in its `GROUPS` table, and the build **fails** when the guide gains a
   `##` section that no group names, so a new section cannot silently drop out of the site. Links into the
@@ -146,6 +146,19 @@ every push to `main` that touches them (and by hand). None of it ships in the VS
   in-memory PLC of `test/_fakeAds.js` with ticking values, and the code check reports that PLC as running the code
   on screen. So the values are simulated, as the page's caption says. Needs Playwright, Chromium and ffmpeg.
   Re-run it when the UI changes, so the page does not show an old look.
+- **`scripts/landing-page/capture-docs.js`** — captures the user guide's screenshots (`docs/images/*.png`) with
+  the same code-server setup (it requires `record-demo.js` for it): the PLC Objects tree, the two-pane editor,
+  completion, MAIN online (simulated PLC) and Test Explorer after a real run of the sample's tests. Each shot is
+  cropped to the part the guide describes; pass shot names to re-capture only those. The guide links them as
+  `images/…`, `build-site.js` copies them next to the docs pages and shows them at half their pixel size (they
+  are taken at 2x), and `.vscodeignore` ships them with the guide so *Getting started* shows them offline.
+- **`scripts/landing-page/capture-desktop.js`** — the guide shots that need desktop VS Code: the ST diff (in
+  code-server it opens the TC Toolkit custom editor, empty) and the Settings editor filtered to `gppPath` and
+  `xaeShell.path`. Runs this checkout as an Extension Development Host through Playwright's `_electron`
+  (`VSCODE_BIN`, under Xvfb on Linux, as a non-root user) on a Git copy of the sample with one object changed;
+  the paths shown are dummy Windows paths from its throwaway user settings, and every shot is cropped to the
+  editor so the window title and the real workspace path stay out. A Linux VS Code is the `.deb` in
+  `packages.microsoft.com/repos/code` (`dpkg-deb -x`), reachable where `update.code.visualstudio.com` is not.
 
 **Enabling it** (once, by a repo admin): *Settings → Pages → Build and deployment → Source: GitHub
 Actions*. The site is served at **`https://tctoolkit.dev`** (custom domain, registered at Cloudflare): *Settings → Pages →
@@ -188,6 +201,14 @@ npm run lint                  # ESLint 10, flat config — a DEFECT check, not a
 
 REQUIRE_FULL_SUITE=1 npm test # fail unless the full-run fixtures are present (see below)
 ```
+
+### Security scanning (Anthropic OSS scanner)
+
+`.oss-scanner/Dockerfile` builds the repo the way CI does (`npm ci --ignore-scripts`, lint, typecheck, `npm test`)
+for Anthropic's OSS scanner, which builds it online and then scans offline; `.oss-scanner/threat_model.md` tells
+the scanner where untrusted input enters and how findings are rated. Keep the Dockerfile in step with `ci.yml`,
+and the threat model in step with the architecture (a new process spawn, file write path or network input belongs
+in it). Neither ships (`.vscodeignore`). Reports go to hello@tctoolkit.dev; `SECURITY.md` is the public policy.
 
 ### Full vs reduced runs — read this before trusting a green suite
 

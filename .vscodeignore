@@ -50,6 +50,8 @@ skills-lock.json
 docs/**
 # ...except the user guide, which Getting started opens offline (src/commands/startCommands.js).
 !docs/user-guide.md
+# ...and its screenshots, so they show in that offline guide too.
+!docs/images/**
 # Agent working directory: briefs, diffs, review reports. It is git-IGNORED, which is exactly why it
 # needs listing here — .gitignore has no effect on what vsce packages, so this shipped 1.12 MB of
 # internal review material (including identifiers redacted out of the source) until it was caught.
@@ -71,3 +73,4 @@ node_modules/vscode-cpptools/out/testApi.*
 site/**
 _site/**
 scripts/landing-page/**
+.oss-scanner/**

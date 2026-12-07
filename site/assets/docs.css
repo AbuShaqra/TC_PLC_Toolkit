@@ -58,3 +58,6 @@
 }
 .prose pre .kw { color: #569cd6; } .prose pre .ty { color: #4ec9b0; } .prose pre .str { color: #ce9178; }
 .prose pre .num { color: #b5cea8; } .prose pre .cm { color: #6a9955; } .prose pre .fn { color: #dcdcaa; }
+
+/* the guide's screenshots */
+.prose img { display: block; max-width: 100%; height: auto; margin: 18px 0 22px; border: 1px solid var(--line); border-radius: 8px; }

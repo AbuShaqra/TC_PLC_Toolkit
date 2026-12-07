@@ -33,6 +33,9 @@ projects. The [README](../README.md) gives the short overview, install steps and
 Opens `.TcPOU` / `.TcGVL` / `.TcDUT` / `.TcIO` with the Declaration (variables) on top and the
 Implementation below, separated by a resizable splitter. No raw XML.
 
+![The two-pane editor on FB_Cylinder: the header with the object's path, type tag and member list, the Declaration pane on top and the Implementation below](images/two-pane-editor.png)
+
+
 The editor's header is one slim row in your theme's colours. On the left, after the TC Toolkit mark (hover
 for the version), where the object lives: the PLC
 project, the folders inside it and the object's name (hover for the full path), then a small type tag (POU,
@@ -111,6 +114,9 @@ Browse POUs, interfaces, GVLs, DUTs and their methods, properties, actions and v
 Create and delete files, folders, methods, properties and actions — the nearest `.plcproj` is kept in
 sync automatically. A project's generated `.st` files and its sidecar unit tests (`*.test.st`, see
 [Unit tests](#unit-tests)) are listed too; they open as Structured Text and take no TwinCAT command.
+
+![PLC Objects: the sample project's folders, with FB_Cylinder open to show its properties and methods](images/plc-objects.png)
+
 The tree follows you: while the PLC Objects view is showing, switching editors reveals and highlights the matching item; when you open the view later, it goes to the file you are in.
 Its title bar has the editor tab's buttons — Build through XAE, Build and Activate, Go Online / Go Offline
 and Show Activation Targets — while the workspace has a PLC project (VS Code shows a view's title buttons
@@ -245,6 +251,8 @@ project is built with. If you always use the same one, set `tcToolkit.libraryDef
 prompt goes away. If a shell is installed somewhere unusual, put its path in `tcToolkit.xaeShell.path4026`
 (64-bit) or `tcToolkit.xaeShell.path4024` (32-bit): a configured path that exists is the one that is driven.
 
+![The Settings editor filtered to xaeShell.path: the XAE Shell paths for TwinCAT 3.1.4024 (32-bit) and 3.1.4026 (64-bit), with example values](images/settings-xae.png)
+
 If your project pins a library version that the chosen shell does not have installed, the closest
 installed version of the same major release is used instead, rather than dropping the library.
 
@@ -252,6 +260,9 @@ It drives its **own** shell instance and leaves any you already have open alone,
 unsaved work. It briefly opens a TwinCAT window while it runs (about a minute).
 
 ## Structured Text language support
+
+![Completion after GVL_Hmi. lists the global list's members with their types](images/completion.png)
+
 
 - **Code completion** is context-aware: it offers only what is legal at the caret, so `x : ▮` gets
   types and library namespaces (not `END_IF`), `x := ▮` gets values, and a call's parentheses get its
@@ -393,6 +404,8 @@ If *Build with g++* is on and no g++ is found, the C++ is still written and the 
 setting (and, while the setting is empty, *Detect g++*). The setting may name `g++.exe` itself, its
 folder, or a command on your `PATH`; a path pasted with quotes is fine. The compiler's C++ runtime headers that the build needs ship with the extension.
 
+![The Settings editor filtered to gppPath: the g++ for Build with g++ set to an example MSYS2 path, and the g++ for the tests left empty](images/settings-gpp.png)
+
 **IntelliSense on the generated C++.** With Microsoft's **C/C++** extension installed, TC Toolkit tells it
 how to read the files in `CPP_Files`: the compiler's runtime headers that ship with the extension and the
 `CPP_Files` folder are on the include path, the language is C++17, and the g++ above is the compiler (not one
@@ -470,6 +483,9 @@ Not done: remote targets, building a single PLC project of a multi-project solut
 Connect to a running PLC over ADS and see its variables' values in the editor, watch chosen variables,
 and, when you allow it, write a value. It uses the ADS router of the TwinCAT installation on this PC, so
 the PLC is reached exactly as XAE reaches it.
+
+![MAIN online: PLC Run and Online in the header, and live values next to the variables in both panes (simulated PLC)](images/online.png)
+
 
 **Going online.** *TC Toolkit: Go Online…* (Command Palette, or the plug button on the **PLC Watch**
 view) asks for the target: **Local runtime** (the PLC on this PC), a target used before, or an AMS Net ID
@@ -886,6 +902,8 @@ TEST 'a mocked function returns the given value'
 END_TEST
 ```
 
+![Test Explorer after a run: 18 of 18 passed, with one test file opened to its TEST cases](images/test-explorer.png)
+
 The Test Explorer lists each file and its TEST cases. Running them exports the project's objects to a
 temporary folder, compiles them with the compiler bundled in the extension (Node.js 22+ is required) and
 builds the generated C++ with g++. Set `tcToolkit.tests.gppPath` if g++ is not on `PATH`, and
@@ -903,6 +921,8 @@ TwinCAT spellings such as `REFERENCE TO` and `REF=` are kept. The **TC Toolkit S
 lists the repository's changed objects and opens the same diff. A renamed object (`git mv`) is compared with its
 old path, so only its header line differs. A new (untracked) object's original side, and a deleted object's working
 side, holds one line saying so (`// (not in HEAD)`).
+
+![Compare with Git (ST) on FB_Cylinder: the committed ST on the left, the working copy on the right, with an added variable and an early return highlighted](images/st-diff.png)
 
 **Enable ST diffs in Git** makes plain `git diff` and `git log -p` show the same ST, by writing a `tcst`
 filter block to the repository's own `.git/info/attributes` and `diff.tcst.*` to its local Git config;
