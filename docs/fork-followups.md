@@ -154,11 +154,16 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 28. **`THIS^` as an operand (found by item 8).** `REF(THIS^)` is a parse error; `o := ADR(THIS^)` into a
     `REF_TO FDer` output reads "Cannot assign __XWORD to FDer".
 29. **A REFERENCE TO output fails g++ (found by item 8's review; predates it).** A function or method `REFERENCE
-    TO` output fails g++ even captured into its own type; it is accepted, against the severity rule.
+    TO` output fails g++ even captured into its own type; it is accepted, against the severity rule. Fixed on
+    `bugfix/s20-reference-outputs`: a FUNCTION/METHOD REFERENCE TO output's capture is an error and its declaration
+    warns (CODESYS C0222). **Decided (user, 2026-12-07):** FB/PROGRAM REFERENCE TO outputs build and are not flagged.
 30. **A REF_TO alias output is refused (found by item 8's review; predates it).** `o : RI` (`TYPE RI : REF_TO
-    DINT`) captured into an `RI` is refused; `r := r2` between FB REF_TO aliases is refused too.
+    DINT`) captured into an `RI` is refused; `r := r2` between FB REF_TO aliases is refused too. Fixed on
+    `bugfix/s20-reference-outputs`: alias outputs capture as their REF_TO; an alias and the REF_TO it names mix.
 31. **Library FB method outputs are unchecked (found by item 8's re-review; predates it).** `f.M(o => rb)` on a
-    library FB passes a mismatched REF_TO or POINTER TO output, which fails g++.
+    library FB passes a mismatched REF_TO or POINTER TO output, which fails g++. Fixed on
+    `bugfix/s20-reference-outputs`: checked like in-unit methods (when the archive records shapes); value outputs
+    that failed g++ build with in-unit diagnostics.
 32. **An array assignment gets a scalar conversion hint (found by item 13's review; predates it).** Under --strict,
     `x := a` (`x : ARRAY[*] OF INT`, `a : ARRAY OF DINT`) hints `DINT_TO_INT`, and `x := DINT_TO_INT(a);` compiles;
     whether it runs right is untested. **Merged (#308, `eb2b5fb`):** `DINT_TO_INT(a)` of an ARRAY failed g++; it is refused
