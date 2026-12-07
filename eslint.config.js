@@ -157,5 +157,14 @@ module.exports = [
                 monaco: 'readonly'
             }
         }
+    },
+
+    {
+        // The website's own scripts run only in the visitor's browser (site/, deployed by Pages).
+        files: ['site/assets/*.js'],
+        languageOptions: {
+            sourceType: 'script',
+            globals: { ...globals.browser }
+        }
     }
 ];
