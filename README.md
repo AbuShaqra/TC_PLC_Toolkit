@@ -12,7 +12,7 @@ monitoring use the TwinCAT installation on your PC.
 > TC Toolkit is not affiliated with or endorsed by Beckhoff Automation. TwinCAT is a registered
 > trademark of Beckhoff Automation GmbH.
 
-The **[user guide](docs/user-guide.md)** explains every feature in detail (in VS Code: *Getting
+**Website and online docs: [tctoolkit.dev](https://tctoolkit.dev).** The **[user guide](docs/user-guide.md)** explains every feature in detail (in VS Code: *Getting
 started* in the TC Toolkit sidebar or on the start page). What changed in each release is in the
 **[CHANGELOG](CHANGELOG.md)**.
 
@@ -143,6 +143,12 @@ The full list is in the [user guide](docs/user-guide.md#known-limitations).
 
 What is planned next, in what order and when:
 **[TC Toolkit Roadmap](https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv)**.
+
+## Contact
+
+Questions, feedback and security reports: **[hello@tctoolkit.dev](mailto:hello@tctoolkit.dev)**. Bugs and feature requests are
+welcome as [GitHub issues](https://github.com/AbuShaqra/TC_PLC_Toolkit/issues); report a security problem by email
+instead (see [SECURITY.md](SECURITY.md)).
 
 ## License
 
