@@ -224,7 +224,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 55. **A comparison of UDINT and DINT compares unsigned (found by item 46's work; predates it).** `ud > d` with
     `ud := 14`, `d := -5` gives FALSE, with no diagnostic. **Decided (user, 2026-12-06):** compare by value and
     warn (an error under --strict); a ULINT or LWORD beside a signed operand also gives the value, through a
-    runtime helper, since no wider type exists. GT/GE/EQ/LE/LT/NE too. Fixed on `bugfix/s20-mixed-sign-compare`.
+    runtime helper, since no wider type exists. GT/GE/EQ/LE/LT/NE too. **Merged (#344, `b93d8ba`):** 960 pairings
+    built and run give the true value; `EQ(UDINT#16#FFFFFFFF, -1)` is now FALSE (a release-note item).
 56. **Test mode: non-public methods and program members (user report and call, 2026-12-06).** A TEST calling a
     same-project FB's PRIVATE or PROTECTED method passed the check and failed g++ ("is private within this context");
     `MAIN.m` in a TEST was refused ("declare a variable of type 'MAIN' first"). Decided (user, 2026-12-06): test mode
