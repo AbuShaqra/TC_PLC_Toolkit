@@ -348,7 +348,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     FB, METHOD and library calls; a derived FB into a base input stays accepted. **Left:** an FB whose EXTENDS chain
     reaches a library block is never judged unrelated.
 75. **SEL/MUX of a named ARRAY type beside an inline ARRAY of other bounds (found by item 71's work).** Not judged,
-    because the named type's shape is not compared; fails g++.
+    because the named type's shape is not compared; fails g++. Fixed on `bugfix/s20-sel-named-array` (stacked on item 71):
+    a named ARRAY type or alias is judged by its bounds and element type, as an inline ARRAY is. **Left:** a STRING
+    element's length and a pointer element's target are not compared (inline ARRAYs too).
 76. **Pointer and REF_TO operators item 26 left (found by its work; predate it).** `lw := p * 2` (a bare POINTER TO
     operand), `x := -r` and `b := r > r2` (REF_TO) pass the checker and fail g++. Fixed on `bugfix/s20-pointer-ref-operators` (stacked on item 26):
     `* / MOD **` and unary `- + NOT` on a POINTER TO, unary `- + NOT` on a REF_TO, and ordering a REF_TO against an
