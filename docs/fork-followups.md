@@ -365,6 +365,26 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `rd = ADR(f)`, `rb = ADR(i)`, `rb = pb`, `rb = REF(i)` have no type check and fail g++; `rb = SEL(c, ADR(d),
     ADR(d))` selects an integer and fails g++.
 
+**Known gaps scheduled (user 2026-12-07: "Schedule the known gaps").** Left by items 25, 26/76, 69, 70, 74 and 75;
+each is worked after its parent merges or on top of its branch. Re-probe each on the head first.
+
+79. **Enumerator/variable clashes item 25 left.** A value of two enumerations, a library enumeration, a global
+    variable and an inherited member get no clash warning; in an `EXTENDS` FB a base member named like an enumerator
+    is the enumerator in a statement too; a CASE label naming such a variable (`CASE x OF E2:`) is accepted and
+    fails g++.
+80. **Library subrange stores item 69 left.** An ARRAY field of a library STRUCT is not resolved (its stores are
+    unchecked); a library subrange whose low bound is not an integer literal has no `subrangeLow` (unchecked); an
+    in-range constant store still gets a runtime check.
+81. **Reference to a STRING or enumeration alias (item 70 left).** A `REFERENCE TO`/`REF_TO` a STRING or enumeration
+    alias stays refused; numeric/bit/BOOL/time aliases bind since item 70.
+82. **FB inputs whose EXTENDS chain reaches a library block (item 74 left).** Never judged unrelated, so an unrelated
+    FB given to such an input still reaches g++.
+83. **SEL/MUX ARRAY elements item 75 left.** A STRING element's length (`STRING(10)` beside `STRING(20)`) and a
+    pointer element's target (`ARRAY OF POINTER TO INT` beside `… TO DINT`) are not compared; both fail g++, inline
+    ARRAYs too.
+84. **Address arithmetic message item 26/76 left.** The narrowing message for `TO_LWORD(r) + 4` stored into a
+    narrower target; re-probe on the heads of items 26 and 76 and align it with their texts.
+
 ## S18 — S17's follow-ups (user 2026-12-02)
 
 **Status (paused 2026-12-02 by the user, after batch B):** A merged as #241, B as #242 (development `0ca7eec`).
