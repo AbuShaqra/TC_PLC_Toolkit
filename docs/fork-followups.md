@@ -254,7 +254,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     Item 52 locks a local or member reference only in a unit with a `REF=`/`REF()` of a CONFIGURATION global; a
     library has none, so one of its FBs given a reference bound to a shared global reaches it unlocked.
     **Decided (user, 2026-12-07):** a library's references are always lock-capable (a reference not bound to a
-    shared global carries no lock, so it costs a null check); non-threaded builds unchanged.
+    shared global carries no lock, so it costs a null check); non-threaded builds unchanged. Fixed on
+    `bugfix/s20-library-ref-locks`: a library compile always locks; TSan shows no race; bundled libraries unchanged.
 61. **Subrange references item 54 left (found by item 54's work).** `REF_TO SRT` (`REF(sr)` has no matching
     overload, g++ fails); a `REFERENCE TO` an alias of a subrange (`TYPE SRA : SRT`) is still refused as "not
     supported yet"; subrange types from a library are not seen as subranges by the reference codegen.
@@ -275,6 +276,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 67. **A possibly spurious "REF= … not serialized" warning (found by item 59's work; not confirmed).** In a two-task
     configuration, `gr REF= g` warns that the shared global's REF= is not serialized, though the code uses
     `iec_bind_shared`. Confirm against development first.
+68. **A shared STRUCT global passed straight to an FB's `REFERENCE TO` input fails g++ (found by item 60's work;
+    predates it).** `f(r := s)` emits `ref_bind(S->with_lock(... return (*__glk); ))`, an rvalue ("cannot bind
+    non-const lvalue reference"); `lr REF= s; f(r := lr)` works.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
