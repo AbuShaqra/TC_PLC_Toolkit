@@ -140,7 +140,21 @@
             <li><strong>Runs on your PC</strong> with the bundled compiler and g++, with no PLC and no TwinCAT runtime.</li>
           </ul>
         </div>
-        <div class="capture"><a href="assets/tests.png" title="Open full size"><img src="assets/tests.png" width="2080" height="1240" alt="VS Code's Test Explorer after a run of the sample project's unit tests: 18 of 18 passed, grouped by test file, next to FB_Cylinder.test.st with a pass mark beside each TEST"></a></div>
+        <div class="window">
+          <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>&nbsp;Tests/FB_Counter.test.st</div>
+<pre><span class="kw">SETUP</span>
+    <span class="kw">VAR</span> c : FB_Counter; <span class="kw">END_VAR</span>
+<span class="kw">END_SETUP</span>
+
+<span class="kw">TEST</span> <span class="str">'counts up'</span>
+    c.Count := c.Count + <span class="num">1</span>;
+    <span class="fn">ASSERT_EQ</span>(c.Count, <span class="num">1</span>, <span class="str">'one step'</span>);
+<span class="kw">END_TEST</span></pre>
+          <div class="results">
+            <div><span class="ok">&#10003;</span> starts at zero</div>
+            <div><span class="ok">&#10003;</span> counts up</div>
+          </div>
+        </div>
       </div>
       <div class="panel">
         <div class="body">

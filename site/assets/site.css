@@ -85,8 +85,6 @@ a.card:hover { border-color: #444851; transform: translateY(-2px); }
 .panel ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 15px; }
 .panel li { margin: 4px 0; }
 .panel li strong { color: var(--text); font-weight: 600; }
-.capture { margin-top: auto; border-top: 1px solid var(--line); }
-.capture img { display: block; width: 100%; height: auto; }
 .window { margin-top: auto; border-top: 1px solid var(--line); background: #141518; font: 13px/1.7 var(--mono); }
 .window .bar { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-family: var(--font); font-size: 12px; }
 .window .bar .dot { width: 8px; height: 8px; border-radius: 50%; background: #3a3c42; }
