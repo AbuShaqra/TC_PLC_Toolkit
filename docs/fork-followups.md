@@ -258,7 +258,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `bugfix/s20-library-ref-locks`: a library compile always locks; TSan shows no race; bundled libraries unchanged.
 61. **Subrange references item 54 left (found by item 54's work).** `REF_TO SRT` (`REF(sr)` has no matching
     overload, g++ fails); a `REFERENCE TO` an alias of a subrange (`TYPE SRA : SRT`) is still refused as "not
-    supported yet"; subrange types from a library are not seen as subranges by the reference codegen.
+    supported yet"; subrange types from a library are not seen as subranges by the reference codegen. Fixed on
+    `bugfix/s20-subrange-ref-rest`: `REF_TO SRT`, a reference to an alias of a subrange, and library subranges.
 62. **`THIS` and FB-instance operands item 58 left (found by item 58's work).** `xw := THIS` / `lw := THIS` (an
     `__XWORD` or LWORD target) still fail g++; under iec-3 (no `pointer_to`) a `THIS` comparison still fails g++,
     and comparing any FB instance (`o = 0`, `o = o2`) gets no type error and fails g++ in default mode too;
@@ -279,6 +280,12 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 68. **A shared STRUCT global passed straight to an FB's `REFERENCE TO` input fails g++ (found by item 60's work;
     predates it).** `f(r := s)` emits `ref_bind(S->with_lock(... return (*__glk); ))`, an rvalue ("cannot bind
     non-const lvalue reference"); `lr REF= s; f(r := lr)` works.
+69. **A program's store into a library subrange variable is not range-checked (found by item 61's work; predates
+    it).** Direct or through a reference; stores inside the library block are checked. The archive records only the
+    low bound (`subrangeLow`), so a check needs the upper bound too.
+70. **References item 61 left (found by its work).** `ARRAY OF REF_TO SRT` / `ARRAY OF REFERENCE TO SRT` do not hold
+    the element raw (untested); a `REFERENCE TO`/`REF_TO` a plain alias (`TYPE MI : INT`) stays refused or fails g++,
+    though the same `IEC_RAW` approach could serve it.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
