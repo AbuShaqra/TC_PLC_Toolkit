@@ -272,15 +272,18 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     instance, locked when threaded); a test writing a CONSTANT global is refused.
 64. **A user FUNCTION as an index can still nest two globals' locks (found by item 53's work).** `s.arr[F()]`
     where F reads `s2` through a VAR_EXTERNAL takes S2's lock inside S's; item 53 hoists only indices that name the
-    other global (or pass it as an argument). Needs analysis across functions. In progress on
-    `bugfix/s20-index-function-locks`.
+    other global (or pass it as an argument). Needs analysis across functions. Fixed on
+    `bugfix/s20-index-function-locks`: calls in an index are followed; one reaching another shared global is
+    read before the lock.
 65. **`gs.r REF= g` fails g++ (found by item 59's work; predates it).** A `REF=` on a REFERENCE TO field of a
-    composite CONFIGURATION global, bound to a shared global: `iec_bind_shared` is given an rvalue.
+    composite CONFIGURATION global, bound to a shared global: `iec_bind_shared` is given an rvalue. Fixed on
+    `bugfix/s20-shared-field-ref-bind`: the bind happens in place under the composite global's lock (`gs.r REF= lv`
+    silently bound a copy too); item 67's warning was spurious for `gr`/`lr REF= g` and is dropped there.
 66. **A VAR_IN_OUT `POINTER TO DINT` given a `REFERENCE TO DINT` copies the value (found by item 59's work).** It
     compiles and puts the target's value into the pointer; it should be refused.
 67. **A possibly spurious "REF= … not serialized" warning (found by item 59's work; not confirmed).** In a two-task
     configuration, `gr REF= g` warns that the shared global's REF= is not serialized, though the code uses
-    `iec_bind_shared`. Confirm against development first.
+    `iec_bind_shared`. Confirm against development first. Confirmed spurious; fixed with item 65.
 68. **A shared STRUCT global passed straight to an FB's `REFERENCE TO` input fails g++ (found by item 60's work;
     predates it).** `f(r := s)` emits `ref_bind(S->with_lock(... return (*__glk); ))`, an rvalue ("cannot bind
     non-const lvalue reference"); `lr REF= s; f(r := lr)` works.
@@ -293,6 +296,10 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 71. **Address and instance operands item 62 left (found by its work; predate it).** `SEL(c, ADR(x), ADR(x)) = ADR(x)`
     and `MAX(ADR(x), xw) = ADR(x)` (a selected address compared with an ADR) fail g++; `F(x := o)`, an FB instance
     given to an LWORD input, is not refused; `MAX(a1, …)` with an ARRAY argument is not checked.
+72. **Accesses through a reference field reach a shared global unlocked (found by item 65's work; predates it).**
+    `gs.r := 7` writes g under gs's lock only; `x := gs.r` reads outside any lock; a local struct's `ls.r` likewise.
+    Single-threaded values are right; under `STRUCPP_THREADED` a second task using g races. Needs member-chain
+    reference accesses routed through `iec_ref_read`/`iec_ref_store` as item 52 did for locals.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
