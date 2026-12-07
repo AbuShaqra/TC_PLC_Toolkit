@@ -240,7 +240,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     fail g++. A library private method on an array element (`arr[1].LPriv()`) is not refused at analysis. A
     test-only program instance gets a test variable's FB_init, not production's start-up segment.
     **Decided (user, 2026-12-07):** archives record each property's visibility as an optional field, with no
-    format-version bump; an older archive without it reads as public, as today. Fixed on `bugfix/s20-test-mode-gaps`:
+    format-version bump; an older archive without it reads as public, as today. **Merged (#350, `0bcef31`):**
     a library PRIVATE/PROTECTED property is refused in tests and production; `p.g`, unknown members and
     `arr[1].LPriv()` are refused before g++; the start-up difference was not real.
 58. **`THIS` compared with anything fails g++ (found by item 47's work; predates it).** Codegen writes `THIS` as
