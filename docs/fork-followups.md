@@ -372,7 +372,10 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     against a derived address) fails g++; a METHOD call on a VAR_IN_OUT FB (`io.Add(1)`) fails g++. Fixed on
     `bugfix/s20-instance-ref-operands`: a value (instance, STRUCT, ARRAY, STRING, REAL, BOOL) into a REF_TO input is an
     error in every mode; `rb = ADR(d)` and `ADR(x) = r` now build, as `rb = REF(d)` did; the VAR_IN_OUT METHOD call
-    acts on the caller's instance.
+    acts on the caller's instance. **Reported again by the user 2026-12-07** (found while prototyping mocks): on
+    development every METHOD/PROPERTY use through a VAR_IN_OUT FB fails g++ (`IEC_INOUT<FB_AXIS>` has no member
+    `MOVE`); on this branch statement and expression calls, outputs, properties, a VAR_IN_OUT of a METHOD and a
+    derived instance all compile. Gated right after item 28, ahead of 29–31.
 78. **REF_TO comparisons of unrelated types (found by item 77's work; predate it).** `rb = ro`, `rd = rb`,
     `rd = ADR(f)`, `rb = ADR(i)`, `rb = pb`, `rb = REF(i)` have no type check and fail g++; `rb = SEL(c, ADR(d),
     ADR(d))` selects an integer and fails g++.
@@ -444,6 +447,11 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     (`LINT(BIG..BIG + 10)`) does not build: `constexpr LINT_t X_MIN = BIG;` calls a non-constexpr conversion, and the
     local `_MIN` line is emitted before `BIG`. A local bound with a typed literal (`INT(INT#1 + 2..10)`) is not folded
     for STRUCT fields, globals and ARRAY elements, which start at 0.
+90. **MOCK on an instance of a library FUNCTION_BLOCK fails g++ (user report 2026-12-07, found while prototyping
+    mocks).** `MOCK m.t` on a `TON`/`CTU` (bundled `.stlib`) or a block from a user-compiled `.stlib` gives
+    `'class strucpp::TON' has no member named '__mocked_'`; a project FB mocks fine. Library FB classes carry no mock
+    hooks. In progress on `bugfix/s20-mock-library-fb`: hooks for library FBs in test builds only, normal builds
+    byte-identical.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
