@@ -6,6 +6,12 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 [docs/handoff-findings.md](docs/handoff-findings.md)** — read the section covering what you are about to touch.
 
 ## Status
+- **R22 website (GitHub Pages) in review (2026-12-07):** `site/` (landing page + `assets/` CSS, IDE demo video, `ide.png`),
+  `scripts/landing-page/build-site.js` (docs pages from `docs/user-guide.md`, README Install, CHANGELOG into `_site/`;
+  fails when a new `##` guide section is in no `GROUPS` entry), `scripts/landing-page/record-demo.js` (re-records the
+  demo in code-server), `.github/workflows/pages.yml` (deploys on pushes to `main`). DEVELOPMENT.md "The website".
+  **Owed by the user:** Settings > Pages > Source: GitHub Actions, then a release to `main` publishes it. The docs link
+  the guide's anchors: renaming a guide `##` heading renames its page URL.
 - **R21 merged 2026-12-06 (PR #102, `06d7031`; suite 162/162 FULL, CI green):** (1) the Test Results panel said "The test
   run did not record any output" — `testCommands.js` wrote only to the output channel; every line now also goes to
   `TestRun.appendOutput` (CRLF), plus a line per result and a summary (`src/core/testRunOutput.js`; harnesses
@@ -306,6 +312,11 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **Recording the IDE demo in code-server (2026-12-07):** (1) starting code-server was refused by this harness's
+  auto-mode check until the user approved it on a card — ask first; (2) a fresh Playwright context lands in
+  Restricted Mode (workspace trust is kept in the browser) and the extension never activates: use a persistent
+  context and click "Yes, I trust the authors"; (3) online values said "Code differs" because the sample has no
+  `.tmc` from a build — the demo copy patches `checkCode`. All three are handled in `record-demo.js`.
 - **A fork gate can silently test the wrong commit (2026-12-06, item 56):** the scratchpad gate script ran
   `git fetch && git checkout $sha` in a worktree of another clone, where the unpushed item 56 commit did not exist; the
   failed checkout fell through and the gate passed on the previous item's commit (identical counts, 640/9267, gave it

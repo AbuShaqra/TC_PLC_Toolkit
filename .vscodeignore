@@ -67,3 +67,7 @@ scripts/vendor-compiler.js
 
 # vscode-cpptools ships the C/C++ extension's test hooks beside its API; only out/api.js is used.
 node_modules/vscode-cpptools/out/testApi.*
+# The GitHub Pages site (landing page + docs) and the scripts that build it and record its demo.
+site/**
+_site/**
+scripts/landing-page/**

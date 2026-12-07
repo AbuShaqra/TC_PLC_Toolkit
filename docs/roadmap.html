@@ -804,6 +804,19 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       </div>
     </details>
 
+    <details class="card" id="r22">
+      <summary>
+        <div class="card-top"><span>#25</span><span class="id">R22</span><span class="pill progress">In review</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-title">Website: landing page and docs on GitHub Pages</div>
+        <div class="card-foot"><span>~0.5 d</span><span>PR __PR__</span></div>
+      </summary>
+      <div class="body">
+        <div class="block wide"><h4>Scope (your request Dec 7)</h4><p>A landing page: a VS Code demo recorded in code-server (an IF snippet, completion, going online with live values; the PLC is simulated), the features, unit tests and ST Git diffs, AI agents, getting started, and a link to your LinkedIn. A Docs section with a page per user guide section, Install and Changelog.</p></div>
+        <div class="block wide settled"><h4>Docs instead of a Wiki</h4><p>You asked for a wiki; the docs are rendered from <code>docs/user-guide.md</code> on every deploy, so they cannot drift from the guide. They can be mirrored to the GitHub Wiki if you want one.</p></div>
+        <div class="block wide"><h4>To go live</h4><p>Merge, then release to <code>main</code>; set Settings &gt; Pages &gt; Source to GitHub Actions once. The site is then at abushaqra.github.io/TC_PLC_Toolkit.</p></div>
+      </div>
+    </details>
+
     <details class="card" id="s8">
       <summary>
         <div class="card-top"><span>#10</span><span class="id">S8</span><span class="pill wait">On hold until iec-4</span><span class="chev" aria-hidden="true">›</span></div>
@@ -1037,6 +1050,7 @@ var PLAN = [
   { lane: 'TC Toolkit',     num: 21, id: 'R19', card: 'r19', name: 'Git diffs of ST in XML', est: '~1–2 d → ~3 h', start: '2026-12-04', end: '2026-12-04', status: 'done', actualStart: '2026-12-04T14:11:04Z', actualEnd: '2026-12-04T17:10:00Z' },
   { lane: 'TC Toolkit',     num: 22, id: 'R20', card: 'r20', name: 'R18/R19 follow-ups', est: '~1.5–2 d', start: '2026-12-05', end: '2026-12-08', status: 'done', actualStart: '2026-12-05T10:30:00Z', actualEnd: '2026-12-05T13:06:02Z' },
   { lane: 'TC Toolkit',     num: 24, id: 'R21', card: 'r21', name: 'Test output, SCM ST diffs', est: '~0.5 d (my sizing)', start: '2026-12-06', end: '2026-12-06', status: 'done', actualStart: '2026-12-06T12:00:00Z', actualEnd: '2026-12-06T13:21:40Z' },
+  { lane: 'TC Toolkit',     num: 25, id: 'R22', card: 'r22', name: 'Website + docs', est: '~0.5 d (my sizing)', start: '2026-12-07', end: '2026-12-07', status: 'progress', actualStart: '2026-12-07T09:24:34Z' },
   { lane: 'STruC++ fork',   num: 1, id: 'S2',   card: 's2',   name: 'Fork compiler gaps',     est: '27.5 d → ~11.2 h', start: '2026-11-09', end: '2026-11-09', status: 'done', actualStart: '2026-11-09T12:04:17Z', actualEnd: '2026-11-09T23:16:55Z' },
   { lane: 'STruC++ fork',   num: 2, id: 'S3a',  card: 's3a',  name: 'False positives',        est: '3 d → ~1 h',  start: '2026-11-09', end: '2026-11-10', days: 0.3, status: 'done', actualStart: '2026-11-09T23:18:00Z', actualEnd: '2026-11-10T00:12:35Z' },
   { lane: 'STruC++ fork',   num: 3, id: 'S3b',  card: 's3b',  name: 'S2 follow-ups',          est: '7 d → ~3.5 h', start: '2026-11-10', end: '2026-11-12', days: 1.2, offset: 0.3, status: 'done', actualStart: '2026-11-10T00:14:00Z', actualEnd: '2026-11-12T00:20:00Z' },
