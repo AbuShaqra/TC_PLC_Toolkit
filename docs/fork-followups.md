@@ -316,7 +316,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     predates it).** `f(r := s)` emits `ref_bind(S->with_lock(... return (*__glk); ))`, an rvalue ("cannot bind
     non-const lvalue reference"); `lr REF= s; f(r := lr)` works. Fixed on `bugfix/s20-shared-struct-ref-input` (stacked on
     item 65): a shared global, its member or element, given to any REFERENCE TO input binds its storage with its
-    lock; scalar globals and function/method inputs failed the same way and are fixed too.
+    lock; scalar globals and function/method inputs failed the same way and are fixed too. **Merged (#368,
+    `6148df4`).**
 69. **A program's store into a library subrange variable is not range-checked (found by item 61's work; predates
     it).** Direct or through a reference; stores inside the library block are checked. The archive records only the
     low bound (`subrangeLow`), so a check needs the upper bound too. Fixed on
