@@ -136,8 +136,12 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     probe had a variable `e2` beside the enumerator `E2`, and a bare `E2` means the enumerator in an initial value
     but the variable in a statement. **Decided (user, 2026-12-07):** keep those meanings and warn on such a clash
     (an error under iec-3/`--strict`), suggesting `TE#E2`. Also fixing: FUNCTION/METHOD locals' enum initial
-    values are emitted unqualified (g++ fails or copies a variable); `TO_DINT(enumVar)` in arithmetic fails g++. In
-    progress on `bugfix/s20-enum-init-shared-line`.
+    values are emitted unqualified (g++ fails or copies a variable); `TO_DINT(enumVar)` in arithmetic fails g++. Fixed on
+    `bugfix/s20-enum-init-shared-line`: the warning fires where a clashing bare name is read; in an initial value it
+    means the enumerator only for a variable of that enumeration (keeps every running program unchanged; a PROGRAM's
+    `m : INT := n + 1` beside an enumerator `N` gave 1 and now gives 4); FB members, FUNCTION/METHOD locals and an
+    ADR initial value build. Left: a value of two enumerations, library enumerations, globals and inherited members
+    do not warn; a CASE label naming such a variable fails g++ (it warns).
 26. **Pointer arithmetic and conversions (found by item 7; predate it).** `po := r + 0` (r REF_TO) passes and
     fails g++; `pi := pp^` (POINTER TO POINTER TO DINT into POINTER TO INT) gets no diagnostic; `ADR(x) + n`
     beside a pointer is refused "mixes __XWORD and POINTER TO DINT". Fixed on `bugfix/s20-pointer-arith-conversions`: REF_TO
