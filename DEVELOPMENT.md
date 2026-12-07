@@ -148,7 +148,11 @@ every push to `main` that touches them (and by hand). None of it ships in the VS
   Re-run it when the UI changes, so the page does not show an old look.
 
 **Enabling it** (once, by a repo admin): *Settings → Pages → Build and deployment → Source: GitHub
-Actions*. The site is then at `https://abushaqra.github.io/TC_PLC_Toolkit/`.
+Actions*. The site is served at **`https://tctoolkit.dev`** (custom domain, registered at Cloudflare): *Settings → Pages →
+Custom domain* holds `tctoolkit.dev` (an Actions-deployed site needs no `CNAME` file), and the Cloudflare DNS has the
+apex `A`/`AAAA` records for GitHub Pages plus `www` → `abushaqra.github.io`, DNS-only (grey cloud). Without the domain
+it is `https://abushaqra.github.io/TC_PLC_Toolkit/`. Every link in `site/` and the generated docs is relative, so the
+site works under either base path; only the `og:url`/`og:image`/canonical tags in `site/index.html` name the domain.
 
 ## Tests
 

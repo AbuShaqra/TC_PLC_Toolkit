@@ -144,7 +144,7 @@ function renderMd(md, prefix) {
             link({ href, title, tokens }) {
                 const text = this.parser.parseInline(tokens);
                 const h = rewriteHref(href, prefix);
-                const ext = /^https?:/.test(h) && !h.startsWith('https://abushaqra.github.io');
+                const ext = /^https?:/.test(h) && !/^https:\/\/(tctoolkit\.dev|abushaqra\.github\.io)\b/.test(h);
                 return `<a href="${esc(h)}"${title ? ` title="${esc(title)}"` : ''}${ext ? ' rel="noopener"' : ''}>${text}</a>`;
             }
         }

@@ -10,13 +10,18 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `scripts/landing-page/build-site.js` (docs pages from `docs/user-guide.md`, README Install, CHANGELOG into `_site/`;
   fails when a new `##` guide section is in no `GROUPS` entry), `scripts/landing-page/record-demo.js` (re-records the
   demo in code-server), `.github/workflows/pages.yml` (deploys on pushes to `main`). DEVELOPMENT.md "The website".
-  **Owed by the user:** Settings > Pages > Source: GitHub Actions, then a release to `main` publishes it. The docs link
+  Pages source is GitHub Actions (user set it 2026-12-07). **`dev` merged into `main` without a release** (user, 2026-12-07,
+  so the site goes live now): `main` now holds unreleased work at version 0.13.0; the next release is still a `dev → main`
+  PR plus the *Release* run, and its notes cover everything since v0.13.0. **Custom domain `tctoolkit.dev`** (user bought it
+  at Cloudflare, 2026-12-07): site tags and README point there (`package.json` `homepage` stays on GitHub: `test_start_contributions.js` pins it); the user set up the Cloudflare DNS
+  and *Settings → Pages → Custom domain*, and the site is live there (2026-12-07; DEVELOPMENT.md "The website"). Contact address
+  `hello@tctoolkit.dev` (user, 2026-12-07; a forward, never write the personal address): site footer and closing section,
+  docs footer, README "Contact", new `SECURITY.md`. The docs link
   the guide's anchors: renaming a guide `##` heading renames its page URL.
 - **Anthropic OSS scanner enrollment (2026-12-07, user request):** `.oss-scanner/Dockerfile` (node:24-bookworm + g++,
   `npm ci --ignore-scripts`, lint, typecheck, `npm test`; a failing step only warns) and `.oss-scanner/threat_model.md`
   (untrusted input = every file of an opened project; severity scale). Built locally with Docker: 162/162 FULL, and
-  162/162 again with `--network none`. Public contact everywhere is **hello@tctoolkit.dev** (site, docs footer,
-  README "Contact", `SECURITY.md`), never a personal address. The enrollment `projects/tc-toolkit/project.yaml` in
+  162/162 again with `--network none`. `SECURITY.md` links the threat model. The enrollment `projects/tc-toolkit/project.yaml` in
   `anthropics/oss-scanner` pins `#dev`; it passes `tools/validate.py`. `tools/check` was not run here: the sandbox's
   TLS proxy breaks npm inside its build. Acceptance is Anthropic's call (they target critical projects).
 - **R21 merged 2026-12-06 (PR #102, `06d7031`; suite 162/162 FULL, CI green):** (1) the Test Results panel said "The test
