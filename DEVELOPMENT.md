@@ -185,6 +185,14 @@ npm run lint                  # ESLint 10, flat config — a DEFECT check, not a
 REQUIRE_FULL_SUITE=1 npm test # fail unless the full-run fixtures are present (see below)
 ```
 
+### Security scanning (Anthropic OSS scanner)
+
+`.oss-scanner/Dockerfile` builds the repo the way CI does (`npm ci --ignore-scripts`, lint, typecheck, `npm test`)
+for Anthropic's OSS scanner, which builds it online and then scans offline; `.oss-scanner/threat_model.md` tells
+the scanner where untrusted input enters and how findings are rated. Keep the Dockerfile in step with `ci.yml`,
+and the threat model in step with the architecture (a new process spawn, file write path or network input belongs
+in it). Neither ships (`.vscodeignore`). Reports go to hello@tctoolkit.dev; `SECURITY.md` is the public policy.
+
 ### Full vs reduced runs — read this before trusting a green suite
 
 The sample project, its `.tmc` and one MIT-licensed library archive are **committed**, so a fresh clone
