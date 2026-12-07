@@ -51,7 +51,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   real-file diagnostics in Problems (temporary units in the output), `tests.timeoutMs`, failure location,
   `tests.enabled`. The real R18 run found a blocker the unit tests could not: the test build omitted
   `-I resources/compiler/include` (fixed, now covered by `test_test_runner_real.js`; the timeout/process-tree
-  path by `test_test_runner_timeout.js`). `engines.vscode` is now `^1.67.0`: the Testing API's tab resolution
+  path by `test_test_runner_timeout.js`). The user guide lists every assertion, `ADVANCE_TIME` and the mocks
+  (2026-12-07, user ask); `test_test_runner_real.js` runs each of them through the toolkit's pipeline. `engines.vscode` is now `^1.67.0`: the Testing API's tab resolution
   used by both R18/R19 does not exist on 1.66.
   **R19:** compare with Git/index/revision, a Source Control group of changed objects, Git textconv with an
   Electron wrapper and a version token; query tokens are decoded once, absent sides (staged deletion, unborn
