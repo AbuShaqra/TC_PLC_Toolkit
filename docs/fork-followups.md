@@ -372,7 +372,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     ADR(d))` selects an integer and fails g++.
     Fixed on `bugfix/s20-ref-compare-types` (stacked on item 77): unrelated targets refused in `=`/`<>`/EQ/NE;
     related ones (same, or derived either way) now build; same-C++-storage pairs (DWORD/UDINT …) stay accepted, though
-    `rdw := rud` is refused (your call when it suits); the SEL case builds with item 71.
+    `rdw := rud` is refused; the SEL case builds with item 71. **Decided (user, 2026-12-07):** same-storage pairs
+    are refused too (`rdw = rud`, `rdw = REF(ud)`), as the assignment is; done on item 85's comparisons branch.
 
 **Known gaps scheduled (user 2026-12-07: "Schedule the known gaps").** Left by items 25, 26/76, 69, 70, 74 and 75;
 each is worked after its parent merges or on top of its branch. Re-probe each on the head first.
