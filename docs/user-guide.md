@@ -820,8 +820,8 @@ server next starts.
 
 Put tests in sidecar files named `*.test.st` next to the project (for example a `Tests/` folder). They are
 never added to the `.plcproj`, so TwinCAT and XAE never compile them. A file holds optional `SETUP` and
-`TEARDOWN` blocks and one or more `TEST 'name' … END_TEST` blocks using `ASSERT_EQ`, `ASSERT_TRUE` and the
-other assertions. TEST/SETUP/TEARDOWN may read and write the internal `VAR`/`VAR_TEMP` of the project's own
+`TEARDOWN` blocks and one or more `TEST 'name' … END_TEST` blocks using the assertions and test statements
+listed below. TEST/SETUP/TEARDOWN may read and write the internal `VAR`/`VAR_TEMP` of the project's own
 POUs, as TwinCAT allows; library internals stay hidden.
 
 A test file for a counter FB, for example `Tests/FB_Counter.test.st`:
@@ -847,6 +847,44 @@ END_TEST
 before each test and `TEARDOWN` after it, and an assertion message is optional and must be a
 single-quoted string: `ASSERT_EQ(c.Count, 1, 'one step')`. Give every test a distinct name (the report
 matches tests by name).
+
+**Assertions.** Each takes an optional message as a last, single-quoted argument. A failure reports both values.
+
+| Assertion | Passes when |
+|---|---|
+| `ASSERT_TRUE(cond)` | `cond` is TRUE |
+| `ASSERT_FALSE(cond)` | `cond` is FALSE |
+| `ASSERT_EQ(actual, expected)` | the two are equal |
+| `ASSERT_NEQ(actual, other)` | the two differ |
+| `ASSERT_GT(a, b)` / `ASSERT_GE(a, b)` | `a > b` / `a >= b` |
+| `ASSERT_LT(a, b)` / `ASSERT_LE(a, b)` | `a < b` / `a <= b` |
+| `ASSERT_NEAR(actual, expected, tolerance)` | the two differ by at most `tolerance` (use it for REAL and LREAL) |
+
+**Test statements.** Use them inside a `TEST`:
+
+| Statement | What it does |
+|---|---|
+| `ADVANCE_TIME(T#150MS);` | Moves the test's clock forward, so timers such as `TON` see the time pass on their next call. |
+| `MOCK fb;` | Replaces the FB instance `fb` (a path such as `station.cylinder` works too) with a mock: calling it no longer runs its body, and the calls are counted. |
+| `MOCK_FUNCTION F_Name RETURNS value;` | Makes calls of the function `F_Name` return `value` instead of running it. |
+| `MOCK_VERIFY_CALLED(fb);` | Fails unless the mocked `fb` was called at least once. |
+| `MOCK_VERIFY_CALL_COUNT(fb, n);` | Fails unless the mocked `fb` was called exactly `n` times. |
+
+```st
+TEST 'the timer fires after its preset'
+    VAR t : TON; END_VAR
+    t(IN := TRUE, PT := T#100MS);
+    ASSERT_FALSE(t.Q);
+    ADVANCE_TIME(T#150MS);
+    t(IN := TRUE, PT := T#100MS);
+    ASSERT_TRUE(t.Q, 'Q after the preset');
+END_TEST
+
+TEST 'a mocked function returns the given value'
+    MOCK_FUNCTION F_Scale RETURNS 0.25;
+    ASSERT_NEAR(F_Scale(5.0, 0.0, 10.0), 0.25, 0.0001);
+END_TEST
+```
 
 The Test Explorer lists each file and its TEST cases. Running them exports the project's objects to a
 temporary folder, compiles them with the compiler bundled in the extension (Node.js 22+ is required) and

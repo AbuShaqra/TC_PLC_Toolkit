@@ -170,7 +170,7 @@ node test/test_mcp_server.js  # the MCP server over stdio on a copy of sample/ (
 node test/test_mcp_connect.js # config.json, settings precedence, the launcher, Connect's config writer, the XAE lock, the setup tools
 node test/test_pending_conflict.js   # pending edits kept as a conflict after an outside write
 node test/test_test_runner.js # R18: sidecar discovery, project export as compiler input, reportSummary
-node test/test_test_runner_real.js    # R18 end to end: the sample's TEST cases through the compiler and g++
+node test/test_test_runner_real.js    # R18 end to end through the compiler and g++, incl. every assertion, ADVANCE_TIME and the mocks
 node test/test_test_runner_timeout.js # R18: a timeout kills the compiler's own children (skipped on Windows)
 node test/test_test_run_output.js     # R21: the text a run records for the Test Results panel (CRLF, per-test lines, summary)
 node test/test_test_run_panel.js      # R21: the real run handler under a stubbed vscode records the sample's run (needs g++)

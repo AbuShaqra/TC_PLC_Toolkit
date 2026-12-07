@@ -2,7 +2,7 @@
  * @file test_test_runner_real.js
  * @description R18 end to end through the bundled compiler and g++: export the sample project as
  * compiler-check units, run two TEST cases, and read the version 2 report — a pass, a failure at
- * its assertion line, and exit 1. Skips cleanly when the sample or g++ is absent (CI).
+ * its assertion line, and exit 1. Then every assertion, ADVANCE_TIME and the mocks the user guide lists. Skips cleanly when the sample or g++ is absent (CI).
  */
 
 'use strict';
@@ -106,6 +106,77 @@ async function main() {
         assert(failed && failed.failures.length === 1 && failed.failures[0].line === 6,
             `the failure names the assertion line (got ${JSON.stringify(failed && failed.failures)})`);
         ok('runs exported objects through the bundled compiler and g++');
+
+        // Every assertion (with its message), ADVANCE_TIME and the mocks, as the user guide documents them.
+        const statements = path.join(temp, 'STATEMENTS.test.st');
+        fs.writeFileSync(statements, `TEST 'all assertions with messages'
+	ASSERT_TRUE(TRUE, 'true');
+	ASSERT_FALSE(FALSE, 'false');
+	ASSERT_EQ(2, 2, 'eq');
+	ASSERT_NEQ(2, 3, 'neq');
+	ASSERT_GT(3, 2, 'gt');
+	ASSERT_GE(3, 3, 'ge');
+	ASSERT_LT(2, 3, 'lt');
+	ASSERT_LE(3, 3, 'le');
+	ASSERT_NEAR(0.1 + 0.2, 0.3, 0.0001, 'near');
+END_TEST
+
+TEST 'time advances for a TON'
+	VAR
+		t : TON;
+	END_VAR
+	t(IN := TRUE, PT := T#100MS);
+	ASSERT_FALSE(t.Q);
+	ADVANCE_TIME(T#150MS);
+	t(IN := TRUE, PT := T#100MS);
+	ASSERT_TRUE(t.Q);
+END_TEST
+
+TEST 'a mocked FB does not run its body and counts calls'
+	VAR
+		cyl : FB_Cylinder;
+	END_VAR
+	MOCK cyl;
+	cyl();
+	cyl();
+	MOCK_VERIFY_CALLED(cyl);
+	MOCK_VERIFY_CALL_COUNT(cyl, 2);
+END_TEST
+
+TEST 'a mocked function returns the given value'
+	MOCK_FUNCTION F_Scale RETURNS 0.25;
+	ASSERT_NEAR(F_Scale(5.0, 0.0, 10.0), 0.25, 0.0001);
+END_TEST
+
+TEST 'a failing assertion shows its message'
+	ASSERT_GT(1, 2, 'one is not more than two');
+END_TEST
+`, 'utf8');
+        const run2 = await runCompiler(
+            {
+                compilerPath: COMPILER,
+                nodePath: process.execPath,
+                dialectFile: DIALECT,
+                cxxFlags: `-I "${INCLUDE}"`,
+                gppPath: gpp.path,
+                sources,
+                globalLists,
+                testFiles: [statements]
+            },
+            [],
+            { timeoutMs: 120000 }
+        );
+        const file2 = run2.report && (run2.report.files ?? []).find((f) => path.resolve(f.path) === path.resolve(statements));
+        const status = (name) => file2 && file2.tests.find((t) => t.name === name)?.status;
+        for (const name of ['all assertions with messages', 'time advances for a TON',
+            'a mocked FB does not run its body and counts calls', 'a mocked function returns the given value']) {
+            assert(status(name) === 'passed', `'${name}' passes (got ${status(name)}; ${JSON.stringify(run2.report?.diagnostics ?? [])})`);
+        }
+        const failing = file2 && file2.tests.find((t) => t.name === 'a failing assertion shows its message');
+        assert(failing && failing.status === 'failed' && failing.failures.length === 1
+            && failing.failures[0].assertion === 'ASSERT_GT' && /one is not more than two/.test(failing.failures[0].message),
+        `a failing assertion reports its kind and message (got ${JSON.stringify(failing)})`);
+        ok('every documented assertion, ADVANCE_TIME and the mocks run through the toolkit\'s pipeline');
     } finally {
         fs.rmSync(temp, { recursive: true, force: true });
     }
