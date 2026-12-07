@@ -247,7 +247,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `(*this)`, so `THIS <> 0` and `THIS = p` fail ("no match for 'operator!='"). Item 47 refuses only `THIS` beside
     a REAL, STRING or BOOL. Fixed on `bugfix/s20-this-compare`: a bare `THIS` compared is `ADR(THIS)`.
 59. **A VAR_IN_OUT of type `REFERENCE TO` given a reference fails g++ (found by item 52's work; predates it).**
-    `f(io := gr)` for an FB and `Fn(v := lr)` for a function, where the argument is itself a `REFERENCE TO`.
+    `f(io := gr)` for an FB and `Fn(v := lr)` for a function, where the argument is itself a `REFERENCE TO`. Fixed on
+    `bugfix/s20-inout-ref-arg`: the parameter aliases the caller's reference; a POINTER/REF_TO argument or another
+    FB/STRUCT type is refused; library METHOD reference in-outs, broken for every argument, work too.
 60. **A library compiled on its own does not lock its local references to shared globals (item 52's limit).**
     Item 52 locks a local or member reference only in a unit with a `REF=`/`REF()` of a CONFIGURATION global; a
     library has none, so one of its FBs given a reference bound to a shared global reaches it unlocked.
@@ -264,6 +266,13 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 64. **A user FUNCTION as an index can still nest two globals' locks (found by item 53's work).** `s.arr[F()]`
     where F reads `s2` through a VAR_EXTERNAL takes S2's lock inside S's; item 53 hoists only indices that name the
     other global (or pass it as an argument). Needs analysis across functions.
+65. **`gs.r REF= g` fails g++ (found by item 59's work; predates it).** A `REF=` on a REFERENCE TO field of a
+    composite CONFIGURATION global, bound to a shared global: `iec_bind_shared` is given an rvalue.
+66. **A VAR_IN_OUT `POINTER TO DINT` given a `REFERENCE TO DINT` copies the value (found by item 59's work).** It
+    compiles and puts the target's value into the pointer; it should be refused.
+67. **A possibly spurious "REF= … not serialized" warning (found by item 59's work; not confirmed).** In a two-task
+    configuration, `gr REF= g` warns that the shared global's REF= is not serialized, though the code uses
+    `iec_bind_shared`. Confirm against development first.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
