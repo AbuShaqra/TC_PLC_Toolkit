@@ -219,7 +219,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `REF=` all take the lock; two tasks under ThreadSanitizer show no race.
 53. **A plain composite global indexed by another may deadlock in a threaded build (inferred by item 39's work).**
     `s.arr[s2.a]` in one task against `s2.arr[s.a]` in another. Reproduced (a hang, 3 of 3; TSan lock-order
-    inversion). Fixed on `bugfix/s20-index-lock-order`: such an index is read before the target's lock.
+    inversion). **Merged (#352, `1f78879`):** such an index is read before the target's lock.
 54. **A subrange `REFERENCE TO` binds a converted temporary (found by item 39's review; predates it).** `y := rsr + 1`
     gives 1. Wider: `:= REF(sr)` and a VAR_INPUT `REFERENCE TO SRT` failed g++. **Merged (#346, `6186c14`):** the
     reference binds the variable itself, and a write through it is range-checked.
