@@ -140,7 +140,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     progress on `bugfix/s20-enum-init-shared-line`.
 26. **Pointer arithmetic and conversions (found by item 7; predate it).** `po := r + 0` (r REF_TO) passes and
     fails g++; `pi := pp^` (POINTER TO POINTER TO DINT into POINTER TO INT) gets no diagnostic; `ADR(x) + n`
-    beside a pointer is refused "mixes __XWORD and POINTER TO DINT".
+    beside a pointer is refused "mixes __XWORD and POINTER TO DINT". Fixed on `bugfix/s20-pointer-arith-conversions`: REF_TO
+    arithmetic is refused (one error); `pi := pp^` is judged like `pi := pd`; `ADR(x) ± n` beside a pointer in SEL/MUX
+    builds. Left: `lw := p * 2`, `x := -r`, `b := r > r2` still reach g++.
 27. **Selection limits (found by item 7).** `SEL(g, pai, ADR(ai))^[1]` with an inline ARRAY is refused (the
     access check needs a named ARRAY type); `SEL(TRUE, FS(ADR(s2)), ADR(s))` with FS returning POINTER TO STRING
     is refused twice (a call's STRING pointee has no length).
@@ -329,6 +331,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     reach g++ unrefused.
 75. **SEL/MUX of a named ARRAY type beside an inline ARRAY of other bounds (found by item 71's work).** Not judged,
     because the named type's shape is not compared; fails g++.
+76. **Pointer and REF_TO operators item 26 left (found by its work; predate it).** `lw := p * 2` (a bare POINTER TO
+    operand), `x := -r` and `b := r > r2` (REF_TO) pass the checker and fail g++.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
