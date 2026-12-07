@@ -16,7 +16,10 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   at Cloudflare, 2026-12-07): site tags and README point there (`package.json` `homepage` stays on GitHub: `test_start_contributions.js` pins it); the user set up the Cloudflare DNS
   and *Settings → Pages → Custom domain*, and the site is live there (2026-12-07; DEVELOPMENT.md "The website"). Contact address
   `hello@tctoolkit.dev` (user, 2026-12-07; a forward, never write the personal address): site footer and closing section,
-  docs footer, README "Contact", new `SECURITY.md`. The docs link
+  docs footer, README "Contact", new `SECURITY.md`. The guide has screenshots (`docs/images/`, captured by
+  `scripts/landing-page/capture-docs.js`; user ask 2026-12-07). Not captured: an ST diff (in code-server the
+  `vscode.diff` of the two virtual sides opened in the TC Toolkit custom editor and stayed empty; desktop VS Code
+  not checked), the Start Page (its paths show the capture's temp folder), PLC Libraries (the sample indexes no types). The docs link
   the guide's anchors: renaming a guide `##` heading renames its page URL.
 - **R21 merged 2026-12-06 (PR #102, `06d7031`; suite 162/162 FULL, CI green):** (1) the Test Results panel said "The test
   run did not record any output" — `testCommands.js` wrote only to the output channel; every line now also goes to

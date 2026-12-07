@@ -132,7 +132,7 @@ every push to `main` that touches them (and by hand). None of it ships in the VS
   code-server with `HOME=/home/engineer` so its paths read naturally). The logo is not copied here: the build
   takes it from `media/marketplace-icon.png`.
 - **`scripts/landing-page/build-site.js`** — builds `_site/` (git-ignored): copies `site/` and those
-  images, and renders the docs pages from `docs/user-guide.md` (one page per `##` section), README's
+  images, and renders the docs pages from `docs/user-guide.md` (with its screenshots from `docs/images/`) (one page per `##` section), README's
   *Install* section and `CHANGELOG.md`, with `marked` (installed `--no-save` by the workflow; not a
   dependency). The sidebar groups live in its `GROUPS` table, and the build **fails** when the guide gains a
   `##` section that no group names, so a new section cannot silently drop out of the site. Links into the
@@ -146,6 +146,12 @@ every push to `main` that touches them (and by hand). None of it ships in the VS
   in-memory PLC of `test/_fakeAds.js` with ticking values, and the code check reports that PLC as running the code
   on screen. So the values are simulated, as the page's caption says. Needs Playwright, Chromium and ffmpeg.
   Re-run it when the UI changes, so the page does not show an old look.
+- **`scripts/landing-page/capture-docs.js`** — captures the user guide's screenshots (`docs/images/*.png`) with
+  the same code-server setup (it requires `record-demo.js` for it): the PLC Objects tree, the two-pane editor,
+  completion, MAIN online (simulated PLC) and Test Explorer after a real run of the sample's tests. Each shot is
+  cropped to the part the guide describes; pass shot names to re-capture only those. The guide links them as
+  `images/…`, `build-site.js` copies them next to the docs pages and shows them at half their pixel size (they
+  are taken at 2x), and `.vscodeignore` ships them with the guide so *Getting started* shows them offline.
 
 **Enabling it** (once, by a repo admin): *Settings → Pages → Build and deployment → Source: GitHub
 Actions*. The site is served at **`https://tctoolkit.dev`** (custom domain, registered at Cloudflare): *Settings → Pages →

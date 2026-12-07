@@ -33,6 +33,9 @@ projects. The [README](../README.md) gives the short overview, install steps and
 Opens `.TcPOU` / `.TcGVL` / `.TcDUT` / `.TcIO` with the Declaration (variables) on top and the
 Implementation below, separated by a resizable splitter. No raw XML.
 
+![The two-pane editor on FB_Cylinder: the header with the object's path, type tag and member list, the Declaration pane on top and the Implementation below](images/two-pane-editor.png)
+
+
 The editor's header is one slim row in your theme's colours. On the left, after the TC Toolkit mark (hover
 for the version), where the object lives: the PLC
 project, the folders inside it and the object's name (hover for the full path), then a small type tag (POU,
@@ -111,6 +114,9 @@ Browse POUs, interfaces, GVLs, DUTs and their methods, properties, actions and v
 Create and delete files, folders, methods, properties and actions — the nearest `.plcproj` is kept in
 sync automatically. A project's generated `.st` files and its sidecar unit tests (`*.test.st`, see
 [Unit tests](#unit-tests)) are listed too; they open as Structured Text and take no TwinCAT command.
+
+![PLC Objects: the sample project's folders, with FB_Cylinder open to show its properties and methods](images/plc-objects.png)
+
 The tree follows you: while the PLC Objects view is showing, switching editors reveals and highlights the matching item; when you open the view later, it goes to the file you are in.
 Its title bar has the editor tab's buttons — Build through XAE, Build and Activate, Go Online / Go Offline
 and Show Activation Targets — while the workspace has a PLC project (VS Code shows a view's title buttons
@@ -252,6 +258,9 @@ It drives its **own** shell instance and leaves any you already have open alone,
 unsaved work. It briefly opens a TwinCAT window while it runs (about a minute).
 
 ## Structured Text language support
+
+![Completion after GVL_Hmi. lists the global list's members with their types](images/completion.png)
+
 
 - **Code completion** is context-aware: it offers only what is legal at the caret, so `x : ▮` gets
   types and library namespaces (not `END_IF`), `x := ▮` gets values, and a call's parentheses get its
@@ -470,6 +479,9 @@ Not done: remote targets, building a single PLC project of a multi-project solut
 Connect to a running PLC over ADS and see its variables' values in the editor, watch chosen variables,
 and, when you allow it, write a value. It uses the ADS router of the TwinCAT installation on this PC, so
 the PLC is reached exactly as XAE reaches it.
+
+![MAIN online: PLC Run and Online in the header, and live values next to the variables in both panes (simulated PLC)](images/online.png)
+
 
 **Going online.** *TC Toolkit: Go Online…* (Command Palette, or the plug button on the **PLC Watch**
 view) asks for the target: **Local runtime** (the PLC on this PC), a target used before, or an AMS Net ID
@@ -885,6 +897,8 @@ TEST 'a mocked function returns the given value'
     ASSERT_NEAR(F_Scale(5.0, 0.0, 10.0), 0.25, 0.0001);
 END_TEST
 ```
+
+![Test Explorer after a run: 18 of 18 passed, with one test file opened to its TEST cases](images/test-explorer.png)
 
 The Test Explorer lists each file and its TEST cases. Running them exports the project's objects to a
 temporary folder, compiles them with the compiler bundled in the extension (Node.js 22+ is required) and

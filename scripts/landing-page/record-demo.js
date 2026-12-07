@@ -35,10 +35,6 @@ const CODE_SERVER = process.env.CODE_SERVER;
 const PORT = Number(process.env.DEMO_PORT || 8090);
 const W = 1600, H = 900;
 
-if (!CODE_SERVER || !fs.existsSync(CODE_SERVER)) {
-    console.error('Set CODE_SERVER to the code-server binary (bin/code-server of a release).');
-    process.exit(2);
-}
 const { chromium } = require('playwright');
 
 const pkg = require(path.join(REPO, 'package.json'));
@@ -116,7 +112,7 @@ async function waitForServer(url, ms) {
 
 /** Opens the workbench in a persistent browser profile (workspace trust is kept there) and trusts the sample copy. */
 async function openWorkbench(o = {}) {
-    const ctx = await chromium.launchPersistentContext(PROFILE, { viewport: { width: W, height: H }, deviceScaleFactor: o.dsf || 1,
+    const ctx = await chromium.launchPersistentContext(PROFILE, { viewport: { width: o.width || W, height: H }, deviceScaleFactor: o.dsf || 1,
         ...(o.videoDir ? { recordVideo: { dir: o.videoDir, size: { width: W, height: H } } } : {}) });
     const p = ctx.pages()[0] || await ctx.newPage();
     await p.goto(`http://127.0.0.1:${PORT}/?folder=${encodeURIComponent(WS)}`);
@@ -165,12 +161,24 @@ async function play(p) {
     return began;
 }
 
-(async () => {
-    prepare();
+/** Starts code-server on the workspace copy (127.0.0.1 only, no password) and waits until it answers. */
+async function startServer() {
+    if (!CODE_SERVER || !fs.existsSync(CODE_SERVER)) {
+        console.error('Set CODE_SERVER to the code-server binary (bin/code-server of a release).');
+        process.exit(2);
+    }
     const server = spawn(CODE_SERVER, ['--bind-addr', `127.0.0.1:${PORT}`, '--auth', 'none', '--user-data-dir', USER_DATA,
         '--extensions-dir', EXT_DIR, '--disable-telemetry', '--disable-update-check', WS], { stdio: 'ignore' });
+    await waitForServer(`http://127.0.0.1:${PORT}/`, 30000);
+    return server;
+}
+
+module.exports = { prepare, startServer, openWorkbench, play, TMP, WS, W, H };
+
+if (require.main === module) (async () => {
+    prepare();
+    const server = await startServer();
     try {
-        await waitForServer(`http://127.0.0.1:${PORT}/`, 30000);
         fs.mkdirSync(OUT_DIR, { recursive: true });
 
         // 1. The video.
