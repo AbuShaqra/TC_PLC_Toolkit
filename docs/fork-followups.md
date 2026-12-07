@@ -221,7 +221,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `s.arr[s2.a]` in one task against `s2.arr[s.a]` in another. Reproduced (a hang, 3 of 3; TSan lock-order
     inversion). Fixed on `bugfix/s20-index-lock-order`: such an index is read before the target's lock.
 54. **A subrange `REFERENCE TO` binds a converted temporary (found by item 39's review; predates it).** `y := rsr + 1`
-    gives 1. Wider: `:= REF(sr)` and a VAR_INPUT `REFERENCE TO SRT` failed g++. Fixed on `bugfix/s20-subrange-ref`.
+    gives 1. Wider: `:= REF(sr)` and a VAR_INPUT `REFERENCE TO SRT` failed g++. **Merged (#346, `6186c14`):** the
+    reference binds the variable itself, and a write through it is range-checked.
 55. **A comparison of UDINT and DINT compares unsigned (found by item 46's work; predates it).** `ud > d` with
     `ud := 14`, `d := -5` gives FALSE, with no diagnostic. **Decided (user, 2026-12-06):** compare by value and
     warn (an error under --strict); a ULINT or LWORD beside a signed operand also gives the value, through a
