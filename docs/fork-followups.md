@@ -314,8 +314,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `IEC_RAW`-free view through the runtime's layout-checked `iec_var_at`); `r REF= q^` (q REF_TO SRT) fixed too.
 71. **Address and instance operands item 62 left (found by its work; predate it).** `SEL(c, ADR(x), ADR(x)) = ADR(x)`
     and `MAX(ADR(x), xw) = ADR(x)` (a selected address compared with an ADR) fail g++; `F(x := o)`, an FB instance
-    given to an LWORD input, is not refused; `MAX(a1, …)` with an ARRAY argument is not checked. In progress on
-    `bugfix/s20-address-instance-operands`.
+    given to an LWORD input, is not refused; `MAX(a1, …)` with an ARRAY argument is not checked. Fixed on
+    `bugfix/s20-address-instance-operands`: selected addresses compare with an ADR; an FB instance into an
+    elementary input, and ARRAY operands of standard functions, SEL/MUX and operators, are refused.
 72. **Accesses through a reference field reach a shared global unlocked (found by item 65's work; predates it).**
     `gs.r := 7` writes g under gs's lock only; `x := gs.r` reads outside any lock; a local struct's `ls.r` likewise.
     Single-threaded values are right; under `STRUCPP_THREADED` a second task using g races. Needs member-chain
@@ -323,6 +324,11 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 73. **A target reached through a global's reference member (found by item 68's work; predates it).**
     `f(rd := g.r.a)` (`g.r` a REFERENCE TO) given to a REFERENCE TO input fails g++; `lr REF= g.r.a` builds but binds
     under g's lock, not the lock of the global the target lives in.
+74. **User FUNCTION inputs have no general argument type check (found by item 71's work; predates it).**
+    `Fl(x := s)` (a STRUCT into an LWORD input), `Fc(x := i)` and `Fst(x := o)` (a mismatch at a STRUCT or FB input)
+    reach g++ unrefused.
+75. **SEL/MUX of a named ARRAY type beside an inline ARRAY of other bounds (found by item 71's work).** Not judged,
+    because the named type's shape is not compared; fails g++.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
