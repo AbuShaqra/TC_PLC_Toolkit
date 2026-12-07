@@ -169,7 +169,8 @@ function nav(root) {
     return `<nav>
   <div class="wrap wide">
     <a class="brand" href="${root}"><img src="${root}assets/marketplace-icon.png" alt="">TC Toolkit</a>
-    <div class="links">
+    <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav-links"><span></span><span></span><span></span></button>
+    <div class="links" id="nav-links">
       <a href="${root}#features">Features</a>
       <a href="${root}docs/">Docs</a>
       <a href="${root}docs/changelog.html">Changelog</a>
@@ -211,6 +212,7 @@ function shell({ title, description, body, root }) {
 ${nav(root)}
 ${body}
 ${footer()}
+<script src="${root}assets/menu.js" defer></script>
 </body>
 </html>
 `;

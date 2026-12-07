@@ -26,6 +26,12 @@ nav .wrap { display: flex; align-items: center; height: 60px; gap: 28px; }
 nav .links { display: flex; gap: 22px; margin-left: auto; font-size: 14px; }
 nav .links a { color: var(--muted); text-decoration: none; }
 nav .links a:hover { color: var(--text); }
+/* the three-bar menu, shown on narrow screens only (assets/menu.js toggles nav.open) */
+.menu-btn { display: none; margin-left: auto; width: 40px; height: 36px; padding: 0; background: none; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; flex-direction: column; justify-content: center; align-items: center; gap: 4px; }
+.menu-btn span { display: block; width: 18px; height: 2px; border-radius: 1px; background: var(--text); transition: transform .2s, opacity .2s; }
+nav.open .menu-btn span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+nav.open .menu-btn span:nth-child(2) { opacity: 0; }
+nav.open .menu-btn span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
 
 /* buttons */
 .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 8px; font-weight: 600; font-size: 15px; text-decoration: none; border: 1px solid var(--line); background: var(--card); transition: border-color .15s, background .15s; }
@@ -136,7 +142,11 @@ footer p { margin: 0; max-width: 640px; }
   .split { grid-template-columns: 1fr; gap: 32px; }
 }
 @media (max-width: 620px) {
-  nav .links a:not(.gh) { display: none; }
+  nav .menu-btn { display: flex; }
+  nav .links { display: none; position: absolute; top: 60px; left: 0; right: 0; flex-direction: column; gap: 0; padding: 6px 0 10px; background: var(--bg-2); border-bottom: 1px solid var(--line); box-shadow: 0 12px 24px rgba(0, 0, 0, .45); }
+  nav.open { background: var(--bg-2); backdrop-filter: none; }
+  nav.open .links { display: flex; }
+  nav .links a { padding: 12px 24px; font-size: 16px; }
   .grid, .why, .steps, .reqs { grid-template-columns: 1fr; }
   .diff { grid-template-columns: 1fr; }
   .diff > div + div { border-left: 0; border-top: 1px solid var(--line); }
