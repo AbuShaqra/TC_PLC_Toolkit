@@ -387,6 +387,8 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     in-range constant store still gets a runtime check.
 81. **Reference to a STRING or enumeration alias (item 70 left).** A `REFERENCE TO`/`REF_TO` a STRING or enumeration
     alias stays refused; numeric/bit/BOOL/time aliases bind since item 70.
+    Fixed on `bugfix/s20-ref-string-enum-alias` (stacked on item 70): STRING/WSTRING aliases bind via `iec_var_at`
+    (now also alignment/layout-checked), enumeration aliases bind directly. **Left:** CHAR/WCHAR and STRUCT aliases.
 82. **FB inputs whose EXTENDS chain reaches a library block (item 74 left).** Never judged unrelated, so an unrelated
     FB given to such an input still reaches g++.
 83. **SEL/MUX ARRAY elements item 75 left.** A STRING element's length (`STRING(10)` beside `STRING(20)`) and a
@@ -401,6 +403,8 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     reference member; `THIS.r`/`SUPER.r` paths are unchanged. Comparisons and assignments that fail g++ unrefused: a
     subrange REF_TO against its base, named ARRAY targets of other bounds, REF of an interface variable, two-level
     references, a REF_TO an INT alias against REF_TO INT.
+86. **`CONCAT(ar[i]^, 'k')` over an `ARRAY OF REF_TO STRING(n)` fails g++ (found by item 81's work; predates it).**
+    The literal is cast to a type that does not exist (`IEC___INLINE_ARRAY_STRING`).
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
