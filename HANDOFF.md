@@ -312,6 +312,11 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **Two sessions republishing the roadmap page (2026-12-07):** one session's record cards lived only on its own
+  branch; another session merged its own work into `dev` and republished `docs/roadmap.html` from `dev`, which
+  silently dropped the first session's cards from the live page (items 57 and 58 until v402). The Artifact
+  publish refuses a stale write only from the session that is behind. Before publishing, `git merge origin/dev`;
+  keep record commits flowing into `dev` (a records PR) rather than letting them pile up on a branch.
 - **Recording the IDE demo in code-server (2026-12-07):** (1) starting code-server was refused by this harness's
   auto-mode check until the user approved it on a card — ask first; (2) a fresh Playwright context lands in
   Restricted Mode (workspace trust is kept in the browser) and the extension never activates: use a persistent
