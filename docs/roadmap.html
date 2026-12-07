@@ -806,14 +806,14 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
 
     <details class="card" id="r22">
       <summary>
-        <div class="card-top"><span>#25</span><span class="id">R22</span><span class="pill progress">In review</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-top"><span>#25</span><span class="id">R22</span><span class="pill done">Done</span><span class="chev" aria-hidden="true">›</span></div>
         <div class="card-title">Website: landing page and docs on GitHub Pages</div>
-        <div class="card-foot"><span>~0.5 d</span><span>PR #107</span></div>
+        <div class="card-foot"><span>~0.5 d</span><span>Done Dec 7 · PR #107</span></div>
       </summary>
       <div class="body">
         <div class="block wide"><h4>Scope (your request Dec 7)</h4><p>A landing page: a VS Code demo recorded in code-server (an IF snippet, completion, going online with live values; the PLC is simulated), the features, unit tests and ST Git diffs, AI agents, getting started, and a link to your LinkedIn. A Docs section with a page per user guide section, Install and Changelog.</p></div>
         <div class="block wide settled"><h4>Docs instead of a Wiki</h4><p>You asked for a wiki; the docs are rendered from <code>docs/user-guide.md</code> on every deploy, so they cannot drift from the guide. They can be mirrored to the GitHub Wiki if you want one.</p></div>
-        <div class="block wide"><h4>To go live</h4><p>Merge, then release to <code>main</code>; set Settings &gt; Pages &gt; Source to GitHub Actions once. The site is then at abushaqra.github.io/TC_PLC_Toolkit.</p></div>
+        <div class="block wide"><h4>To go live</h4><p>Merged into <code>dev</code> Dec 7. It publishes with the next release to <code>main</code>, once Settings &gt; Pages &gt; Source is set to GitHub Actions. The site is then at abushaqra.github.io/TC_PLC_Toolkit.</p></div>
       </div>
     </details>
 
@@ -949,9 +949,10 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
     <details class="card" id="done">
       <summary>
         <div class="card-top"><span>Done</span><span class="chev" aria-hidden="true">›</span></div>
-        <div class="card-title">Finished items · compiler pin 95fa9e7, R21, compiler pin 22c26b0, R20, compiler pin 8fccf71, R18, R19, compiler pin 0ca7eec, R17, R16, v0.11.0 (R15 and more), R14, R13, R12, R3.5, R3.3–R9, R3.2, R2, R4, R3.1, R5, R1 · fork #265, R18 prerequisites, S19, S18, S17, S16, S15, S14, S13, S7, release N (S6), M (S10, S5), L (S4), E–K (S3b, S11), F (S9), S3a, S2, S1</div>
+        <div class="card-title">Finished items · R22, compiler pin 95fa9e7, R21, compiler pin 22c26b0, R20, compiler pin 8fccf71, R18, R19, compiler pin 0ca7eec, R17, R16, v0.11.0 (R15 and more), R14, R13, R12, R3.5, R3.3–R9, R3.2, R2, R4, R3.1, R5, R1 · fork #265, R18 prerequisites, S19, S18, S17, S16, S15, S14, S13, S7, release N (S6), M (S10, S5), L (S4), E–K (S3b, S11), F (S9), S3a, S2, S1</div>
       </summary>
       <div class="body">
+        <div class="block wide settled"><h4>R22 website on GitHub Pages · Dec 7 · <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/107">PR #107</a></h4><p>A landing page with a VS Code demo (snippet, completion, going online; the PLC is simulated) and a Docs section rendered from the user guide on every deploy. It publishes from <code>main</code> once Settings &gt; Pages &gt; Source is GitHub Actions.</p></div>
         <div class="block wide settled"><h4>Compiler pinned at fork 95fa9e7 · Dec 6</h4><p>After your report that tests could not reach a method's internals: S20 item 56 lets a unit test call a same-project FB's PRIVATE and PROTECTED methods and read or write <code>MAIN.x</code>. Also items 32, 37 and 38. Only the compiler bundle changed. PR #104.</p></div>
         <div class="block wide settled"><h4>R21 Test output and Source Control ST diffs · Dec 6 · PR #102</h4><p>A test run now records its lines in the Test Results panel, one per result and a summary. A TwinCAT object's Source Control diff opens as ST on both sides, read without the Git filter (setting <code>tcToolkit.git.stDiffInSourceControl</code>); an enabled filter is re-pointed at the running build at startup. Your manual check of Changes, Staged Changes and Timeline is owed.</p></div>
         <div class="block wide settled"><h4>Compiler pinned at fork 22c26b0 · Dec 6</h4><p>Your call Dec 6: the fork's development head with the S20 follow-ups merged so far (items 1–22, 33, 34, 39 and 40; fork #267–#306), among them generated code built as C++17, <code>__XWORD</code> arithmetic and the lock for a <code>REFERENCE TO</code> a shared global. The bundled libraries are unchanged. Toolkit suite 159/159 FULL on Linux.</p></div>
@@ -1050,7 +1051,7 @@ var PLAN = [
   { lane: 'TC Toolkit',     num: 21, id: 'R19', card: 'r19', name: 'Git diffs of ST in XML', est: '~1–2 d → ~3 h', start: '2026-12-04', end: '2026-12-04', status: 'done', actualStart: '2026-12-04T14:11:04Z', actualEnd: '2026-12-04T17:10:00Z' },
   { lane: 'TC Toolkit',     num: 22, id: 'R20', card: 'r20', name: 'R18/R19 follow-ups', est: '~1.5–2 d', start: '2026-12-05', end: '2026-12-08', status: 'done', actualStart: '2026-12-05T10:30:00Z', actualEnd: '2026-12-05T13:06:02Z' },
   { lane: 'TC Toolkit',     num: 24, id: 'R21', card: 'r21', name: 'Test output, SCM ST diffs', est: '~0.5 d (my sizing)', start: '2026-12-06', end: '2026-12-06', status: 'done', actualStart: '2026-12-06T12:00:00Z', actualEnd: '2026-12-06T13:21:40Z' },
-  { lane: 'TC Toolkit',     num: 25, id: 'R22', card: 'r22', name: 'Website + docs', est: '~0.5 d (my sizing)', start: '2026-12-07', end: '2026-12-07', status: 'progress', actualStart: '2026-12-07T09:24:34Z' },
+  { lane: 'TC Toolkit',     num: 25, id: 'R22', card: 'r22', name: 'Website + docs', est: '~0.5 d (my sizing)', start: '2026-12-07', end: '2026-12-07', status: 'done', actualStart: '2026-12-07T09:24:34Z', actualEnd: '2026-12-07T10:09:00Z' },
   { lane: 'STruC++ fork',   num: 1, id: 'S2',   card: 's2',   name: 'Fork compiler gaps',     est: '27.5 d → ~11.2 h', start: '2026-11-09', end: '2026-11-09', status: 'done', actualStart: '2026-11-09T12:04:17Z', actualEnd: '2026-11-09T23:16:55Z' },
   { lane: 'STruC++ fork',   num: 2, id: 'S3a',  card: 's3a',  name: 'False positives',        est: '3 d → ~1 h',  start: '2026-11-09', end: '2026-11-10', days: 0.3, status: 'done', actualStart: '2026-11-09T23:18:00Z', actualEnd: '2026-11-10T00:12:35Z' },
   { lane: 'STruC++ fork',   num: 3, id: 'S3b',  card: 's3b',  name: 'S2 follow-ups',          est: '7 d → ~3.5 h', start: '2026-11-10', end: '2026-11-12', days: 1.2, offset: 0.3, status: 'done', actualStart: '2026-11-10T00:14:00Z', actualEnd: '2026-11-12T00:20:00Z' },

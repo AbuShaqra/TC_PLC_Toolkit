@@ -6,11 +6,11 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 [docs/handoff-findings.md](docs/handoff-findings.md)** — read the section covering what you are about to touch.
 
 ## Status
-- **R22 website (GitHub Pages) in review (2026-12-07):** `site/` (landing page + `assets/` CSS, IDE demo video, `ide.png`),
+- **R22 website (GitHub Pages) merged into `dev` (2026-12-07, PR #107, `9207c37`):** `site/` (landing page + `assets/` CSS, IDE demo video, `ide.png`),
   `scripts/landing-page/build-site.js` (docs pages from `docs/user-guide.md`, README Install, CHANGELOG into `_site/`;
   fails when a new `##` guide section is in no `GROUPS` entry), `scripts/landing-page/record-demo.js` (re-records the
   demo in code-server), `.github/workflows/pages.yml` (deploys on pushes to `main`). DEVELOPMENT.md "The website".
-  PR #107 into `dev`. **Owed by the user:** Settings > Pages > Source: GitHub Actions, then a release to `main` publishes it. The docs link
+  **Owed by the user:** Settings > Pages > Source: GitHub Actions, then a release to `main` publishes it. The docs link
   the guide's anchors: renaming a guide `##` heading renames its page URL.
 - **R21 merged 2026-12-06 (PR #102, `06d7031`; suite 162/162 FULL, CI green):** (1) the Test Results panel said "The test
   run did not record any output" — `testCommands.js` wrote only to the output channel; every line now also goes to
