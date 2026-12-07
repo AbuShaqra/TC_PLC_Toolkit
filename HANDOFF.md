@@ -16,7 +16,11 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   at Cloudflare, 2026-12-07): site tags and README point there (`package.json` `homepage` stays on GitHub: `test_start_contributions.js` pins it); the user set up the Cloudflare DNS
   and *Settings → Pages → Custom domain*, and the site is live there (2026-12-07; DEVELOPMENT.md "The website"). Contact address
   `hello@tctoolkit.dev` (user, 2026-12-07; a forward, never write the personal address): site footer and closing section,
-  docs footer, README "Contact", new `SECURITY.md`. The docs link
+  docs footer, README "Contact", new `SECURITY.md`. The guide has screenshots (`docs/images/`, captured by
+  `scripts/landing-page/capture-docs.js`; user ask 2026-12-07). The ST diff and the g++ / XAE Shell Settings shots come from desktop VS Code
+  (`capture-desktop.js`; in code-server the diff opened the custom editor empty). Desktop VS Code 1.149 on Linux: Compare
+  with Git (ST) and a click on the object in Source Control *Changes* both open the side-by-side ST diff (R21's
+  replacement works there; Windows still unchecked). Not captured: the Start Page (its paths show the capture's temp folder), PLC Libraries (the sample indexes no types). The docs link
   the guide's anchors: renaming a guide `##` heading renames its page URL.
 - **Anthropic OSS scanner enrollment (2026-12-07, user request):** `.oss-scanner/Dockerfile` (node:24-bookworm + g++,
   `npm ci --ignore-scripts`, lint, typecheck, `npm test`; a failing step only warns) and `.oss-scanner/threat_model.md`
@@ -325,6 +329,10 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **Screenshots of VS Code-only UI from code-server (2026-12-07):** code-server opened the ST diff in the custom
+  editor, empty, and the shot was dropped as "not checkable"; the user then asked for desktop VS Code. It runs in
+  the cloud sandbox: `update.code.visualstudio.com` is blocked, but the `.deb` from `packages.microsoft.com` is not
+  (`capture-desktop.js` header). Run it as a non-root user, or a "run as root" toast lands in the shot.
 - **Docker builds in the cloud sandbox (2026-12-07):** `dockerd` starts with `sudo dockerd &`, but `npm ci` inside
   a build fails `SELF_SIGNED_CERT_IN_CHAIN` (the sandbox's TLS proxy), and repeated pulls of `node:*` hit Docker Hub's
   429 rate limit; passing proxy build-args or `--network host` broke `apt-get`. Cost three failed builds. Instead:

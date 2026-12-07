@@ -9,6 +9,7 @@ on:
     paths:
       - 'site/**'
       - 'docs/user-guide.md'
+      - 'docs/images/**'
       - 'README.md'
       - 'CHANGELOG.md'
       - 'media/marketplace-icon.png'
