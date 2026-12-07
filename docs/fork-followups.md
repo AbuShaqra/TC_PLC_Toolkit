@@ -146,6 +146,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     and SEL/MUX/MAX/MIN/LIMIT initial values in a PROGRAM regressed the same way. Fixed (`39ac87c`): a bare name where
     an enumeration holding that value is expected is the enumerator (`enumeratorInitialNames`, shared by codegen and
     the check), in every POU kind (FB/FUNCTION/METHOD ones were already broken on development). Left: library types.
+    Merged (#386, `11f93e1`).
 26. **Pointer arithmetic and conversions (found by item 7; predate it).** `po := r + 0` (r REF_TO) passes and
     fails g++; `pi := pp^` (POINTER TO POINTER TO DINT into POINTER TO INT) gets no diagnostic; `ADR(x) + n`
     beside a pointer is refused "mixes __XWORD and POINTER TO DINT". Fixed on `bugfix/s20-pointer-arith-conversions`: REF_TO
