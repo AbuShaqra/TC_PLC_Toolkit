@@ -251,6 +251,8 @@ project is built with. If you always use the same one, set `tcToolkit.libraryDef
 prompt goes away. If a shell is installed somewhere unusual, put its path in `tcToolkit.xaeShell.path4026`
 (64-bit) or `tcToolkit.xaeShell.path4024` (32-bit): a configured path that exists is the one that is driven.
 
+![The Settings editor filtered to xaeShell.path: the XAE Shell paths for TwinCAT 3.1.4024 (32-bit) and 3.1.4026 (64-bit), with example values](images/settings-xae.png)
+
 If your project pins a library version that the chosen shell does not have installed, the closest
 installed version of the same major release is used instead, rather than dropping the library.
 
@@ -401,6 +403,8 @@ The start page's Settings card shows which g++ that is.
 If *Build with g++* is on and no g++ is found, the C++ is still written and the summary offers the
 setting (and, while the setting is empty, *Detect g++*). The setting may name `g++.exe` itself, its
 folder, or a command on your `PATH`; a path pasted with quotes is fine. The compiler's C++ runtime headers that the build needs ship with the extension.
+
+![The Settings editor filtered to gppPath: the g++ for Build with g++ set to an example MSYS2 path, and the g++ for the tests left empty](images/settings-gpp.png)
 
 **IntelliSense on the generated C++.** With Microsoft's **C/C++** extension installed, TC Toolkit tells it
 how to read the files in `CPP_Files`: the compiler's runtime headers that ship with the extension and the
@@ -917,6 +921,8 @@ TwinCAT spellings such as `REFERENCE TO` and `REF=` are kept. The **TC Toolkit S
 lists the repository's changed objects and opens the same diff. A renamed object (`git mv`) is compared with its
 old path, so only its header line differs. A new (untracked) object's original side, and a deleted object's working
 side, holds one line saying so (`// (not in HEAD)`).
+
+![Compare with Git (ST) on FB_Cylinder: the committed ST on the left, the working copy on the right, with an added variable and an early return highlighted](images/st-diff.png)
 
 **Enable ST diffs in Git** makes plain `git diff` and `git log -p` show the same ST, by writing a `tcst`
 filter block to the repository's own `.git/info/attributes` and `diff.tcst.*` to its local Git config;

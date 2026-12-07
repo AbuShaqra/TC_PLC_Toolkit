@@ -17,9 +17,10 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   and *Settings → Pages → Custom domain*, and the site is live there (2026-12-07; DEVELOPMENT.md "The website"). Contact address
   `hello@tctoolkit.dev` (user, 2026-12-07; a forward, never write the personal address): site footer and closing section,
   docs footer, README "Contact", new `SECURITY.md`. The guide has screenshots (`docs/images/`, captured by
-  `scripts/landing-page/capture-docs.js`; user ask 2026-12-07). Not captured: an ST diff (in code-server the
-  `vscode.diff` of the two virtual sides opened in the TC Toolkit custom editor and stayed empty; desktop VS Code
-  not checked), the Start Page (its paths show the capture's temp folder), PLC Libraries (the sample indexes no types). The docs link
+  `scripts/landing-page/capture-docs.js`; user ask 2026-12-07). The ST diff and the g++ / XAE Shell Settings shots come from desktop VS Code
+  (`capture-desktop.js`; in code-server the diff opened the custom editor empty). Desktop VS Code 1.149 on Linux: Compare
+  with Git (ST) and a click on the object in Source Control *Changes* both open the side-by-side ST diff (R21's
+  replacement works there; Windows still unchecked). Not captured: the Start Page (its paths show the capture's temp folder), PLC Libraries (the sample indexes no types). The docs link
   the guide's anchors: renaming a guide `##` heading renames its page URL.
 - **R21 merged 2026-12-06 (PR #102, `06d7031`; suite 162/162 FULL, CI green):** (1) the Test Results panel said "The test
   run did not record any output" — `testCommands.js` wrote only to the output channel; every line now also goes to
@@ -322,6 +323,10 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **Screenshots of VS Code-only UI from code-server (2026-12-07):** code-server opened the ST diff in the custom
+  editor, empty, and the shot was dropped as "not checkable"; the user then asked for desktop VS Code. It runs in
+  the cloud sandbox: `update.code.visualstudio.com` is blocked, but the `.deb` from `packages.microsoft.com` is not
+  (`capture-desktop.js` header). Run it as a non-root user, or a "run as root" toast lands in the shot.
 - **Two sessions republishing the roadmap page (2026-12-07):** one session's record cards lived only on its own
   branch; another session merged its own work into `dev` and republished `docs/roadmap.html` from `dev`, which
   silently dropped the first session's cards from the live page (items 57 and 58 until v402). The Artifact
