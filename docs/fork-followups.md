@@ -340,9 +340,12 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `f(rd := g.r.a)` (`g.r` a REFERENCE TO) given to a REFERENCE TO input fails g++; `lr REF= g.r.a` builds but binds
     under g's lock, not the lock of the global the target lives in.
 74. **User FUNCTION inputs have no general argument type check (found by item 71's work; predates it; FB and METHOD
-    inputs have the same gaps; in progress on `bugfix/s20-function-input-types`).**
+    inputs have the same gaps).**
     `Fl(x := s)` (a STRUCT into an LWORD input), `Fc(x := i)` and `Fst(x := o)` (a mismatch at a STRUCT or FB input)
-    reach g++ unrefused.
+    reach g++ unrefused. Fixed on `bugfix/s20-function-input-types`: a STRUCT/UNION, FB instance or ARRAY into an input
+    it has no conversion to, an unrelated FB or a scalar into an FB input, are one error in every mode on FUNCTION,
+    FB, METHOD and library calls; a derived FB into a base input stays accepted. **Left:** an FB whose EXTENDS chain
+    reaches a library block is never judged unrelated.
 75. **SEL/MUX of a named ARRAY type beside an inline ARRAY of other bounds (found by item 71's work).** Not judged,
     because the named type's shape is not compared; fails g++.
 76. **Pointer and REF_TO operators item 26 left (found by its work; predate it).** `lw := p * 2` (a bare POINTER TO
