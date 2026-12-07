@@ -174,6 +174,7 @@ function footer() {
       <a href="${GH}">GitHub</a>
       <a href="${GH_BLOB}LICENSE">License</a>
       <a href="https://www.linkedin.com/in/aabushaqra/">LinkedIn</a>
+      <a href="mailto:hello@tctoolkit.dev">hello@tctoolkit.dev</a>
     </div>
   </div>
 </footer>`;

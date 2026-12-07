@@ -144,6 +144,12 @@ The full list is in the [user guide](docs/user-guide.md#known-limitations).
 What is planned next, in what order and when:
 **[TC Toolkit Roadmap](https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv)**.
 
+## Contact
+
+Questions, feedback and security reports: **[hello@tctoolkit.dev](mailto:hello@tctoolkit.dev)**. Bugs and feature requests are
+welcome as [GitHub issues](https://github.com/AbuShaqra/TC_PLC_Toolkit/issues); report a security problem by email
+instead (see [SECURITY.md](SECURITY.md)).
+
 ## License
 
 Copyright © 2026 A. AbuShaqra.
