@@ -155,6 +155,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     access check needs a named ARRAY type); `SEL(TRUE, FS(ADR(s2)), ADR(s))` with FS returning POINTER TO STRING
     is refused twice (a call's STRING pointee has no length). Fixed on `bugfix/s20-selection-limits`: both build and read
     the right values; mismatched shapes or lengths are one error. Left: `REF_TO ARRAY[..] OF T` does not parse.
+    Merged (#384, `5baa4b9`).
 28. **`THIS^` as an operand (found by item 8).** `REF(THIS^)` is a parse error; `o := ADR(THIS^)` into a
     `REF_TO FDer` output reads "Cannot assign __XWORD to FDer". Fixed on `bugfix/s20-this-deref-operand`: `REF(THIS^)` and
     `REF= THIS^` parse and build; ADR(THIS^)/ADR(fb) into a matching REF_TO build; bare THIS into a REF_TO is refused
