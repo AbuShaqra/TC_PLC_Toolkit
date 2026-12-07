@@ -337,9 +337,13 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `gs.r := 7` writes g under gs's lock only; `x := gs.r` reads outside any lock; a local struct's `ls.r` likewise.
     Single-threaded values are right; under `STRUCPP_THREADED` a second task using g races. Needs member-chain
     reference accesses routed through `iec_ref_read`/`iec_ref_store` as item 52 did for locals.
+    Fixed on `bugfix/s20-ref-member-locks` (with item 73): an access is split at its first REFERENCE TO member; the
+    binding is read under the composite's lock, the target read/stored under its own; item 65's warning is dropped.
 73. **A target reached through a global's reference member (found by item 68's work; predates it).**
     `f(rd := g.r.a)` (`g.r` a REFERENCE TO) given to a REFERENCE TO input fails g++; `lr REF= g.r.a` builds but binds
     under g's lock, not the lock of the global the target lives in.
+    Fixed on `bugfix/s20-ref-member-locks`: runtime `iec_ref_member` carries the target's lock; both build and bind
+    under it.
 74. **User FUNCTION inputs have no general argument type check (found by item 71's work; predates it; FB and METHOD
     inputs have the same gaps).**
     `Fl(x := s)` (a STRUCT into an LWORD input), `Fc(x := i)` and `Fst(x := o)` (a mismatch at a STRUCT or FB input)
@@ -364,6 +368,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 78. **REF_TO comparisons of unrelated types (found by item 77's work; predate it).** `rb = ro`, `rd = rb`,
     `rd = ADR(f)`, `rb = ADR(i)`, `rb = pb`, `rb = REF(i)` have no type check and fail g++; `rb = SEL(c, ADR(d),
     ADR(d))` selects an integer and fails g++.
+    Fixed on `bugfix/s20-ref-compare-types` (stacked on item 77): unrelated targets refused in `=`/`<>`/EQ/NE;
+    related ones (same, or derived either way) now build; same-C++-storage pairs (DWORD/UDINT …) stay accepted, though
+    `rdw := rud` is refused (your call when it suits); the SEL case builds with item 71.
 
 **Known gaps scheduled (user 2026-12-07: "Schedule the known gaps").** Left by items 25, 26/76, 69, 70, 74 and 75;
 each is worked after its parent merges or on top of its branch. Re-probe each on the head first.
@@ -384,6 +391,12 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     ARRAYs too.
 84. **Address arithmetic message item 26/76 left.** The narrowing message for `TO_LWORD(r) + 4` stored into a
     narrower target; re-probe on the heads of items 26 and 76 and align it with their texts.
+85. **Leftovers of items 72–73 and 78 (found by their work; predate them).** A statement reaching one member
+    reference twice (`gs.r := gs.r + 1`) reads its binding twice; a reference inside the target (`gs.ri.r2.x`) is
+    reached under the first target's lock only; item 64's callee analysis misses a callee's struct local with a
+    reference member; `THIS.r`/`SUPER.r` paths are unchanged. Comparisons and assignments that fail g++ unrefused: a
+    subrange REF_TO against its base, named ARRAY targets of other bounds, REF of an interface variable, two-level
+    references, a REF_TO an INT alias against REF_TO INT.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
