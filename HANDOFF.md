@@ -10,7 +10,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `scripts/landing-page/build-site.js` (docs pages from `docs/user-guide.md`, README Install, CHANGELOG into `_site/`;
   fails when a new `##` guide section is in no `GROUPS` entry), `scripts/landing-page/record-demo.js` (re-records the
   demo in code-server), `.github/workflows/pages.yml` (deploys on pushes to `main`). DEVELOPMENT.md "The website".
-  **Owed by the user:** Settings > Pages > Source: GitHub Actions, then a release to `main` publishes it. The docs link
+  PR #107 into `dev`. **Owed by the user:** Settings > Pages > Source: GitHub Actions, then a release to `main` publishes it. The docs link
   the guide's anchors: renaming a guide `##` heading renames its page URL.
 - **R21 merged 2026-12-06 (PR #102, `06d7031`; suite 162/162 FULL, CI green):** (1) the Test Results panel said "The test
   run did not record any output" — `testCommands.js` wrote only to the output channel; every line now also goes to

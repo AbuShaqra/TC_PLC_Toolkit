@@ -13,6 +13,10 @@ the project's attribution rule (CLAUDE.md "Git attribution") forbids. An update 
 19 merged fork PRs (#114–#132) and toolkit #36 had to be edited afterwards. Writing the body without
 the footer is not enough; the tool adds it on create.
 
+**Update 2026-12-07 (toolkit #107):** in the cloud session's `gh api` path the footer is appended on *every*
+write, the PATCH included, so it cannot be stripped from there; tell the user it is there and that an edit in
+the GitHub web UI removes it.
+
 **How to apply:**
 - Create the PR, then `update_pull_request` with the body you wrote, then `pull_request_read` and
   confirm the body has no "Claude Code".
