@@ -122,7 +122,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     beside a date/time gets the plain text in `b / t` and the BOOL text in `t / b`. Fixed on
     `bugfix/s20-shared-diagnostic-texts`: four compare texts, the enum-ordering argument text and the PROTECTED
     other-instance text name their rule; BOOL/time gives one text in both orders; the plain assignability texts are
-    one rule and parsed by the softening code, so unchanged. Acceptance unchanged.
+    one rule and parsed by the softening code, so unchanged. Acceptance unchanged. Merged (#378, `303fd77`).
 24. **Selection matrix baseline (found by item 7; predates it).** `tests/cli/cli-s20-selection-matrix.test.ts`
     ratchets 132 violations per mode: a selection of ADRs only, or ADR beside an integer, is an `__XWORD` passed to
     a POINTER TO or REF_TO input (g++ "could not convert … to IEC_Ptr<int>"); ADRs of different types into a
