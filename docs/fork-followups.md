@@ -245,7 +245,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `arr[1].LPriv()` are refused before g++; the start-up difference was not real.
 58. **`THIS` compared with anything fails g++ (found by item 47's work; predates it).** Codegen writes `THIS` as
     `(*this)`, so `THIS <> 0` and `THIS = p` fail ("no match for 'operator!='"). Item 47 refuses only `THIS` beside
-    a REAL, STRING or BOOL. Fixed on `bugfix/s20-this-compare`: a bare `THIS` compared is `ADR(THIS)`.
+    a REAL, STRING or BOOL. **Merged (#348, `2ba17a2`):** a bare `THIS` compared is `ADR(THIS)`.
 59. **A VAR_IN_OUT of type `REFERENCE TO` given a reference fails g++ (found by item 52's work; predates it).**
     `f(io := gr)` for an FB and `Fn(v := lr)` for a function, where the argument is itself a `REFERENCE TO`. Fixed on
     `bugfix/s20-inout-ref-arg`: the parameter aliases the caller's reference; a POINTER/REF_TO argument or another
@@ -253,6 +253,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 60. **A library compiled on its own does not lock its local references to shared globals (item 52's limit).**
     Item 52 locks a local or member reference only in a unit with a `REF=`/`REF()` of a CONFIGURATION global; a
     library has none, so one of its FBs given a reference bound to a shared global reaches it unlocked.
+    **Decided (user, 2026-12-07):** a library's references are always lock-capable (a reference not bound to a
+    shared global carries no lock, so it costs a null check); non-threaded builds unchanged.
 61. **Subrange references item 54 left (found by item 54's work).** `REF_TO SRT` (`REF(sr)` has no matching
     overload, g++ fails); a `REFERENCE TO` an alias of a subrange (`TYPE SRA : SRT`) is still refused as "not
     supported yet"; subrange types from a library are not seen as subranges by the reference codegen.
