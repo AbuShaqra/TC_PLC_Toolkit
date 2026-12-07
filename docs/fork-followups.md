@@ -388,7 +388,8 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     FB given to such an input still reaches g++.
 83. **SEL/MUX ARRAY elements item 75 left.** A STRING element's length (`STRING(10)` beside `STRING(20)`) and a
     pointer element's target (`ARRAY OF POINTER TO INT` beside `… TO DINT`) are not compared; both fail g++, inline
-    ARRAYs too.
+    ARRAYs too. Fixed on `bugfix/s20-sel-array-elements` (stacked on items 71 and 75): an element is keyed by
+    its name, reference levels and STRING length (none = 254); named pointer ARRAYs are judged too.
 84. **Address arithmetic message item 26/76 left.** The narrowing message for `TO_LWORD(r) + 4` stored into a
     narrower target; re-probe on the heads of items 26 and 76 and align it with their texts.
 85. **Leftovers of items 72–73 and 78 (found by their work; predate them).** A statement reaching one member
