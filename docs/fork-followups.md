@@ -196,23 +196,38 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     refused. A test builds all 152 pairings and requires a diagnostic exactly where the value is wrong.
 47. **A pointer from a call compared with a REAL still fails g++ (found by item 35's review; predates it).**
     `GetP(ADR(x)) = 1.5`, `f.GetP() = 1.5`, a property `f.PP = 1.5`, a SEL/MUX/LIMIT of REALs beside a pointer,
-    `THIS = 1.5` and `p * 2 = 1.5` compile in ST and fail g++ ("no match for 'operator=='").
+    `THIS = 1.5` and `p * 2 = 1.5` compile in ST and fail g++ ("no match for 'operator=='"). **Merged (#332,
+    `b0c0aa8`):** all refused; the SEL/MUX/LIMIT-of-REALs form was already refused on development.
 48. **`THIS.rf.P` through a `REFERENCE TO` FB member fails g++ (found by item 37's work; predates it).** Own or
     inherited reference alike, `THIS.rf.P := 4` calls `set_P` on the reference wrapper; `rf.P` without THIS builds.
+    **Merged (#334, `aeab7a6`):** `THIS.rf.P` and `SUPER.rf.P` reach the bound FB, as `rf.P` does, for an in-unit or
+    library base.
 49. **Two libraries' globals can share one C++ name with no diagnostic (found by item 36's work).** Two independent
-    libraries each declaring a global `SQRT` both emit `SQRT__`.
+    libraries each declaring a global `SQRT` both emit `SQRT__`. **Merged (#336, `28a2e45`):** a program that needs
+    both is refused, naming both globals and the C++ name; one that needs only one library's builds.
 50. **`--test` spells a library global by its declared name (found by item 36's work).** `ctx.assert_eq(SQRT…)` in
-    generated test code names the ST name, not the C++ one.
+    generated test code names the ST name, not the C++ one. **Merged (#338, `0d4554c`):** a TEST reads and writes a
+    library global through the C++ name the program uses.
 51. **Inherited-reference uses that still fail g++ (found by item 37's review; predate it).** A library private VAR
-    `rp`, `rf.M(5)`, `rf(i:=21)`, a VAR_IN_OUT `TAKE(RF)`, `SUPER^.rf.P`, `CONCAT(rstr, …)`.
+    `rp`, `rf.M(5)`, `rf(i:=21)`, a VAR_IN_OUT `TAKE(RF)`, `SUPER^.rf.P`, `CONCAT(rstr, …)`. **Merged (#340,
+    `db3798f`):** each reaches the bound object, base in the unit or in a library (`SUPER^.rf.P` already did).
 52. **Lock gaps left by item 39.** Local and FB-member references to a shared global, bit writes and reads, the
     initial binding, ADR / VAR_IN_OUT / `lr REF= gr`, and lost updates on `gr.a := gr.a + 1` across tasks.
+    **Decided (user, 2026-12-06):** read-modify-write stays two locked steps, as for a plain shared global
+    (`s.a := s.a + 1`); the fork's docs say so. Fix only the accesses that skip the lock. **Merged (#342,
+    `331f1b0`):** local, member and input references, conditions, bits, the initial binding, ADR / VAR_IN_OUT /
+    `REF=` all take the lock; two tasks under ThreadSanitizer show no race.
 53. **A plain composite global indexed by another may deadlock in a threaded build (inferred by item 39's work).**
-    `s.arr[s2.a]` in one task against `s2.arr[s.a]` in another.
+    `s.arr[s2.a]` in one task against `s2.arr[s.a]` in another. Reproduced (a hang, 3 of 3; TSan lock-order
+    inversion). Fixed on `bugfix/s20-index-lock-order`: such an index is read before the target's lock.
 54. **A subrange `REFERENCE TO` binds a converted temporary (found by item 39's review; predates it).** `y := rsr + 1`
-    gives 1.
+    gives 1. Wider: `:= REF(sr)` and a VAR_INPUT `REFERENCE TO SRT` failed g++. **Merged (#346, `6186c14`):** the
+    reference binds the variable itself, and a write through it is range-checked.
 55. **A comparison of UDINT and DINT compares unsigned (found by item 46's work; predates it).** `ud > d` with
-    `ud := 14`, `d := -5` gives FALSE, with no diagnostic.
+    `ud := 14`, `d := -5` gives FALSE, with no diagnostic. **Decided (user, 2026-12-06):** compare by value and
+    warn (an error under --strict); a ULINT or LWORD beside a signed operand also gives the value, through a
+    runtime helper, since no wider type exists. GT/GE/EQ/LE/LT/NE too. **Merged (#344, `b93d8ba`):** 960 pairings
+    built and run give the true value; `EQ(UDINT#16#FFFFFFFF, -1)` is now FALSE (a release-note item).
 56. **Test mode: non-public methods and program members (user report and call, 2026-12-06).** A TEST calling a
     same-project FB's PRIVATE or PROTECTED method passed the check and failed g++ ("is private within this context");
     `MAIN.m` in a TEST was refused ("declare a variable of type 'MAIN' first"). Decided (user, 2026-12-06): test mode
@@ -224,6 +239,31 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     test, `p.g` (`p : MAIN`, `g` its VAR_EXTERNAL) and an unknown member (`a.zz`, `MAIN.fa.zz`) pass analysis and
     fail g++. A library private method on an array element (`arr[1].LPriv()`) is not refused at analysis. A
     test-only program instance gets a test variable's FB_init, not production's start-up segment.
+    **Decided (user, 2026-12-07):** archives record each property's visibility as an optional field, with no
+    format-version bump; an older archive without it reads as public, as today. Fixed on `bugfix/s20-test-mode-gaps`:
+    a library PRIVATE/PROTECTED property is refused in tests and production; `p.g`, unknown members and
+    `arr[1].LPriv()` are refused before g++; the start-up difference was not real.
+58. **`THIS` compared with anything fails g++ (found by item 47's work; predates it).** Codegen writes `THIS` as
+    `(*this)`, so `THIS <> 0` and `THIS = p` fail ("no match for 'operator!='"). Item 47 refuses only `THIS` beside
+    a REAL, STRING or BOOL. Fixed on `bugfix/s20-this-compare`: a bare `THIS` compared is `ADR(THIS)`.
+59. **A VAR_IN_OUT of type `REFERENCE TO` given a reference fails g++ (found by item 52's work; predates it).**
+    `f(io := gr)` for an FB and `Fn(v := lr)` for a function, where the argument is itself a `REFERENCE TO`.
+60. **A library compiled on its own does not lock its local references to shared globals (item 52's limit).**
+    Item 52 locks a local or member reference only in a unit with a `REF=`/`REF()` of a CONFIGURATION global; a
+    library has none, so one of its FBs given a reference bound to a shared global reaches it unlocked.
+61. **Subrange references item 54 left (found by item 54's work).** `REF_TO SRT` (`REF(sr)` has no matching
+    overload, g++ fails); a `REFERENCE TO` an alias of a subrange (`TYPE SRA : SRT`) is still refused as "not
+    supported yet"; subrange types from a library are not seen as subranges by the reference codegen.
+62. **`THIS` and FB-instance operands item 58 left (found by item 58's work).** `xw := THIS` / `lw := THIS` (an
+    `__XWORD` or LWORD target) still fail g++; under iec-3 (no `pointer_to`) a `THIS` comparison still fails g++,
+    and comparing any FB instance (`o = 0`, `o = o2`) gets no type error and fails g++ in default mode too;
+    MAX/MIN/LIMIT/SEL/MUX of `THIS` are not covered.
+63. **A test cannot name a global declared inside a CONFIGURATION (found by item 57's work).** "Undeclared variable
+    'g'"; so the hint item 56 gives for `MAIN.g` (and item 57 for `p.g`), "a test names the global itself", does not
+    help there.
+64. **A user FUNCTION as an index can still nest two globals' locks (found by item 53's work).** `s.arr[F()]`
+    where F reads `s2` through a VAR_EXTERNAL takes S2's lock inside S's; item 53 hoists only indices that name the
+    other global (or pass it as an argument). Needs analysis across functions.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
