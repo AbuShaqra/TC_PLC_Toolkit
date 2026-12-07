@@ -109,7 +109,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   Disable removes a legacy `.gitattributes` block only when the old `originalEol` key is set. Older
   object-extension lists outside R19 (`codeIdentity`, `xaeErrorPlacement`, `customEditorProvider`) differ on
   purpose and stay.
-- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–23, 32–66 and 68–71 merged as fork #267–#378 (`303fd77`); 24 gating, 72–87 and 25–31 fixed on branches; 24–31, 72–89 open; 79–84 are the known gaps, scheduled by the user 2026-12-07):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
+- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–24, 32–66 and 68–71 merged as fork #267–#380 (`d336680`); 25 gating, 72–87 and 26–31 fixed on branches; 25–31, 72–89 open; 79–84 are the known gaps, scheduled by the user 2026-12-07):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
   Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". **Decided
   (user, 2026-12-05): new commands use `tcToolkit.*`**; existing `twincat.*` ids stay (CLAUDE.md). **Done
   (user, 2026-12-05): the `Co-Authored-By: Claude` trailers of #71–#74 removed** — `dev` rewritten from `c8ac6d7`
@@ -329,6 +329,10 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **A merge commit pushed without its checks (2026-12-07):** `typecheck && build && tests; git commit && git push`
+  in one shell line committed and pushed a fork merge (item 25, `1d60b1e`) that failed typecheck — the `;` ran the
+  commit after the `&&` chain stopped. Fixed with a follow-up commit. Chain the commit and push with `&&` too, or
+  run them as a separate call after reading the checks.
 - **Screenshots of VS Code-only UI from code-server (2026-12-07):** code-server opened the ST diff in the custom
   editor, empty, and the shot was dropped as "not checkable"; the user then asked for desktop VS Code. It runs in
   the cloud sandbox: `update.code.visualstudio.com` is blocked, but the `.deb` from `packages.microsoft.com` is not

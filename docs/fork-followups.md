@@ -130,7 +130,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     3342335 with `i := -1`). Fixed on `bugfix/s20-selection-matrix`: 132 → 0 in both modes; same-type address
     selections build into POINTER TO / REF_TO inputs; an integer beside an ADR, and mixed types into REF_TO, are
     refused in both orders. **Decided (user, 2026-12-07):** mixed-type ADRs into a POINTER TO input are accepted
-    and build, as `FPD(ADR(i))` is (POINTER TO stays untyped for ADR).
+    and build, as `FPD(ADR(i))` is (POINTER TO stays untyped for ADR). Merged (#380, `d336680`).
 25. **An enum initial value on a shared declaration line (found by item 7's final check).** `e1 : TE := E2` on a
     line with other declarations does not read as E2 at run time. **Not a bug:** initial values are right; the
     probe had a variable `e2` beside the enumerator `E2`, and a bare `E2` means the enumerator in an initial value
