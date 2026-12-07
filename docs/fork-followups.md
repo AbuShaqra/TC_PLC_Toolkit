@@ -263,7 +263,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 62. **`THIS` and FB-instance operands item 58 left (found by item 58's work).** `xw := THIS` / `lw := THIS` (an
     `__XWORD` or LWORD target) still fail g++; under iec-3 (no `pointer_to`) a `THIS` comparison still fails g++,
     and comparing any FB instance (`o = 0`, `o = o2`) gets no type error and fails g++ in default mode too;
-    MAX/MIN/LIMIT/SEL/MUX of `THIS` are not covered.
+    MAX/MIN/LIMIT/SEL/MUX of `THIS` are not covered. Fixed on `bugfix/s20-this-instance-operands`: `xw := THIS` and
+    MAX/MIN/LIMIT/SEL/MUX of `THIS` use its address; comparing FB instances or ARRAYs is refused (TwinCAT
+    refuses it; the hint names `ADR`); iec-3 `THIS` comparisons are refused.
 63. **A test cannot name a global declared inside a CONFIGURATION (found by item 57's work).** "Undeclared variable
     'g'"; so the hint item 56 gives for `MAIN.g` (and item 57 for `p.g`), "a test names the global itself", does not
     help there.
@@ -286,6 +288,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 70. **References item 61 left (found by its work).** `ARRAY OF REF_TO SRT` / `ARRAY OF REFERENCE TO SRT` do not hold
     the element raw (untested); a `REFERENCE TO`/`REF_TO` a plain alias (`TYPE MI : INT`) stays refused or fails g++,
     though the same `IEC_RAW` approach could serve it.
+71. **Address and instance operands item 62 left (found by its work; predate it).** `SEL(c, ADR(x), ADR(x)) = ADR(x)`
+    and `MAX(ADR(x), xw) = ADR(x)` (a selected address compared with an ADR) fail g++; `F(x := o)`, an FB instance
+    given to an LWORD input, is not refused; `MAX(a1, …)` with an ARRAY argument is not checked.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
