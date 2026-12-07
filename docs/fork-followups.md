@@ -218,7 +218,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 53. **A plain composite global indexed by another may deadlock in a threaded build (inferred by item 39's work).**
     `s.arr[s2.a]` in one task against `s2.arr[s.a]` in another.
 54. **A subrange `REFERENCE TO` binds a converted temporary (found by item 39's review; predates it).** `y := rsr + 1`
-    gives 1.
+    gives 1. Wider: `:= REF(sr)` and a VAR_INPUT `REFERENCE TO SRT` failed g++. Fixed on `bugfix/s20-subrange-ref`.
 55. **A comparison of UDINT and DINT compares unsigned (found by item 46's work; predates it).** `ud > d` with
     `ud := 14`, `d := -5` gives FALSE, with no diagnostic. **Decided (user, 2026-12-06):** compare by value and
     warn (an error under --strict); a ULINT or LWORD beside a signed operand also gives the value, through a
@@ -242,6 +242,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 60. **A library compiled on its own does not lock its local references to shared globals (item 52's limit).**
     Item 52 locks a local or member reference only in a unit with a `REF=`/`REF()` of a CONFIGURATION global; a
     library has none, so one of its FBs given a reference bound to a shared global reaches it unlocked.
+61. **Subrange references item 54 left (found by item 54's work).** `REF_TO SRT` (`REF(sr)` has no matching
+    overload, g++ fails); a `REFERENCE TO` an alias of a subrange (`TYPE SRA : SRT`) is still refused as "not
+    supported yet"; subrange types from a library are not seen as subranges by the reference codegen.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
