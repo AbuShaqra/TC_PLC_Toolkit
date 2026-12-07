@@ -357,7 +357,13 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     address are one error each; item 47's e2e wrongly expected `p * 2 = 0` to build and is corrected.
 77. **Instance and reference operands item 28 left (found by its work; predate it).** An FB instance given to a
     REF_TO input (`t(rt := f)`) is accepted and fails g++ (`r := f` is refused); `rb = ADR(d)` (a base REF_TO
-    against a derived address) fails g++; a METHOD call on a VAR_IN_OUT FB (`io.Add(1)`) fails g++.
+    against a derived address) fails g++; a METHOD call on a VAR_IN_OUT FB (`io.Add(1)`) fails g++. Fixed on
+    `bugfix/s20-instance-ref-operands`: a value (instance, STRUCT, ARRAY, STRING, REAL, BOOL) into a REF_TO input is an
+    error in every mode; `rb = ADR(d)` and `ADR(x) = r` now build, as `rb = REF(d)` did; the VAR_IN_OUT METHOD call
+    acts on the caller's instance.
+78. **REF_TO comparisons of unrelated types (found by item 77's work; predate it).** `rb = ro`, `rd = rb`,
+    `rd = ADR(f)`, `rb = ADR(i)`, `rb = pb`, `rb = REF(i)` have no type check and fail g++; `rb = SEL(c, ADR(d),
+    ADR(d))` selects an integer and fails g++.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
