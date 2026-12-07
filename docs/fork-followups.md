@@ -290,8 +290,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     instance, locked when threaded); a test writing a CONSTANT global is refused.
 64. **A user FUNCTION as an index can still nest two globals' locks (found by item 53's work).** `s.arr[F()]`
     where F reads `s2` through a VAR_EXTERNAL takes S2's lock inside S's; item 53 hoists only indices that name the
-    other global (or pass it as an argument). Needs analysis across functions. Fixed on
-    `bugfix/s20-index-function-locks`: calls in an index are followed; one reaching another shared global is
+    other global (or pass it as an argument). Needs analysis across functions. **Merged (#364,
+    `bad5e77`):** calls in an index are followed; one reaching another shared global is
     read before the lock.
 65. **`gs.r REF= g` fails g++ (found by item 59's work; predates it).** A `REF=` on a REFERENCE TO field of a
     composite CONFIGURATION global, bound to a shared global: `iec_bind_shared` is given an rvalue. Fixed on
