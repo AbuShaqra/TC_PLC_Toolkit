@@ -21,7 +21,7 @@
     "url": "https://github.com/AbuShaqra/TC_PLC_Toolkit.git"
   },
   "engines": {
-    "vscode": "^1.66.0"
+    "vscode": "^1.67.0"
   },
   "categories": [
     "Programming Languages",
@@ -86,7 +86,17 @@
     "onCommand:twincat.watch.write",
     "onView:twincatWatch",
     "onView:twincatWatchSidebar",
-    "onCommand:twincat.mcp.connect"
+    "onCommand:twincat.mcp.connect",
+    "onCommand:tcToolkit.compareStWithGit",
+    "onCommand:tcToolkit.compareStWithIndex",
+    "onCommand:tcToolkit.compareStWithRevision",
+    "onCommand:tcToolkit.enableStTextconv",
+    "onCommand:tcToolkit.disableStTextconv",
+    "onCommand:tcToolkit.refreshStChanges",
+    "onCommand:tcToolkit.tests.runAll",
+    "onCommand:tcToolkit.tests.runFile",
+    "onCommand:tcToolkit.tests.refresh",
+    "onCommand:tcToolkit.tests.open"
   ],
   "contributes": {
     "customEditors": [
@@ -506,6 +516,58 @@
         "title": "Connect AI Agent…",
         "category": "TC Toolkit",
         "icon": "$(sparkle)"
+      },
+      {
+        "command": "tcToolkit.compareStWithGit",
+        "title": "Compare with Git (ST)",
+        "category": "TC Toolkit"
+      },
+      {
+        "command": "tcToolkit.compareStWithIndex",
+        "title": "Compare with Index (ST)",
+        "category": "TC Toolkit"
+      },
+      {
+        "command": "tcToolkit.compareStWithRevision",
+        "title": "Compare with Revision (ST)…",
+        "category": "TC Toolkit"
+      },
+      {
+        "command": "tcToolkit.enableStTextconv",
+        "title": "Enable ST diffs in Git for this repository",
+        "category": "TC Toolkit"
+      },
+      {
+        "command": "tcToolkit.disableStTextconv",
+        "title": "Disable ST diffs in Git for this repository",
+        "category": "TC Toolkit"
+      },
+      {
+        "command": "tcToolkit.refreshStChanges",
+        "title": "Refresh ST Changes",
+        "category": "TC Toolkit"
+      },
+      {
+        "command": "tcToolkit.tests.runAll",
+        "title": "Run All Unit Tests",
+        "category": "TC Toolkit",
+        "icon": "$(run-all)"
+      },
+      {
+        "command": "tcToolkit.tests.runFile",
+        "title": "Run Unit Test File",
+        "category": "TC Toolkit",
+        "icon": "$(run)"
+      },
+      {
+        "command": "tcToolkit.tests.refresh",
+        "title": "Refresh Unit Tests",
+        "category": "TC Toolkit"
+      },
+      {
+        "command": "tcToolkit.tests.open",
+        "title": "Open Test Explorer",
+        "category": "TC Toolkit"
       }
     ],
     "keybindings": [
@@ -613,6 +675,45 @@
           "command": "twincat.online.showLog",
           "when": "view =~ /^twincatWatch(Sidebar)?$/",
           "group": "more@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "tcToolkit.compareStWithGit",
+          "when": "resourceExtname =~ /^\\.([Tt][Cc][Pp][Oo][Uu]|[Tt][Cc][Gg][Vv][Ll]|[Tt][Cc][Dd][Uu][Tt]|[Tt][Cc][Ii][Oo]|[Tt][Cc][Tt][Ll][Ee][Oo]|[Tt][Cc][Pp][Rr][Gg])$/",
+          "group": "navigation@9"
+        },
+        {
+          "command": "tcToolkit.compareStWithIndex",
+          "when": "resourceExtname =~ /^\\.([Tt][Cc][Pp][Oo][Uu]|[Tt][Cc][Gg][Vv][Ll]|[Tt][Cc][Dd][Uu][Tt]|[Tt][Cc][Ii][Oo]|[Tt][Cc][Tt][Ll][Ee][Oo]|[Tt][Cc][Pp][Rr][Gg])$/",
+          "group": "navigation@9"
+        },
+        {
+          "command": "tcToolkit.compareStWithRevision",
+          "when": "resourceExtname =~ /^\\.([Tt][Cc][Pp][Oo][Uu]|[Tt][Cc][Gg][Vv][Ll]|[Tt][Cc][Dd][Uu][Tt]|[Tt][Cc][Ii][Oo]|[Tt][Cc][Tt][Ll][Ee][Oo]|[Tt][Cc][Pp][Rr][Gg])$/",
+          "group": "navigation@9"
+        },
+        {
+          "command": "tcToolkit.tests.runFile",
+          "when": "resourceFilename =~ /\\.[Tt][Ee][Ss][Tt]\\.[Ss][Tt]$/",
+          "group": "navigation@9"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "tcToolkit.compareStWithGit",
+          "when": "resourceExtname =~ /^\\.([Tt][Cc][Pp][Oo][Uu]|[Tt][Cc][Gg][Vv][Ll]|[Tt][Cc][Dd][Uu][Tt]|[Tt][Cc][Ii][Oo]|[Tt][Cc][Tt][Ll][Ee][Oo]|[Tt][Cc][Pp][Rr][Gg])$/",
+          "group": "navigation@9"
+        },
+        {
+          "command": "tcToolkit.compareStWithIndex",
+          "when": "resourceExtname =~ /^\\.([Tt][Cc][Pp][Oo][Uu]|[Tt][Cc][Gg][Vv][Ll]|[Tt][Cc][Dd][Uu][Tt]|[Tt][Cc][Ii][Oo]|[Tt][Cc][Tt][Ll][Ee][Oo]|[Tt][Cc][Pp][Rr][Gg])$/",
+          "group": "navigation@9"
+        },
+        {
+          "command": "tcToolkit.tests.runFile",
+          "when": "resourceFilename =~ /\\.[Tt][Ee][Ss][Tt]\\.[Ss][Tt]$/",
+          "group": "navigation@9"
         }
       ],
       "commandPalette": [
@@ -833,6 +934,26 @@
           "command": "twincat.xaeShowTargets",
           "when": "activeCustomEditorId == twincat.xmlViewer && isWindows",
           "group": "navigation@4"
+        },
+        {
+          "command": "tcToolkit.compareStWithGit",
+          "when": "activeCustomEditorId == twincat.xmlViewer",
+          "group": "navigation@5"
+        },
+        {
+          "command": "tcToolkit.compareStWithRevision",
+          "when": "activeCustomEditorId == twincat.xmlViewer",
+          "group": "navigation@5"
+        },
+        {
+          "command": "tcToolkit.enableStTextconv",
+          "when": "activeCustomEditorId == twincat.xmlViewer",
+          "group": "navigation@6"
+        },
+        {
+          "command": "tcToolkit.tests.runFile",
+          "when": "resourceFilename =~ /\\.[Tt][Ee][Ss][Tt]\\.[Ss][Tt]$/",
+          "group": "navigation@5"
         }
       ]
     },
@@ -906,6 +1027,61 @@
             "default": true,
             "deprecationMessage": "Renamed to tcToolkit.diagnostics.typeCompatibility. A value set here moves there automatically when the extension starts.",
             "markdownDeprecationMessage": "Renamed to `#tcToolkit.diagnostics.typeCompatibility#`. A value set here moves there automatically when the extension starts."
+          }
+        }
+      },
+      {
+        "id": "tcToolkit.tests",
+        "title": "Unit tests",
+        "order": 3,
+        "properties": {
+          "tcToolkit.tests.enabled": {
+            "type": "boolean",
+            "default": true,
+            "scope": "window",
+            "markdownDescription": "List and run sidecar `*.test.st` files in the Test Explorer. Off hides the tests without touching the files."
+          },
+          "tcToolkit.tests.timeoutMs": {
+            "type": "number",
+            "default": 30000,
+            "minimum": 1000,
+            "scope": "window",
+            "markdownDescription": "Timeout in milliseconds for one project's test run (compile, build and execute). The run is cancelled and its tests marked errored."
+          },
+          "tcToolkit.tests.gppPath": {
+            "type": "string",
+            "default": "",
+            "scope": "machine",
+            "markdownDescription": "Full path to the `g++` executable that runs the project's **TEST** files. Empty = use `#tcToolkit.compiler.gppPath#`, else `g++` from `PATH`. Test files are sidecar `*.test.st` files outside the `.plcproj`; they run on the development machine, never in XAE."
+          }
+        }
+      },
+      {
+        "id": "tcToolkit.git",
+        "title": "Git",
+        "order": 4,
+        "properties": {
+          "tcToolkit.git.stDiff": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "on",
+              "off"
+            ],
+            "enumDescriptions": [
+              "Leave each repository to TC Toolkit's Enable/Disable ST diffs commands.",
+              "Enable the ST filter in every repository in this workspace (writes the untracked .git/info/attributes and local git config).",
+              "Remove the ST filter from every repository in this workspace."
+            ],
+            "default": "manual",
+            "scope": "window",
+            "markdownDescription": "Use the extractor's Structured Text instead of raw XML in plain `git diff` and `git log -p`, for every Git repository in this workspace. `on`/`off` apply at startup and when changed; `manual` leaves it to **TC Toolkit: Enable/Disable ST diffs in Git for this repository**. The commands and the setting edit the repository's untracked `.git/info/attributes` and local `diff.tcst.*` Git config (nothing to commit); GitHub's web view still shows XML, and line numbers in a textconv diff refer to the extracted text."
+          },
+          "tcToolkit.git.stDiffInSourceControl": {
+            "type": "boolean",
+            "default": true,
+            "scope": "window",
+            "markdownDescription": "Show a TwinCAT object's Source Control diff (Changes, Staged Changes, Timeline) as Structured Text on both sides: the diff VS Code opens is replaced with TC Toolkit's ST diff of the same two versions. Needs no Git filter. Turn off to see VS Code's own diff of the XML."
           }
         }
       },
@@ -1225,6 +1401,12 @@
             "default": true,
             "scope": "application",
             "markdownDescription": "**Ask before each XAE build by an AI agent.** On by default: each `xae_build` asks first in your VS Code window that has the solution open (a *Build* / *Cancel* dialog), otherwise in the agent's client where it can ask (a *Build now* form), and builds only on your yes. Turn it off, in your user settings only, if neither can ask you; `#tcToolkit.mcp.allowXaeBuild#` still decides whether agents may build at all. A workspace's settings cannot turn the question off, and while TC Toolkit's `config.json` exists the server's environment can only turn it on."
+          },
+          "tcToolkit.mcp.allowTestRun": {
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "markdownDescription": "**Allow AI agents to run the project's unit tests.** Off by default, and only in your user settings: a workspace's settings cannot turn it on. When on, an agent connected to the TC Toolkit MCP server may call its `run_tests` tool: it exports the project's objects, compiles them with the bundled compiler and builds and runs them with g++ on this machine. Test files are sidecar `*.test.st`; `list_tests` is read-only and always available. TC Toolkit passes this setting to the server through its `config.json`; the server's environment cannot turn it on while that file exists."
           }
         }
       }

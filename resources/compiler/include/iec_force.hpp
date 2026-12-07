@@ -113,7 +113,7 @@ struct Slot {
     ApplyFn apply;
 #ifdef STRUCPP_THREADED
     /** The lock of the shared global the variable lives in, or null. */
-    std::mutex* lock;
+    std::recursive_mutex* lock;
 #endif
     uint16_t size;
     uint8_t flags;
@@ -203,7 +203,7 @@ inline void fill(Slot<N>& s, void* ptr, const void* bytes, uint16_t size,
     s.ptr = ptr;
     s.apply = apply;
 #ifdef STRUCPP_THREADED
-    s.lock = static_cast<std::mutex*>(lock);
+    s.lock = static_cast<std::recursive_mutex*>(lock);
 #else
     (void)lock;
 #endif
@@ -276,7 +276,7 @@ inline Status set_locked(Table& t, void* ptr, const void* bytes, uint16_t size,
 template <std::size_t N, std::size_t M>
 inline void apply_unlocked(Table& t, Slot<N> (&pool)[M], std::size_t i,
                            std::uintptr_t lo, std::uintptr_t hi, bool all) noexcept {
-    std::mutex* gl;
+    std::recursive_mutex* gl;
     void* ptr;
     {
         Lock lock(t);
@@ -285,7 +285,7 @@ inline void apply_unlocked(Table& t, Slot<N> (&pool)[M], std::size_t i,
         if (!all && !owned(s.ptr, s.flags, lo, hi)) return;
         gl = s.lock; ptr = s.ptr;
     }
-    std::lock_guard<std::mutex> guard(*gl);
+    std::lock_guard<std::recursive_mutex> guard(*gl);
     Lock lock(t);
     const Slot<N>& s = pool[i];
     if (s.used && s.ptr == ptr && s.lock == gl) apply_slot(s);
@@ -325,7 +325,7 @@ inline bool clear_locked(Table& t, const void* ptr) noexcept {
 /**
  * Force the variable at `ptr` to the `size` bytes at `bytes` and write them
  * into it now. Forcing a forced variable again replaces its value. `lock` is
- * the std::mutex of the shared global the variable lives in: under
+ * the std::recursive_mutex of the shared global the variable lives in: under
  * STRUCPP_THREADED the write (now and at every apply) holds it; otherwise it
  * is ignored.
  */
@@ -334,7 +334,7 @@ inline Status set(void* ptr, const void* bytes, uint16_t size, uint8_t flags = 0
     detail::Table& t = detail::table();
 #ifdef STRUCPP_THREADED
     if (lock != nullptr) {
-        std::lock_guard<std::mutex> guard(*static_cast<std::mutex*>(lock));
+        std::lock_guard<std::recursive_mutex> guard(*static_cast<std::recursive_mutex*>(lock));
         detail::Lock table_lock(t);
         return detail::set_locked(t, ptr, bytes, size, flags, apply, lock);
     }
@@ -382,7 +382,7 @@ inline Status set_bit(void* ptr, uint8_t bit, bool value, uint8_t flags = 0,
     detail::Table& t = detail::table();
 #ifdef STRUCPP_THREADED
     if (lock != nullptr) {
-        std::lock_guard<std::mutex> guard(*static_cast<std::mutex*>(lock));
+        std::lock_guard<std::recursive_mutex> guard(*static_cast<std::recursive_mutex*>(lock));
         detail::Lock table_lock(t);
         return detail::set_bit_locked(t, ptr, bit, value, flags, lock);
     }

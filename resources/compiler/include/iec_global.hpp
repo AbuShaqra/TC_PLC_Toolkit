@@ -58,6 +58,7 @@
 
 #ifdef STRUCPP_THREADED
 #include <mutex>
+#include <type_traits>
 #endif
 
 namespace strucpp {
@@ -93,7 +94,7 @@ class GlobalVar {
      *  lock acquisition, same hold duration. */
     V read() const {
 #ifdef STRUCPP_THREADED
-        std::lock_guard<std::mutex> lg(mtx_);
+        std::lock_guard<std::recursive_mutex> lg(mtx_);
 #endif
         return value;
     }
@@ -102,7 +103,7 @@ class GlobalVar {
     template <typename T>
     void write(T v) {
 #ifdef STRUCPP_THREADED
-        std::lock_guard<std::mutex> lg(mtx_);
+        std::lock_guard<std::recursive_mutex> lg(mtx_);
 #endif
         value.set(v);
     }
@@ -114,19 +115,46 @@ class GlobalVar {
     template <typename F>
     auto with_lock(F&& f) -> decltype(f(static_cast<V*>(nullptr))) {
 #ifdef STRUCPP_THREADED
-        std::lock_guard<std::mutex> lg(mtx_);
+        std::lock_guard<std::recursive_mutex> lg(mtx_);
 #endif
         return f(&value);
     }
 
 #ifdef STRUCPP_THREADED
     /** The global's lock, for the debugger and the force table (debug_table.hpp). */
-    std::mutex& mutex() const noexcept { return mtx_; }
+    std::recursive_mutex& mutex() const noexcept { return mtx_; }
 
    private:
-    mutable std::mutex mtx_;
+    // Recursive: `s.arr[s.i]` takes it again inside its own with_lock
+    mutable std::recursive_mutex mtx_;
 #endif
 };
+
+/**
+ * REF= of `ref` to `target`, which lives in the shared global `global`: under
+ * STRUCPP_THREADED the reference keeps that global's lock, and every access
+ * through it (iec_ref_lock) takes it.
+ */
+template <typename R, typename T, typename V,
+          typename std::enable_if<
+              std::is_convertible<T*, typename R::target_type*>::value, int>::type = 0>
+inline void iec_bind_shared(R& ref, T& target, GlobalVar<V>& global) {
+#ifdef STRUCPP_THREADED
+    ref.bind_shared(target, global.mutex());
+#else
+    (void)global;
+    ref.bind(target);
+#endif
+}
+
+/** A target of another C++ type (a subrange's): bound as `bind` binds it, without the lock. */
+template <typename R, typename T, typename V,
+          typename std::enable_if<
+              !std::is_convertible<T*, typename R::target_type*>::value, int>::type = 0>
+inline void iec_bind_shared(R& ref, T& target, GlobalVar<V>& global) {
+    (void)global;
+    ref.bind(target);
+}
 
 }  // namespace strucpp
 

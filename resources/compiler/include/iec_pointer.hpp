@@ -56,6 +56,9 @@
 #include <string>
 #endif
 #include "iec_var.hpp"
+#ifdef STRUCPP_THREADED
+#include <mutex>
+#endif
 
 namespace strucpp {
 
@@ -449,6 +452,10 @@ public:
 
 private:
     pointer_type ptr_;
+#ifdef STRUCPP_THREADED
+    /** The lock of the shared global the target lives in (bind_shared), or null. */
+    std::recursive_mutex* lock_ = nullptr;
+#endif
 
 public:
     /**
@@ -484,7 +491,11 @@ public:
         : ptr_(other.is_null()
               ? nullptr
               : const_cast<target_type*>(
-                    static_cast<const target_type*>(&other.target()))) {}
+                    static_cast<const target_type*>(&other.target()))) {
+#ifdef STRUCPP_THREADED
+        lock_ = other.shared_lock();
+#endif
+    }
 
     template<typename U,
              typename std::enable_if<std::is_base_of<target_type, U>::value, int>::type = 0>
@@ -493,6 +504,9 @@ public:
             ? nullptr
             : const_cast<target_type*>(
                   static_cast<const target_type*>(&other.target()));
+#ifdef STRUCPP_THREADED
+        lock_ = other.shared_lock();
+#endif
     }
 
     template<typename U,
@@ -505,16 +519,55 @@ public:
     /**
      * Bind to a new variable (REF= operator)
      */
-    void bind(target_type& var) noexcept { ptr_ = &var; }
+    void bind(target_type& var) noexcept {
+        ptr_ = &var;
+#ifdef STRUCPP_THREADED
+        lock_ = nullptr;
+#endif
+    }
     /** Bind to a member inside a property getter, which C++ sees as const. */
     void bind(const target_type& var) noexcept {
         ptr_ = const_cast<target_type*>(&var);
+#ifdef STRUCPP_THREADED
+        lock_ = nullptr;
+#endif
     }
 
     /**
      * Bind to what another reference is bound to (REF= from a reference).
      */
-    void bind(const IEC_REFERENCE_TO& other) noexcept { ptr_ = other.ptr_; }
+    void bind(const IEC_REFERENCE_TO& other) noexcept {
+        ptr_ = other.ptr_;
+#ifdef STRUCPP_THREADED
+        lock_ = other.lock_;
+#endif
+    }
+
+#ifdef STRUCPP_THREADED
+    /** Bind to `var`, which lives in the shared global whose lock is `lock`. */
+    void bind_shared(target_type& var, std::recursive_mutex& lock) noexcept {
+        ptr_ = &var;
+        lock_ = &lock;
+    }
+
+    /** The lock of the shared global the target lives in, or null. */
+    std::recursive_mutex* shared_lock() const noexcept { return lock_; }
+#endif
+
+    /**
+     * Run `f` on a pointer to the target, under the lock of the shared global
+     * it lives in when it was bound by bind_shared. Returns what `f` returns.
+     */
+    template<typename F>
+    auto with_lock(F&& f) const -> decltype(f(static_cast<target_type*>(nullptr))) {
+#ifdef STRUCPP_THREADED
+        if (lock_ != nullptr) {
+            std::lock_guard<std::recursive_mutex> lg(*lock_);
+            return f(&bound());
+        }
+#endif
+        return f(&bound());
+    }
 
     /**
      * Check if the reference is unbound
@@ -1085,7 +1138,7 @@ inline Itf& itf_bind_target(U& obj, Itf& held) noexcept {
 
 /**
  * Marker base of an interface that EXTENDS __SYSTEM.IQueryInterface
- * (TwinCAT): the query operators cast through it.
+ * (TwinCAT). The query operators cast from the source interface itself.
  */
 class IQueryInterface {
 public:
@@ -1101,10 +1154,8 @@ template<typename I, typename J>
 inline bool query_interface(const IEC_ITF<I>& source,
                             IEC_ITF<J>& dest) noexcept {
     I* src = source.get();
-    auto* marker = src == nullptr
-        ? nullptr
-        : dynamic_cast<IQueryInterface*>(src);
-    J* target = marker == nullptr ? nullptr : dynamic_cast<J*>(marker);
+    // A cross cast from the source itself: a source without the marker works too
+    J* target = src == nullptr ? nullptr : dynamic_cast<J*>(src);
     if (target == nullptr) {
         dest = nullptr;
         return false;
@@ -1113,18 +1164,31 @@ inline bool query_interface(const IEC_ITF<I>& source,
     return true;
 }
 
+namespace detail {
+/** The instance's address as `P`, or nullptr for a NULL source. */
+template<typename P, typename I>
+inline P query_instance_address(const IEC_ITF<I>& source) noexcept {
+    I* src = source.get();
+    return src == nullptr ? nullptr : static_cast<P>(dynamic_cast<void*>(src));
+}
+/** The instance as an FB `T` it is or derives from, else its address. */
+template<typename T, typename I>
+inline T* query_function_block(const IEC_ITF<I>& source) noexcept {
+    I* src = source.get();
+    if (src == nullptr) return nullptr;
+    if (T* typed = dynamic_cast<T*>(src)) return typed;
+    return static_cast<T*>(dynamic_cast<void*>(src));
+}
+}  // namespace detail
+
 /**
- * `__QUERYPOINTER(itfSource, pDest)`: bind `pDest` to the instance behind
- * `itfSource` when it is a `T` (or derives from one), else NULL and FALSE.
+ * `__QUERYPOINTER(itfSource, pDest)` with a function block pointee: bind
+ * `pDest` to the instance and return TRUE; a NULL source sets NULL, FALSE.
  */
 template<typename I, typename T>
 inline bool query_pointer(const IEC_ITF<I>& source,
                           IEC_REF_TO<T>& dest) noexcept {
-    I* src = source.get();
-    auto* marker = src == nullptr
-        ? nullptr
-        : dynamic_cast<IQueryInterface*>(src);
-    T* target = marker == nullptr ? nullptr : dynamic_cast<T*>(marker);
+    T* target = detail::query_function_block<T>(source);
     dest = target;
     return target != nullptr;
 }
@@ -1132,11 +1196,28 @@ inline bool query_pointer(const IEC_ITF<I>& source,
 template<typename I, typename T>
 inline bool query_pointer(const IEC_ITF<I>& source,
                           IEC_Ptr<T>& dest) noexcept {
-    I* src = source.get();
-    auto* marker = src == nullptr
-        ? nullptr
-        : dynamic_cast<IQueryInterface*>(src);
-    T* target = marker == nullptr ? nullptr : dynamic_cast<T*>(marker);
+    T* target = detail::query_function_block<T>(source);
+    dest = target;
+    return target != nullptr;
+}
+
+/**
+ * `__QUERYPOINTER` with any other pointee (an interface, an elementary type,
+ * an ARRAY): like TwinCAT, bind `pDest` to the instance's address.
+ */
+template<typename I, typename T>
+inline bool query_pointer_address(const IEC_ITF<I>& source,
+                                  IEC_REF_TO<T>& dest) noexcept {
+    using pointer = typename IEC_REF_TO<T>::pointer_type;
+    pointer target = detail::query_instance_address<pointer>(source);
+    dest = target;
+    return target != nullptr;
+}
+
+template<typename I, typename T>
+inline bool query_pointer_address(const IEC_ITF<I>& source,
+                                  IEC_Ptr<T>& dest) noexcept {
+    T* target = detail::query_instance_address<T*>(source);
     dest = target;
     return target != nullptr;
 }

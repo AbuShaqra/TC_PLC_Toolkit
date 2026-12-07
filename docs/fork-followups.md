@@ -12,6 +12,259 @@ program, the generated C++ does not compile (nothing wrong runs, but the error c
 
 Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 on 2026-11-23 (`e179e2c`). Re-check each item before fixing it.
 
+## S20 — review follow-ups of S18, S19, R18 and the test codegen (user 2026-12-05)
+
+**Status (2026-12-06):** in progress — item 1 merged as fork #267 (`ab459aa`: any typed pointer accepted; TRUE
+with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
+merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
+as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); items 8 and 9
+merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); item 17 merged as fork #292 (`2037ddc`); item 18 merged as fork #294 (`9ad6eb5`); item 19 merged as fork #296 (`17730ec`); item 20 merged as fork #298 (`9d1d4aa`); item 21 merged as fork #300 (`a038eb9`); item 22 merged as fork #302 (`2cec099`); items 33 and 34 merged as fork #304 (`ab711a4`); items 39 and 40 merged as fork #306 (`e353954`); item 32 merged as fork #308 (`eb2b5fb`); item 37 merged as fork #310 (`de7f55a`); item 38 merged as fork #312 (`b552b7c`); item 56 merged as fork #314 (`95fa9e7`); item 20 merged as fork #298 (`9d1d4aa`); 23–32, 35–38 and 41–55 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
+`8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
+
+1. **Done (#267).** **`__QUERYPOINTER` against the 2026-12-02 decision (wrong value / false refusal).** The decision: a pointee that
+   is neither the instance's FB nor a base of it is a warning by default and an error under --strict, because XAE
+   builds it. (a) `pi : POINTER TO INT; r := __QUERYPOINTER(ib, pi);` is an error in default mode ("must be a
+   POINTER TO or REF_TO a FUNCTION_BLOCK, not INT"); an unrelated FB pointee correctly warns. (b) The warning says
+   "the query returns FALSE", but XAE returns TRUE with a wrongly typed pointer — the fork changes the value.
+   Also not asked for: a `REF_TO` destination is accepted.
+2. **Done (#268).** **S19 item 3 still open (g++ fails).** `lw := MAX(ADR(x), 0);`, `MAX(ADR(x) + 2, 0)` ("'IEC___XWORD' does not
+   name a type"), `lw := SHL(ADR(x), 1);`, `ROL(ADR(x), 1)` ("no matching function for call to 'SHL(IEC_INT*,
+   int)'") pass the check. `ABS(ADR(x))` and `SHL(p, 1)` are refused. HANDOFF lists only the MAX part.
+3. **Done (#269).** **The FB_init order check (E3, U2) sees only `VAR_EXTERNAL` globals (missing warning).** Global instances
+   `rd : FB_Rd; wr : FB_Wr;` where rd's FB_init reads `v := arr[0];` and wr's stores `arr[gi] := 5;` (or
+   `arr[0] := 5;`) give no warning when the FBs read the global directly; with `VAR_EXTERNAL arr` it fires.
+4. **Done (#270).** **Decided (user, 2026-12-05): the plan follows the shipped output, and the real defects are fixed (operands as written, the fault site of a TEST/SETUP/TEARDOWN body, `diagnostics` always present).** **R18 JSON differs from `docs/R18-R19-PLAN.md`.** `version: 2` (plan: `schemaVersion: 1`); `assertion` is
+   `"ASSERT_EQ"`, not the assertion text; the message spells the path upper-case (`"C.N expected 5, got 1"`); a
+   successful `--list-tests --json` has no `diagnostics` key; a fault reads "… in ?, line 14". Align the plan or
+   the output (the toolkit's R18 reader depends on the current shape — change both together).
+5. **Done (#272).** **Test codegen limits (from #265's review).** An FB instance in a TEST's own VAR block gets no FB_init
+   (`generateVarDeclaration`, `test-main-gen.ts`: `lc : Counter(start := 9)` reads 0); init arguments in a test
+   file are never checked (`analyzeTestFile` skips `validateFbInitArguments`): positional arguments are dropped
+   silently (wrong values, an unbound reference), a misspelled name compiles, an undeclared one fails as a raw g++
+   error; a global `REFERENCE TO <FB>` read as `pr.Prop` in a test emits a field (`PR.get_ISON()` on the
+   reference; check the production compile too); the #265 tests are string checks only — add a g++ e2e test.
+6. **Done (#274).** **Diagnostic texts not distinct (user rule).** "Operator '…' does not apply to … and …" from the new temporal
+   AND/OR/XOR and BOOL-beside-date/time checks (`type-checker.ts` ~5109, ~7213, same as ~7171); "REF_TO
+   initializers are not supported…" from 2 sites; "…a REF_TO can only hold a reference to its declared type"
+   from 3; "…a REF_TO output needs…" from 2.
+7. **Done (#276).** User decisions 2026-12-05: a query source interface that does not EXTEND
+   `__SYSTEM.IQueryInterface` warns (an error under --strict); SEL/MUX of `ADR(...)` beside a same-type pointer is
+   accepted; a REF_TO beside an ADR warns (an error under --strict). A REF_TO into a POINTER TO is an error (it
+   failed g++); selection typing no longer depends on the input order; the runtime queries from the source
+   interface. Guarded by a 3,360-statement SEL/MUX matrix (item 24). **Severity audit (user rule).** These new checks are errors by default; each must have failed g++ or run wrong
+   on development before, else a warning by default: `__QUERYINTERFACE`/`__QUERYPOINTER` "needs an interface
+   variable" and "must EXTEND __SYSTEM.IQueryInterface", the pointer operand of AND/OR/XOR, SEL/MUX "mixes … a
+   selection takes one type".
+8. **Done (#278): not a bug.** With `allowDerived = false` the check is symmetric; the two sites differ on derived
+   FBs on purpose (a function/method output binds by C++ reference, so a base REF_TO fails g++; an FB output is
+   copied). Fixed beside it: interface method outputs were never checked, and a function/method POINTER TO output
+   (also to an ARRAY, or into a REF_TO) of another type passed and failed g++. **Possible bug:** `sameReferenceShape(target, value, allowDerived = true)` is called `(paramShape, targetShape,
+   false)` at ~18026 but `(targetShape, outShape)` at ~19408 — opposite argument order, and the two analogous
+   checks disagree on derived FBs.
+9. **Done (#278): does not reproduce.** Every implicit REAL→DINT truncates alike; `REAL_TO_DINT` rounds (the
+   documented open question in the fork's `docs/IEC_COMPLIANCE.md`); a g++ test pins it. **To check:** `d := ps^.di + ps^.r` (3 + 4.6) gives 7 (truncated) while `d := rv` with `rv = 4.6` gives 4...
+   rounds to 5? — an implicit REAL→DINT conversion of an expression and of a variable differ; may predate S18.
+   g++ warns "inline variables are only available with -std=c++17" for `inline COUNTER GC{}` and
+   `inline const bool __fb_init_segmentN` in a C++14 build.
+10. **Done (#280), output identical.** One REF_TO output-capture check, typed reference kinds, one XWORD name
+    list, one parameter respelling, one test-summary builder and a runner-line guard, 5 long comments shortened. Left:
+    splitting `type-checker.ts`; the test JSON's differing copies (list-tests summary, two failure diagnostics
+    without a position) kept as TC Toolkit reads them. **Code health (judgement calls).** A comment over 256 chars with rationale (`type-checker.ts` ~10129–10133);
+    ~40 duplicated lines checking a REF_TO output binding (~18008–18052 vs ~19385–19440); `respellParameters`
+    repeated inline in `library-methods.ts`; the test-report JSON shape built by hand 4 times in `cli.ts` (the
+    copies already differ) and the runner's JSON cast unchecked; test statuses as bare strings, `"ref_to"` ×12, an
+    XWORD name list ×6, a fault line scraped by regex; `type-checker.ts` at 22,862 lines.
+11. **Done (#282).** G7: a METHOD named like its block is reported as written (`METHOD 'fb_c' of 'FB_C' …`); interface
+    METHODs and lowered ACTIONs keep the upper-cased form. G9: the typed-`p^` re-check clones only the statement's own
+    parts, not nested statements (3.9 s → 2.0 s at depth 30, 5.7 s → 2.3 s at depth 60); a small linear cost remains.
+12. **`TO_UDINT(<pointer>)` fails g++ (found 2026-12-05 testing item 1; done in #268: the address as an integer).** `TO_UDINT(r)` with `r : REF_TO FB_Plain`, or
+    `TO_UDINT(ADR(f))`, passes the check; g++: "invalid 'static_cast' from type 'strucpp::FB*' to type 'unsigned int'"
+    (`iec_std_lib.hpp:1205`). Decide: convert the address (XAE x64 truncates to 32 bits?) or refuse in the checker.
+13. **Done (#284), message only.** The --strict hint names `TO_<T>` when the source has no typed conversions
+    (`__XWORD`): `LWORD_TO_UDINT(ADR(x))` now says "use TO_LWORD"; elementary sources keep `<S>_TO_<T>`.
+14. **Done (#286).** `__XWORD ± integer` is typed `__XWORD` (it took the integer's type), so `d := xw + 1;` and
+    `d := ADD(ADR(x), 1) + 1;` (DINT) are refused like a direct store and `u := ADD(ADR(x), 1) + 1;` (ULINT) is
+    accepted; an address difference stays an offset. `TO_<T>`/`X_TO_Y` of an address into an integer narrower than
+    64 bits, REAL or CHAR/WCHAR warns, an error under iec-3 and --strict (your call, 2026-12-05). EQ/NE/GT/GE/LT/LE
+    with a pointer or address beside an address, pointer, integer or bit string are built as the operator (your
+    call); EN/ENO, a third operand or REAL/STRING keep the refusal. `ADR(x) = p` with the ADR on the left failed
+    g++ (fixed in `iec_ptr.hpp`).
+15. **Done (#288).** A fault in SETUP or a TEST body is no longer lost when TEARDOWN faults too: TEARDOWN's fault
+    is recorded beside it, and a failed assertion before a fault is kept in the JSON report. TEARDOWN after a
+    failed SETUP runs once (it ran twice when it faulted).
+16. **Done (#290).** A declaration renamed `NAME_` for a runtime clash takes more underscores when `NAME_` is
+    taken: `Div` beside `Div_` gives `DIV__`; the same for an FB beside a TYPE, globals, and a global or PROGRAM
+    `Div_` beside a FUNCTION `Div`. All failed g++ before.
+17. **Done (#292).** A library FB's PROPERTY through a member a library base declares (`pf.P`, `THIS.pf.P` in
+    `D EXTENDS LibBase`) builds: codegen now knows the types of a library base's members. The review found it also
+    fixed `arr[1].P`, `pf.sub.Q`, `ptr^.P`, `SUPER^.pf.P` and a library base two levels up. `d.pf.P` in a test stays
+    refused on purpose: a test reaches only the project's own internals, never a library's.
+18. **Done (#294).** A CONFIGURATION `REFERENCE TO` global used through VAR_EXTERNAL builds and runs: its
+    binding is read under the global's lock and the object it refers to is reached outside it. Calling it no longer
+    crashes the compiler. Fixed beside it: `ADR(gr)` gave the reference's own address (a silent wrong value), and
+    passing it to a VAR_IN_OUT or to string functions failed g++.
+19. **Done (#296).** A library base METHOD is found by the checker (`libraryChainMethod`), its named arguments are checked, and a method hides a global of its name. **A library METHOD named like a global reference (found by item 5's re-review; predates S20).** With a library
+    base declaring `METHOD GR : INT` and a global `gr : REFERENCE TO FPt`, `v := gr();` in the subclass is refused
+    ("'gr' is a FUNCTION_BLOCK instance: its call has no value"); the same with an in-unit base compiles.
+20. **Done (#298).** The fault names `GVL_A.gr` as written (a renamed member by its declared name, also through a method call); a plain global reference read now faults with its name and line, and several such uses that failed g++ build. Left: a library or test-file global is named upper-case. **The unbound-reference fault names the C++ name (found by item 5's review).** A named-list global reference
+    faults as `GVL_A__GR`, not `GVL_A.gr`.
+21. **Done (#300).** A REFERENCE TO declaration binds by `REF= x` and by `:= x` of a variable, both as `:= REF(x)`
+    (user decision 2026-12-06: Beckhoff documents `REFERENCE TO INT REF= value` as `:= value`). `REF=` on anything
+    else, a literal and an enumeration value are refused. Was: `pr : REFERENCE TO Counter REF= g;` a parse error.
+22. **Done (#302).** Generated code targets C++17 (user decision 2026-12-06): `GENERATED_CXX_STD` sets the g++
+    calls and the tests; codegen uses no C++17 feature beyond inline variables, so boards that compile at C++14 still
+    build it with a warning, and the runtime headers stay C++14-clean. Was: g++ warned "inline variables are only
+    available with -std=c++17"
+23. **Other shared diagnostic texts (found by item 6).** `Cannot assign X to Y` (9 sites), `Argument '…' of '…'
+    expects` (4), `Cannot compare X with Y` (3), the PRIVATE access texts (`type-checker.ts`, `analyzer.ts`),
+    "Output argument '…' should be a variable" (`codegen.ts` ×2): check each for same rule vs distinct. A BOOL
+    beside a date/time gets the plain text in `b / t` and the BOOL text in `t / b`.
+24. **Selection matrix baseline (found by item 7; predates it).** `tests/cli/cli-s20-selection-matrix.test.ts`
+    ratchets 132 violations per mode: a selection of ADRs only, or ADR beside an integer, is an `__XWORD` passed to
+    a POINTER TO or REF_TO input (g++ "could not convert … to IEC_Ptr<int>"); ADRs of different types into a
+    REF_TO depend on the order, and the accepted order `rd := SEL(g, ADR(x), ADR(i))` type-puns (`rd^` reads
+    3342335 with `i := -1`).
+25. **An enum initial value on a shared declaration line (found by item 7's final check).** `e1 : TE := E2` on a
+    line with other declarations does not read as E2 at run time.
+26. **Pointer arithmetic and conversions (found by item 7; predate it).** `po := r + 0` (r REF_TO) passes and
+    fails g++; `pi := pp^` (POINTER TO POINTER TO DINT into POINTER TO INT) gets no diagnostic; `ADR(x) + n`
+    beside a pointer is refused "mixes __XWORD and POINTER TO DINT".
+27. **Selection limits (found by item 7).** `SEL(g, pai, ADR(ai))^[1]` with an inline ARRAY is refused (the
+    access check needs a named ARRAY type); `SEL(TRUE, FS(ADR(s2)), ADR(s))` with FS returning POINTER TO STRING
+    is refused twice (a call's STRING pointee has no length).
+28. **`THIS^` as an operand (found by item 8).** `REF(THIS^)` is a parse error; `o := ADR(THIS^)` into a
+    `REF_TO FDer` output reads "Cannot assign __XWORD to FDer".
+29. **A REFERENCE TO output fails g++ (found by item 8's review; predates it).** A function or method `REFERENCE
+    TO` output fails g++ even captured into its own type; it is accepted, against the severity rule.
+30. **A REF_TO alias output is refused (found by item 8's review; predates it).** `o : RI` (`TYPE RI : REF_TO
+    DINT`) captured into an `RI` is refused; `r := r2` between FB REF_TO aliases is refused too.
+31. **Library FB method outputs are unchecked (found by item 8's re-review; predates it).** `f.M(o => rb)` on a
+    library FB passes a mismatched REF_TO or POINTER TO output, which fails g++.
+32. **An array assignment gets a scalar conversion hint (found by item 13's review; predates it).** Under --strict,
+    `x := a` (`x : ARRAY[*] OF INT`, `a : ARRAY OF DINT`) hints `DINT_TO_INT`, and `x := DINT_TO_INT(a);` compiles;
+    whether it runs right is untested. **Merged (#308, `eb2b5fb`):** `DINT_TO_INT(a)` of an ARRAY failed g++; it is refused
+    in every mode, and the --strict hint names the per-element conversion.
+33. **Done (#304).** **`xw - ADR(y)` is refused (found by item 14; predates it).** A difference of an `__XWORD` and an address is
+    refused ("An address can only be offset by + or - an integer"), though `ADR(x) - ADR(y)` is accepted.
+34. **Done (#304).** **`xw * 2`, `xw MOD 4` and `10 - xw` are typed INT (found by item 14's review; predates it).** Into a DINT they
+    truncate silently; into a ULINT they are refused "Cannot assign INT to ULINT".
+35. **Pointer comparisons beside a REAL or STRING (found by item 14's review; predates it).** `p = 1.5` fails g++,
+    `p > 'abc'` builds and gives FALSE; `EQ(NULL, 0)` fails g++. **Merged (#316, `cc3688b`):** a pointer or an address
+    compared with a REAL, STRING, CHAR, BOOL, date/time, STRUCT or FB is refused; NULL given to EQ..LE, MAX, MIN or LIMIT
+    is refused; `p = b` of two variables warns (an error under iec-3 and --strict). Calls and SEL/MUX stay item 47.
+36. **Library globals `Sqrt` and `Sqrt_` get one C++ name (found by item 16's review; predates it).** Under
+    `--compile-lib` both emit `SQRT_`, so a program built against that library fails g++. **Merged (#318, `1ab6320`):**
+    each global gets its own name (`SQRT_`, `SQRT__`), the manifest records it, and an archive with a renamed global is
+    written as `formatVersion: 2` (your call 2026-12-06) so an older compiler refuses it. Two libraries can still collide (item 49).
+37. **A property write through an inherited `REFERENCE TO` FB member (found by item 17's review; predates it).**
+    `rf.P := 7` in a derived FB, `rf : REFERENCE TO LocFB` declared in the base, emits `RF.set_P(7)`: g++ "has no
+    member named 'set_P'". An own or method-local reference works. Library or local base alike. **Merged (#310,
+    `de7f55a`):** the reference is found through the EXTENDS chain, reads and writes alike.
+38. **A library base member beside a same-named global (found by item 17's review; predates it).** With
+    `VAR_GLOBAL pf : INT;` and `pf : LibFB` in a library base, `pf.P := 3` in a derived FB is refused ("A value of
+    type 'INT' has no member 'P'"): the checker reads the global, the generated code the base member. **Merged (#312,
+    `b552b7c`):** an FB scope looks up its bases' variables (not `VAR PRIVATE` ones) before the parent scope.
+39. **Done (#306).** **A `REFERENCE TO` global bound to another shared global bypasses its lock (found by item 18's review).** In a
+    threaded build, `gr REF= s` (both CONFIGURATION globals) reaches `s` without `s`'s lock, and `gr.q + gr.P`
+    reads the binding twice, so a rebind by another task between them mixes targets. **Decided (user, 2026-12-06):** lock the target —
+    each access through a shared reference takes the bound global's lock, reading the binding once per statement.
+40. **Done (#306).** **An unbound `REFERENCE TO INT` global's fault names nothing (found by item 18's review; predates it).**
+    `x := ri + 1` faults "Null reference dereference in REFERENCE TO" without the reference's name or the line.
+41. **A PROPERTY getter calling a library base METHOD fails g++ (found by item 19's review; predates it).**
+    `P := GR(k := 4)` in a getter: "passing 'const D' as 'this' argument discards qualifiers". An in-unit base runs.
+    **Merged (#320, `674c511`):** the getter becomes a non-const member when a library base's method changes the instance.
+42. **A value-less METHOD or an ACTION used as a value reaches g++ (found by item 19's review; predates it).**
+    `v := gr(k := 2)`: "no match for 'operator=' … and 'void'". Library archives list ACTIONs as methods.
+    **Merged (#322, `6cb8f1f`):** refused, "METHOD 'GR' returns no value: call it as a statement". Still missed: a library
+    METHOD through an array element or a pointer (`arr[0].Bump(k := 1)`, `p^.Bump(…)`).
+43. **A PRIVATE base METHOD called from a derived FB reaches g++ (found by item 19's review; predates it).** "is
+    private within this context": the checker does no access check on methods. **Merged (#324, `71de000`):** refused in
+    every mode (bare, `THIS.`, `SUPER.` calls; library PRIVATE/PROTECTED methods). Still missed: inside an FB-call
+    argument, a PROPERTY setter's body, and a library PRIVATE method through an array.
+44. **A user FUNCTION and a library base METHOD of one name (found by item 19's review; predates it).** With
+    `FUNCTION GR(z)` and a library base `METHOD GR(k)`, the analyzer checks the call against the FUNCTION while the
+    generated code calls the method: `GR(k := 5)` is refused, `GR(z := 5)` runs the method. **Merged (#326,
+    `6701034`):** the checker now sees a library block's methods, so the call is checked against the method.
+45. **`MOVE` of an ARRAY into a scalar fails g++ (found by item 32's work; predates it).** `i := MOVE(a)` with
+    `a : ARRAY OF INT` and `i : INT` compiles in ST and fails the C++ build. **Merged (#328, `f3a4238`):** refused in
+    every mode, both ways, as `i := a` is; a user FUNCTION MOVE is left alone.
+46. **MIN, MAX and LIMIT of a ULINT beside a signed operand compare unsigned (found by item 34's review; predates
+    it).** `MAX(u, l)` with `u : ULINT := 14` and `l : LINT := -5` gives -5, with only a narrowing warning.
+    **Merged (#330, `ed17749`):** wider than first recorded (UDINT, ULINT and bit strings beside a signed operand).
+    Values unchanged; a signed variable warns (an error under --strict), a negative constant beside ULINT or LWORD is
+    refused. A test builds all 152 pairings and requires a diagnostic exactly where the value is wrong.
+47. **A pointer from a call compared with a REAL still fails g++ (found by item 35's review; predates it).**
+    `GetP(ADR(x)) = 1.5`, `f.GetP() = 1.5`, a property `f.PP = 1.5`, a SEL/MUX/LIMIT of REALs beside a pointer,
+    `THIS = 1.5` and `p * 2 = 1.5` compile in ST and fail g++ ("no match for 'operator=='"). **Merged (#332,
+    `b0c0aa8`):** all refused; the SEL/MUX/LIMIT-of-REALs form was already refused on development.
+48. **`THIS.rf.P` through a `REFERENCE TO` FB member fails g++ (found by item 37's work; predates it).** Own or
+    inherited reference alike, `THIS.rf.P := 4` calls `set_P` on the reference wrapper; `rf.P` without THIS builds.
+    **Merged (#334, `aeab7a6`):** `THIS.rf.P` and `SUPER.rf.P` reach the bound FB, as `rf.P` does, for an in-unit or
+    library base.
+49. **Two libraries' globals can share one C++ name with no diagnostic (found by item 36's work).** Two independent
+    libraries each declaring a global `SQRT` both emit `SQRT__`. **Merged (#336, `28a2e45`):** a program that needs
+    both is refused, naming both globals and the C++ name; one that needs only one library's builds.
+50. **`--test` spells a library global by its declared name (found by item 36's work).** `ctx.assert_eq(SQRT…)` in
+    generated test code names the ST name, not the C++ one. **Merged (#338, `0d4554c`):** a TEST reads and writes a
+    library global through the C++ name the program uses.
+51. **Inherited-reference uses that still fail g++ (found by item 37's review; predate it).** A library private VAR
+    `rp`, `rf.M(5)`, `rf(i:=21)`, a VAR_IN_OUT `TAKE(RF)`, `SUPER^.rf.P`, `CONCAT(rstr, …)`. **Merged (#340,
+    `db3798f`):** each reaches the bound object, base in the unit or in a library (`SUPER^.rf.P` already did).
+52. **Lock gaps left by item 39.** Local and FB-member references to a shared global, bit writes and reads, the
+    initial binding, ADR / VAR_IN_OUT / `lr REF= gr`, and lost updates on `gr.a := gr.a + 1` across tasks.
+    **Decided (user, 2026-12-06):** read-modify-write stays two locked steps, as for a plain shared global
+    (`s.a := s.a + 1`); the fork's docs say so. Fix only the accesses that skip the lock. **Merged (#342,
+    `331f1b0`):** local, member and input references, conditions, bits, the initial binding, ADR / VAR_IN_OUT /
+    `REF=` all take the lock; two tasks under ThreadSanitizer show no race.
+53. **A plain composite global indexed by another may deadlock in a threaded build (inferred by item 39's work).**
+    `s.arr[s2.a]` in one task against `s2.arr[s.a]` in another. Reproduced (a hang, 3 of 3; TSan lock-order
+    inversion). Fixed on `bugfix/s20-index-lock-order`: such an index is read before the target's lock.
+54. **A subrange `REFERENCE TO` binds a converted temporary (found by item 39's review; predates it).** `y := rsr + 1`
+    gives 1. Wider: `:= REF(sr)` and a VAR_INPUT `REFERENCE TO SRT` failed g++. **Merged (#346, `6186c14`):** the
+    reference binds the variable itself, and a write through it is range-checked.
+55. **A comparison of UDINT and DINT compares unsigned (found by item 46's work; predates it).** `ud > d` with
+    `ud := 14`, `d := -5` gives FALSE, with no diagnostic. **Decided (user, 2026-12-06):** compare by value and
+    warn (an error under --strict); a ULINT or LWORD beside a signed operand also gives the value, through a
+    runtime helper, since no wider type exists. GT/GE/EQ/LE/LT/NE too. **Merged (#344, `b93d8ba`):** 960 pairings
+    built and run give the true value; `EQ(UDINT#16#FFFFFFFF, -1)` is now FALSE (a release-note item).
+56. **Test mode: non-public methods and program members (user report and call, 2026-12-06).** A TEST calling a
+    same-project FB's PRIVATE or PROTECTED method passed the check and failed g++ ("is private within this context");
+    `MAIN.m` in a TEST was refused ("declare a variable of type 'MAIN' first"). Decided (user, 2026-12-06): test mode
+    allows both. `MAIN.x` names one program instance whose state carries across tests, as globals do (the fork's
+    TESTING.md). A library FB's non-public methods stay refused, at analysis. **Merged (#314, `95fa9e7`); the toolkit
+    pins it.**
+57. **Test-mode gaps left by item 56 (found by its work; predate it).** A test can read a library FB's PRIVATE
+    property (the library manifest does not record property visibility; fixing it changes the archive format). In a
+    test, `p.g` (`p : MAIN`, `g` its VAR_EXTERNAL) and an unknown member (`a.zz`, `MAIN.fa.zz`) pass analysis and
+    fail g++. A library private method on an array element (`arr[1].LPriv()`) is not refused at analysis. A
+    test-only program instance gets a test variable's FB_init, not production's start-up segment.
+    **Decided (user, 2026-12-07):** archives record each property's visibility as an optional field, with no
+    format-version bump; an older archive without it reads as public, as today. Fixed on `bugfix/s20-test-mode-gaps`:
+    a library PRIVATE/PROTECTED property is refused in tests and production; `p.g`, unknown members and
+    `arr[1].LPriv()` are refused before g++; the start-up difference was not real.
+58. **`THIS` compared with anything fails g++ (found by item 47's work; predates it).** Codegen writes `THIS` as
+    `(*this)`, so `THIS <> 0` and `THIS = p` fail ("no match for 'operator!='"). Item 47 refuses only `THIS` beside
+    a REAL, STRING or BOOL. Fixed on `bugfix/s20-this-compare`: a bare `THIS` compared is `ADR(THIS)`.
+59. **A VAR_IN_OUT of type `REFERENCE TO` given a reference fails g++ (found by item 52's work; predates it).**
+    `f(io := gr)` for an FB and `Fn(v := lr)` for a function, where the argument is itself a `REFERENCE TO`.
+60. **A library compiled on its own does not lock its local references to shared globals (item 52's limit).**
+    Item 52 locks a local or member reference only in a unit with a `REF=`/`REF()` of a CONFIGURATION global; a
+    library has none, so one of its FBs given a reference bound to a shared global reaches it unlocked.
+61. **Subrange references item 54 left (found by item 54's work).** `REF_TO SRT` (`REF(sr)` has no matching
+    overload, g++ fails); a `REFERENCE TO` an alias of a subrange (`TYPE SRA : SRT`) is still refused as "not
+    supported yet"; subrange types from a library are not seen as subranges by the reference codegen.
+62. **`THIS` and FB-instance operands item 58 left (found by item 58's work).** `xw := THIS` / `lw := THIS` (an
+    `__XWORD` or LWORD target) still fail g++; under iec-3 (no `pointer_to`) a `THIS` comparison still fails g++,
+    and comparing any FB instance (`o = 0`, `o = o2`) gets no type error and fails g++ in default mode too;
+    MAX/MIN/LIMIT/SEL/MUX of `THIS` are not covered.
+63. **A test cannot name a global declared inside a CONFIGURATION (found by item 57's work).** "Undeclared variable
+    'g'"; so the hint item 56 gives for `MAIN.g` (and item 57 for `p.g`), "a test names the global itself", does not
+    help there.
+64. **A user FUNCTION as an index can still nest two globals' locks (found by item 53's work).** `s.arr[F()]`
+    where F reads `s2` through a VAR_EXTERNAL takes S2's lock inside S's; item 53 hoists only indices that name the
+    other global (or pass it as an argument). Needs analysis across functions.
+
 ## S18 — S17's follow-ups (user 2026-12-02)
 
 **Status (paused 2026-12-02 by the user, after batch B):** A merged as #241, B as #242 (development `0ca7eec`).

@@ -5,6 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { isTestFile } = require('../core/testFiles');
 const { fsPathToFileUri } = require('../fileUri');
 const { STANDARD_KEYWORDS } = require('./builtins');
 const { createSymbolNode } = require('./symbolNode');
@@ -1294,7 +1295,11 @@ function indexStDirectory(dirPath, index = workspaceSymbolIndex, indexForFile = 
                 continue;
             }
             indexStDirectory(fullPath, index, indexForFile);
-        } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.st')) {
+        } else if (
+            entry.isFile() &&
+            entry.name.toLowerCase().endsWith('.st') &&
+            !isTestFile(entry.name)
+        ) {
             try {
                 const code = fs.readFileSync(fullPath, 'utf8');
                 const fileUri = fsPathToFileUri(fullPath);

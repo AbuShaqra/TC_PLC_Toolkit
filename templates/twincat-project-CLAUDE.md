@@ -258,10 +258,11 @@ never a project one.
 
 ## Building and testing the project
 
-There is no unit-test framework for ST here — **a full compile is the test.** These scripts drive a
-headless TwinCAT build so you can confirm an edit still compiles without opening the IDE. Treat a green
-build as the ground truth after any change to a `.Tc*` file or the `.plcproj`: a clean grep proves
-nothing, a successful build proves the project still compiles and resolves.
+A full compile is the ground truth for a code edit; these scripts drive a headless TwinCAT build so you
+can confirm an edit still compiles without opening the IDE. Sidecar ST tests — see **Unit tests** below —
+cover behaviour and are never added to the `.plcproj`. Treat a green build as the ground truth after any
+change to a `.Tc*` file or the `.plcproj`: a clean grep proves nothing, a successful build proves the
+project still compiles and resolves.
 
 - **`build_plc_project.ps1`** — the builder, and what to call from a shell, automation or CI.
 - **`build_plc_project.bat`** — the interactive / double-click wrapper. Runs the `.ps1` with
@@ -353,6 +354,42 @@ What to know before you rely on it:
 - A successful build **regenerates the derived output** (`_CompileInfo*/`, and the `.tmc` when the used
   types changed). That is expected, and it is exactly why the `.tmc` must never be hand-edited — see
   *Project skeleton* above.
+
+## Unit tests
+
+Behaviour is tested by sidecar `*.test.st` files, never by adding syntax to a project object. Put one
+under the PLC project directory (for example `Tests/FB_Counter.test.st`); it is **not** added to the
+`.plcproj`, and TwinCAT and XAE never compile it. The toolkit's Test Explorer lists and runs it, and the
+MCP server has `write_test` (create/replace one), `list_tests` (read-only) and `run_tests` (gated by the
+user's `tcToolkit.mcp.allowTestRun`; never turn that on yourself).
+
+```st
+SETUP
+    VAR c : FB_Counter; END_VAR
+END_SETUP
+
+TEST 'starts at zero'
+    ASSERT_EQ(c.Count, 0);
+END_TEST
+
+TEST 'counts up'
+    c.Count := 0;
+    c.Count := c.Count + 1;
+    ASSERT_EQ(c.Count, 1);
+    ASSERT_TRUE(c.Done = FALSE);
+END_TEST
+```
+
+- Name syntax: `TEST '<name>' … END_TEST`, single or double quotes, `$` escapes as in ST strings. Give
+  each test a distinct name (the report matches tests by name).
+- `SETUP` runs before each test and `TEARDOWN` after it, including after a failure or a run-time fault.
+- Assertions: `ASSERT_EQ`, `ASSERT_NEQ`, `ASSERT_TRUE`, `ASSERT_FALSE`, `ASSERT_GT`, `ASSERT_LT`,
+  `ASSERT_GE`, `ASSERT_LE`, `ASSERT_NEAR`; each takes an optional final message, which must be a
+  single-quoted STRING literal (`ASSERT_EQ(c.Count, 1, 'one step')`).
+- Declare the instances and variables the tests use in `SETUP` or the test. Tests may read and write the
+  internal `VAR`/`VAR_TEMP` of the project's own POUs, as TwinCAT allows; library internals stay hidden.
+- `write_test` takes the **whole file text**. After writing, run `list_tests`, then `run_tests` when the
+  user has allowed it; a refusal is the gate, not an error to work around.
 
 ## Working here
 

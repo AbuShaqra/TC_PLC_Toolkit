@@ -3,7 +3,7 @@
  * @description The TwinCAT sidebar and start page as package.json declares them (roadmap R2): the
  * Activity Bar container, its three views in order with their ids unchanged, every start command
  * contributed, registered, reachable from the Command Palette and able to activate the extension on
- * VS Code 1.66, the welcome buttons pointing at real commands, an offline monochrome icon, and an
+ * VS Code 1.67, the welcome buttons pointing at real commands, an offline monochrome icon, and an
  * offline start page (CSP, no remote loads). Also the settings this adds: the recent-list length and
  * the two machine-scoped XAE Shell paths, with the detect command and the page's allow-lists; and
  * Compile Project (R3.2): its command, its two settings, and no compiler product name in anything a
@@ -15,7 +15,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { renderStartPageHtml, HELP_LINKS, PROJECT_ACTIONS, XAE_ACTIONS } = require('../src/startPageHtml');
+const { renderStartPageHtml, lastTestsText, HELP_LINKS, PROJECT_ACTIONS, XAE_ACTIONS, TESTS_ACTIONS } = require('../src/startPageHtml');
 const { TEMPLATE_VERSIONS } = require('../src/projectTemplate');
 const { MAX_RECENTS, DEFAULT_RECENTS_SHOWN } = require('../src/recentProjects');
 const { XAE_SHELL_VERSIONS } = require('../src/xaeShellDetect');
@@ -95,6 +95,42 @@ assert((c.views['twincat-references-panel'] || []).find(v => v.id === 'twincatRe
         'the extension and its editor are named TC Toolkit (the Settings editor groups the sections under the display name)');
     assert(pkg.name === 'twincat-plc-toolkit', 'the extension id is unchanged');
     assert(/Beckhoff TwinCAT 3 PLC projects/.test(pkg.description), 'the description says what it is for, descriptively');
+    // Command titles too (R20): "(requires TwinCAT)" is descriptive; "Refresh TwinCAT tests" named the UI.
+    const titled = c.commands.filter(cmd => /TwinCAT/i.test(String(cmd.title).replace(/\(requires TwinCAT\)/g, '')))
+        .map(cmd => cmd.command);
+    assert(titled.length === 0, `no command title names "TwinCAT" except "(requires TwinCAT)" (${titled.join(', ') || 'none'})`);
+    // Labels made at run time (Source Control, Testing) are UI names as well.
+    const runtimeLabels = [];
+    for (const file of ['src/commands/stDiffCommands.js', 'src/commands/testCommands.js']) {
+        const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+        for (const m of text.matchAll(/create(?:SourceControl|ResourceGroup|TestController)\(\s*'[^']*',\s*'([^']*)'/g)) {
+            runtimeLabels.push(m[1]);
+        }
+    }
+    assert(runtimeLabels.length === 3 && runtimeLabels.every(label => !/TwinCAT/i.test(label)),
+        `the Source Control and Testing labels do not name "TwinCAT" (${JSON.stringify(runtimeLabels)})`);
+}
+
+// ── R18 on the start page: Run all tests, and the last run's counts (R20) ────────────────────
+{
+    assert(TESTS_ACTIONS[0].command === 'tcToolkit.tests.runAll' && c.commands.some(cmd => cmd.command === 'tcToolkit.tests.runAll')
+        && c.commands.some(cmd => cmd.command === 'tcToolkit.tests.runFile'),
+        'the tests card runs all tests first; tcToolkit.tests.runAll and runFile are contributed');
+    assert(lastTestsText(undefined) === '', 'no line before the first run');
+    assert(lastTestsText({ passed: 17, failed: 1, errored: 0, skipped: 0, at: '2026-12-05T10:30:00.000Z' })
+        === 'Last run: 17 passed, 1 failed (2026-12-05 10:30 UTC).', 'the last run: passed, failed and when');
+    assert(lastTestsText({ passed: 0, failed: 0, errored: 2, skipped: 1 }) === 'Last run: 0 passed, 0 failed, 2 could not run, 1 skipped.',
+        'errored and skipped appear only when present');
+    const menus = c.menus['editor/context'].concat(c.menus['explorer/context']).map(m => m.command);
+    assert(menus.includes('tcToolkit.compareStWithIndex') && menus.includes('tcToolkit.tests.runFile'),
+        'Compare with Index (ST) and Run Unit Test File are in the editor and Explorer context menus');
+}
+
+// ── Command ids: new commands use tcToolkit.* (user decision 2026-12-05); the existing twincat.* stay ──
+{
+    const old = c.commands.filter(cmd => cmd.command.startsWith('twincat.')).map(cmd => cmd.command);
+    assert(old.length === 58, `exactly the 58 existing twincat.* commands are contributed — a new command uses tcToolkit.* (got ${old.length})`);
+    assert(c.commands.every(cmd => /^(twincat|tcToolkit)\./.test(cmd.command)), 'every command id is twincat.* or tcToolkit.*');
 }
 // ── Setting keys (user report 2026-11-11): the Settings editor builds a setting's label from its KEY,
 // so a live setting key must not start with `twincat.`. The old keys stay contributed only as
@@ -103,8 +139,8 @@ assert((c.views['twincat-references-panel'] || []).find(v => v.id === 'twincatRe
     const { SETTING_RENAMES } = require(path.join(REPO, 'src', 'settingsMigration.js'));
     const live = Object.keys(allProps).filter(k => !allProps[k].deprecationMessage);
     const deprecated = Object.keys(allProps).filter(k => allProps[k].deprecationMessage);
-    assert(live.length === 33 && live.every(k => k.startsWith('tcToolkit.')),
-        `all 33 live settings are tcToolkit.* (got ${JSON.stringify(live)})`);
+    assert(live.length === 39 && live.every(k => k.startsWith('tcToolkit.')),
+        `all 39 live settings are tcToolkit.* (got ${JSON.stringify(live)})`);
     // The ADS DLL locations (user request 2026-11-16): machine-scoped strings, empty = search as before,
     // in their own "ADS DLLs" section; each description names its file, its usual folder and what empty means.
     {
@@ -180,7 +216,7 @@ for (const id of START_COMMANDS) {
     assert(!!cmd && cmd.category === 'TC Toolkit', `${id} is contributed under the TC Toolkit category`);
     assert(!hidden.has(id), `${id} is in the Command Palette`);
     assert(registered.has(id), `${id} is registered`);
-    assert(pkg.activationEvents.includes(`onCommand:${id}`), `${id} activates the extension (onCommand, needed on VS Code 1.66)`);
+    assert(pkg.activationEvents.includes(`onCommand:${id}`), `${id} activates the extension (onCommand, needed on VS Code 1.67)`);
 }
 assert(pkg.activationEvents.includes('onView:twincatStart'), 'opening the Start view activates the extension');
 assert(pkg.activationEvents.includes('workspaceContains:**/*.plcproj'), 'a folder holding a PLC project activates the extension (so its window can answer the XAE build confirmation of an agent)');
@@ -188,7 +224,7 @@ assert(pkg.activationEvents.includes('onWebviewPanel:twincat.startPage'), 'a res
 assert(contributed.has('twincat.updateLibraryDefinitions') && registered.has('twincat.updateLibraryDefinitions'),
     'Update Library Definitions (reused by the start page) is still contributed and registered');
 for (const a of PROJECT_ACTIONS) assert(registered.has(a.command), `start-page action ${a.command} is a registered command`);
-assert(/^\^1\.66\./.test(pkg.engines.vscode), `engine stays ^1.66 (${pkg.engines.vscode})`);
+assert(/^\^1\.67\./.test(pkg.engines.vscode), `engine stays ^1.67 (${pkg.engines.vscode})`);
 
 // ── Settings: the recent-list length and the XAE Shell paths ─────────────────────────────────────
 {
@@ -206,10 +242,10 @@ assert(/^\^1\.66\./.test(pkg.engines.vscode), `engine stays ^1.66 (${pkg.engines
     }
     assert(/32-bit/.test(props['tcToolkit.xaeShell.path4024'].markdownDescription) && /64-bit/.test(props['tcToolkit.xaeShell.path4026'].markdownDescription),
         'the descriptions say which shell is 32-bit and which is 64-bit');
-    assert(ALLOWED_COMMANDS.has('twincat.detectXaeShell') && [...ALLOWED_COMMANDS].every(id => id.startsWith('twincat.') && registered.has(id)),
-        'every command the start page may run is a registered twincat.* command');
-    assert(JSON.stringify(SETTINGS_SECTIONS) === JSON.stringify({ xaeShell: 'tcToolkit.xaeShell', gpp: 'tcToolkit.compiler.gppPath', xaeBuild: 'tcToolkit.xaeBuild' }),
-        'the page may open the Settings UI filtered to tcToolkit.xaeShell, tcToolkit.compiler.gppPath or tcToolkit.xaeBuild only');
+    assert(ALLOWED_COMMANDS.has('twincat.detectXaeShell') && [...ALLOWED_COMMANDS].every(id => (id.startsWith('twincat.') || id.startsWith('tcToolkit.')) && registered.has(id)),
+        'every command the start page may run is a registered twincat.* or tcToolkit.* command');
+    assert(JSON.stringify(SETTINGS_SECTIONS) === JSON.stringify({ xaeShell: 'tcToolkit.xaeShell', gpp: 'tcToolkit.compiler.gppPath', xaeBuild: 'tcToolkit.xaeBuild', stDiff: 'tcToolkit.git.stDiff' }),
+        'the page may open the Settings UI filtered to the XAE Shell, g++, XAE build or Git ST diff settings only');
     assert(ALLOWED_COMMANDS.has('twincat.detectGpp') && contributed.has('twincat.detectGpp'), 'the g++ Detect again runs the contributed twincat.detectGpp');
     assert([...USER_SETTINGS_SECTIONS].every(k => Object.prototype.hasOwnProperty.call(SETTINGS_SECTIONS, k))
         && props['tcToolkit.compiler.gppPath'].scope === 'machine' && USER_SETTINGS_SECTIONS.has('gpp'),
@@ -408,13 +444,15 @@ assert(/^\^1\.66\./.test(pkg.engines.vscode), `engine stays ^1.66 (${pkg.engines
     const sec = sections.find(s => s.id === 'tcToolkit.mcp');
     const gate = allProps['tcToolkit.mcp.allowXaeBuild'];
     const confirm = allProps['tcToolkit.mcp.confirmXaeBuild'];
-    assert(!!sec && sec.title === 'AI Agents' && JSON.stringify(Object.keys(sec.properties)) === JSON.stringify(['tcToolkit.mcp.allowXaeBuild', 'tcToolkit.mcp.confirmXaeBuild']),
-        'the "AI Agents" section holds exactly tcToolkit.mcp.allowXaeBuild and tcToolkit.mcp.confirmXaeBuild');
+    assert(!!sec && sec.title === 'AI Agents' && JSON.stringify(Object.keys(sec.properties)) === JSON.stringify(['tcToolkit.mcp.allowXaeBuild', 'tcToolkit.mcp.confirmXaeBuild', 'tcToolkit.mcp.allowTestRun']),
+        'the "AI Agents" section holds the XAE gate/confirmation and the test-run gate');
     assert(!!confirm && confirm.type === 'boolean' && confirm.default === true && confirm.scope === 'application'
         && /user settings/.test(confirm.markdownDescription) && !/TwinCAT/.test(confirm.markdownDescription),
         'tcToolkit.mcp.confirmXaeBuild is on by default and application-scoped (a workspace settings file cannot turn the question off)');
     const { USER_SCOPE_SETTINGS } = require(path.join(REPO, 'src', 'mcp', 'settings.js'));
-    assert(JSON.stringify(USER_SCOPE_SETTINGS) === JSON.stringify({ 'tcToolkit.mcp.allowXaeBuild': false, 'tcToolkit.mcp.confirmXaeBuild': true })
+    assert(JSON.stringify(USER_SCOPE_SETTINGS) === JSON.stringify({
+        'tcToolkit.mcp.allowXaeBuild': false, 'tcToolkit.mcp.confirmXaeBuild': true, 'tcToolkit.mcp.allowTestRun': false
+    })
         && Object.keys(USER_SCOPE_SETTINGS).every(k => allProps[k].scope === 'application' && allProps[k].default === USER_SCOPE_SETTINGS[k]),
         'each user-scope MCP setting defaults to its safe value (the gate off, the confirmation on)');
     assert(!!gate && gate.type === 'boolean' && gate.default === false && gate.scope === 'application',
@@ -438,14 +476,28 @@ assert(/^\^1\.66\./.test(pkg.engines.vscode), `engine stays ^1.66 (${pkg.engines
     assert(/<section class="card" id="agents"[\s\S]*?id="connect-agent" data-command="twincat\.mcp\.connect"[\s\S]*?Connect AI Agent…[\s\S]*?<\/section>/.test(startHtml)
         && !/id="connect-agent"[^>]*data-needs-project/.test(startHtml),
         'the start page has an AI agents card whose Connect AI Agent… tile runs twincat.mcp.connect, usable without an open project');
+    // R18/R19: a Unit tests card and a Git diffs as ST card, plus the setting row.
+    assert(/<section class="card" id="tests"[\s\S]*?tcToolkit\.tests\.open[\s\S]*?tcToolkit\.tests\.refresh[\s\S]*?<\/section>/.test(startHtml),
+        'the start page has a Unit tests card that opens the Test Explorer and refreshes it');
+    assert(/<section class="card" id="stdiff"[\s\S]*?tcToolkit\.enableStTextconv[\s\S]*?tcToolkit\.disableStTextconv[\s\S]*?tcToolkit\.refreshStChanges[\s\S]*?<\/section>/.test(startHtml),
+        'the start page has a Git diffs as ST card with enable, disable and refresh');
+    assert(/id="st-diff-setting-change"/.test(startHtml) && SETTINGS_SECTIONS.stDiff === 'tcToolkit.git.stDiff',
+        'the Settings card can open the ST diff setting');
+    for (const command of ['tcToolkit.tests.open', 'tcToolkit.tests.refresh', 'tcToolkit.enableStTextconv',
+        'tcToolkit.disableStTextconv', 'tcToolkit.refreshStChanges']) {
+        assert(ALLOWED_COMMANDS.has(command), `the start page may run ${command}`);
+    }
+    const gitSetting = allProps['tcToolkit.git.stDiff'];
+    assert(gitSetting && JSON.stringify(gitSetting.enum) === JSON.stringify(['manual', 'on', 'off']) && gitSetting.default === 'manual',
+        'tcToolkit.git.stDiff is contributed as manual/on/off, manual by default');
     const src = fs.readFileSync(path.join(REPO, 'src', 'commands', 'mcpCommands.js'), 'utf8');
     assert(/registerCommand\('twincat\.mcp\.connect'/.test(src), 'the Connect command is registered');
     const { PROVIDER_ID } = (() => { const M = require('module'); const load = M._load; M._load = function (r) { return r === 'vscode' ? {} : load.apply(this, arguments); };
         try { return require(path.join(REPO, 'src', 'commands', 'mcpCommands.js')); } finally { M._load = load; } })();
     assert(JSON.stringify(c.mcpServerDefinitionProviders) === JSON.stringify([{ id: PROVIDER_ID, label: 'TC Toolkit' }]),
         'mcpServerDefinitionProviders declares the provider id the code registers, labelled TC Toolkit');
-    assert(pkg.engines.vscode === '^1.66.0' && /typeof lm\.registerMcpServerDefinitionProvider === 'function'/.test(src),
-        'the provider is feature-detected; the engine floor stays ^1.66.0');
+    assert(pkg.engines.vscode === '^1.67.0' && /typeof lm\.registerMcpServerDefinitionProvider === 'function'/.test(src),
+        'the provider is feature-detected; the engine floor stays ^1.67.0');
 }
 
 if (errors) {

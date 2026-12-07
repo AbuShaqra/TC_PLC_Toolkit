@@ -57,20 +57,20 @@ function withYieldedFunctions(archives) {
   return archives.map((a) => a === yielding ? filtered : a);
 }
 
-// node_modules/lodash-es/_freeGlobal.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_freeGlobal.js
 var freeGlobal = typeof global == "object" && global && global.Object === Object && global;
 var freeGlobal_default = freeGlobal;
 
-// node_modules/lodash-es/_root.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_root.js
 var freeSelf = typeof self == "object" && self && self.Object === Object && self;
 var root = freeGlobal_default || freeSelf || Function("return this")();
 var root_default = root;
 
-// node_modules/lodash-es/_Symbol.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_Symbol.js
 var Symbol = root_default.Symbol;
 var Symbol_default = Symbol;
 
-// node_modules/lodash-es/_getRawTag.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_getRawTag.js
 var objectProto = Object.prototype;
 var hasOwnProperty = objectProto.hasOwnProperty;
 var nativeObjectToString = objectProto.toString;
@@ -94,7 +94,7 @@ function getRawTag(value) {
 }
 var getRawTag_default = getRawTag;
 
-// node_modules/lodash-es/_objectToString.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_objectToString.js
 var objectProto2 = Object.prototype;
 var nativeObjectToString2 = objectProto2.toString;
 function objectToString(value) {
@@ -102,7 +102,7 @@ function objectToString(value) {
 }
 var objectToString_default = objectToString;
 
-// node_modules/lodash-es/_baseGetTag.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseGetTag.js
 var nullTag = "[object Null]";
 var undefinedTag = "[object Undefined]";
 var symToStringTag2 = Symbol_default ? Symbol_default.toStringTag : void 0;
@@ -114,20 +114,20 @@ function baseGetTag(value) {
 }
 var baseGetTag_default = baseGetTag;
 
-// node_modules/lodash-es/isObjectLike.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isObjectLike.js
 function isObjectLike(value) {
   return value != null && typeof value == "object";
 }
 var isObjectLike_default = isObjectLike;
 
-// node_modules/lodash-es/isSymbol.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isSymbol.js
 var symbolTag = "[object Symbol]";
 function isSymbol(value) {
   return typeof value == "symbol" || isObjectLike_default(value) && baseGetTag_default(value) == symbolTag;
 }
 var isSymbol_default = isSymbol;
 
-// node_modules/lodash-es/_arrayMap.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_arrayMap.js
 function arrayMap(array, iteratee) {
   var index = -1, length = array == null ? 0 : array.length, result = Array(length);
   while (++index < length) {
@@ -137,11 +137,11 @@ function arrayMap(array, iteratee) {
 }
 var arrayMap_default = arrayMap;
 
-// node_modules/lodash-es/isArray.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isArray.js
 var isArray = Array.isArray;
 var isArray_default = isArray;
 
-// node_modules/lodash-es/_baseToString.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseToString.js
 var INFINITY = 1 / 0;
 var symbolProto = Symbol_default ? Symbol_default.prototype : void 0;
 var symbolToString = symbolProto ? symbolProto.toString : void 0;
@@ -160,7 +160,7 @@ function baseToString(value) {
 }
 var baseToString_default = baseToString;
 
-// node_modules/lodash-es/_trimmedEndIndex.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_trimmedEndIndex.js
 var reWhitespace = /\s/;
 function trimmedEndIndex(string) {
   var index = string.length;
@@ -170,21 +170,21 @@ function trimmedEndIndex(string) {
 }
 var trimmedEndIndex_default = trimmedEndIndex;
 
-// node_modules/lodash-es/_baseTrim.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseTrim.js
 var reTrimStart = /^\s+/;
 function baseTrim(string) {
   return string ? string.slice(0, trimmedEndIndex_default(string) + 1).replace(reTrimStart, "") : string;
 }
 var baseTrim_default = baseTrim;
 
-// node_modules/lodash-es/isObject.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isObject.js
 function isObject(value) {
   var type = typeof value;
   return value != null && (type == "object" || type == "function");
 }
 var isObject_default = isObject;
 
-// node_modules/lodash-es/toNumber.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/toNumber.js
 var NAN = 0 / 0;
 var reIsBadHex = /^[-+]0x[0-9a-f]+$/i;
 var reIsBinary = /^0b[01]+$/i;
@@ -210,7 +210,7 @@ function toNumber(value) {
 }
 var toNumber_default = toNumber;
 
-// node_modules/lodash-es/toFinite.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/toFinite.js
 var INFINITY2 = 1 / 0;
 var MAX_INTEGER = 17976931348623157e292;
 function toFinite(value) {
@@ -226,20 +226,20 @@ function toFinite(value) {
 }
 var toFinite_default = toFinite;
 
-// node_modules/lodash-es/toInteger.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/toInteger.js
 function toInteger(value) {
   var result = toFinite_default(value), remainder = result % 1;
   return result === result ? remainder ? result - remainder : result : 0;
 }
 var toInteger_default = toInteger;
 
-// node_modules/lodash-es/identity.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/identity.js
 function identity(value) {
   return value;
 }
 var identity_default = identity;
 
-// node_modules/lodash-es/isFunction.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isFunction.js
 var asyncTag = "[object AsyncFunction]";
 var funcTag = "[object Function]";
 var genTag = "[object GeneratorFunction]";
@@ -253,11 +253,11 @@ function isFunction(value) {
 }
 var isFunction_default = isFunction;
 
-// node_modules/lodash-es/_coreJsData.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_coreJsData.js
 var coreJsData = root_default["__core-js_shared__"];
 var coreJsData_default = coreJsData;
 
-// node_modules/lodash-es/_isMasked.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_isMasked.js
 var maskSrcKey = (function() {
   var uid = /[^.]+$/.exec(coreJsData_default && coreJsData_default.keys && coreJsData_default.keys.IE_PROTO || "");
   return uid ? "Symbol(src)_1." + uid : "";
@@ -267,7 +267,7 @@ function isMasked(func) {
 }
 var isMasked_default = isMasked;
 
-// node_modules/lodash-es/_toSource.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_toSource.js
 var funcProto = Function.prototype;
 var funcToString = funcProto.toString;
 function toSource(func) {
@@ -285,7 +285,7 @@ function toSource(func) {
 }
 var toSource_default = toSource;
 
-// node_modules/lodash-es/_baseIsNative.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseIsNative.js
 var reRegExpChar = /[\\^$.*+?()[\]{}|]/g;
 var reIsHostCtor = /^\[object .+?Constructor\]$/;
 var funcProto2 = Function.prototype;
@@ -304,24 +304,24 @@ function baseIsNative(value) {
 }
 var baseIsNative_default = baseIsNative;
 
-// node_modules/lodash-es/_getValue.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_getValue.js
 function getValue(object, key) {
   return object == null ? void 0 : object[key];
 }
 var getValue_default = getValue;
 
-// node_modules/lodash-es/_getNative.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_getNative.js
 function getNative(object, key) {
   var value = getValue_default(object, key);
   return baseIsNative_default(value) ? value : void 0;
 }
 var getNative_default = getNative;
 
-// node_modules/lodash-es/_WeakMap.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_WeakMap.js
 var WeakMap2 = getNative_default(root_default, "WeakMap");
 var WeakMap_default = WeakMap2;
 
-// node_modules/lodash-es/_baseCreate.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseCreate.js
 var objectCreate = Object.create;
 var baseCreate = /* @__PURE__ */ (function() {
   function object() {
@@ -341,7 +341,7 @@ var baseCreate = /* @__PURE__ */ (function() {
 })();
 var baseCreate_default = baseCreate;
 
-// node_modules/lodash-es/_apply.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_apply.js
 function apply(func, thisArg, args) {
   switch (args.length) {
     case 0:
@@ -357,12 +357,12 @@ function apply(func, thisArg, args) {
 }
 var apply_default = apply;
 
-// node_modules/lodash-es/noop.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/noop.js
 function noop() {
 }
 var noop_default = noop;
 
-// node_modules/lodash-es/_copyArray.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_copyArray.js
 function copyArray(source, array) {
   var index = -1, length = source.length;
   array || (array = Array(length));
@@ -373,7 +373,7 @@ function copyArray(source, array) {
 }
 var copyArray_default = copyArray;
 
-// node_modules/lodash-es/_shortOut.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_shortOut.js
 var HOT_COUNT = 800;
 var HOT_SPAN = 16;
 var nativeNow = Date.now;
@@ -394,7 +394,7 @@ function shortOut(func) {
 }
 var shortOut_default = shortOut;
 
-// node_modules/lodash-es/constant.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/constant.js
 function constant(value) {
   return function() {
     return value;
@@ -402,7 +402,7 @@ function constant(value) {
 }
 var constant_default = constant;
 
-// node_modules/lodash-es/_defineProperty.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_defineProperty.js
 var defineProperty = (function() {
   try {
     var func = getNative_default(Object, "defineProperty");
@@ -413,7 +413,7 @@ var defineProperty = (function() {
 })();
 var defineProperty_default = defineProperty;
 
-// node_modules/lodash-es/_baseSetToString.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseSetToString.js
 var baseSetToString = !defineProperty_default ? identity_default : function(func, string) {
   return defineProperty_default(func, "toString", {
     "configurable": true,
@@ -424,11 +424,11 @@ var baseSetToString = !defineProperty_default ? identity_default : function(func
 };
 var baseSetToString_default = baseSetToString;
 
-// node_modules/lodash-es/_setToString.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_setToString.js
 var setToString = shortOut_default(baseSetToString_default);
 var setToString_default = setToString;
 
-// node_modules/lodash-es/_arrayEach.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_arrayEach.js
 function arrayEach(array, iteratee) {
   var index = -1, length = array == null ? 0 : array.length;
   while (++index < length) {
@@ -440,7 +440,7 @@ function arrayEach(array, iteratee) {
 }
 var arrayEach_default = arrayEach;
 
-// node_modules/lodash-es/_baseFindIndex.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseFindIndex.js
 function baseFindIndex(array, predicate, fromIndex, fromRight) {
   var length = array.length, index = fromIndex + (fromRight ? 1 : -1);
   while (fromRight ? index-- : ++index < length) {
@@ -452,13 +452,13 @@ function baseFindIndex(array, predicate, fromIndex, fromRight) {
 }
 var baseFindIndex_default = baseFindIndex;
 
-// node_modules/lodash-es/_baseIsNaN.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseIsNaN.js
 function baseIsNaN(value) {
   return value !== value;
 }
 var baseIsNaN_default = baseIsNaN;
 
-// node_modules/lodash-es/_strictIndexOf.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_strictIndexOf.js
 function strictIndexOf(array, value, fromIndex) {
   var index = fromIndex - 1, length = array.length;
   while (++index < length) {
@@ -470,20 +470,20 @@ function strictIndexOf(array, value, fromIndex) {
 }
 var strictIndexOf_default = strictIndexOf;
 
-// node_modules/lodash-es/_baseIndexOf.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseIndexOf.js
 function baseIndexOf(array, value, fromIndex) {
   return value === value ? strictIndexOf_default(array, value, fromIndex) : baseFindIndex_default(array, baseIsNaN_default, fromIndex);
 }
 var baseIndexOf_default = baseIndexOf;
 
-// node_modules/lodash-es/_arrayIncludes.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_arrayIncludes.js
 function arrayIncludes(array, value) {
   var length = array == null ? 0 : array.length;
   return !!length && baseIndexOf_default(array, value, 0) > -1;
 }
 var arrayIncludes_default = arrayIncludes;
 
-// node_modules/lodash-es/_isIndex.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_isIndex.js
 var MAX_SAFE_INTEGER = 9007199254740991;
 var reIsUint = /^(?:0|[1-9]\d*)$/;
 function isIndex(value, length) {
@@ -493,7 +493,7 @@ function isIndex(value, length) {
 }
 var isIndex_default = isIndex;
 
-// node_modules/lodash-es/_baseAssignValue.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseAssignValue.js
 function baseAssignValue(object, key, value) {
   if (key == "__proto__" && defineProperty_default) {
     defineProperty_default(object, key, {
@@ -508,13 +508,13 @@ function baseAssignValue(object, key, value) {
 }
 var baseAssignValue_default = baseAssignValue;
 
-// node_modules/lodash-es/eq.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/eq.js
 function eq(value, other) {
   return value === other || value !== value && other !== other;
 }
 var eq_default = eq;
 
-// node_modules/lodash-es/_assignValue.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_assignValue.js
 var objectProto4 = Object.prototype;
 var hasOwnProperty3 = objectProto4.hasOwnProperty;
 function assignValue(object, key, value) {
@@ -525,7 +525,7 @@ function assignValue(object, key, value) {
 }
 var assignValue_default = assignValue;
 
-// node_modules/lodash-es/_copyObject.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_copyObject.js
 function copyObject(source, props, object, customizer) {
   var isNew = !object;
   object || (object = {});
@@ -546,7 +546,7 @@ function copyObject(source, props, object, customizer) {
 }
 var copyObject_default = copyObject;
 
-// node_modules/lodash-es/_overRest.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_overRest.js
 var nativeMax = Math.max;
 function overRest(func, start, transform) {
   start = nativeMax(start === void 0 ? func.length - 1 : start, 0);
@@ -566,26 +566,26 @@ function overRest(func, start, transform) {
 }
 var overRest_default = overRest;
 
-// node_modules/lodash-es/_baseRest.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseRest.js
 function baseRest(func, start) {
   return setToString_default(overRest_default(func, start, identity_default), func + "");
 }
 var baseRest_default = baseRest;
 
-// node_modules/lodash-es/isLength.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isLength.js
 var MAX_SAFE_INTEGER2 = 9007199254740991;
 function isLength(value) {
   return typeof value == "number" && value > -1 && value % 1 == 0 && value <= MAX_SAFE_INTEGER2;
 }
 var isLength_default = isLength;
 
-// node_modules/lodash-es/isArrayLike.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isArrayLike.js
 function isArrayLike(value) {
   return value != null && isLength_default(value.length) && !isFunction_default(value);
 }
 var isArrayLike_default = isArrayLike;
 
-// node_modules/lodash-es/_isIterateeCall.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_isIterateeCall.js
 function isIterateeCall(value, index, object) {
   if (!isObject_default(object)) {
     return false;
@@ -598,7 +598,7 @@ function isIterateeCall(value, index, object) {
 }
 var isIterateeCall_default = isIterateeCall;
 
-// node_modules/lodash-es/_createAssigner.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_createAssigner.js
 function createAssigner(assigner) {
   return baseRest_default(function(object, sources) {
     var index = -1, length = sources.length, customizer = length > 1 ? sources[length - 1] : void 0, guard = length > 2 ? sources[2] : void 0;
@@ -619,7 +619,7 @@ function createAssigner(assigner) {
 }
 var createAssigner_default = createAssigner;
 
-// node_modules/lodash-es/_isPrototype.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_isPrototype.js
 var objectProto5 = Object.prototype;
 function isPrototype(value) {
   var Ctor = value && value.constructor, proto = typeof Ctor == "function" && Ctor.prototype || objectProto5;
@@ -627,7 +627,7 @@ function isPrototype(value) {
 }
 var isPrototype_default = isPrototype;
 
-// node_modules/lodash-es/_baseTimes.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseTimes.js
 function baseTimes(n, iteratee) {
   var index = -1, result = Array(n);
   while (++index < n) {
@@ -637,14 +637,14 @@ function baseTimes(n, iteratee) {
 }
 var baseTimes_default = baseTimes;
 
-// node_modules/lodash-es/_baseIsArguments.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseIsArguments.js
 var argsTag = "[object Arguments]";
 function baseIsArguments(value) {
   return isObjectLike_default(value) && baseGetTag_default(value) == argsTag;
 }
 var baseIsArguments_default = baseIsArguments;
 
-// node_modules/lodash-es/isArguments.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isArguments.js
 var objectProto6 = Object.prototype;
 var hasOwnProperty4 = objectProto6.hasOwnProperty;
 var propertyIsEnumerable = objectProto6.propertyIsEnumerable;
@@ -655,13 +655,13 @@ var isArguments = baseIsArguments_default(/* @__PURE__ */ (function() {
 };
 var isArguments_default = isArguments;
 
-// node_modules/lodash-es/stubFalse.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/stubFalse.js
 function stubFalse() {
   return false;
 }
 var stubFalse_default = stubFalse;
 
-// node_modules/lodash-es/isBuffer.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isBuffer.js
 var freeExports = typeof exports == "object" && exports && !exports.nodeType && exports;
 var freeModule = freeExports && typeof module == "object" && module && !module.nodeType && module;
 var moduleExports = freeModule && freeModule.exports === freeExports;
@@ -670,7 +670,7 @@ var nativeIsBuffer = Buffer ? Buffer.isBuffer : void 0;
 var isBuffer = nativeIsBuffer || stubFalse_default;
 var isBuffer_default = isBuffer;
 
-// node_modules/lodash-es/_baseIsTypedArray.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseIsTypedArray.js
 var argsTag2 = "[object Arguments]";
 var arrayTag = "[object Array]";
 var boolTag = "[object Boolean]";
@@ -703,7 +703,7 @@ function baseIsTypedArray(value) {
 }
 var baseIsTypedArray_default = baseIsTypedArray;
 
-// node_modules/lodash-es/_baseUnary.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseUnary.js
 function baseUnary(func) {
   return function(value) {
     return func(value);
@@ -711,7 +711,7 @@ function baseUnary(func) {
 }
 var baseUnary_default = baseUnary;
 
-// node_modules/lodash-es/_nodeUtil.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_nodeUtil.js
 var freeExports2 = typeof exports == "object" && exports && !exports.nodeType && exports;
 var freeModule2 = freeExports2 && typeof module == "object" && module && !module.nodeType && module;
 var moduleExports2 = freeModule2 && freeModule2.exports === freeExports2;
@@ -728,12 +728,12 @@ var nodeUtil = (function() {
 })();
 var nodeUtil_default = nodeUtil;
 
-// node_modules/lodash-es/isTypedArray.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isTypedArray.js
 var nodeIsTypedArray = nodeUtil_default && nodeUtil_default.isTypedArray;
 var isTypedArray = nodeIsTypedArray ? baseUnary_default(nodeIsTypedArray) : baseIsTypedArray_default;
 var isTypedArray_default = isTypedArray;
 
-// node_modules/lodash-es/_arrayLikeKeys.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_arrayLikeKeys.js
 var objectProto7 = Object.prototype;
 var hasOwnProperty5 = objectProto7.hasOwnProperty;
 function arrayLikeKeys(value, inherited) {
@@ -751,7 +751,7 @@ function arrayLikeKeys(value, inherited) {
 }
 var arrayLikeKeys_default = arrayLikeKeys;
 
-// node_modules/lodash-es/_overArg.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_overArg.js
 function overArg(func, transform) {
   return function(arg) {
     return func(transform(arg));
@@ -759,11 +759,11 @@ function overArg(func, transform) {
 }
 var overArg_default = overArg;
 
-// node_modules/lodash-es/_nativeKeys.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_nativeKeys.js
 var nativeKeys = overArg_default(Object.keys, Object);
 var nativeKeys_default = nativeKeys;
 
-// node_modules/lodash-es/_baseKeys.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseKeys.js
 var objectProto8 = Object.prototype;
 var hasOwnProperty6 = objectProto8.hasOwnProperty;
 function baseKeys(object) {
@@ -780,13 +780,13 @@ function baseKeys(object) {
 }
 var baseKeys_default = baseKeys;
 
-// node_modules/lodash-es/keys.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/keys.js
 function keys(object) {
   return isArrayLike_default(object) ? arrayLikeKeys_default(object) : baseKeys_default(object);
 }
 var keys_default = keys;
 
-// node_modules/lodash-es/assign.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/assign.js
 var objectProto9 = Object.prototype;
 var hasOwnProperty7 = objectProto9.hasOwnProperty;
 var assign = createAssigner_default(function(object, source) {
@@ -802,7 +802,7 @@ var assign = createAssigner_default(function(object, source) {
 });
 var assign_default = assign;
 
-// node_modules/lodash-es/_nativeKeysIn.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_nativeKeysIn.js
 function nativeKeysIn(object) {
   var result = [];
   if (object != null) {
@@ -814,7 +814,7 @@ function nativeKeysIn(object) {
 }
 var nativeKeysIn_default = nativeKeysIn;
 
-// node_modules/lodash-es/_baseKeysIn.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseKeysIn.js
 var objectProto10 = Object.prototype;
 var hasOwnProperty8 = objectProto10.hasOwnProperty;
 function baseKeysIn(object) {
@@ -831,13 +831,13 @@ function baseKeysIn(object) {
 }
 var baseKeysIn_default = baseKeysIn;
 
-// node_modules/lodash-es/keysIn.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/keysIn.js
 function keysIn(object) {
   return isArrayLike_default(object) ? arrayLikeKeys_default(object, true) : baseKeysIn_default(object);
 }
 var keysIn_default = keysIn;
 
-// node_modules/lodash-es/_isKey.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_isKey.js
 var reIsDeepProp = /\.|\[(?:[^[\]]*|(["'])(?:(?!\1)[^\\]|\\.)*?\1)\]/;
 var reIsPlainProp = /^\w*$/;
 function isKey(value, object) {
@@ -852,18 +852,18 @@ function isKey(value, object) {
 }
 var isKey_default = isKey;
 
-// node_modules/lodash-es/_nativeCreate.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_nativeCreate.js
 var nativeCreate = getNative_default(Object, "create");
 var nativeCreate_default = nativeCreate;
 
-// node_modules/lodash-es/_hashClear.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_hashClear.js
 function hashClear() {
   this.__data__ = nativeCreate_default ? nativeCreate_default(null) : {};
   this.size = 0;
 }
 var hashClear_default = hashClear;
 
-// node_modules/lodash-es/_hashDelete.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_hashDelete.js
 function hashDelete(key) {
   var result = this.has(key) && delete this.__data__[key];
   this.size -= result ? 1 : 0;
@@ -871,7 +871,7 @@ function hashDelete(key) {
 }
 var hashDelete_default = hashDelete;
 
-// node_modules/lodash-es/_hashGet.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_hashGet.js
 var HASH_UNDEFINED = "__lodash_hash_undefined__";
 var objectProto11 = Object.prototype;
 var hasOwnProperty9 = objectProto11.hasOwnProperty;
@@ -885,7 +885,7 @@ function hashGet(key) {
 }
 var hashGet_default = hashGet;
 
-// node_modules/lodash-es/_hashHas.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_hashHas.js
 var objectProto12 = Object.prototype;
 var hasOwnProperty10 = objectProto12.hasOwnProperty;
 function hashHas(key) {
@@ -894,7 +894,7 @@ function hashHas(key) {
 }
 var hashHas_default = hashHas;
 
-// node_modules/lodash-es/_hashSet.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_hashSet.js
 var HASH_UNDEFINED2 = "__lodash_hash_undefined__";
 function hashSet(key, value) {
   var data = this.__data__;
@@ -904,7 +904,7 @@ function hashSet(key, value) {
 }
 var hashSet_default = hashSet;
 
-// node_modules/lodash-es/_Hash.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_Hash.js
 function Hash(entries) {
   var index = -1, length = entries == null ? 0 : entries.length;
   this.clear();
@@ -920,14 +920,14 @@ Hash.prototype.has = hashHas_default;
 Hash.prototype.set = hashSet_default;
 var Hash_default = Hash;
 
-// node_modules/lodash-es/_listCacheClear.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_listCacheClear.js
 function listCacheClear() {
   this.__data__ = [];
   this.size = 0;
 }
 var listCacheClear_default = listCacheClear;
 
-// node_modules/lodash-es/_assocIndexOf.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_assocIndexOf.js
 function assocIndexOf(array, key) {
   var length = array.length;
   while (length--) {
@@ -939,7 +939,7 @@ function assocIndexOf(array, key) {
 }
 var assocIndexOf_default = assocIndexOf;
 
-// node_modules/lodash-es/_listCacheDelete.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_listCacheDelete.js
 var arrayProto = Array.prototype;
 var splice = arrayProto.splice;
 function listCacheDelete(key) {
@@ -958,20 +958,20 @@ function listCacheDelete(key) {
 }
 var listCacheDelete_default = listCacheDelete;
 
-// node_modules/lodash-es/_listCacheGet.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_listCacheGet.js
 function listCacheGet(key) {
   var data = this.__data__, index = assocIndexOf_default(data, key);
   return index < 0 ? void 0 : data[index][1];
 }
 var listCacheGet_default = listCacheGet;
 
-// node_modules/lodash-es/_listCacheHas.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_listCacheHas.js
 function listCacheHas(key) {
   return assocIndexOf_default(this.__data__, key) > -1;
 }
 var listCacheHas_default = listCacheHas;
 
-// node_modules/lodash-es/_listCacheSet.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_listCacheSet.js
 function listCacheSet(key, value) {
   var data = this.__data__, index = assocIndexOf_default(data, key);
   if (index < 0) {
@@ -984,7 +984,7 @@ function listCacheSet(key, value) {
 }
 var listCacheSet_default = listCacheSet;
 
-// node_modules/lodash-es/_ListCache.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_ListCache.js
 function ListCache(entries) {
   var index = -1, length = entries == null ? 0 : entries.length;
   this.clear();
@@ -1000,11 +1000,11 @@ ListCache.prototype.has = listCacheHas_default;
 ListCache.prototype.set = listCacheSet_default;
 var ListCache_default = ListCache;
 
-// node_modules/lodash-es/_Map.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_Map.js
 var Map2 = getNative_default(root_default, "Map");
 var Map_default = Map2;
 
-// node_modules/lodash-es/_mapCacheClear.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_mapCacheClear.js
 function mapCacheClear() {
   this.size = 0;
   this.__data__ = {
@@ -1015,21 +1015,21 @@ function mapCacheClear() {
 }
 var mapCacheClear_default = mapCacheClear;
 
-// node_modules/lodash-es/_isKeyable.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_isKeyable.js
 function isKeyable(value) {
   var type = typeof value;
   return type == "string" || type == "number" || type == "symbol" || type == "boolean" ? value !== "__proto__" : value === null;
 }
 var isKeyable_default = isKeyable;
 
-// node_modules/lodash-es/_getMapData.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_getMapData.js
 function getMapData(map2, key) {
   var data = map2.__data__;
   return isKeyable_default(key) ? data[typeof key == "string" ? "string" : "hash"] : data.map;
 }
 var getMapData_default = getMapData;
 
-// node_modules/lodash-es/_mapCacheDelete.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_mapCacheDelete.js
 function mapCacheDelete(key) {
   var result = getMapData_default(this, key)["delete"](key);
   this.size -= result ? 1 : 0;
@@ -1037,19 +1037,19 @@ function mapCacheDelete(key) {
 }
 var mapCacheDelete_default = mapCacheDelete;
 
-// node_modules/lodash-es/_mapCacheGet.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_mapCacheGet.js
 function mapCacheGet(key) {
   return getMapData_default(this, key).get(key);
 }
 var mapCacheGet_default = mapCacheGet;
 
-// node_modules/lodash-es/_mapCacheHas.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_mapCacheHas.js
 function mapCacheHas(key) {
   return getMapData_default(this, key).has(key);
 }
 var mapCacheHas_default = mapCacheHas;
 
-// node_modules/lodash-es/_mapCacheSet.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_mapCacheSet.js
 function mapCacheSet(key, value) {
   var data = getMapData_default(this, key), size = data.size;
   data.set(key, value);
@@ -1058,7 +1058,7 @@ function mapCacheSet(key, value) {
 }
 var mapCacheSet_default = mapCacheSet;
 
-// node_modules/lodash-es/_MapCache.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_MapCache.js
 function MapCache(entries) {
   var index = -1, length = entries == null ? 0 : entries.length;
   this.clear();
@@ -1074,7 +1074,7 @@ MapCache.prototype.has = mapCacheHas_default;
 MapCache.prototype.set = mapCacheSet_default;
 var MapCache_default = MapCache;
 
-// node_modules/lodash-es/memoize.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/memoize.js
 var FUNC_ERROR_TEXT = "Expected a function";
 function memoize(func, resolver) {
   if (typeof func != "function" || resolver != null && typeof resolver != "function") {
@@ -1095,7 +1095,7 @@ function memoize(func, resolver) {
 memoize.Cache = MapCache_default;
 var memoize_default = memoize;
 
-// node_modules/lodash-es/_memoizeCapped.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_memoizeCapped.js
 var MAX_MEMOIZE_SIZE = 500;
 function memoizeCapped(func) {
   var result = memoize_default(func, function(key) {
@@ -1109,7 +1109,7 @@ function memoizeCapped(func) {
 }
 var memoizeCapped_default = memoizeCapped;
 
-// node_modules/lodash-es/_stringToPath.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_stringToPath.js
 var rePropName = /[^.[\]]+|\[(?:(-?\d+(?:\.\d+)?)|(["'])((?:(?!\2)[^\\]|\\.)*?)\2)\]|(?=(?:\.|\[\])(?:\.|\[\]|$))/g;
 var reEscapeChar = /\\(\\)?/g;
 var stringToPath = memoizeCapped_default(function(string) {
@@ -1124,13 +1124,13 @@ var stringToPath = memoizeCapped_default(function(string) {
 });
 var stringToPath_default = stringToPath;
 
-// node_modules/lodash-es/toString.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/toString.js
 function toString(value) {
   return value == null ? "" : baseToString_default(value);
 }
 var toString_default = toString;
 
-// node_modules/lodash-es/_castPath.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_castPath.js
 function castPath(value, object) {
   if (isArray_default(value)) {
     return value;
@@ -1139,7 +1139,7 @@ function castPath(value, object) {
 }
 var castPath_default = castPath;
 
-// node_modules/lodash-es/_toKey.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_toKey.js
 var INFINITY3 = 1 / 0;
 function toKey(value) {
   if (typeof value == "string" || isSymbol_default(value)) {
@@ -1150,7 +1150,7 @@ function toKey(value) {
 }
 var toKey_default = toKey;
 
-// node_modules/lodash-es/_baseGet.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseGet.js
 function baseGet(object, path) {
   path = castPath_default(path, object);
   var index = 0, length = path.length;
@@ -1161,14 +1161,14 @@ function baseGet(object, path) {
 }
 var baseGet_default = baseGet;
 
-// node_modules/lodash-es/get.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/get.js
 function get(object, path, defaultValue) {
   var result = object == null ? void 0 : baseGet_default(object, path);
   return result === void 0 ? defaultValue : result;
 }
 var get_default = get;
 
-// node_modules/lodash-es/_arrayPush.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_arrayPush.js
 function arrayPush(array, values2) {
   var index = -1, length = values2.length, offset = array.length;
   while (++index < length) {
@@ -1178,14 +1178,14 @@ function arrayPush(array, values2) {
 }
 var arrayPush_default = arrayPush;
 
-// node_modules/lodash-es/_isFlattenable.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_isFlattenable.js
 var spreadableSymbol = Symbol_default ? Symbol_default.isConcatSpreadable : void 0;
 function isFlattenable(value) {
   return isArray_default(value) || isArguments_default(value) || !!(spreadableSymbol && value && value[spreadableSymbol]);
 }
 var isFlattenable_default = isFlattenable;
 
-// node_modules/lodash-es/_baseFlatten.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseFlatten.js
 function baseFlatten(array, depth, predicate, isStrict, result) {
   var index = -1, length = array.length;
   predicate || (predicate = isFlattenable_default);
@@ -1206,18 +1206,18 @@ function baseFlatten(array, depth, predicate, isStrict, result) {
 }
 var baseFlatten_default = baseFlatten;
 
-// node_modules/lodash-es/flatten.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/flatten.js
 function flatten(array) {
   var length = array == null ? 0 : array.length;
   return length ? baseFlatten_default(array, 1) : [];
 }
 var flatten_default = flatten;
 
-// node_modules/lodash-es/_getPrototype.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_getPrototype.js
 var getPrototype = overArg_default(Object.getPrototypeOf, Object);
 var getPrototype_default = getPrototype;
 
-// node_modules/lodash-es/_baseSlice.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseSlice.js
 function baseSlice(array, start, end) {
   var index = -1, length = array.length;
   if (start < 0) {
@@ -1237,7 +1237,7 @@ function baseSlice(array, start, end) {
 }
 var baseSlice_default = baseSlice;
 
-// node_modules/lodash-es/_arrayReduce.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_arrayReduce.js
 function arrayReduce(array, iteratee, accumulator, initAccum) {
   var index = -1, length = array == null ? 0 : array.length;
   if (initAccum && length) {
@@ -1250,14 +1250,14 @@ function arrayReduce(array, iteratee, accumulator, initAccum) {
 }
 var arrayReduce_default = arrayReduce;
 
-// node_modules/lodash-es/_stackClear.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_stackClear.js
 function stackClear() {
   this.__data__ = new ListCache_default();
   this.size = 0;
 }
 var stackClear_default = stackClear;
 
-// node_modules/lodash-es/_stackDelete.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_stackDelete.js
 function stackDelete(key) {
   var data = this.__data__, result = data["delete"](key);
   this.size = data.size;
@@ -1265,19 +1265,19 @@ function stackDelete(key) {
 }
 var stackDelete_default = stackDelete;
 
-// node_modules/lodash-es/_stackGet.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_stackGet.js
 function stackGet(key) {
   return this.__data__.get(key);
 }
 var stackGet_default = stackGet;
 
-// node_modules/lodash-es/_stackHas.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_stackHas.js
 function stackHas(key) {
   return this.__data__.has(key);
 }
 var stackHas_default = stackHas;
 
-// node_modules/lodash-es/_stackSet.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_stackSet.js
 var LARGE_ARRAY_SIZE = 200;
 function stackSet(key, value) {
   var data = this.__data__;
@@ -1296,7 +1296,7 @@ function stackSet(key, value) {
 }
 var stackSet_default = stackSet;
 
-// node_modules/lodash-es/_Stack.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_Stack.js
 function Stack(entries) {
   var data = this.__data__ = new ListCache_default(entries);
   this.size = data.size;
@@ -1308,19 +1308,19 @@ Stack.prototype.has = stackHas_default;
 Stack.prototype.set = stackSet_default;
 var Stack_default = Stack;
 
-// node_modules/lodash-es/_baseAssign.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseAssign.js
 function baseAssign(object, source) {
   return object && copyObject_default(source, keys_default(source), object);
 }
 var baseAssign_default = baseAssign;
 
-// node_modules/lodash-es/_baseAssignIn.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseAssignIn.js
 function baseAssignIn(object, source) {
   return object && copyObject_default(source, keysIn_default(source), object);
 }
 var baseAssignIn_default = baseAssignIn;
 
-// node_modules/lodash-es/_cloneBuffer.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_cloneBuffer.js
 var freeExports3 = typeof exports == "object" && exports && !exports.nodeType && exports;
 var freeModule3 = freeExports3 && typeof module == "object" && module && !module.nodeType && module;
 var moduleExports3 = freeModule3 && freeModule3.exports === freeExports3;
@@ -1336,7 +1336,7 @@ function cloneBuffer(buffer, isDeep) {
 }
 var cloneBuffer_default = cloneBuffer;
 
-// node_modules/lodash-es/_arrayFilter.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_arrayFilter.js
 function arrayFilter(array, predicate) {
   var index = -1, length = array == null ? 0 : array.length, resIndex = 0, result = [];
   while (++index < length) {
@@ -1349,13 +1349,13 @@ function arrayFilter(array, predicate) {
 }
 var arrayFilter_default = arrayFilter;
 
-// node_modules/lodash-es/stubArray.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/stubArray.js
 function stubArray() {
   return [];
 }
 var stubArray_default = stubArray;
 
-// node_modules/lodash-es/_getSymbols.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_getSymbols.js
 var objectProto13 = Object.prototype;
 var propertyIsEnumerable2 = objectProto13.propertyIsEnumerable;
 var nativeGetSymbols = Object.getOwnPropertySymbols;
@@ -1370,13 +1370,13 @@ var getSymbols = !nativeGetSymbols ? stubArray_default : function(object) {
 };
 var getSymbols_default = getSymbols;
 
-// node_modules/lodash-es/_copySymbols.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_copySymbols.js
 function copySymbols(source, object) {
   return copyObject_default(source, getSymbols_default(source), object);
 }
 var copySymbols_default = copySymbols;
 
-// node_modules/lodash-es/_getSymbolsIn.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_getSymbolsIn.js
 var nativeGetSymbols2 = Object.getOwnPropertySymbols;
 var getSymbolsIn = !nativeGetSymbols2 ? stubArray_default : function(object) {
   var result = [];
@@ -1388,44 +1388,44 @@ var getSymbolsIn = !nativeGetSymbols2 ? stubArray_default : function(object) {
 };
 var getSymbolsIn_default = getSymbolsIn;
 
-// node_modules/lodash-es/_copySymbolsIn.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_copySymbolsIn.js
 function copySymbolsIn(source, object) {
   return copyObject_default(source, getSymbolsIn_default(source), object);
 }
 var copySymbolsIn_default = copySymbolsIn;
 
-// node_modules/lodash-es/_baseGetAllKeys.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseGetAllKeys.js
 function baseGetAllKeys(object, keysFunc, symbolsFunc) {
   var result = keysFunc(object);
   return isArray_default(object) ? result : arrayPush_default(result, symbolsFunc(object));
 }
 var baseGetAllKeys_default = baseGetAllKeys;
 
-// node_modules/lodash-es/_getAllKeys.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_getAllKeys.js
 function getAllKeys(object) {
   return baseGetAllKeys_default(object, keys_default, getSymbols_default);
 }
 var getAllKeys_default = getAllKeys;
 
-// node_modules/lodash-es/_getAllKeysIn.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_getAllKeysIn.js
 function getAllKeysIn(object) {
   return baseGetAllKeys_default(object, keysIn_default, getSymbolsIn_default);
 }
 var getAllKeysIn_default = getAllKeysIn;
 
-// node_modules/lodash-es/_DataView.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_DataView.js
 var DataView2 = getNative_default(root_default, "DataView");
 var DataView_default = DataView2;
 
-// node_modules/lodash-es/_Promise.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_Promise.js
 var Promise2 = getNative_default(root_default, "Promise");
 var Promise_default = Promise2;
 
-// node_modules/lodash-es/_Set.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_Set.js
 var Set2 = getNative_default(root_default, "Set");
 var Set_default = Set2;
 
-// node_modules/lodash-es/_getTag.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_getTag.js
 var mapTag2 = "[object Map]";
 var objectTag2 = "[object Object]";
 var promiseTag = "[object Promise]";
@@ -1460,7 +1460,7 @@ if (DataView_default && getTag(new DataView_default(new ArrayBuffer(1))) != data
 }
 var getTag_default = getTag;
 
-// node_modules/lodash-es/_initCloneArray.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_initCloneArray.js
 var objectProto14 = Object.prototype;
 var hasOwnProperty11 = objectProto14.hasOwnProperty;
 function initCloneArray(array) {
@@ -1473,11 +1473,11 @@ function initCloneArray(array) {
 }
 var initCloneArray_default = initCloneArray;
 
-// node_modules/lodash-es/_Uint8Array.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_Uint8Array.js
 var Uint8Array2 = root_default.Uint8Array;
 var Uint8Array_default = Uint8Array2;
 
-// node_modules/lodash-es/_cloneArrayBuffer.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_cloneArrayBuffer.js
 function cloneArrayBuffer(arrayBuffer) {
   var result = new arrayBuffer.constructor(arrayBuffer.byteLength);
   new Uint8Array_default(result).set(new Uint8Array_default(arrayBuffer));
@@ -1485,14 +1485,14 @@ function cloneArrayBuffer(arrayBuffer) {
 }
 var cloneArrayBuffer_default = cloneArrayBuffer;
 
-// node_modules/lodash-es/_cloneDataView.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_cloneDataView.js
 function cloneDataView(dataView, isDeep) {
   var buffer = isDeep ? cloneArrayBuffer_default(dataView.buffer) : dataView.buffer;
   return new dataView.constructor(buffer, dataView.byteOffset, dataView.byteLength);
 }
 var cloneDataView_default = cloneDataView;
 
-// node_modules/lodash-es/_cloneRegExp.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_cloneRegExp.js
 var reFlags = /\w*$/;
 function cloneRegExp(regexp) {
   var result = new regexp.constructor(regexp.source, reFlags.exec(regexp));
@@ -1501,7 +1501,7 @@ function cloneRegExp(regexp) {
 }
 var cloneRegExp_default = cloneRegExp;
 
-// node_modules/lodash-es/_cloneSymbol.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_cloneSymbol.js
 var symbolProto2 = Symbol_default ? Symbol_default.prototype : void 0;
 var symbolValueOf = symbolProto2 ? symbolProto2.valueOf : void 0;
 function cloneSymbol(symbol) {
@@ -1509,14 +1509,14 @@ function cloneSymbol(symbol) {
 }
 var cloneSymbol_default = cloneSymbol;
 
-// node_modules/lodash-es/_cloneTypedArray.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_cloneTypedArray.js
 function cloneTypedArray(typedArray, isDeep) {
   var buffer = isDeep ? cloneArrayBuffer_default(typedArray.buffer) : typedArray.buffer;
   return new typedArray.constructor(buffer, typedArray.byteOffset, typedArray.length);
 }
 var cloneTypedArray_default = cloneTypedArray;
 
-// node_modules/lodash-es/_initCloneByTag.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_initCloneByTag.js
 var boolTag2 = "[object Boolean]";
 var dateTag2 = "[object Date]";
 var mapTag3 = "[object Map]";
@@ -1571,37 +1571,37 @@ function initCloneByTag(object, tag, isDeep) {
 }
 var initCloneByTag_default = initCloneByTag;
 
-// node_modules/lodash-es/_initCloneObject.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_initCloneObject.js
 function initCloneObject(object) {
   return typeof object.constructor == "function" && !isPrototype_default(object) ? baseCreate_default(getPrototype_default(object)) : {};
 }
 var initCloneObject_default = initCloneObject;
 
-// node_modules/lodash-es/_baseIsMap.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseIsMap.js
 var mapTag4 = "[object Map]";
 function baseIsMap(value) {
   return isObjectLike_default(value) && getTag_default(value) == mapTag4;
 }
 var baseIsMap_default = baseIsMap;
 
-// node_modules/lodash-es/isMap.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isMap.js
 var nodeIsMap = nodeUtil_default && nodeUtil_default.isMap;
 var isMap = nodeIsMap ? baseUnary_default(nodeIsMap) : baseIsMap_default;
 var isMap_default = isMap;
 
-// node_modules/lodash-es/_baseIsSet.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseIsSet.js
 var setTag4 = "[object Set]";
 function baseIsSet(value) {
   return isObjectLike_default(value) && getTag_default(value) == setTag4;
 }
 var baseIsSet_default = baseIsSet;
 
-// node_modules/lodash-es/isSet.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isSet.js
 var nodeIsSet = nodeUtil_default && nodeUtil_default.isSet;
 var isSet = nodeIsSet ? baseUnary_default(nodeIsSet) : baseIsSet_default;
 var isSet_default = isSet;
 
-// node_modules/lodash-es/_baseClone.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseClone.js
 var CLONE_DEEP_FLAG = 1;
 var CLONE_FLAT_FLAG = 2;
 var CLONE_SYMBOLS_FLAG = 4;
@@ -1696,14 +1696,14 @@ function baseClone(value, bitmask, customizer, key, object, stack) {
 }
 var baseClone_default = baseClone;
 
-// node_modules/lodash-es/clone.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/clone.js
 var CLONE_SYMBOLS_FLAG2 = 4;
 function clone(value) {
   return baseClone_default(value, CLONE_SYMBOLS_FLAG2);
 }
 var clone_default = clone;
 
-// node_modules/lodash-es/compact.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/compact.js
 function compact(array) {
   var index = -1, length = array == null ? 0 : array.length, resIndex = 0, result = [];
   while (++index < length) {
@@ -1716,7 +1716,7 @@ function compact(array) {
 }
 var compact_default = compact;
 
-// node_modules/lodash-es/_setCacheAdd.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_setCacheAdd.js
 var HASH_UNDEFINED3 = "__lodash_hash_undefined__";
 function setCacheAdd(value) {
   this.__data__.set(value, HASH_UNDEFINED3);
@@ -1724,13 +1724,13 @@ function setCacheAdd(value) {
 }
 var setCacheAdd_default = setCacheAdd;
 
-// node_modules/lodash-es/_setCacheHas.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_setCacheHas.js
 function setCacheHas(value) {
   return this.__data__.has(value);
 }
 var setCacheHas_default = setCacheHas;
 
-// node_modules/lodash-es/_SetCache.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_SetCache.js
 function SetCache(values2) {
   var index = -1, length = values2 == null ? 0 : values2.length;
   this.__data__ = new MapCache_default();
@@ -1742,7 +1742,7 @@ SetCache.prototype.add = SetCache.prototype.push = setCacheAdd_default;
 SetCache.prototype.has = setCacheHas_default;
 var SetCache_default = SetCache;
 
-// node_modules/lodash-es/_arraySome.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_arraySome.js
 function arraySome(array, predicate) {
   var index = -1, length = array == null ? 0 : array.length;
   while (++index < length) {
@@ -1754,13 +1754,13 @@ function arraySome(array, predicate) {
 }
 var arraySome_default = arraySome;
 
-// node_modules/lodash-es/_cacheHas.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_cacheHas.js
 function cacheHas(cache, key) {
   return cache.has(key);
 }
 var cacheHas_default = cacheHas;
 
-// node_modules/lodash-es/_equalArrays.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_equalArrays.js
 var COMPARE_PARTIAL_FLAG = 1;
 var COMPARE_UNORDERED_FLAG = 2;
 function equalArrays(array, other, bitmask, customizer, equalFunc, stack) {
@@ -1808,7 +1808,7 @@ function equalArrays(array, other, bitmask, customizer, equalFunc, stack) {
 }
 var equalArrays_default = equalArrays;
 
-// node_modules/lodash-es/_mapToArray.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_mapToArray.js
 function mapToArray(map2) {
   var index = -1, result = Array(map2.size);
   map2.forEach(function(value, key) {
@@ -1818,7 +1818,7 @@ function mapToArray(map2) {
 }
 var mapToArray_default = mapToArray;
 
-// node_modules/lodash-es/_setToArray.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_setToArray.js
 function setToArray(set) {
   var index = -1, result = Array(set.size);
   set.forEach(function(value) {
@@ -1828,7 +1828,7 @@ function setToArray(set) {
 }
 var setToArray_default = setToArray;
 
-// node_modules/lodash-es/_equalByTag.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_equalByTag.js
 var COMPARE_PARTIAL_FLAG2 = 1;
 var COMPARE_UNORDERED_FLAG2 = 2;
 var boolTag4 = "[object Boolean]";
@@ -1892,7 +1892,7 @@ function equalByTag(object, other, tag, bitmask, customizer, equalFunc, stack) {
 }
 var equalByTag_default = equalByTag;
 
-// node_modules/lodash-es/_equalObjects.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_equalObjects.js
 var COMPARE_PARTIAL_FLAG3 = 1;
 var objectProto15 = Object.prototype;
 var hasOwnProperty12 = objectProto15.hasOwnProperty;
@@ -1941,7 +1941,7 @@ function equalObjects(object, other, bitmask, customizer, equalFunc, stack) {
 }
 var equalObjects_default = equalObjects;
 
-// node_modules/lodash-es/_baseIsEqualDeep.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseIsEqualDeep.js
 var COMPARE_PARTIAL_FLAG4 = 1;
 var argsTag4 = "[object Arguments]";
 var arrayTag3 = "[object Array]";
@@ -1980,7 +1980,7 @@ function baseIsEqualDeep(object, other, bitmask, customizer, equalFunc, stack) {
 }
 var baseIsEqualDeep_default = baseIsEqualDeep;
 
-// node_modules/lodash-es/_baseIsEqual.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseIsEqual.js
 function baseIsEqual(value, other, bitmask, customizer, stack) {
   if (value === other) {
     return true;
@@ -1992,7 +1992,7 @@ function baseIsEqual(value, other, bitmask, customizer, stack) {
 }
 var baseIsEqual_default = baseIsEqual;
 
-// node_modules/lodash-es/_baseIsMatch.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseIsMatch.js
 var COMPARE_PARTIAL_FLAG5 = 1;
 var COMPARE_UNORDERED_FLAG3 = 2;
 function baseIsMatch(object, source, matchData, customizer) {
@@ -2028,13 +2028,13 @@ function baseIsMatch(object, source, matchData, customizer) {
 }
 var baseIsMatch_default = baseIsMatch;
 
-// node_modules/lodash-es/_isStrictComparable.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_isStrictComparable.js
 function isStrictComparable(value) {
   return value === value && !isObject_default(value);
 }
 var isStrictComparable_default = isStrictComparable;
 
-// node_modules/lodash-es/_getMatchData.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_getMatchData.js
 function getMatchData(object) {
   var result = keys_default(object), length = result.length;
   while (length--) {
@@ -2045,7 +2045,7 @@ function getMatchData(object) {
 }
 var getMatchData_default = getMatchData;
 
-// node_modules/lodash-es/_matchesStrictComparable.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_matchesStrictComparable.js
 function matchesStrictComparable(key, srcValue) {
   return function(object) {
     if (object == null) {
@@ -2056,7 +2056,7 @@ function matchesStrictComparable(key, srcValue) {
 }
 var matchesStrictComparable_default = matchesStrictComparable;
 
-// node_modules/lodash-es/_baseMatches.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseMatches.js
 function baseMatches(source) {
   var matchData = getMatchData_default(source);
   if (matchData.length == 1 && matchData[0][2]) {
@@ -2068,13 +2068,13 @@ function baseMatches(source) {
 }
 var baseMatches_default = baseMatches;
 
-// node_modules/lodash-es/_baseHasIn.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseHasIn.js
 function baseHasIn(object, key) {
   return object != null && key in Object(object);
 }
 var baseHasIn_default = baseHasIn;
 
-// node_modules/lodash-es/_hasPath.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_hasPath.js
 function hasPath(object, path, hasFunc) {
   path = castPath_default(path, object);
   var index = -1, length = path.length, result = false;
@@ -2093,13 +2093,13 @@ function hasPath(object, path, hasFunc) {
 }
 var hasPath_default = hasPath;
 
-// node_modules/lodash-es/hasIn.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/hasIn.js
 function hasIn(object, path) {
   return object != null && hasPath_default(object, path, baseHasIn_default);
 }
 var hasIn_default = hasIn;
 
-// node_modules/lodash-es/_baseMatchesProperty.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseMatchesProperty.js
 var COMPARE_PARTIAL_FLAG6 = 1;
 var COMPARE_UNORDERED_FLAG4 = 2;
 function baseMatchesProperty(path, srcValue) {
@@ -2113,7 +2113,7 @@ function baseMatchesProperty(path, srcValue) {
 }
 var baseMatchesProperty_default = baseMatchesProperty;
 
-// node_modules/lodash-es/_baseProperty.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseProperty.js
 function baseProperty(key) {
   return function(object) {
     return object == null ? void 0 : object[key];
@@ -2121,7 +2121,7 @@ function baseProperty(key) {
 }
 var baseProperty_default = baseProperty;
 
-// node_modules/lodash-es/_basePropertyDeep.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_basePropertyDeep.js
 function basePropertyDeep(path) {
   return function(object) {
     return baseGet_default(object, path);
@@ -2129,13 +2129,13 @@ function basePropertyDeep(path) {
 }
 var basePropertyDeep_default = basePropertyDeep;
 
-// node_modules/lodash-es/property.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/property.js
 function property(path) {
   return isKey_default(path) ? baseProperty_default(toKey_default(path)) : basePropertyDeep_default(path);
 }
 var property_default = property;
 
-// node_modules/lodash-es/_baseIteratee.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseIteratee.js
 function baseIteratee(value) {
   if (typeof value == "function") {
     return value;
@@ -2150,7 +2150,7 @@ function baseIteratee(value) {
 }
 var baseIteratee_default = baseIteratee;
 
-// node_modules/lodash-es/_arrayAggregator.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_arrayAggregator.js
 function arrayAggregator(array, setter, iteratee, accumulator) {
   var index = -1, length = array == null ? 0 : array.length;
   while (++index < length) {
@@ -2161,7 +2161,7 @@ function arrayAggregator(array, setter, iteratee, accumulator) {
 }
 var arrayAggregator_default = arrayAggregator;
 
-// node_modules/lodash-es/_createBaseFor.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_createBaseFor.js
 function createBaseFor(fromRight) {
   return function(object, iteratee, keysFunc) {
     var index = -1, iterable = Object(object), props = keysFunc(object), length = props.length;
@@ -2176,17 +2176,17 @@ function createBaseFor(fromRight) {
 }
 var createBaseFor_default = createBaseFor;
 
-// node_modules/lodash-es/_baseFor.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseFor.js
 var baseFor = createBaseFor_default();
 var baseFor_default = baseFor;
 
-// node_modules/lodash-es/_baseForOwn.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseForOwn.js
 function baseForOwn(object, iteratee) {
   return object && baseFor_default(object, iteratee, keys_default);
 }
 var baseForOwn_default = baseForOwn;
 
-// node_modules/lodash-es/_createBaseEach.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_createBaseEach.js
 function createBaseEach(eachFunc, fromRight) {
   return function(collection, iteratee) {
     if (collection == null) {
@@ -2206,11 +2206,11 @@ function createBaseEach(eachFunc, fromRight) {
 }
 var createBaseEach_default = createBaseEach;
 
-// node_modules/lodash-es/_baseEach.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseEach.js
 var baseEach = createBaseEach_default(baseForOwn_default);
 var baseEach_default = baseEach;
 
-// node_modules/lodash-es/_baseAggregator.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseAggregator.js
 function baseAggregator(collection, setter, iteratee, accumulator) {
   baseEach_default(collection, function(value, key, collection2) {
     setter(accumulator, value, iteratee(value), collection2);
@@ -2219,7 +2219,7 @@ function baseAggregator(collection, setter, iteratee, accumulator) {
 }
 var baseAggregator_default = baseAggregator;
 
-// node_modules/lodash-es/_createAggregator.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_createAggregator.js
 function createAggregator(setter, initializer) {
   return function(collection, iteratee) {
     var func = isArray_default(collection) ? arrayAggregator_default : baseAggregator_default, accumulator = initializer ? initializer() : {};
@@ -2228,7 +2228,7 @@ function createAggregator(setter, initializer) {
 }
 var createAggregator_default = createAggregator;
 
-// node_modules/lodash-es/defaults.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/defaults.js
 var objectProto17 = Object.prototype;
 var hasOwnProperty14 = objectProto17.hasOwnProperty;
 var defaults = baseRest_default(function(object, sources) {
@@ -2256,13 +2256,13 @@ var defaults = baseRest_default(function(object, sources) {
 });
 var defaults_default = defaults;
 
-// node_modules/lodash-es/isArrayLikeObject.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isArrayLikeObject.js
 function isArrayLikeObject(value) {
   return isObjectLike_default(value) && isArrayLike_default(value);
 }
 var isArrayLikeObject_default = isArrayLikeObject;
 
-// node_modules/lodash-es/_arrayIncludesWith.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_arrayIncludesWith.js
 function arrayIncludesWith(array, value, comparator) {
   var index = -1, length = array == null ? 0 : array.length;
   while (++index < length) {
@@ -2274,7 +2274,7 @@ function arrayIncludesWith(array, value, comparator) {
 }
 var arrayIncludesWith_default = arrayIncludesWith;
 
-// node_modules/lodash-es/_baseDifference.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseDifference.js
 var LARGE_ARRAY_SIZE2 = 200;
 function baseDifference(array, values2, iteratee, comparator) {
   var index = -1, includes2 = arrayIncludes_default, isCommon = true, length = array.length, result = [], valuesLength = values2.length;
@@ -2312,20 +2312,20 @@ function baseDifference(array, values2, iteratee, comparator) {
 }
 var baseDifference_default = baseDifference;
 
-// node_modules/lodash-es/difference.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/difference.js
 var difference = baseRest_default(function(array, values2) {
   return isArrayLikeObject_default(array) ? baseDifference_default(array, baseFlatten_default(values2, 1, isArrayLikeObject_default, true)) : [];
 });
 var difference_default = difference;
 
-// node_modules/lodash-es/last.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/last.js
 function last(array) {
   var length = array == null ? 0 : array.length;
   return length ? array[length - 1] : void 0;
 }
 var last_default = last;
 
-// node_modules/lodash-es/drop.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/drop.js
 function drop(array, n, guard) {
   var length = array == null ? 0 : array.length;
   if (!length) {
@@ -2336,7 +2336,7 @@ function drop(array, n, guard) {
 }
 var drop_default = drop;
 
-// node_modules/lodash-es/dropRight.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/dropRight.js
 function dropRight(array, n, guard) {
   var length = array == null ? 0 : array.length;
   if (!length) {
@@ -2348,20 +2348,20 @@ function dropRight(array, n, guard) {
 }
 var dropRight_default = dropRight;
 
-// node_modules/lodash-es/_castFunction.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_castFunction.js
 function castFunction(value) {
   return typeof value == "function" ? value : identity_default;
 }
 var castFunction_default = castFunction;
 
-// node_modules/lodash-es/forEach.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/forEach.js
 function forEach(collection, iteratee) {
   var func = isArray_default(collection) ? arrayEach_default : baseEach_default;
   return func(collection, castFunction_default(iteratee));
 }
 var forEach_default = forEach;
 
-// node_modules/lodash-es/_arrayEvery.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_arrayEvery.js
 function arrayEvery(array, predicate) {
   var index = -1, length = array == null ? 0 : array.length;
   while (++index < length) {
@@ -2373,7 +2373,7 @@ function arrayEvery(array, predicate) {
 }
 var arrayEvery_default = arrayEvery;
 
-// node_modules/lodash-es/_baseEvery.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseEvery.js
 function baseEvery(collection, predicate) {
   var result = true;
   baseEach_default(collection, function(value, index, collection2) {
@@ -2384,7 +2384,7 @@ function baseEvery(collection, predicate) {
 }
 var baseEvery_default = baseEvery;
 
-// node_modules/lodash-es/every.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/every.js
 function every(collection, predicate, guard) {
   var func = isArray_default(collection) ? arrayEvery_default : baseEvery_default;
   if (guard && isIterateeCall_default(collection, predicate, guard)) {
@@ -2394,7 +2394,7 @@ function every(collection, predicate, guard) {
 }
 var every_default = every;
 
-// node_modules/lodash-es/_baseFilter.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseFilter.js
 function baseFilter(collection, predicate) {
   var result = [];
   baseEach_default(collection, function(value, index, collection2) {
@@ -2406,14 +2406,14 @@ function baseFilter(collection, predicate) {
 }
 var baseFilter_default = baseFilter;
 
-// node_modules/lodash-es/filter.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/filter.js
 function filter(collection, predicate) {
   var func = isArray_default(collection) ? arrayFilter_default : baseFilter_default;
   return func(collection, baseIteratee_default(predicate, 3));
 }
 var filter_default = filter;
 
-// node_modules/lodash-es/_createFind.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_createFind.js
 function createFind(findIndexFunc) {
   return function(collection, predicate, fromIndex) {
     var iterable = Object(collection);
@@ -2430,7 +2430,7 @@ function createFind(findIndexFunc) {
 }
 var createFind_default = createFind;
 
-// node_modules/lodash-es/findIndex.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/findIndex.js
 var nativeMax2 = Math.max;
 function findIndex(array, predicate, fromIndex) {
   var length = array == null ? 0 : array.length;
@@ -2445,17 +2445,17 @@ function findIndex(array, predicate, fromIndex) {
 }
 var findIndex_default = findIndex;
 
-// node_modules/lodash-es/find.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/find.js
 var find = createFind_default(findIndex_default);
 var find_default = find;
 
-// node_modules/lodash-es/head.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/head.js
 function head(array) {
   return array && array.length ? array[0] : void 0;
 }
 var head_default = head;
 
-// node_modules/lodash-es/_baseMap.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseMap.js
 function baseMap(collection, iteratee) {
   var index = -1, result = isArrayLike_default(collection) ? Array(collection.length) : [];
   baseEach_default(collection, function(value, key, collection2) {
@@ -2465,20 +2465,20 @@ function baseMap(collection, iteratee) {
 }
 var baseMap_default = baseMap;
 
-// node_modules/lodash-es/map.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/map.js
 function map(collection, iteratee) {
   var func = isArray_default(collection) ? arrayMap_default : baseMap_default;
   return func(collection, baseIteratee_default(iteratee, 3));
 }
 var map_default = map;
 
-// node_modules/lodash-es/flatMap.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/flatMap.js
 function flatMap(collection, iteratee) {
   return baseFlatten_default(map_default(collection, iteratee), 1);
 }
 var flatMap_default = flatMap;
 
-// node_modules/lodash-es/groupBy.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/groupBy.js
 var objectProto18 = Object.prototype;
 var hasOwnProperty15 = objectProto18.hasOwnProperty;
 var groupBy = createAggregator_default(function(result, value, key) {
@@ -2490,7 +2490,7 @@ var groupBy = createAggregator_default(function(result, value, key) {
 });
 var groupBy_default = groupBy;
 
-// node_modules/lodash-es/_baseHas.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseHas.js
 var objectProto19 = Object.prototype;
 var hasOwnProperty16 = objectProto19.hasOwnProperty;
 function baseHas(object, key) {
@@ -2498,20 +2498,20 @@ function baseHas(object, key) {
 }
 var baseHas_default = baseHas;
 
-// node_modules/lodash-es/has.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/has.js
 function has(object, path) {
   return object != null && hasPath_default(object, path, baseHas_default);
 }
 var has_default = has;
 
-// node_modules/lodash-es/isString.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isString.js
 var stringTag5 = "[object String]";
 function isString(value) {
   return typeof value == "string" || !isArray_default(value) && isObjectLike_default(value) && baseGetTag_default(value) == stringTag5;
 }
 var isString_default = isString;
 
-// node_modules/lodash-es/_baseValues.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseValues.js
 function baseValues(object, props) {
   return arrayMap_default(props, function(key) {
     return object[key];
@@ -2519,13 +2519,13 @@ function baseValues(object, props) {
 }
 var baseValues_default = baseValues;
 
-// node_modules/lodash-es/values.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/values.js
 function values(object) {
   return object == null ? [] : baseValues_default(object, keys_default(object));
 }
 var values_default = values;
 
-// node_modules/lodash-es/includes.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/includes.js
 var nativeMax3 = Math.max;
 function includes(collection, value, fromIndex, guard) {
   collection = isArrayLike_default(collection) ? collection : values_default(collection);
@@ -2538,7 +2538,7 @@ function includes(collection, value, fromIndex, guard) {
 }
 var includes_default = includes;
 
-// node_modules/lodash-es/indexOf.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/indexOf.js
 var nativeMax4 = Math.max;
 function indexOf(array, value, fromIndex) {
   var length = array == null ? 0 : array.length;
@@ -2553,7 +2553,7 @@ function indexOf(array, value, fromIndex) {
 }
 var indexOf_default = indexOf;
 
-// node_modules/lodash-es/isEmpty.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isEmpty.js
 var mapTag7 = "[object Map]";
 var setTag7 = "[object Set]";
 var objectProto20 = Object.prototype;
@@ -2581,25 +2581,25 @@ function isEmpty(value) {
 }
 var isEmpty_default = isEmpty;
 
-// node_modules/lodash-es/_baseIsRegExp.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseIsRegExp.js
 var regexpTag5 = "[object RegExp]";
 function baseIsRegExp(value) {
   return isObjectLike_default(value) && baseGetTag_default(value) == regexpTag5;
 }
 var baseIsRegExp_default = baseIsRegExp;
 
-// node_modules/lodash-es/isRegExp.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isRegExp.js
 var nodeIsRegExp = nodeUtil_default && nodeUtil_default.isRegExp;
 var isRegExp = nodeIsRegExp ? baseUnary_default(nodeIsRegExp) : baseIsRegExp_default;
 var isRegExp_default = isRegExp;
 
-// node_modules/lodash-es/isUndefined.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/isUndefined.js
 function isUndefined(value) {
   return value === void 0;
 }
 var isUndefined_default = isUndefined;
 
-// node_modules/lodash-es/negate.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/negate.js
 var FUNC_ERROR_TEXT2 = "Expected a function";
 function negate(predicate) {
   if (typeof predicate != "function") {
@@ -2622,7 +2622,7 @@ function negate(predicate) {
 }
 var negate_default = negate;
 
-// node_modules/lodash-es/_baseSet.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseSet.js
 function baseSet(object, path, value, customizer) {
   if (!isObject_default(object)) {
     return object;
@@ -2648,7 +2648,7 @@ function baseSet(object, path, value, customizer) {
 }
 var baseSet_default = baseSet;
 
-// node_modules/lodash-es/_basePickBy.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_basePickBy.js
 function basePickBy(object, paths, predicate) {
   var index = -1, length = paths.length, result = {};
   while (++index < length) {
@@ -2661,7 +2661,7 @@ function basePickBy(object, paths, predicate) {
 }
 var basePickBy_default = basePickBy;
 
-// node_modules/lodash-es/pickBy.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/pickBy.js
 function pickBy(object, predicate) {
   if (object == null) {
     return {};
@@ -2676,7 +2676,7 @@ function pickBy(object, predicate) {
 }
 var pickBy_default = pickBy;
 
-// node_modules/lodash-es/_baseReduce.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseReduce.js
 function baseReduce(collection, iteratee, accumulator, initAccum, eachFunc) {
   eachFunc(collection, function(value, index, collection2) {
     accumulator = initAccum ? (initAccum = false, value) : iteratee(accumulator, value, index, collection2);
@@ -2685,21 +2685,21 @@ function baseReduce(collection, iteratee, accumulator, initAccum, eachFunc) {
 }
 var baseReduce_default = baseReduce;
 
-// node_modules/lodash-es/reduce.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/reduce.js
 function reduce(collection, iteratee, accumulator) {
   var func = isArray_default(collection) ? arrayReduce_default : baseReduce_default, initAccum = arguments.length < 3;
   return func(collection, baseIteratee_default(iteratee, 4), accumulator, initAccum, baseEach_default);
 }
 var reduce_default = reduce;
 
-// node_modules/lodash-es/reject.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/reject.js
 function reject(collection, predicate) {
   var func = isArray_default(collection) ? arrayFilter_default : baseFilter_default;
   return func(collection, negate_default(baseIteratee_default(predicate, 3)));
 }
 var reject_default = reject;
 
-// node_modules/lodash-es/_baseSome.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseSome.js
 function baseSome(collection, predicate) {
   var result;
   baseEach_default(collection, function(value, index, collection2) {
@@ -2710,7 +2710,7 @@ function baseSome(collection, predicate) {
 }
 var baseSome_default = baseSome;
 
-// node_modules/lodash-es/some.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/some.js
 function some(collection, predicate, guard) {
   var func = isArray_default(collection) ? arraySome_default : baseSome_default;
   if (guard && isIterateeCall_default(collection, predicate, guard)) {
@@ -2720,14 +2720,14 @@ function some(collection, predicate, guard) {
 }
 var some_default = some;
 
-// node_modules/lodash-es/_createSet.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_createSet.js
 var INFINITY4 = 1 / 0;
 var createSet = !(Set_default && 1 / setToArray_default(new Set_default([, -0]))[1] == INFINITY4) ? noop_default : function(values2) {
   return new Set_default(values2);
 };
 var createSet_default = createSet;
 
-// node_modules/lodash-es/_baseUniq.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/_baseUniq.js
 var LARGE_ARRAY_SIZE3 = 200;
 function baseUniq(array, iteratee, comparator) {
   var index = -1, includes2 = arrayIncludes_default, length = array.length, isCommon = true, result = [], seen = result;
@@ -2771,13 +2771,13 @@ function baseUniq(array, iteratee, comparator) {
 }
 var baseUniq_default = baseUniq;
 
-// node_modules/lodash-es/uniq.js
+// ../../../../../../home/user/strucpp-l2/node_modules/lodash-es/uniq.js
 function uniq(array) {
   return array && array.length ? baseUniq_default(array) : [];
 }
 var uniq_default = uniq;
 
-// node_modules/@chevrotain/utils/lib/src/print.js
+// ../../../../../../home/user/strucpp-l2/node_modules/@chevrotain/utils/lib/src/print.js
 function PRINT_ERROR(msg) {
   if (console && console.error) {
     console.error(`Error: ${msg}`);
@@ -2789,7 +2789,7 @@ function PRINT_WARNING(msg) {
   }
 }
 
-// node_modules/@chevrotain/utils/lib/src/timer.js
+// ../../../../../../home/user/strucpp-l2/node_modules/@chevrotain/utils/lib/src/timer.js
 function timer(func) {
   const start = (/* @__PURE__ */ new Date()).getTime();
   const val = func();
@@ -2798,7 +2798,7 @@ function timer(func) {
   return { time: total, value: val };
 }
 
-// node_modules/@chevrotain/utils/lib/src/to-fast-properties.js
+// ../../../../../../home/user/strucpp-l2/node_modules/@chevrotain/utils/lib/src/to-fast-properties.js
 function toFastProperties(toBecomeFast) {
   function FakeConstructor() {
   }
@@ -2814,7 +2814,7 @@ function toFastProperties(toBecomeFast) {
   (0, eval)(toBecomeFast);
 }
 
-// node_modules/@chevrotain/gast/lib/src/model.js
+// ../../../../../../home/user/strucpp-l2/node_modules/@chevrotain/gast/lib/src/model.js
 function tokenLabel(tokType) {
   if (hasTokenLabel(tokType)) {
     return tokType.LABEL;
@@ -3020,7 +3020,7 @@ function serializeProduction(node) {
   }
 }
 
-// node_modules/@chevrotain/gast/lib/src/visitor.js
+// ../../../../../../home/user/strucpp-l2/node_modules/@chevrotain/gast/lib/src/visitor.js
 var GAstVisitor = class {
   visit(node) {
     const nodeAny = node;
@@ -3082,7 +3082,7 @@ var GAstVisitor = class {
   }
 };
 
-// node_modules/@chevrotain/gast/lib/src/helpers.js
+// ../../../../../../home/user/strucpp-l2/node_modules/@chevrotain/gast/lib/src/helpers.js
 function isSequenceProd(prod) {
   return prod instanceof Alternative || prod instanceof Option || prod instanceof Repetition || prod instanceof RepetitionMandatory || prod instanceof RepetitionMandatoryWithSeparator || prod instanceof RepetitionWithSeparator || prod instanceof Terminal || prod instanceof Rule;
 }
@@ -3133,7 +3133,7 @@ function getProductionDslName(prod) {
   }
 }
 
-// node_modules/chevrotain/lib/src/parse/grammar/rest.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/grammar/rest.js
 var RestWalker = class {
   walk(prod, prevRest = []) {
     forEach_default(prod.definition, (subProd, index) => {
@@ -3213,7 +3213,7 @@ function restForRepetitionWithSeparator(repSepProd, currRest, prevRest) {
   return fullRepSepRest;
 }
 
-// node_modules/chevrotain/lib/src/parse/grammar/first.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/grammar/first.js
 function first(prod) {
   if (prod instanceof NonTerminal) {
     return first(prod.referencedRule);
@@ -3253,10 +3253,10 @@ function firstForTerminal(terminal) {
   return [terminal.terminalType];
 }
 
-// node_modules/chevrotain/lib/src/parse/constants.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/constants.js
 var IN = "_~IN~_";
 
-// node_modules/chevrotain/lib/src/parse/grammar/follow.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/grammar/follow.js
 var ResyncFollowsWalker = class extends RestWalker {
   constructor(topProd) {
     super();
@@ -3289,7 +3289,7 @@ function buildBetweenProdsFollowPrefix(inner, occurenceInParent) {
   return inner.name + occurenceInParent + IN;
 }
 
-// node_modules/@chevrotain/regexp-to-ast/lib/src/utils.js
+// ../../../../../../home/user/strucpp-l2/node_modules/@chevrotain/regexp-to-ast/lib/src/utils.js
 function cc(char) {
   return char.charCodeAt(0);
 }
@@ -3322,7 +3322,7 @@ function isCharacter(obj) {
   return obj["type"] === "Character";
 }
 
-// node_modules/@chevrotain/regexp-to-ast/lib/src/character-classes.js
+// ../../../../../../home/user/strucpp-l2/node_modules/@chevrotain/regexp-to-ast/lib/src/character-classes.js
 var digitsCharCodes = [];
 for (let i = cc("0"); i <= cc("9"); i++) {
   digitsCharCodes.push(i);
@@ -3363,7 +3363,7 @@ var whitespaceCodes = [
   cc("\uFEFF")
 ];
 
-// node_modules/@chevrotain/regexp-to-ast/lib/src/regexp-parser.js
+// ../../../../../../home/user/strucpp-l2/node_modules/@chevrotain/regexp-to-ast/lib/src/regexp-parser.js
 var hexDigitPattern = /[0-9a-fA-F]/;
 var decimalPattern = /[0-9]/;
 var decimalPatternNoZero = /[1-9]/;
@@ -4056,7 +4056,7 @@ var RegExpParser = class {
   }
 };
 
-// node_modules/@chevrotain/regexp-to-ast/lib/src/base-regexp-visitor.js
+// ../../../../../../home/user/strucpp-l2/node_modules/@chevrotain/regexp-to-ast/lib/src/base-regexp-visitor.js
 var BaseRegExpVisitor = class {
   visitChildren(node) {
     for (const key in node) {
@@ -4156,7 +4156,7 @@ var BaseRegExpVisitor = class {
   }
 };
 
-// node_modules/chevrotain/lib/src/scan/reg_exp_parser.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/scan/reg_exp_parser.js
 var regExpAstCache = {};
 var regExpParser = new RegExpParser();
 function getRegExpAst(regExp) {
@@ -4173,7 +4173,7 @@ function clearRegExpParserCache() {
   regExpAstCache = {};
 }
 
-// node_modules/chevrotain/lib/src/scan/reg_exp.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/scan/reg_exp.js
 var complementErrorMessage = "Complement Sets are not supported for first char optimization";
 var failedOptimizationPrefixMsg = 'Unable to use "first char" lexer optimizations:\n';
 function getOptimizedStartCodesIndices(regExp, ensureOptimizations = false) {
@@ -4377,7 +4377,7 @@ function canMatchCharCode(charCodes, pattern) {
   }
 }
 
-// node_modules/chevrotain/lib/src/scan/lexer.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/scan/lexer.js
 var PATTERN = "PATTERN";
 var DEFAULT_MODE = "defaultMode";
 var MODES = "modes";
@@ -5064,7 +5064,7 @@ function initCharCodeToOptimizedIndexMap() {
   }
 }
 
-// node_modules/chevrotain/lib/src/scan/tokens.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/scan/tokens.js
 function tokenStructuredMatcher(tokInstance, tokConstructor) {
   const instanceType = tokInstance.tokenTypeIdx;
   if (instanceType === tokConstructor.tokenTypeIdx) {
@@ -5163,7 +5163,7 @@ function isTokenType(tokType) {
   return has_default(tokType, "tokenTypeIdx");
 }
 
-// node_modules/chevrotain/lib/src/scan/lexer_errors_public.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/scan/lexer_errors_public.js
 var defaultLexerErrorProvider = {
   buildUnableToPopLexerModeMessage(token) {
     return `Unable to pop Lexer Mode after encountering Token ->${token.image}<- The Mode Stack is empty`;
@@ -5173,7 +5173,7 @@ var defaultLexerErrorProvider = {
   }
 };
 
-// node_modules/chevrotain/lib/src/scan/lexer_public.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/scan/lexer_public.js
 var LexerDefinitionErrorType;
 (function(LexerDefinitionErrorType2) {
   LexerDefinitionErrorType2[LexerDefinitionErrorType2["MISSING_PATTERN"] = 0] = "MISSING_PATTERN";
@@ -5715,7 +5715,7 @@ var Lexer = class {
 Lexer.SKIPPED = "This marks a skipped Token pattern, this means each token identified by it willbe consumed and then thrown into oblivion, this can be used to for example to completely ignore whitespace.";
 Lexer.NA = /NOT_APPLICABLE/;
 
-// node_modules/chevrotain/lib/src/scan/tokens_public.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/scan/tokens_public.js
 function tokenLabel2(tokType) {
   if (hasTokenLabel2(tokType)) {
     return tokType.LABEL;
@@ -5794,7 +5794,7 @@ function tokenMatcher(token, tokType) {
   return tokenStructuredMatcher(token, tokType);
 }
 
-// node_modules/chevrotain/lib/src/parse/errors_public.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/errors_public.js
 var defaultParserErrorProvider = {
   buildMismatchTokenMessage({ expected, actual, previous, ruleName }) {
     const hasLabel = hasTokenLabel2(expected);
@@ -5948,7 +5948,7 @@ see: https://en.wikipedia.org/wiki/LL_parser#Left_factoring.`;
   }
 };
 
-// node_modules/chevrotain/lib/src/parse/grammar/resolver.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/grammar/resolver.js
 function resolveGrammar(topLevels, errMsgProvider) {
   const refResolver = new GastRefResolverVisitor(topLevels, errMsgProvider);
   refResolver.resolveRefs();
@@ -5983,7 +5983,7 @@ var GastRefResolverVisitor = class extends GAstVisitor {
   }
 };
 
-// node_modules/chevrotain/lib/src/parse/grammar/interpreter.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/grammar/interpreter.js
 var AbstractNextPossibleTokensWalker = class extends RestWalker {
   constructor(topProd, path) {
     super();
@@ -6394,7 +6394,7 @@ function expandTopLevelRule(topRule, currIdx, currRuleStack, currOccurrenceStack
   };
 }
 
-// node_modules/chevrotain/lib/src/parse/grammar/lookahead.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/grammar/lookahead.js
 var PROD_TYPE;
 (function(PROD_TYPE2) {
   PROD_TYPE2[PROD_TYPE2["OPTION"] = 0] = "OPTION";
@@ -6753,7 +6753,7 @@ function areTokenCategoriesNotUsed(lookAheadPaths) {
   return every_default(lookAheadPaths, (singleAltPaths) => every_default(singleAltPaths, (singlePath) => every_default(singlePath, (token) => isEmpty_default(token.categoryMatches))));
 }
 
-// node_modules/chevrotain/lib/src/parse/grammar/checks.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/grammar/checks.js
 function validateLookahead(options) {
   const lookaheadValidationErrorMessages = options.lookaheadStrategy.validate({
     rules: options.rules,
@@ -7147,7 +7147,7 @@ function checkTerminalAndNoneTerminalsNameSpace(topLevels, tokenTypes, errMsgPro
   return errors;
 }
 
-// node_modules/chevrotain/lib/src/parse/grammar/gast/gast_resolver_public.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/grammar/gast/gast_resolver_public.js
 function resolveGrammar2(options) {
   const actualOptions = defaults_default(options, {
     errMsgProvider: defaultGrammarResolverErrorProvider
@@ -7165,7 +7165,7 @@ function validateGrammar2(options) {
   return validateGrammar(options.rules, options.tokenTypes, options.errMsgProvider, options.grammarName);
 }
 
-// node_modules/chevrotain/lib/src/parse/exceptions_public.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/exceptions_public.js
 var MISMATCHED_TOKEN_EXCEPTION = "MismatchedTokenException";
 var NO_VIABLE_ALT_EXCEPTION = "NoViableAltException";
 var EARLY_EXIT_EXCEPTION = "EarlyExitException";
@@ -7219,7 +7219,7 @@ var EarlyExitException = class extends RecognitionException {
   }
 };
 
-// node_modules/chevrotain/lib/src/parse/parser/traits/recoverable.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/parser/traits/recoverable.js
 var EOF_FOLLOW_KEY = {};
 var IN_RULE_RECOVERY_EXCEPTION = "InRuleRecoveryException";
 var InRuleRecoveryException = class extends Error {
@@ -7460,7 +7460,7 @@ function attemptInRepetitionRecovery(prodFunc, args, lookaheadFunc, dslMethodIdx
   }
 }
 
-// node_modules/chevrotain/lib/src/parse/grammar/keys.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/grammar/keys.js
 var BITS_FOR_METHOD_TYPE = 4;
 var BITS_FOR_OCCURRENCE_IDX = 8;
 var BITS_FOR_ALT_IDX = 8;
@@ -7475,7 +7475,7 @@ function getKeyForAutomaticLookahead(ruleIdx, dslMethodIdx, occurrence) {
 }
 var BITS_START_FOR_ALT_IDX = 32 - BITS_FOR_ALT_IDX;
 
-// node_modules/chevrotain/lib/src/parse/grammar/llk_lookahead.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/grammar/llk_lookahead.js
 var LLkLookaheadStrategy = class {
   constructor(options) {
     var _a;
@@ -7517,7 +7517,7 @@ var LLkLookaheadStrategy = class {
   }
 };
 
-// node_modules/chevrotain/lib/src/parse/parser/traits/looksahead.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/parser/traits/looksahead.js
 var LooksAhead = class {
   initLooksAhead(config) {
     this.dynamicTokensEnabled = has_default(config, "dynamicTokensEnabled") ? config.dynamicTokensEnabled : DEFAULT_PARSER_CONFIG.dynamicTokensEnabled;
@@ -7637,7 +7637,7 @@ function collectMethods(rule) {
   return dslMethods;
 }
 
-// node_modules/chevrotain/lib/src/parse/cst/cst.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/cst/cst.js
 function setNodeLocationOnlyOffset(currNodeLocation, newLocationInfo) {
   if (isNaN(currNodeLocation.startOffset) === true) {
     currNodeLocation.startOffset = newLocationInfo.startOffset;
@@ -7675,7 +7675,7 @@ function addNoneTerminalToCst(node, ruleName, ruleResult) {
   }
 }
 
-// node_modules/chevrotain/lib/src/lang/lang_extensions.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/lang/lang_extensions.js
 var NAME = "name";
 function defineNameProp(obj, nameValue) {
   Object.defineProperty(obj, NAME, {
@@ -7686,7 +7686,7 @@ function defineNameProp(obj, nameValue) {
   });
 }
 
-// node_modules/chevrotain/lib/src/parse/cst/cst_visitor.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/cst/cst_visitor.js
 function defaultVisit(ctx, param) {
   const childrenNames = keys_default(ctx);
   const childrenNamesLength = childrenNames.length;
@@ -7765,7 +7765,7 @@ function validateMissingCstMethods(visitorInstance, ruleNames) {
   return compact_default(errors);
 }
 
-// node_modules/chevrotain/lib/src/parse/parser/traits/tree_builder.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/parser/traits/tree_builder.js
 var TreeBuilder = class {
   initTreeBuilder(config) {
     this.CST_STACK = [];
@@ -7927,7 +7927,7 @@ var TreeBuilder = class {
   }
 };
 
-// node_modules/chevrotain/lib/src/parse/parser/traits/lexer_adapter.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/parser/traits/lexer_adapter.js
 var LexerAdapter = class {
   initLexerAdapter() {
     this.tokVector = [];
@@ -7984,7 +7984,7 @@ var LexerAdapter = class {
   }
 };
 
-// node_modules/chevrotain/lib/src/parse/parser/traits/recognizer_api.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/parser/traits/recognizer_api.js
 var RecognizerApi = class {
   ACTION(impl) {
     return impl.call(this);
@@ -8300,7 +8300,7 @@ var RecognizerApi = class {
   }
 };
 
-// node_modules/chevrotain/lib/src/parse/parser/traits/recognizer_engine.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/parser/traits/recognizer_engine.js
 var RecognizerEngine = class {
   initRecognizerEngine(tokenVocabulary, config) {
     this.className = this.constructor.name;
@@ -8724,7 +8724,7 @@ Make sure that all grammar rule definitions are done before 'performSelfAnalysis
   }
 };
 
-// node_modules/chevrotain/lib/src/parse/parser/traits/error_handler.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/parser/traits/error_handler.js
 var ErrorHandler = class {
   initErrorHandler(config) {
     this._errors = [];
@@ -8788,7 +8788,7 @@ var ErrorHandler = class {
   }
 };
 
-// node_modules/chevrotain/lib/src/parse/parser/traits/context_assist.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/parser/traits/context_assist.js
 var ContentAssist = class {
   initContentAssist() {
   }
@@ -8810,7 +8810,7 @@ var ContentAssist = class {
   }
 };
 
-// node_modules/chevrotain/lib/src/parse/parser/traits/gast_recorder.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/parser/traits/gast_recorder.js
 var RECORDING_NULL_OBJECT = {
   description: "This Object indicates the Parser is during Recording Phase"
 };
@@ -9072,7 +9072,7 @@ function assertMethodIdxIsValid(idx) {
   }
 }
 
-// node_modules/chevrotain/lib/src/parse/parser/traits/perf_tracer.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/parser/traits/perf_tracer.js
 var PerformanceTracer = class {
   initPerformanceTracer(config) {
     if (has_default(config, "traceInitPerf")) {
@@ -9106,7 +9106,7 @@ var PerformanceTracer = class {
   }
 };
 
-// node_modules/chevrotain/lib/src/parse/parser/utils/apply_mixins.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/parser/utils/apply_mixins.js
 function applyMixins(derivedCtor, baseCtors) {
   baseCtors.forEach((baseCtor) => {
     const baseProto = baseCtor.prototype;
@@ -9124,7 +9124,7 @@ function applyMixins(derivedCtor, baseCtors) {
   });
 }
 
-// node_modules/chevrotain/lib/src/parse/parser/parser.js
+// ../../../../../../home/user/strucpp-l2/node_modules/chevrotain/lib/src/parse/parser/parser.js
 var END_OF_FILE = createTokenInstance(EOF, "", NaN, NaN, NaN, NaN, NaN, NaN);
 Object.freeze(END_OF_FILE);
 var DEFAULT_PARSER_CONFIG = Object.freeze({
@@ -11242,7 +11242,11 @@ var STParser = class _STParser extends CstParser {
       ]);
     });
     this.OPTION2(() => {
-      this.CONSUME(Assign);
+      this.OR4([
+        { ALT: () => this.CONSUME(Assign) },
+        // `pr : REFERENCE TO T REF= x;` binds the reference like `:= REF(x)`.
+        { ALT: () => this.CONSUME(RefAssign) }
+      ]);
       this.SUBRULE(this.initializerExpression);
     });
     this.CONSUME(Semicolon);
@@ -15673,6 +15677,23 @@ var ASTBuilder = class {
    *
    * Returns undefined when there is no initialiser.
    */
+  /**
+   * A REFERENCE TO declaration binds its initial value: `REF= x`, and `:= x`
+   * when x is a variable, both stand for `:= REF(x)`. Any other value is kept
+   * for the checker, which also binds through a TYPE alias of a REFERENCE TO.
+   */
+  bindingInitialValue(value, refAssign, referenceTo) {
+    if (value === void 0 || value.kind === "RefExpression")
+      return value;
+    const variable = value.kind === "VariableExpression" && value.typedLiteral !== true;
+    if (!referenceTo || !(refAssign || variable))
+      return value;
+    return {
+      kind: "RefExpression",
+      sourceSpan: value.sourceSpan,
+      operand: value
+    };
+  }
   buildInitializerExpression(initExprNode) {
     if (!initExprNode)
       return void 0;
@@ -15779,7 +15800,8 @@ var ASTBuilder = class {
       type.isReference = true;
       type.sourceSpan = spanStartingAt(pointerToken, type.sourceSpan);
     }
-    const initialValue = this.buildInitializerExpression(getFirstNode(children.initializerExpression));
+    const refAssign = getFirstToken(children.RefAssign) !== void 0;
+    const initialValue = this.bindingInitialValue(this.buildInitializerExpression(getFirstNode(children.initializerExpression)), refAssign, type.referenceKind === "reference_to");
     let address;
     let addressKind;
     let addressSpan;
@@ -15819,6 +15841,7 @@ var ASTBuilder = class {
       names,
       type,
       ...initialValue !== void 0 ? { initialValue } : {},
+      ...refAssign ? { refAssign: true } : {},
       ...address !== void 0 ? { address } : {},
       ...addressKind !== void 0 ? { addressKind } : {},
       ...addressSpan !== void 0 ? { addressSpan } : {},
@@ -20939,6 +20962,27 @@ var Scope = class {
     this.name = name;
     this.parent = parent;
   }
+  /** The scope of the base FB, for an FB scope whose block EXTENDS one. */
+  inheritedScope;
+  /** Make the variables of `base` (an FB's base) visible here, before the parent scopes. */
+  setInheritedScope(base) {
+    this.inheritedScope = base;
+  }
+  /** Upper-cased names of the `VAR PRIVATE` variables, which a derived FB does not inherit. */
+  privateNames = /* @__PURE__ */ new Set();
+  setPrivateNames(names) {
+    this.privateNames = names;
+  }
+  /** A variable this scope or its bases declare (not the parent scopes) that a derived FB sees. */
+  lookupInheritedVariable(upper, depth = 0) {
+    const symbol = this.symbols.get(upper);
+    if (symbol?.kind === "variable") {
+      return this.privateNames.has(upper) || symbol.access === "PRIVATE" ? void 0 : symbol;
+    }
+    if (symbol !== void 0 || depth > 32)
+      return void 0;
+    return this.inheritedScope?.lookupInheritedVariable(upper, depth + 1);
+  }
   /**
    * Define a symbol in this scope.
    * @throws DuplicateSymbolError if symbol already exists in this scope
@@ -20993,6 +21037,9 @@ var Scope = class {
     if (symbol !== void 0) {
       return symbol;
     }
+    const inherited = this.inheritedScope?.lookupInheritedVariable(normalizedName);
+    if (inherited !== void 0)
+      return inherited;
     if (this.parent !== void 0) {
       return this.parent.lookup(normalizedName);
     }
@@ -21111,6 +21158,53 @@ var SymbolTables = class {
     const scope = new Scope(name, this.globalScope);
     this.fbScopes.set(name.toUpperCase(), scope);
     return scope;
+  }
+  /**
+   * Link each FB scope of `fbs` to its base's: an in-unit base's scope, or a
+   * scope of a library base's inputs, outputs, in-outs and VARs.
+   */
+  linkInheritedScopes(fbs) {
+    for (const fb of fbs) {
+      const names = fb.varBlocks.filter((b) => b.blockType === "VAR" && b.access?.[0] === "PRIVATE").flatMap((b) => b.declarations.flatMap((d) => d.names)).map((n) => n.toUpperCase());
+      if (names.length > 0) {
+        this.fbScopes.get(fb.name.toUpperCase())?.setPrivateNames(new Set(names));
+      }
+    }
+    const libraryScopes = /* @__PURE__ */ new Map();
+    const baseScope = (base, depth) => {
+      const upper = base.toUpperCase();
+      const own = this.fbScopes.get(upper);
+      if (own !== void 0)
+        return own;
+      const cached = libraryScopes.get(upper);
+      if (cached !== void 0)
+        return cached;
+      const sym = this.globalScope.lookupLocal(upper);
+      if (sym?.kind !== "functionBlock" || sym.libraryName === void 0) {
+        return void 0;
+      }
+      const scope = new Scope(sym.name);
+      libraryScopes.set(upper, scope);
+      for (const v of [
+        ...sym.inputs,
+        ...sym.outputs,
+        ...sym.inouts,
+        ...sym.locals
+      ]) {
+        if (!scope.hasLocal(v.name))
+          scope.define(v);
+      }
+      const next = sym.declaration?.extends;
+      if (next !== void 0 && depth < 32) {
+        scope.setInheritedScope(baseScope(next, depth + 1));
+      }
+      return scope;
+    };
+    for (const fb of fbs) {
+      if (fb.extends === void 0)
+        continue;
+      this.fbScopes.get(fb.name.toUpperCase())?.setInheritedScope(baseScope(fb.extends, 0));
+    }
   }
   /**
    * Create a new scope for a program.
@@ -21688,6 +21782,11 @@ var ELEMENTARY_TYPE_NAMES = /* @__PURE__ */ new Set([
   "CHAR",
   "WCHAR"
 ]);
+function conversionFunctionFor(from, to) {
+  const f = from.toUpperCase();
+  const t = to.toUpperCase();
+  return ELEMENTARY_TYPE_NAMES.has(f) && ELEMENTARY_TYPE_NAMES.has(t) ? `${f}_TO_${t}` : `TO_${t}`;
+}
 var LONG_TEMPORAL_ALIASES = /* @__PURE__ */ new Map([
   ["TIME_OF_DAY", "TOD"],
   ["LTIME_OF_DAY", "LTOD"],
@@ -24057,6 +24156,7 @@ var NAMED_AT_POSITION = [
   /^Undeclared function '/,
   /' is a REFERENCE TO: assigning /
 ];
+var METHOD_AT_POSITION = /^METHOD '([A-Za-z_][A-Za-z0-9_]*)'(?= of '[^'\n]*' (?:has the C\+\+ name|is named like its block))/;
 function lineText(text) {
   const words = /* @__PURE__ */ new Map();
   for (const m of text.matchAll(/[A-Za-z0-9_]+/g)) {
@@ -24163,11 +24263,18 @@ function respellDiagnostics(diagnostics, context, sources, defaultFile) {
           extra.set(upper, written);
       }
     }
-    if (spellings === void 0 && extra.size === 0)
-      continue;
-    d.message = withDeclaredSpelling(d.message, {
-      get: (upper) => extra.has(upper) ? extra.get(upper) : spellings?.get(upper)
-    });
+    if (spellings !== void 0 || extra.size > 0) {
+      d.message = withDeclaredSpelling(d.message, {
+        get: (upper) => extra.has(upper) ? extra.get(upper) : spellings?.get(upper)
+      });
+    }
+    const method = METHOD_AT_POSITION.exec(d.message);
+    if (method !== null && lines !== void 0 && file !== void 0) {
+      const written = writtenOnLine(method[1].toUpperCase(), lines.line(file, d.line), d.column, true);
+      if (written !== void 0) {
+        d.message = `METHOD '${written}'${d.message.slice(method[0].length)}`;
+      }
+    }
   }
 }
 
@@ -24252,12 +24359,12 @@ function initialValueReads(decl, owner) {
 }
 function certainFbInitStores(pous, decl, owner) {
   const out = [];
-  for (const { body, externals } of fbInitBodies(pous, decl)) {
+  for (const { body, externals } of fbInitBodies(pous, decl, owner)) {
     out.push(...topLevelStores(body, externals, owner));
   }
   return out;
 }
-function fbInitBodies(pous, decl) {
+function fbInitBodies(pous, decl, owner) {
   if (decl.type.arrayDimensions !== void 0 || (decl.type.referenceKind ?? "none") !== "none") {
     return [];
   }
@@ -24267,21 +24374,19 @@ function fbInitBodies(pous, decl) {
     chain.push(fb);
   }
   const out = [];
-  for (const fb of chain) {
+  chain.forEach((fb, i) => {
     const init = fb.methods.find((m) => m.name.toUpperCase() === "FB_INIT");
     if (init === void 0)
-      continue;
-    const externals = externalNames([
-      ...chain.flatMap((c) => c.varBlocks),
-      ...init.varBlocks
-    ]);
+      return;
+    const visible = chain.slice(i);
+    const externals = globalNames([...visible.flatMap((c) => c.varBlocks), ...init.varBlocks], visible.flatMap((c) => c.properties.map((m) => m.name)), owner);
     out.push({ body: init.body, externals });
-  }
+  });
   return out;
 }
-function externalNames(blocks) {
-  const external = /* @__PURE__ */ new Set();
-  const other = /* @__PURE__ */ new Set();
+function globalNames(blocks, hidden, owner) {
+  const external = new Set(owner.keys());
+  const other = new Set(hidden.map((n) => n.toUpperCase()));
   for (const block of blocks) {
     for (const d of block.declarations) {
       for (const n of d.names) {
@@ -27401,8 +27506,28 @@ function checkSignature(method, error4) {
   }
 }
 function validateFbInitArguments(ast, isLibraryFB, error4) {
+  const check = fbInitArgumentChecker(ast, isLibraryFB, error4);
+  for (const { block } of placedBlocks(ast)) {
+    for (const decl of block.declarations)
+      check(decl, block.blockType);
+  }
+  for (const t of ast.types) {
+    if (t.definition.kind !== "StructDefinition")
+      continue;
+    for (const field of t.definition.fields)
+      check(field, void 0);
+  }
+}
+function validateTestFbInitArguments(ast, blocks, isLibraryFB, error4) {
+  const check = fbInitArgumentChecker(ast, isLibraryFB, error4);
+  for (const block of blocks) {
+    for (const decl of block.declarations)
+      check(decl, block.blockType);
+  }
+}
+function fbInitArgumentChecker(ast, isLibraryFB, error4) {
   const fbs = fbIndex(ast);
-  const check = (decl, blockType) => {
+  return (decl, blockType) => {
     const args = decl.fbInitArguments;
     if (!args)
       return;
@@ -27449,16 +27574,6 @@ function validateFbInitArguments(ast, isLibraryFB, error4) {
       }
     }
   };
-  for (const { block } of placedBlocks(ast)) {
-    for (const decl of block.declarations)
-      check(decl, block.blockType);
-  }
-  for (const t of ast.types) {
-    if (t.definition.kind !== "StructDefinition")
-      continue;
-    for (const field of t.definition.fields)
-      check(field, void 0);
-  }
 }
 var FbInitPlan = class {
   ast;
@@ -27803,12 +27918,16 @@ function addressMisuse(value, userFunction = () => false, pointerRead = () => fa
       if (value.operator === "+")
         return left && right;
       if (value.operator === "-")
-        return right && !left;
+        return right && !left && !isXword(value.left);
       return left || right;
     }
     default:
       return false;
   }
+}
+function isXword(e) {
+  const t = e.resolvedType;
+  return t?.typeKind === "elementary" && t.name?.toUpperCase() === "__XWORD";
 }
 var NARROW = /* @__PURE__ */ new Set([
   "SINT",
@@ -27863,6 +27982,9 @@ function addressFit(typeName2, types) {
 }
 function isNarrowInteger(baseName2) {
   return NARROW.has(baseName2);
+}
+function truncatesAddress(baseName2) {
+  return NARROW.has(baseName2) || ["REAL", "CHAR", "WCHAR"].includes(baseName2);
 }
 function narrowAddressMessage(what, narrow) {
   return `${what} gives a 64-bit address, which ${narrow} cannot hold; use a POINTER TO or PVOID, or __XWORD, LWORD or ULINT`;
@@ -28404,10 +28526,11 @@ function vendorOperatorArgumentError(expr, op, isReferenceTo2) {
   }
   return void 0;
 }
-function vendorOperatorCpp(op, args) {
+function vendorOperatorCpp(op, args, queryPointerAddress = false) {
   const query = queryOperatorCpp(op);
   if (query !== void 0) {
-    return `static_cast<IEC_BOOL>(strucpp::${query}(${args.join(", ")}))`;
+    const helper = queryPointerAddress ? "query_pointer_address" : query;
+    return `static_cast<IEC_BOOL>(strucpp::${helper}(${args.join(", ")}))`;
   }
   const arg = args[0] ?? "";
   return op === "XSIZEOF" ? `static_cast<IEC_ULINT>(IEC_SIZEOF(${arg}))` : `(!(${arg}).is_null())`;
@@ -28595,6 +28718,12 @@ function resolveDateTimeArithmetic(left, right, op) {
   return long ? ELEMENTARY_TYPES[LONG_FORM[temporalName(instant)]] : instant;
 }
 var VLA_PARAM_NAME = /^__VLA_(\d+)D_(.+)$/i;
+var XWORD_NAMES = [
+  "__XWORD",
+  "XWORD",
+  "__UXINT",
+  "__XINT"
+];
 var REFERENCE_LEVEL_TEXT = {
   ref_to: "REF_TO",
   reference_to: "REFERENCE TO",
@@ -28844,6 +28973,27 @@ function referenceShapeOf(type) {
     ...length !== void 0 ? { length } : {}
   };
 }
+function literalBound(expr) {
+  if (expr === void 0)
+    return void 0;
+  if (expr.kind === "LiteralExpression" && typeof expr.value === "number") {
+    return expr.value;
+  }
+  if (expr.kind === "UnaryExpression" && expr.operator === "-" && expr.operand.kind === "LiteralExpression" && typeof expr.operand.value === "number") {
+    return -expr.operand.value;
+  }
+  return void 0;
+}
+function adrThroughDereference(value) {
+  const call = unparenthesized(value);
+  if (call.kind !== "FunctionCallExpression")
+    return false;
+  const operand = stripEnEno([...call.arguments])[0]?.value;
+  if (operand === void 0)
+    return false;
+  const inner = unparenthesized(operand);
+  return inner.kind === "VariableExpression" && (inner.isDereference || (inner.accessChain?.some((step) => step.kind === "dereference") ?? false));
+}
 var CHAR_COMPARE_FUNCTIONS = /* @__PURE__ */ new Map([
   ["MAX", 0],
   ["MIN", 0],
@@ -28936,6 +29086,32 @@ function accessIndices(expr) {
     return expr.subscripts;
   return expr.accessChain.flatMap((s) => s.kind === "subscript" ? s.indices : []);
 }
+var ADDRESS_VALUE_FUNCTIONS = /* @__PURE__ */ new Set([
+  "MAX",
+  "MIN",
+  "LIMIT",
+  "SEL",
+  "MUX",
+  "SHL",
+  "SHR",
+  "ROL",
+  "ROR",
+  "AND",
+  "OR",
+  "XOR",
+  "NOT",
+  "ADD",
+  "SUB",
+  "MUL",
+  "DIV",
+  "MOD",
+  "EQ",
+  "NE",
+  "GT",
+  "GE",
+  "LT",
+  "LE"
+]);
 var COMPARISON_OPS = /* @__PURE__ */ new Set([
   "=",
   "<>",
@@ -28947,6 +29123,14 @@ var COMPARISON_OPS = /* @__PURE__ */ new Set([
 function enumOperatorMessage(operator, enumType) {
   return `Operator '${operator}' cannot be applied to the enumeration ${typeName(enumType)}; convert it first, for example with TO_INT`;
 }
+var COMPARISON_FUNCTION_OPERATORS = {
+  EQ: "=",
+  NE: "<>",
+  GT: ">",
+  GE: ">=",
+  LT: "<",
+  LE: "<="
+};
 var POINTER_OPERAND_FUNCTIONS = /* @__PURE__ */ new Set([
   "SHL",
   "SHR",
@@ -29055,7 +29239,7 @@ function isLongFormOf(to, from) {
   return f === "TIME" && t === "LTIME" || f === "DATE" && t === "LDATE" || f === "DT" && t === "LDT" || f === "TOD" && t === "LTOD";
 }
 function strictConversionMessage(from, to) {
-  return `Implicit conversion from ${from} to ${to} is not allowed; use ${from}_TO_${to}`;
+  return `Implicit conversion from ${from} to ${to} is not allowed; use ${conversionFunctionFor(from, to)}`;
 }
 function strictIsExactWidening(from, to) {
   const fromKind = strictKind(from);
@@ -29122,11 +29306,14 @@ var TypeChecker = class _TypeChecker {
     this.featureMessage = featureMessage;
     this.inOutErrors = inOutErrors;
   }
+  /** Checking a TEST, SETUP or TEARDOWN body: the project's blocks' internals are open to it. */
+  testBody = false;
   /**
    * The output bindings of the calls in TEST, SETUP and TEARDOWN bodies (see
    * checkOutputBindings), which are not otherwise type-checked.
    */
   checkTestOutputBindings(roots, scope, ast) {
+    this.testBody = true;
     this.errors = [];
     this.warnings = [];
     this.ast = ast;
@@ -29146,6 +29333,7 @@ var TypeChecker = class _TypeChecker {
    * checkAddressStore): initial values, assignments and call arguments.
    */
   checkTestAddressStores(varBlocks, roots, scope, ast) {
+    this.testBody = true;
     this.errors = [];
     this.warnings = [];
     this.ast = ast;
@@ -29227,6 +29415,7 @@ var TypeChecker = class _TypeChecker {
    * values are typed, and their calls checked, by checkTestAddressStores.
    */
   checkTestBoundCalls(roots, scope, ast) {
+    this.testBody = true;
     this.errors = [];
     this.warnings = [];
     this.ast = ast;
@@ -29246,6 +29435,7 @@ var TypeChecker = class _TypeChecker {
    * Operand types come from declarations and literals; nothing is inferred.
    */
   checkTestStatementOperands(roots, scope, ast, strictOperands = false) {
+    this.testBody = true;
     this.errors = [];
     this.warnings = [];
     this.ast = ast;
@@ -29393,6 +29583,7 @@ var TypeChecker = class _TypeChecker {
    * not otherwise type-checked: refused where struct_compare is off.
    */
   checkTestStructComparisons(roots, scope, ast) {
+    this.testBody = true;
     if (this.features.has("struct_compare"))
       return [];
     this.errors = [];
@@ -29927,6 +30118,8 @@ var TypeChecker = class _TypeChecker {
    * methods (`context`: the current block).
    */
   refuseHiddenProperty(typeName2, member, expr, context) {
+    if (this.testBody)
+      return;
     const upper = member.toUpperCase();
     const seen = /* @__PURE__ */ new Set();
     let current = typeName2.toUpperCase();
@@ -29974,6 +30167,9 @@ var TypeChecker = class _TypeChecker {
     if (owner.access === "PUBLIC")
       return;
     const ownerUpper = owner.name.toUpperCase();
+    if (this.testBody && owner.kind === "internal" && this.ast?.functionBlocks.some((f) => f.name.toUpperCase() === ownerUpper) === true) {
+      return;
+    }
     const inside = context !== void 0 && (owner.access === "PRIVATE" ? context.toUpperCase() === ownerUpper : this.fbLineage(context).has(ownerUpper));
     if (inside)
       return;
@@ -31061,8 +31257,8 @@ var TypeChecker = class _TypeChecker {
     const enumValueType = this.enumValueType(expr, symbol);
     if (enumValueType)
       return enumValueType;
-    const programMember = symbol.kind === "program" && this.features.has("program_methods") && (expr.accessChain?.[0]?.kind === "field" || expr.accessChain === void 0 && expr.fieldAccess.length > 0);
-    if (symbol.kind !== "variable" && symbol.kind !== "constant" && !programMember) {
+    const programMember2 = symbol.kind === "program" && this.features.has("program_methods") && (expr.accessChain?.[0]?.kind === "field" || expr.accessChain === void 0 && expr.fieldAccess.length > 0);
+    if (symbol.kind !== "variable" && symbol.kind !== "constant" && !programMember2) {
       return void 0;
     }
     let currentType = symbol.kind === "program" ? void 0 : symbol.type;
@@ -31253,10 +31449,13 @@ var TypeChecker = class _TypeChecker {
       this.addError(`${needs[what]}, not ${typeName2}; assign the result to a variable first`, span.startLine, span.startCol, span.file);
       return void 0;
     };
+    if (this.refusedSelections.has(expr.call))
+      return void 0;
     let start = 0;
-    if (this.callReturnsAddress(expr.call, scope)) {
+    const selection = this.selectionResultAccessType(expr.call, scope);
+    if (selection !== void 0 || this.callReturnsAddress(expr.call, scope)) {
       const first2 = expr.accessChain[0];
-      const result = this.callResultType(expr.call, scope);
+      const result = selection ?? this.callResultType(expr.call, scope);
       if (first2?.kind === "dereference" && result !== void 0 && (result.referenceKind === "pointer_to" || result.referenceKind === "ref_to") && (result.referenceChain?.length ?? 1) === 1 && result.arrayDimensions === void 0) {
         currentTypeName = result.name;
         currentType = this.resolveNamedType(result.name);
@@ -31323,6 +31522,50 @@ var TypeChecker = class _TypeChecker {
   callReturnsAddress(call, scope) {
     const type = this.callResultType(call, scope);
     return type !== void 0 && type.referenceKind !== "none";
+  }
+  /**
+   * `SEL(g, p, ADR(x))^`: a standard SEL/MUX selecting a pointer or REF_TO
+   * has its declared type (the library declares ANY), a REF_TO input's when
+   * there is one, whatever the input order. Undefined for ADR-only or refused.
+   */
+  selectionResultAccessType(call, scope) {
+    if (call.kind !== "FunctionCallExpression" || call.instance !== void 0) {
+      return void 0;
+    }
+    const name = call.functionName.toUpperCase();
+    if (name !== "SEL" && name !== "MUX" || !this.isStandardFunctionName(name) || this.refusedSelections.has(call)) {
+      return void 0;
+    }
+    return this.selectedPointerType(stripEnEno([...call.arguments]).slice(1), scope);
+  }
+  /** The pointer or REF_TO type SEL/MUX `inputs` select (a REF_TO input's first). */
+  selectedPointerType(inputs, scope) {
+    const userAdr = this.findUserFunction("ADR") !== void 0;
+    let pointer;
+    for (const arg of inputs) {
+      if (arg.isOutput || isAdrCall(arg.value, userAdr))
+        continue;
+      if (unparenthesized(arg.value).kind !== "RefExpression" && this.selectionPointerSignature(arg.value, scope) === void 0) {
+        continue;
+      }
+      let type = this.selectionAccessType(arg.value, scope);
+      if (type === void 0)
+        continue;
+      const levels = accessLevels(type);
+      if (levels[0] === "reference_to" && levels.length > 1) {
+        type = {
+          ...type,
+          referenceKind: levels[1],
+          referenceChain: levels.slice(1)
+        };
+      }
+      const kind = accessLevels(type)[0];
+      if (kind === "ref_to")
+        return type;
+      if (kind === "pointer_to")
+        pointer ??= type;
+    }
+    return pointer;
   }
   /** Variables already checked by refuseReferenceToCaret. */
   checkedReferenceCarets = /* @__PURE__ */ new WeakSet();
@@ -31418,6 +31661,7 @@ var TypeChecker = class _TypeChecker {
       this.widenComparedConstants(expr, leftType, rightType);
     }
     delete expr.addressArithmetic;
+    delete expr.xwordNumberBalance;
     if ((expr.operator === "+" || expr.operator === "-") && [expr.left, expr.right].some((e) => this.isAddressOperand(e, scope))) {
       expr.addressArithmetic = true;
     }
@@ -31538,7 +31782,7 @@ var TypeChecker = class _TypeChecker {
     } else if (expr.operator === "*" && this.durationTimesNumber(leftType, rightType) !== void 0) {
       type = this.durationTimesNumber(leftType, rightType);
     } else if (["+", "-", "*", "/", "MOD", "**"].includes(expr.operator)) {
-      type = expr.addressArithmetic === true && this.isAddressValue(expr, scope) ? ELEMENTARY_TYPES["__XWORD"] : this.numberBesideLongTemporal(expr, leftType, rightType) ?? this.untypedWithBitString(expr, leftType, rightType) ?? this.untypedWithInteger(expr, leftType, rightType) ?? getCommonType(leftType, rightType) ?? leftType;
+      type = expr.addressArithmetic === true && this.isAddressValue(expr, scope) ? ELEMENTARY_TYPES["__XWORD"] : this.xwordOffsetType(expr, leftType, rightType) ?? this.numberBesideLongTemporal(expr, leftType, rightType) ?? this.untypedWithBitString(expr, leftType, rightType) ?? this.untypedWithInteger(expr, leftType, rightType) ?? getCommonType(leftType, rightType) ?? leftType;
     } else {
       type = leftType;
     }
@@ -31814,7 +32058,7 @@ var TypeChecker = class _TypeChecker {
     if (!temporal(leftType) && !temporal(rightType))
       return false;
     this.refusedLogicalOperands.add(expr);
-    this.addError(`Operator '${expr.operator}' does not apply to ${typeName(leftType)} and ${typeName(rightType)}`, expr.sourceSpan.startLine, expr.sourceSpan.startCol, expr.sourceSpan.file);
+    this.addError(`Operator '${expr.operator}' does not apply to ${typeName(leftType)} and ${typeName(rightType)}; AND, OR and XOR take no date or time operand`, expr.sourceSpan.startLine, expr.sourceSpan.startCol, expr.sourceSpan.file);
     return true;
   }
   /**
@@ -32020,6 +32264,33 @@ var TypeChecker = class _TypeChecker {
    * `si + 3`: an untyped integer constant beside a typed integer operand
    * takes that operand's type when its value fits it; undefined otherwise.
    */
+  /**
+   * `xw + n`, `n + xw` or `xw - n` with `xw` an `__XWORD` (an address) and `n`
+   * an integer or bit string that is no `__XWORD`: still an address. `xw * n`,
+   * `xw / n`, `xw MOD n` and `n - xw` are a ULINT.
+   */
+  xwordOffsetType(expr, leftType, rightType) {
+    const xword = (t) => t.typeKind === "elementary" && this.aliasBase(t.name).toUpperCase() === "__XWORD";
+    const offset = (t) => !xword(t) && (this.isIntegerType(t) || t.typeKind === "elementary" && STRICT_BIT_STRINGS.has(this.aliasBase(t.name).toUpperCase()));
+    const address = (e, t) => xword(t) && !this.isAddressOffset(e);
+    const left = address(expr.left, leftType) && offset(rightType);
+    const right = address(expr.right, rightType) && offset(leftType);
+    if (expr.operator === "+" && (left || right)) {
+      return ELEMENTARY_TYPES["__XWORD"];
+    }
+    if (expr.operator === "-" && left)
+      return ELEMENTARY_TYPES["__XWORD"];
+    const variable = (e, t) => xword(t) && unparenthesized(e).kind === "VariableExpression" && !this.isPointerRead(unparenthesized(e));
+    const number = variable(expr.left, leftType) && offset(rightType) || variable(expr.right, rightType) && offset(leftType);
+    if (!number || !["*", "/", "MOD", "-"].includes(expr.operator)) {
+      return void 0;
+    }
+    const was = getCommonType(leftType, rightType) ?? leftType;
+    if (was.typeKind === "elementary") {
+      expr.xwordNumberBalance = was.name.toUpperCase();
+    }
+    return ELEMENTARY_TYPES["ULINT"];
+  }
   untypedWithInteger(expr, leftType, rightType) {
     if (!["+", "-", "*", "/", "MOD"].includes(expr.operator))
       return void 0;
@@ -32309,6 +32580,9 @@ var TypeChecker = class _TypeChecker {
     const addresses = terms.filter((t) => this.isAddressTerm(t.expr, scope));
     const net = addresses.reduce((n, t) => n + t.sign, 0);
     if (addresses.length === 0 || net === 0 || net === 1)
+      return;
+    const xwordNet = terms.filter((t) => !addresses.includes(t) && t.expr.resolvedType !== void 0 && typeName(t.expr.resolvedType).toUpperCase() === "__XWORD").reduce((n, t) => n + t.sign, net);
+    if (xwordNet === 0 || xwordNet === 1)
       return;
     const at = addresses[0].expr;
     this.addError("An address is offset by + or - an integer, or subtracted from another address: it cannot be subtracted from a value or added to an address", at.sourceSpan.startLine, at.sourceSpan.startCol, at.sourceSpan.file);
@@ -33367,7 +33641,7 @@ var TypeChecker = class _TypeChecker {
       return false;
     if (lk === void 0 && l === "BOOL" || rk === void 0 && r === "BOOL") {
       this.refusedTemporalOperands.add(expr);
-      this.addError(`Operator '${op}' does not apply to ${l} and ${r}`, expr.sourceSpan.startLine, expr.sourceSpan.startCol, expr.sourceSpan.file);
+      this.addError(`Operator '${op}' does not apply to ${l} and ${r}; a BOOL has no arithmetic with a date or time`, expr.sourceSpan.startLine, expr.sourceSpan.startCol, expr.sourceSpan.file);
       return true;
     }
     if (lk === void 0 && !TABLE35_NUMBERS.has(l) || rk === void 0 && !TABLE35_NUMBERS.has(r)) {
@@ -33569,7 +33843,11 @@ var TypeChecker = class _TypeChecker {
     for (const arg of expr.arguments) {
       this.resolveExprType(arg.value, scope);
     }
+    const asOperator = this.comparisonAsOperator(expr, scope);
+    if (asOperator !== void 0)
+      return asOperator;
     this.refuseNarrowAddressArguments(expr, scope);
+    this.markAddressValueArguments(expr, scope);
     this.refuseValueViewArguments(expr, scope);
     this.warnUnboundOutputView(expr);
     this.refuseBitMemberArguments(expr, scope);
@@ -33607,6 +33885,8 @@ var TypeChecker = class _TypeChecker {
       if (this.strict)
         this.checkStrictConversionArgument(expr, scope);
       this.checkConversionArgument(expr, scope);
+      this.refuseArrayConversion(expr, scope);
+      this.checkAddressConversion(expr, scope);
     }
     const nameUpper = expr.functionName.toUpperCase();
     const reachedMethod = this.reachedProgramMethod(expr.functionName, scope);
@@ -33689,7 +33969,7 @@ var TypeChecker = class _TypeChecker {
           if (firstArgType)
             returnType = firstArgType;
         } else if (desc && (nameUpper === "SEL" || nameUpper === "MUX")) {
-          returnType = this.selectedInputsType(userArgs.slice(1)) ?? returnType;
+          returnType = this.selectedInputsType(userArgs.slice(1), scope) ?? returnType;
         }
         if (desc && ["AND", "OR", "XOR"].includes(nameUpper)) {
           returnType = this.bitwiseCallType(userArgs) ?? returnType;
@@ -33745,7 +34025,7 @@ var TypeChecker = class _TypeChecker {
           }
         }
         if (nameUpper === "SEL" || nameUpper === "MUX") {
-          const selected2 = this.selectedInputsType(stripEnEno(expr.arguments).slice(1));
+          const selected2 = this.selectedInputsType(stripEnEno(expr.arguments).slice(1), scope);
           if (selected2) {
             expr.resolvedType = selected2;
             return selected2;
@@ -34140,12 +34420,15 @@ var TypeChecker = class _TypeChecker {
     let methodName;
     if (parts.length === 1) {
       methodName = parts[0];
-      if (this.ownMethod(methodName) === void 0 && this.symbolTables.lookupFunction(methodName) !== void 0) {
+      const own = this.ownMethod(methodName) !== void 0;
+      const sym = scope.lookup(methodName);
+      const global2 = sym !== void 0 && sym === this.symbolTables.globalScope.lookup(methodName);
+      if (!own && this.symbolTables.lookupFunction(methodName) !== void 0) {
         return;
       }
-      if (scope.lookup(methodName)?.kind === "variable")
+      if (sym?.kind === "variable" && !(own && global2))
         return;
-      if (this.calledInstance(methodName, scope))
+      if (!own && this.calledInstance(methodName, scope))
         return;
       owner = enclosing;
     } else if (parts.length === 2) {
@@ -34173,7 +34456,7 @@ var TypeChecker = class _TypeChecker {
       return;
     const ownerUpper = owner.toUpperCase();
     const isProgram = this.ast?.programs.some((p) => p.name.toUpperCase() === ownerUpper) === true;
-    const found = isProgram ? this.methodsOfType(owner)?.find((m) => m.name.toUpperCase() === methodName.toUpperCase()) : this.lookupChainMethod(owner, methodName);
+    const found = isProgram ? this.methodsOfType(owner)?.find((m) => m.name.toUpperCase() === methodName.toUpperCase()) : this.lookupChainMethod(owner, methodName) ?? this.libraryChainMethod(owner, methodName);
     if (found === void 0 || typeof found === "string")
       return;
     const ownerName = [
@@ -34473,6 +34756,33 @@ var TypeChecker = class _TypeChecker {
     }
     return false;
   }
+  /** The declaration of METHOD `method` of a library FB on the chain of `typeName`, when its archive lists it. */
+  libraryChainMethod(typeName2, method) {
+    const upper = method.toUpperCase();
+    const seen = /* @__PURE__ */ new Set();
+    let current = typeName2.toUpperCase();
+    while (current !== void 0 && !seen.has(current)) {
+      seen.add(current);
+      const name = current;
+      const own = this.ast?.functionBlocks.find((f) => f.name.toUpperCase() === name);
+      if (own !== void 0) {
+        current = own.extends?.toUpperCase();
+        continue;
+      }
+      const sym = this.symbolTables.lookupFunctionBlock(name);
+      if (sym?.libraryName === void 0)
+        return void 0;
+      const methods = sym.libraryMethods?.();
+      const found = methods?.find((m) => m.name.toUpperCase() === upper);
+      if (found !== void 0)
+        return found;
+      if (sym.libraryMethodNames?.some((n) => n.toUpperCase() === upper) === true) {
+        return void 0;
+      }
+      current = sym.declaration.extends?.toUpperCase();
+    }
+    return void 0;
+  }
   /** `a.b[...].c^` as written, for messages. */
   chainText(object) {
     const steps = object.accessChain ?? [
@@ -34627,8 +34937,9 @@ var TypeChecker = class _TypeChecker {
     }
     const sourceDecl = interfaceNamedIn(sourceItf, this.ast);
     if (sourceDecl === void 0 || !interfaceIsQueryable(sourceDecl, this.ast)) {
-      report(`The source interface '${sourceItf}' of ${op} must EXTEND __SYSTEM.IQueryInterface`);
-      return;
+      report(`The source interface '${sourceItf}' of ${op} must EXTEND __SYSTEM.IQueryInterface; TwinCAT XAE refuses the query`, this.strict);
+      if (this.strict)
+        return;
     }
     if (op === "__QUERYINTERFACE") {
       const destItf = this.queryInterfaceName(args[1].value, scope);
@@ -34644,15 +34955,35 @@ var TypeChecker = class _TypeChecker {
     }
     const dest = this.queryAccessType(args[1].value, scope);
     const kind = dest?.referenceKind ?? "none";
-    const pointee = dest !== void 0 && (kind === "pointer_to" || kind === "ref_to") && (dest.referenceChain?.length ?? 1) === 1 && dest.arrayDimensions === void 0 ? this.aliasBase(dest.name) : void 0;
-    if (pointee === void 0 || this.symbolTables.lookupFunctionBlock(pointee) === void 0) {
-      report(`The destination of __QUERYPOINTER must be a POINTER TO or REF_TO a FUNCTION_BLOCK, not ${dest === void 0 ? "an expression" : kind === "none" ? "PVOID or a value" : dest.name}`);
+    const aliased = dest !== void 0 && kind === "none" && dest.arrayDimensions === void 0 ? this.pointerAliasDefinition(dest.name) : void 0;
+    if (aliased !== void 0) {
+      const single = (aliased.referenceChain?.length ?? 1) === 1 && aliased.arrayDimensions === void 0;
+      this.checkQueryPointee(expr, single ? this.aliasBase(aliased.name) : void 0, this.queryPointeeSpelling(aliased), sourceItf, report);
       return;
     }
-    const implementers = (this.ast?.functionBlocks ?? []).filter((fb) => this.fbImplements(fb.name, sourceItf) === true).map((fb) => fb.name);
-    if (implementers.length > 0 && !implementers.some((fb) => this.pointerPointeeReaches(pointee, fb))) {
-      report(`The destination '${dest?.name ?? "an expression"}' of __QUERYPOINTER is no FUNCTION_BLOCK that implements '${sourceItf}' or a base of one; the query returns FALSE`, this.strict);
+    if (dest === void 0 || kind !== "pointer_to" && kind !== "ref_to") {
+      report(`The destination of __QUERYPOINTER must be a typed POINTER TO or REF_TO, not ${dest === void 0 ? "an expression" : "PVOID or a value"}`);
+      return;
     }
+    const pointee = (dest.referenceChain?.length ?? 1) === 1 && dest.arrayDimensions === void 0 ? this.aliasBase(dest.name) : void 0;
+    this.checkQueryPointee(expr, pointee, this.queryPointeeSpelling(dest), sourceItf, report);
+  }
+  /** A `__QUERYPOINTER` pointee the source's instances cannot be: a warning, an error under --strict. */
+  checkQueryPointee(expr, pointee, spelling, sourceItf, report) {
+    const isFb = pointee !== void 0 && this.symbolTables.lookupFunctionBlock(pointee) !== void 0;
+    if (isFb)
+      delete expr.queryPointerAddress;
+    else
+      expr.queryPointerAddress = true;
+    const implementers = (this.ast?.functionBlocks ?? []).filter((fb) => this.fbImplements(fb.name, sourceItf) === true).map((fb) => fb.name);
+    if (!isFb || implementers.length > 0 && !implementers.some((fb) => this.pointerPointeeReaches(pointee, fb))) {
+      report(`The destination '${spelling}' of __QUERYPOINTER is no FUNCTION_BLOCK that implements '${sourceItf}' or a base of one; the query returns TRUE with a pointer of that type to the instance`, this.strict);
+    }
+  }
+  /** The pointee of a `__QUERYPOINTER` destination as the source declares it. */
+  queryPointeeSpelling(dest) {
+    const inner = dest.arrayDimensions === void 0 ? dest.name : "ARRAY";
+    return (dest.referenceChain ?? []).slice(1).map((k) => k === "ref_to" ? "REF_TO " : "POINTER TO ").join("") + inner;
   }
   /**
    * The result type of a call of a built-in operator whose feature is on and
@@ -34713,7 +35044,9 @@ var TypeChecker = class _TypeChecker {
     const upper = name.toUpperCase();
     if (this.currentFBName !== void 0) {
       const found = this.lookupChainMethod(this.currentFBName, name);
-      return typeof found === "object" ? found : void 0;
+      if (typeof found === "object")
+        return found;
+      return found === void 0 ? this.libraryChainMethod(this.currentFBName, name) : void 0;
     }
     return this.currentProgram?.methods.find((m) => m.name.toUpperCase() === upper);
   }
@@ -36157,6 +36490,9 @@ var TypeChecker = class _TypeChecker {
         continue;
       for (const field of type.definition.fields) {
         const value = field.initialValue;
+        if (this.bindReferenceInitializer(field, field.type.referenceKind === "reference_to" || this.isReferenceToAlias(field.type))) {
+          continue;
+        }
         const kind = field.type.referenceChain?.[0] ?? field.type.referenceKind;
         const spelled2 = {
           pointer_to: "POINTER TO",
@@ -36212,6 +36548,9 @@ var TypeChecker = class _TypeChecker {
         }
         if (!decl.initialValue)
           continue;
+        if (this.bindReferenceInitializer(decl, decl.type.referenceKind === "reference_to" || this.isReferenceToAlias(decl.type))) {
+          continue;
+        }
         if (this.refuseInOutInInitialValue(blocks, decl, scope))
           continue;
         if (this.refuseInterfaceAddress(decl.type, decl.initialValue, scope) || this.refuseInterfaceAddressNested(decl.type, decl.initialValue, scope)) {
@@ -36331,12 +36670,34 @@ var TypeChecker = class _TypeChecker {
    * A REFERENCE TO initial value other than REF(x) or NULL would copy into the
    * reference, not bind it. True when refused.
    */
+  /**
+   * `REF= x` is refused on a declaration that is no REFERENCE TO; on a TYPE
+   * alias of one, `REF= x` and `:= x` of a variable bind as `:= REF(x)` (the
+   * builder does so for a direct REFERENCE TO). True when refused.
+   */
+  bindReferenceInitializer(decl, referenceTo) {
+    const value = decl.initialValue;
+    if (value === void 0)
+      return false;
+    if (decl.refAssign === true && !referenceTo) {
+      this.addError(`REF= binds only a REFERENCE TO; '${(decl.names[0] ?? "").toUpperCase()}' is not one`, value.sourceSpan.startLine, value.sourceSpan.startCol, value.sourceSpan.file);
+      return true;
+    }
+    if (referenceTo && value.kind !== "RefExpression" && (decl.refAssign === true || value.kind === "VariableExpression" && value.typedLiteral !== true)) {
+      decl.initialValue = {
+        kind: "RefExpression",
+        sourceSpan: value.sourceSpan,
+        operand: value
+      };
+    }
+    return false;
+  }
   refuseReferenceToValue(decl) {
     const value = decl.initialValue;
     if (value === void 0 || value.kind === "RefExpression" || value.kind === "LiteralExpression" && value.literalType === "NULL") {
       return false;
     }
-    this.addError(`REFERENCE TO '${(decl.names[0] ?? "").toUpperCase()}' is bound by its initial value only with REF(x); use REF(x)`, value.sourceSpan.startLine, value.sourceSpan.startCol, value.sourceSpan.file);
+    this.addError(`REFERENCE TO '${(decl.names[0] ?? "").toUpperCase()}' is bound by its initial value only to a variable: REF= x, := x or := REF(x)`, value.sourceSpan.startLine, value.sourceSpan.startCol, value.sourceSpan.file);
     return true;
   }
   /**
@@ -36413,13 +36774,29 @@ var TypeChecker = class _TypeChecker {
   }
   /** Top-level and CONFIGURATION globals: a REFERENCE TO bound by a non-REF value. */
   refuseGlobalReferenceToValues(ast) {
-    for (const block of [
-      ...ast.globalVarBlocks,
-      ...ast.configurations.flatMap((c) => c.varBlocks)
-    ]) {
-      for (const decl of block.declarations) {
-        if (decl.type.referenceKind === "reference_to" || this.isReferenceToAlias(decl.type)) {
-          this.refuseReferenceToValue(decl);
+    const lists = [
+      { blocks: ast.globalVarBlocks, scope: this.symbolTables.globalScope },
+      ...ast.configurations.map((c) => ({
+        blocks: c.varBlocks,
+        scope: this.configurationGlobalScope(c.varBlocks)
+      }))
+    ];
+    for (const { blocks, scope } of lists) {
+      for (const decl of blocks.flatMap((b) => b.declarations)) {
+        const referenceTo = decl.type.referenceKind === "reference_to" || this.isReferenceToAlias(decl.type);
+        if (this.bindReferenceInitializer(decl, referenceTo))
+          continue;
+        if (referenceTo) {
+          const operand = decl.initialValue?.kind === "RefExpression" ? decl.initialValue.operand : void 0;
+          if (scope !== this.symbolTables.globalScope && operand?.kind === "VariableExpression" && scope.lookup(operand.name) === void 0 && !this.isEnumValueName(operand.name)) {
+            this.addError(`Undeclared variable '${operand.name}'`, operand.sourceSpan.startLine, operand.sourceSpan.startCol, operand.sourceSpan.file);
+            continue;
+          }
+          if (decl.initialValue?.kind === "RefExpression") {
+            this.checkReferenceToInitializer(decl, decl.initialValue, scope);
+          } else {
+            this.refuseReferenceToValue(decl);
+          }
           continue;
         }
         const shape = this.aliasExpandedShape(referenceShapeOf(decl.type) ?? { chain: [], base: decl.type.name });
@@ -36436,7 +36813,7 @@ var TypeChecker = class _TypeChecker {
           }
         }
         if (shape.chain[0] === "ref_to" && decl.initialValue !== void 0 && !isNullInitializer(decl.initialValue) && !this.refToInitializerMatches(shape, decl.initialValue) && decl.initialValue.kind !== "RefExpression" && decl.initialValue.kind !== "MethodCallExpression" && decl.initialValue.kind !== "FunctionCallExpression") {
-          this.addError(`REF_TO initializers are not supported; assign '${decl.names[0] ?? ""}' in the body instead`, decl.initialValue.sourceSpan.startLine, decl.initialValue.sourceSpan.startCol, decl.initialValue.sourceSpan.file);
+          this.addError(`A global REF_TO initial value takes only NULL, REF(...), ADR(...) or a REF_TO value of the same type; assign '${decl.names[0] ?? ""}' in the body instead`, decl.initialValue.sourceSpan.startLine, decl.initialValue.sourceSpan.startCol, decl.initialValue.sourceSpan.file);
         }
       }
     }
@@ -36453,6 +36830,11 @@ var TypeChecker = class _TypeChecker {
     };
     if (sym?.kind === "constant") {
       return fail(`${what} cannot be bound to the constant '${source.name.toUpperCase()}'`);
+    }
+    const enumValue = sym?.kind === "type" ? source.fieldAccess.length === 1 : sym?.kind === "enumValue" || sym === void 0 && this.isEnumValueName(source.name);
+    if (enumValue) {
+      const spelled2 = [source.name, ...source.fieldAccess].join(".");
+      return fail(`${what} cannot be bound to the enumeration value '${spelled2.toUpperCase()}'`);
     }
     if (initialValue && sym?.kind === "variable" && sym.isInOut) {
       return fail(`${what} cannot be bound to the VAR_IN_OUT '${source.name.toUpperCase()}' in its initial value: it is bound only by a call; use REF= in the body`);
@@ -36553,7 +36935,8 @@ var TypeChecker = class _TypeChecker {
     }
     if (chainError !== void 0)
       return true;
-    const source = addressSource(value, user, this.isPointerRead);
+    const selectionScope = scope ?? assignmentScope;
+    const source = selectionScope !== void 0 && this.selectionResultAccessType(top, selectionScope) !== void 0 ? void 0 : addressSource(value, user, this.isPointerRead);
     if (source === void 0) {
       return this.checkPointerValueStore(typeName2, value, scope, assignmentScope) || this.checkXwordStore(typeName2, value);
     }
@@ -36618,12 +37001,17 @@ var TypeChecker = class _TypeChecker {
     while (v.kind === "ParenthesizedExpression")
       v = v.expression;
     const scope = inputScope ?? assignmentScope;
-    if (scope === void 0 || v.kind !== "VariableExpression")
+    if (scope === void 0)
       return false;
-    const declared = this.declaredVariableType(v, scope);
-    if (declared === void 0)
-      return false;
-    const type = resolveAccessType(declared, v, this.accessLookup);
+    let type;
+    if (v.kind === "FunctionCallExpression") {
+      type = this.selectionResultAccessType(v, scope);
+    } else if (v.kind === "VariableExpression") {
+      const declared = this.declaredVariableType(v, scope);
+      if (declared === void 0)
+        return false;
+      type = resolveAccessType(declared, v, this.accessLookup);
+    }
     const kind = type?.referenceKind;
     if (type === void 0 || type.arrayDimensions !== void 0 && kind !== "pointer_to" || kind !== "pointer_to" && kind !== "ref_to") {
       return false;
@@ -36660,8 +37048,8 @@ var TypeChecker = class _TypeChecker {
    */
   checkXwordStore(typeName2, value) {
     const valueType = value.resolvedType;
-    const isXword = valueType !== void 0 && typeName(valueType).toUpperCase() === "__XWORD";
-    if (!isXword && !this.isOffsetComputedAddress(value) || this.isAddressDifference(value)) {
+    const isXword2 = valueType !== void 0 && typeName(valueType).toUpperCase() === "__XWORD";
+    if (!isXword2 && !this.isOffsetComputedAddress(value) || this.isAddressDifference(value)) {
       return false;
     }
     const fit = this.addressFitOf(typeName2);
@@ -37482,7 +37870,8 @@ var TypeChecker = class _TypeChecker {
     const frame = { typed: 0 };
     const before2 = this.errors.length;
     const copies = /* @__PURE__ */ new Map();
-    const pristine = !this.strict && !this.inOutErrors && !this.untypedDereferences && containsDereference(stmt) ? cloneAstNode(stmt, copies) : void 0;
+    const own = !this.strict && !this.inOutErrors && !this.untypedDereferences ? ownParts(stmt) : void 0;
+    const pristine = own !== void 0 && containsDereference(own) ? cloneAstNode(own, copies) : void 0;
     this.dereferenceFrames.push(frame);
     try {
       this.checkStatementKind(stmt, scope);
@@ -37654,6 +38043,9 @@ var TypeChecker = class _TypeChecker {
         }
         if ((this.reachesThroughDereference(stmt.target) || targetChain.length === 0 || // A store through a REFERENCE TO lands in what it refers to
         targetChain.length === 1 && targetChain[0] === "reference_to") && this.checkAddressStore(this.storeTargetTypeName(stmt.target, targetType, scope), stmt.value, void 0, scope)) {
+          break;
+        }
+        if (this.refuseRefToIntoPointer(stmt.target, stmt.value, scope)) {
           break;
         }
         if (this.warnIntegerIntoPointer(stmt.target, stmt.value, scope))
@@ -38349,7 +38741,7 @@ var TypeChecker = class _TypeChecker {
     if (valueExpr.kind === "LiteralExpression" && valueExpr.literalType === "NULL" || isUntypedZero(value) || this.foldIntegerConstant(value, scope, 0) === 0n || trueAddress) {
       return false;
     }
-    const integer = synthetic ? valueType?.typeKind === "elementary" && (INTEGER_STORAGE[canonicalElementaryName(this.aliasBase(typeName(valueType)))] !== void 0 || ["__XWORD", "XWORD", "__UXINT", "__XINT"].includes(this.aliasBase(typeName(valueType)))) : this.integerValueBase(valueExpr, scope) !== void 0;
+    const integer = synthetic ? valueType?.typeKind === "elementary" && (INTEGER_STORAGE[canonicalElementaryName(this.aliasBase(typeName(valueType)))] !== void 0 || XWORD_NAMES.includes(this.aliasBase(typeName(valueType)))) : this.integerValueBase(valueExpr, scope) !== void 0;
     if (integer) {
       this.addError("An integer is not a reference; a REF_TO takes REF(...), another reference or 0", value.sourceSpan.startLine, value.sourceSpan.startCol, value.sourceSpan.file);
       return true;
@@ -39973,10 +40365,11 @@ var TypeChecker = class _TypeChecker {
     const owner = this.callOwnerType(parts[0], scope);
     return owner === void 0 ? void 0 : this.methodParametersOf(owner, parts[1]);
   }
-  /** The parameters of method `methodName` of FB `fbType` or a base; undefined otherwise. */
+  /** The parameters of method `methodName` of FB or interface `fbType` or a base; undefined otherwise. */
   methodParametersOf(fbType, methodName) {
     const upper = this.aliasBase(fbType).toUpperCase();
-    if (this.ast?.functionBlocks.some((f) => f.name.toUpperCase() === upper) !== true) {
+    const owned = (pous) => pous?.some((f) => f.name.toUpperCase() === upper) === true;
+    if (!owned(this.ast?.functionBlocks) && !owned(this.ast?.interfaces)) {
       return void 0;
     }
     const method = this.lookupChainMethod(upper, methodName);
@@ -40159,7 +40552,7 @@ var TypeChecker = class _TypeChecker {
         const t = to.name.toUpperCase();
         const v = from.name.toUpperCase();
         if (!strictIsExactWidening(v, t)) {
-          this.addStrictError(strictConversionMessage(v, t), value);
+          this.addStrictError(`Implicit conversion of each element from ${v} to ${t} is not allowed; convert each element with ${conversionFunctionFor(v, t)}`, value);
         }
       } else {
         this.validateAssignment(to, from, target, value);
@@ -40474,34 +40867,60 @@ var TypeChecker = class _TypeChecker {
     }
     return params;
   }
+  /**
+   * `o => v` with a REF_TO output `o` of type `declared`: `v` must be a REF_TO
+   * of the same target (a derived FB only when `allowDerived`) or a 64-bit
+   * integer. `producer` and `outputText` word the diagnostics; `outputText`
+   * defaults to the output's alias-expanded shape.
+   */
+  checkRefToOutputCapture(declared, base, value, scope, producer, allowDerived, outputText) {
+    const target = this.declaredReferenceShape(value, scope);
+    const targetShape = target === void 0 ? void 0 : this.aliasExpandedShape(target);
+    const outShape = this.aliasExpandedShape(referenceShapeOf(declared) ?? { chain: ["ref_to"], base });
+    if (targetShape !== void 0 && targetShape.chain[0] === "ref_to") {
+      if (!this.sameReferenceShape(targetShape, outShape, allowDerived)) {
+        this.addError(`Cannot assign ${describeReferenceShape(outShape)} to ${describeReferenceShape(targetShape)}: ${producer} REF_TO output can only be captured into a REF_TO of its declared type`, value.sourceSpan.startLine, value.sourceSpan.startCol, value.sourceSpan.file);
+      }
+      return;
+    }
+    const t = value.resolvedType;
+    const name = t?.typeKind === "elementary" ? this.aliasBase(typeName(t)) : void 0;
+    const composite = name === void 0 || this.isKnownCompositeType(name) || isStringBase(name) || targetShape !== void 0 && targetShape.chain.length > 0;
+    if (composite) {
+      this.addError(`Cannot assign ${outputText ?? describeReferenceShape(outShape)} to '${value.name}': ${producer} REF_TO output needs a REF_TO variable or a 64-bit integer`, value.sourceSpan.startLine, value.sourceSpan.startCol, value.sourceSpan.file);
+    }
+  }
   /** One output binding (see checkOutputBindings). */
   checkOutputBinding(param, arg, scope) {
     const value = arg.value;
     if (value.kind !== "VariableExpression")
       return;
-    if (param.arrayDimensions !== void 0)
+    if (param.arrayDimensions !== void 0 && param.referenceKind !== "pointer_to") {
       return;
+    }
     if (param.referenceKind !== void 0 && param.referenceKind !== "none") {
-      if (param.referenceKind === "ref_to") {
+      if (param.referenceKind === "pointer_to") {
         const target = this.declaredReferenceShape(value, scope);
         const targetShape = target === void 0 ? void 0 : this.aliasExpandedShape(target);
         const paramShape = this.aliasExpandedShape(referenceShapeOf(param) ?? {
-          chain: ["ref_to"],
+          chain: ["pointer_to"],
           base: param.name
         });
-        const sameTarget = targetShape !== void 0 && targetShape.chain[0] === "ref_to" && this.sameReferenceShape(paramShape, targetShape, false);
-        if (!sameTarget) {
-          if (targetShape !== void 0 && targetShape.chain[0] === "ref_to") {
-            this.addError(`Cannot assign ${describeReferenceShape(paramShape)} to ${describeReferenceShape(targetShape)}: a REF_TO can only hold a reference to its declared type`, value.sourceSpan.startLine, value.sourceSpan.startCol, value.sourceSpan.file);
-            return;
-          }
-          const t = value.resolvedType;
-          const name = t?.typeKind === "elementary" ? this.aliasBase(typeName(t)) : void 0;
-          const composite = name === void 0 || this.isKnownCompositeType(name) || isStringBase(name) || targetShape !== void 0 && targetShape.chain.length > 0;
-          if (composite) {
-            this.addError(`Cannot assign ${describeReferenceShape(paramShape)} to '${value.name}': a REF_TO output needs a REF_TO variable or a 64-bit integer`, value.sourceSpan.startLine, value.sourceSpan.startCol, value.sourceSpan.file);
-          }
+        const paramKey2 = this.outputPointerKey(param);
+        const valueType = this.selectionAccessType(value, scope);
+        const targetKey = valueType === void 0 ? void 0 : this.outputPointerKey(valueType);
+        const arrays = paramKey2?.includes("ARRAY[") === true || targetKey?.includes("ARRAY[") === true;
+        const arrayMismatch = arrays && paramKey2 !== void 0 && targetKey !== void 0 && paramKey2 !== targetKey;
+        const shapeMismatch = !arrays && targetShape !== void 0 && targetShape.chain.length > 0 && (targetShape.chain[0] !== "pointer_to" || !this.sameReferenceShape(targetShape, paramShape, false));
+        if (arrayMismatch || shapeMismatch) {
+          const from = arrayMismatch ? paramKey2 : describeReferenceShape(paramShape);
+          const to = arrayMismatch || targetShape === void 0 ? targetKey : describeReferenceShape(targetShape);
+          this.addError(`Cannot assign ${from} to ${to}: a function or method's POINTER TO output can only be captured into a POINTER TO of its declared type`, value.sourceSpan.startLine, value.sourceSpan.startCol, value.sourceSpan.file);
         }
+        return;
+      }
+      if (param.referenceKind === "ref_to") {
+        this.checkRefToOutputCapture(param, param.name, value, scope, "a function or method's", false);
       }
       return;
     }
@@ -40838,7 +41257,7 @@ var TypeChecker = class _TypeChecker {
         continue;
       const xword = (e) => {
         const t = e.resolvedType;
-        return t?.typeKind === "elementary" && ["__XWORD", "XWORD", "__UXINT", "__XINT"].includes(this.aliasBase(t.name));
+        return t?.typeKind === "elementary" && XWORD_NAMES.includes(this.aliasBase(t.name));
       };
       if (xword(b)) {
         a.addressInto ??= "LWORD";
@@ -40852,6 +41271,33 @@ var TypeChecker = class _TypeChecker {
         continue;
       }
       a.addressInto ??= "LWORD";
+    }
+  }
+  /**
+   * `MAX(ADR(x), 0)`, `SHL(ADR(x), 1)`, `AND(ADR(x), m)`, `TO_UDINT(ADR(x))`,
+   * `TO_LWORD(p)`: an address operand of a standard selection, shift, bitwise,
+   * arithmetic, comparison or conversion function is its integer value.
+   */
+  markAddressValueArguments(expr, scope) {
+    const name = expr.functionName.toUpperCase();
+    const conversion = /^(?:[A-Z_]+_)?TO_[A-Z_]+$/.test(name);
+    if (!ADDRESS_VALUE_FUNCTIONS.has(name) && !conversion)
+      return;
+    if (expr.instance || !this.isStandardFunctionName(name))
+      return;
+    const user = (n) => this.findUserFunction(n) !== void 0;
+    const selection = name === "SEL" || name === "MUX";
+    const beside = selection && stripEnEno([...expr.arguments]).filter((a) => !a.isOutput).slice(1).some((a) => this.selectionPointerSignature(a.value, scope) !== void 0);
+    for (const arg of stripEnEno([...expr.arguments])) {
+      if (arg.isOutput)
+        continue;
+      if (beside && (this.selectionAddressSignature(arg.value, scope) !== void 0 || unparenthesized(arg.value).kind === "RefExpression")) {
+        continue;
+      }
+      if (addressSource(arg.value, user, this.isPointerRead) !== void 0 || // `TO_UDINT(p)`: a POINTER TO or REF_TO variable converts by its address
+      conversion && (this.isReferenceItself(unparenthesized(arg.value), scope) || this.isPointerAliasTarget(arg.value, scope))) {
+        arg.value.addressInto ??= "__XWORD";
+      }
     }
   }
   isReferenceItself(expr, scope) {
@@ -40878,6 +41324,18 @@ var TypeChecker = class _TypeChecker {
       const level = referenceShapeOf(input.type)?.chain[0];
       if (level !== "pointer_to" && level !== "ref_to" && !this.isPointerAlias(input.type)) {
         return;
+      }
+      if (this.refusedSelections.has(unparenthesized(arg.value)))
+        return;
+      if (this.selectionResultAccessType(unparenthesized(arg.value), scope) !== void 0 && level === "ref_to") {
+        return;
+      }
+      if (level !== "ref_to") {
+        const ref = this.refToValueText(arg.value, scope);
+        if (ref !== void 0) {
+          this.addError(`Cannot pass ${ref} to the POINTER TO input '${input.name}': a POINTER TO takes ADR(...) or a pointer, not a REF_TO`, arg.value.sourceSpan.startLine, arg.value.sourceSpan.startCol, arg.value.sourceSpan.file);
+          return;
+        }
       }
       if (isUntypedZero(arg.value) || // A function result, conversion or dereference of an integer too
       !this.isIntegerValue(arg.value, scope) && this.integerValueBase(arg.value, scope) === void 0) {
@@ -40922,7 +41380,7 @@ var TypeChecker = class _TypeChecker {
         if (this.isPointerAlias(type))
           return false;
         const base = canonicalElementaryName(this.aliasBase(type.name));
-        return INTEGER_STORAGE[base] !== void 0 || ["__XWORD", "XWORD", "__UXINT", "__XINT"].includes(base);
+        return INTEGER_STORAGE[base] !== void 0 || XWORD_NAMES.includes(base);
       }
       default:
         return false;
@@ -40985,6 +41443,8 @@ var TypeChecker = class _TypeChecker {
     }
     if (shape?.chain[0] !== "ref_to" || isUntypedZero(value))
       return false;
+    if (this.refusedSelections.has(unparenthesized(value)))
+      return true;
     if (this.foldIntegerConstant(value, scope, 0) === 0n)
       return false;
     let integer = this.integerValueBase(value, scope);
@@ -41001,12 +41461,42 @@ var TypeChecker = class _TypeChecker {
       return false;
     const span = value.sourceSpan;
     const message = "An integer is not a reference; a REF_TO takes REF(...), another reference or 0";
-    const wide = unparenthesized(value).kind !== "LiteralExpression" && (addressFit(integer, []) === "wide" || ["__XWORD", "XWORD", "__UXINT", "__XINT"].includes(integer));
+    const wide = unparenthesized(value).kind !== "LiteralExpression" && (addressFit(integer, []) === "wide" || XWORD_NAMES.includes(integer));
     if (wide && !this.strict && !this.inOutErrors) {
       this.addWarning(message, span.startLine, span.startCol, span.file);
     } else {
       this.addError(message, span.startLine, span.startCol, span.file);
     }
+    return true;
+  }
+  /**
+   * The REF_TO type of `value` (a REF_TO variable or member, `REF(x)`, a
+   * call returning one, SEL/MUX selecting one), else undefined.
+   */
+  refToValueText(value, scope) {
+    const inner = unparenthesized(value);
+    if (inner.kind === "FunctionCallExpression" && (inner.functionName.toUpperCase() === "SEL" || inner.functionName.toUpperCase() === "MUX") && this.isStandardFunctionName(inner.functionName.toUpperCase())) {
+      return stripEnEno([...inner.arguments]).filter((a) => !a.isOutput).slice(1).map((a) => this.selectionPointerSignature(a.value, scope)).find((x) => x?.startsWith("REF_TO ") === true);
+    }
+    const declared = this.declaredReferenceShape(inner, scope);
+    const shape = declared !== void 0 && declared.chain.length === 0 ? this.aliasExpandedShape(declared) : declared;
+    return shape?.chain[0] === "ref_to" ? describeReferenceShape(shape) : void 0;
+  }
+  /**
+   * `p := r` with a POINTER TO (or its alias) `p` and a REF_TO value: no C++
+   * conversion, refused in every mode.
+   */
+  refuseRefToIntoPointer(target, value, scope) {
+    const declared = this.declaredReferenceShape(target, scope);
+    const shape = declared !== void 0 && declared.chain.length === 0 ? this.aliasExpandedShape(declared) : declared;
+    if (shape?.chain[0] !== "pointer_to")
+      return false;
+    if (this.refusedSelections.has(unparenthesized(value)))
+      return true;
+    const ref = this.refToValueText(value, scope);
+    if (ref === void 0)
+      return false;
+    this.addError(`Cannot assign ${ref} to ${describeReferenceShape(shape)}: a POINTER TO takes ADR(...) or a pointer, not a REF_TO`, value.sourceSpan.startLine, value.sourceSpan.startCol, value.sourceSpan.file);
     return true;
   }
   /**
@@ -41023,6 +41513,8 @@ var TypeChecker = class _TypeChecker {
       return false;
     if (isUntypedZero(value))
       return false;
+    if (this.refusedSelections.has(unparenthesized(value)))
+      return true;
     if (!alias && (shape?.chain.length !== 1 || ELEMENTARY_TYPES[canonicalElementaryName(this.aliasBase(shape.base))] === void 0)) {
       return false;
     }
@@ -41031,7 +41523,7 @@ var TypeChecker = class _TypeChecker {
     if (!difference2 && integer === void 0)
       return false;
     const span = value.sourceSpan;
-    if (integer !== void 0 && (addressFit(integer, []) === "wide" || ["__XWORD", "XWORD", "__UXINT", "__XINT"].includes(integer))) {
+    if (integer !== void 0 && (addressFit(integer, []) === "wide" || XWORD_NAMES.includes(integer))) {
       return true;
     }
     const message = difference2 ? "A difference of two addresses is a byte count, not an address; a POINTER TO takes ADR(...), another pointer or 0" : "An integer is not an address; a POINTER TO takes ADR(...), another pointer or 0";
@@ -41077,6 +41569,9 @@ var TypeChecker = class _TypeChecker {
   integerValueBase(value, scope) {
     if (this.isAddressArgument(value, scope))
       return void 0;
+    if (this.selectionResultAccessType(unparenthesized(value), scope)) {
+      return void 0;
+    }
     if (!this.isIntegerValue(value, scope)) {
       let v = value;
       while (v.kind === "ParenthesizedExpression")
@@ -41089,7 +41584,7 @@ var TypeChecker = class _TypeChecker {
     if (t?.typeKind !== "elementary")
       return void 0;
     const base = canonicalElementaryName(this.aliasBase(t.name));
-    return INTEGER_STORAGE[base] !== void 0 || ["__XWORD", "XWORD", "__UXINT", "__XINT"].includes(base) ? base : void 0;
+    return INTEGER_STORAGE[base] !== void 0 || XWORD_NAMES.includes(base) ? base : void 0;
   }
   /** `target` is a variable or member declared with a POINTER TO alias of this unit (`p : PINT`). */
   isPointerAliasTarget(target, scope) {
@@ -41119,6 +41614,12 @@ var TypeChecker = class _TypeChecker {
    * (through plain aliases) a single-level POINTER TO / REF_TO alias of a
    * scalar or named type; undefined otherwise.
    */
+  /** The POINTER TO / REF_TO a TYPE alias `name` declares (any depth, ARRAY pointees too). */
+  pointerAliasDefinition(name) {
+    const upper = this.aliasBase(name);
+    const def = this.ast?.types.find((td) => td.name.toUpperCase() === upper)?.definition ?? this.libraryReferenceDefinition(upper);
+    return def?.kind === "TypeReference" && (def.referenceKind === "pointer_to" || def.referenceKind === "ref_to") ? def : void 0;
+  }
   pointerAliasTarget(name) {
     if (name === void 0)
       return void 0;
@@ -41239,13 +41740,15 @@ var TypeChecker = class _TypeChecker {
   /** Report `value` when it cannot be held by a target of shape `t`. */
   validateReferenceValue(declaredTarget, value, scope) {
     let t = declaredTarget;
+    const inner = unparenthesized(value);
+    if (this.refusedSelections.has(inner))
+      return;
     if (this.refuseAdrLevelMismatch(t, value, scope))
       return;
     if (t.chain[0] !== "ref_to")
       return;
-    const inner = unparenthesized(value);
     let adrOperand = inner.kind === "FunctionCallExpression" && inner.functionName.toUpperCase() === "ADR" && this.findUserFunction("ADR") === void 0 ? stripEnEno(inner.arguments)[0]?.value : void 0;
-    if (adrOperand === void 0) {
+    if (adrOperand === void 0 && this.selectionResultAccessType(inner, scope) === void 0) {
       const user = (name) => this.findUserFunction(name) !== void 0;
       const source = addressSource(inner, user, this.isPointerRead);
       if (source?.op === "ADR" && source.operand !== void 0) {
@@ -41265,7 +41768,7 @@ var TypeChecker = class _TypeChecker {
     const sameBase = canonicalElementaryName(t.base.toUpperCase()) === canonicalElementaryName(v.base.toUpperCase()) || this.fbReferenceDerived(t.base, v.base);
     if (sameLevels && sameBase && !stringLengthsDiffer2(t, v))
       return;
-    this.addError(`Cannot assign ${describeReferenceShape(v)} to ${describeReferenceShape(t)}: a REF_TO can only hold a reference to its declared type`, value.sourceSpan.startLine, value.sourceSpan.startCol, value.sourceSpan.file);
+    this.addError(`Cannot assign ${describeReferenceShape(v)} to ${describeReferenceShape(t)}: a REF_TO can only be given REF(...), ADR(...) or a REF_TO of its declared type`, value.sourceSpan.startLine, value.sourceSpan.startCol, value.sourceSpan.file);
   }
   /**
    * The declared reference levels and target type of a plain variable, or of
@@ -41286,7 +41789,10 @@ var TypeChecker = class _TypeChecker {
     }
     if (expr.kind === "FunctionCallExpression") {
       const fn = this.findUserFunction(expr.functionName);
-      return fn ? referenceShapeOf(fn.returnType) : void 0;
+      if (fn)
+        return referenceShapeOf(fn.returnType);
+      const selected = this.selectionResultAccessType(expr, scope);
+      return selected ? referenceShapeOf(selected) : void 0;
     }
     if (expr.kind !== "VariableExpression")
       return void 0;
@@ -41421,28 +41927,7 @@ var TypeChecker = class _TypeChecker {
         this.refuseArrayBinding(`VAR_OUTPUT '${out.name}'`, out.type, arg.value, scope, false);
       }
       if (out !== void 0 && out.referenceKind === "ref_to") {
-        const target = this.declaredReferenceShape(arg.value, scope);
-        const targetShape = target === void 0 ? void 0 : this.aliasExpandedShape(target);
-        const outShape = this.aliasExpandedShape(referenceShapeOf(out.type) ?? {
-          chain: ["ref_to"],
-          base: out.typeName
-        });
-        const sameTarget = targetShape !== void 0 && targetShape.chain[0] === "ref_to" && this.sameReferenceShape(targetShape, outShape);
-        if (!sameTarget) {
-          if (targetShape !== void 0 && targetShape.chain[0] === "ref_to") {
-            this.addError(`Cannot assign ${describeReferenceShape(this.aliasExpandedShape(referenceShapeOf(out.type) ?? {
-              chain: ["ref_to"],
-              base: out.typeName
-            }))} to ${describeReferenceShape(targetShape)}: a REF_TO can only hold a reference to its declared type`, arg.value.sourceSpan.startLine, arg.value.sourceSpan.startCol, arg.value.sourceSpan.file);
-            continue;
-          }
-          const t = arg.value.resolvedType;
-          const name = t?.typeKind === "elementary" ? this.aliasBase(typeName(t)) : void 0;
-          const composite = name === void 0 || this.isKnownCompositeType(name) || isStringBase(name) || targetShape !== void 0 && targetShape.chain.length > 0;
-          if (composite) {
-            this.addError(`Cannot assign REF_TO ${out.typeName} to '${arg.value.name}': a REF_TO output needs a REF_TO variable or a 64-bit integer`, arg.value.sourceSpan.startLine, arg.value.sourceSpan.startCol, arg.value.sourceSpan.file);
-          }
-        }
+        this.checkRefToOutputCapture(out.type, out.typeName, arg.value, scope, "a function block's", true, `REF_TO ${out.typeName}`);
         continue;
       }
       if (out === void 0 || out.arrayDimensions !== void 0 || (out.referenceKind ?? "none") !== "none") {
@@ -42063,7 +42548,13 @@ var TypeChecker = class _TypeChecker {
     const [kind] = kinds;
     return kinds.size === 1 ? kind : void 0;
   }
-  selectedInputsType(values2) {
+  selectedInputsType(values2, scope) {
+    const selected = this.selectedPointerType(values2, scope);
+    if (selected !== void 0 && accessLevels(selected).length === 1) {
+      const target = this.resolveNamedType(selected.name);
+      if (target !== void 0)
+        return target;
+    }
     const types = values2.map((a2) => a2.value.resolvedType);
     if (types.some((t) => t === void 0 || isGenericGroupType(t) || this.stringKindOf(t) !== void 0 || this.charTypeOf(t) !== void 0)) {
       return void 0;
@@ -42138,6 +42629,10 @@ var TypeChecker = class _TypeChecker {
     if (this.refuseEnumSelector(expr))
       return "refused";
     const values2 = stripEnEno([...expr.arguments]).slice(1);
+    const scope = this.lastResolvedScope;
+    if (scope !== void 0 && values2.some((a) => this.selectionPointerSignature(a.value, scope) !== void 0)) {
+      return void 0;
+    }
     const types = values2.map((a) => a.value.resolvedType);
     const enumType = types.find((t) => t?.typeKind === "enum");
     if (enumType === void 0)
@@ -42311,6 +42806,7 @@ var TypeChecker = class _TypeChecker {
   /**
    * SEL and MUX of POINTER TO values: one type only. Same-type pointers build;
    * mixing pointer types (or a pointer and a value) has no C++ common type.
+   * `ADR(x)` beside a pointer is `POINTER TO` x's type.
    */
   refuseMixedPointerSelection(expr, nameUpper, scope) {
     if (nameUpper !== "SEL" && nameUpper !== "MUX" || !this.isStandardFunctionName(nameUpper)) {
@@ -42319,31 +42815,216 @@ var TypeChecker = class _TypeChecker {
     const values2 = stripEnEno([...expr.arguments]).filter((a) => !a.isOutput).slice(1).map((a) => a.value);
     if (values2.length < 2)
       return false;
-    const signature = (value) => {
-      let inner = value;
-      while (inner.kind === "ParenthesizedExpression")
-        inner = inner.expression;
-      if (inner.kind !== "VariableExpression") {
-        const info2 = this.pointerOperandInfo(inner, scope);
-        return info2.pointerish || info2.chain.length > 0 ? info2.targetSignature : void 0;
-      }
-      if (inner.fieldAccess.length > 0 || inner.subscripts.length > 0 || inner.isDereference || this.declaredVariableType(inner, scope) === void 0) {
-        return void 0;
-      }
-      const info = this.pointerOperandInfo(inner, scope);
-      const kind = info.chain[0];
-      const pointer = kind === "pointer_to" || kind === "ref_to" || kind === "reference_to" && info.chain.length > 1;
-      return pointer ? info.targetSignature : void 0;
-    };
-    const pointerSignatures = values2.map(signature);
+    const exact = values2.map((v) => this.selectionKey(v, scope));
+    const legacy = exact.every((k) => k !== void 0) ? void 0 : true;
+    const pointerSignatures = values2.map((v) => this.selectionPointerSignature(v, scope, legacy));
     const first2 = pointerSignatures.find((x) => x !== void 0);
     if (first2 === void 0)
       return false;
-    const signatures = values2.map((value, i) => pointerSignatures[i] ?? this.pointerOperandInfo(value, scope).signature ?? "a value");
+    const signatures = values2.map((value, i) => pointerSignatures[i] ?? this.selectionAddressSignature(value, scope, legacy) ?? this.pointerOperandInfo(value, scope).signature ?? "a value");
     if (signatures.every((x) => x === first2))
       return false;
+    const refTo = signatures.find((x) => x.startsWith("REF_TO "));
+    if (refTo !== void 0 && signatures.every((x, i) => x === refTo || isAdrCall(values2[i], this.findUserFunction("ADR") !== void 0) && x === `POINTER TO ${refTo.slice("REF_TO ".length)}` && // `ADR(px^)` is a raw address C++ does not convert to a REF_TO
+    !adrThroughDereference(values2[i]))) {
+      const message = `'${nameUpper}' mixes ${signatures.join(" and ")} through ADR; the selection is a ${refTo}`;
+      const span = expr.sourceSpan;
+      if (this.strict) {
+        this.addError(message, span.startLine, span.startCol, span.file);
+        this.refusedSelections.add(expr);
+        return true;
+      }
+      this.addWarning(message, span.startLine, span.startCol, span.file);
+      return false;
+    }
     this.addError(`'${nameUpper}' mixes ${signatures.join(" and ")}; a selection takes one type`, expr.sourceSpan.startLine, expr.sourceSpan.startCol, expr.sourceSpan.file);
+    this.refusedSelections.add(expr);
     return true;
+  }
+  /** SEL/MUX calls refuseMixedPointerSelection refused. */
+  refusedSelections = /* @__PURE__ */ new WeakSet();
+  /**
+   * The declared type of a variable access path (`p`, `s.p`, `ap[0]`, `pp^`),
+   * of `ADR(...)` or `REF(...)` of one, or of a user FUNCTION's result.
+   */
+  selectionAccessType(value, scope) {
+    const inner = unparenthesized(value);
+    if (inner.kind === "RefExpression") {
+      const operand = unparenthesized(inner.operand);
+      if (operand.kind !== "VariableExpression")
+        return void 0;
+      const target = this.selectionAccessType(operand, scope);
+      if (target === void 0)
+        return void 0;
+      const levels = accessLevels(target);
+      const rest = levels[0] === "reference_to" ? levels.slice(1) : levels;
+      return {
+        ...target,
+        referenceKind: "ref_to",
+        referenceChain: ["ref_to", ...rest]
+      };
+    }
+    if (inner.kind === "FunctionCallExpression") {
+      if (!isAdrCall(inner, this.findUserFunction("ADR") !== void 0)) {
+        const fn = inner.instance === void 0 ? this.findUserFunction(inner.functionName) : void 0;
+        return fn !== void 0 && accessLevels(fn.returnType).length > 0 ? fn.returnType : void 0;
+      }
+      const args = stripEnEno([...inner.arguments]);
+      if (args.length !== 1)
+        return void 0;
+      const operand = unparenthesized(args[0].value);
+      if (operand.kind !== "VariableExpression")
+        return void 0;
+      const target = this.selectionAccessType(operand, scope);
+      if (target === void 0)
+        return void 0;
+      const levels = accessLevels(target);
+      const rest = levels[0] === "reference_to" ? levels.slice(1) : levels;
+      return {
+        ...target,
+        referenceKind: "pointer_to",
+        referenceChain: ["pointer_to", ...rest]
+      };
+    }
+    if (inner.kind !== "VariableExpression")
+      return void 0;
+    const symbol = scope.lookup(inner.name);
+    if (symbol?.kind !== "variable")
+      return void 0;
+    const declared = symbol.declaration?.type;
+    if (declared === void 0)
+      return void 0;
+    return this.hasMemberAccess(inner) ? resolveAccessType(declared, inner, this.accessLookup) : declared;
+  }
+  /**
+   * A SEL/MUX input's declared type as text, levels first and TYPE aliases
+   * expanded (`POINTER TO STRING(254)`), else undefined.
+   */
+  selectionKey(value, scope) {
+    let type = this.selectionAccessType(value, scope);
+    for (let i = 0; i < 32 && type !== void 0; i++) {
+      if (accessLevels(type).length > 0 || type.arrayDimensions !== void 0) {
+        break;
+      }
+      const name = type.name.toUpperCase();
+      const def = this.ast?.types.find((t) => t.name.toUpperCase() === name)?.definition;
+      if (def?.kind !== "TypeReference" || accessLevels(def).length === 0) {
+        break;
+      }
+      type = def;
+    }
+    if (type === void 0)
+      return void 0;
+    const base = this.selectionBaseKey(type, 0);
+    if (base === void 0)
+      return void 0;
+    const levels = accessLevels(type).map((k) => k === "pointer_to" ? "POINTER TO " : k === "ref_to" ? "REF_TO " : "REFERENCE TO ");
+    return `${levels.join("")}${base}`;
+  }
+  /**
+   * A POINTER TO output's declared type as text (see selectionKey), an ARRAY
+   * alias with literal bounds expanded; undefined when unknown.
+   */
+  outputPointerKey(type) {
+    const levels = accessLevels(type);
+    if (levels.length === 0)
+      return void 0;
+    let base;
+    const upper = type.name.toUpperCase();
+    const def = this.ast?.types.find((t) => t.name.toUpperCase() === upper)?.definition;
+    if (type.arrayDimensions === void 0 && def?.kind === "ArrayDefinition") {
+      const bounds = def.dimensions.map((d) => {
+        const a = literalBound(d.start);
+        const b = literalBound(d.end);
+        return a === void 0 || b === void 0 ? void 0 : `${a}..${b}`;
+      });
+      const element = this.selectionBaseKey(def.elementType, 0);
+      base = bounds.some((b) => b === void 0) || element === void 0 || accessLevels(def.elementType).length > 0 ? void 0 : `ARRAY[${bounds.join(", ")}] OF ${element}`;
+    } else {
+      base = this.selectionBaseKey(type, 0);
+    }
+    if (base === void 0)
+      return void 0;
+    const words = levels.map((k) => k === "pointer_to" ? "POINTER TO " : k === "ref_to" ? "REF_TO " : "REFERENCE TO ");
+    return `${words.join("")}${base}`;
+  }
+  /** The base type of `selectionKey`: a STRING with its length, an ARRAY with its bounds. */
+  selectionBaseKey(type, depth) {
+    if (depth > 32)
+      return void 0;
+    if (type.arrayDimensions !== void 0) {
+      if (type.elementTypeName === void 0 || type.elementReferenceChain !== void 0) {
+        return void 0;
+      }
+      const element = this.selectionBaseKey({
+        name: type.elementTypeName,
+        ...type.elementMaxLength !== void 0 ? { maxLength: type.elementMaxLength } : {}
+      }, depth + 1);
+      const bounds = type.arrayDimensions.map((d) => `${d.start}..${d.end}`).join(", ");
+      return element === void 0 ? void 0 : `ARRAY[${bounds}] OF ${element}`;
+    }
+    const upper = type.name.toUpperCase();
+    if (upper === "STRING" || upper === "WSTRING") {
+      const length = type.maxLength ?? (this.features.has("string_default_80") ? void 0 : 254);
+      return typeof length === "number" ? `${upper}(${length})` : void 0;
+    }
+    const def = this.ast?.types.find((t) => t.name.toUpperCase() === upper)?.definition;
+    if (def?.kind === "TypeReference") {
+      return accessLevels(def).length > 0 ? void 0 : this.selectionBaseKey(def, depth + 1);
+    }
+    const elementary = canonicalElementaryName(this.subrangeBase(upper)).toUpperCase();
+    return ELEMENTARY_TYPES[elementary] !== void 0 ? elementary : upper;
+  }
+  /**
+   * The pointer type of a SEL/MUX input, or undefined for a value. With
+   * `legacy`, or no declared type, only direct variables are judged.
+   */
+  selectionPointerSignature(value, scope, legacy) {
+    let inner = value;
+    while (inner.kind === "ParenthesizedExpression")
+      inner = inner.expression;
+    if (legacy === void 0 && inner.kind === "VariableExpression") {
+      const key = this.selectionKey(inner, scope);
+      if (key !== void 0) {
+        const target = key.startsWith("REFERENCE TO ") ? key.slice("REFERENCE TO ".length) : key;
+        const pointer2 = target.startsWith("POINTER TO ") || target.startsWith("REF_TO ");
+        return pointer2 ? target : void 0;
+      }
+    }
+    if (inner.kind !== "VariableExpression") {
+      const info2 = this.pointerOperandInfo(inner, scope);
+      return info2.pointerish || info2.chain.length > 0 ? info2.targetSignature : void 0;
+    }
+    if (inner.fieldAccess.length > 0 || inner.subscripts.length > 0 || inner.isDereference || this.declaredVariableType(inner, scope) === void 0) {
+      return void 0;
+    }
+    const info = this.pointerOperandInfo(inner, scope);
+    const kind = info.chain[0];
+    const pointer = kind === "pointer_to" || kind === "ref_to" || kind === "reference_to" && info.chain.length > 1;
+    return pointer ? info.targetSignature : void 0;
+  }
+  /**
+   * `ADR(x)` as `POINTER TO` x's type, or undefined when that is not known.
+   * With `legacy`, x's expression type, a STRING or ARRAY's from its declaration.
+   */
+  selectionAddressSignature(value, scope, legacy) {
+    const inner = unparenthesized(value);
+    if (inner.kind !== "FunctionCallExpression" || !isAdrCall(inner, this.findUserFunction("ADR") !== void 0)) {
+      return void 0;
+    }
+    const key = this.selectionKey(inner, scope);
+    if (legacy === void 0 && key !== void 0)
+      return key;
+    const args = stripEnEno([...inner.arguments]);
+    if (args.length !== 1)
+      return void 0;
+    const operand = args[0].value;
+    if (operand.resolvedType === void 0)
+      return void 0;
+    const signature = this.pointerOperandInfo(operand, scope).signature;
+    if (signature === void 0)
+      return void 0;
+    return /^W?STRING(\(|$)|^__INLINE_ARRAY_|^__VLA_/.test(signature) ? key : `POINTER TO ${signature}`;
   }
   /**
    * ADD, SUB, MUL, DIV or MOD of a BOOL beside BOOL or a value codegen cannot
@@ -43090,7 +43771,8 @@ var TypeChecker = class _TypeChecker {
         return _TypeChecker.constantAdapts(leftK ?? rightK, kind) ? other : expr.resolvedType;
       }
       case "FunctionCallExpression": {
-        if (expr.durationOperator !== void 0 || expr.resolvedType?.typeKind !== "elementary" || isGenericGroupType(expr.resolvedType)) {
+        if (expr.durationOperator !== void 0 || expr.resolvedType?.typeKind !== "elementary" || isGenericGroupType(expr.resolvedType) || // A pointer selection is its pointer's target type, whatever the order
+        this.lastResolvedScope !== void 0 && this.selectionResultAccessType(expr, this.lastResolvedScope) !== void 0) {
           return expr.resolvedType;
         }
         const args = this.strictGenericArgs(expr);
@@ -43125,6 +43807,8 @@ var TypeChecker = class _TypeChecker {
     if (targetType.typeKind !== "elementary")
       return false;
     const bare2 = unparenthesized(value);
+    if (this.refusedSelections.has(bare2))
+      return true;
     const valueType = this.strictExprType(value) ?? this.dereferencedStores.get(value);
     if (valueType?.typeKind !== "elementary")
       return false;
@@ -43175,15 +43859,162 @@ var TypeChecker = class _TypeChecker {
     }
   }
   /**
+   * `DINT_TO_INT(a)` or `TO_LINT(a)` of an ARRAY: a conversion takes one
+   * value, and did not build. An error in every mode.
+   */
+  refuseArrayConversion(expr, scope) {
+    const upper = expr.functionName.toUpperCase();
+    if (this.stdRegistry?.resolveConversion(upper) === void 0 && !/^TO_\w+$/.test(upper)) {
+      return;
+    }
+    if (!this.isStandardFunctionCall(expr, scope))
+      return;
+    const args = stripEnEno(expr.arguments);
+    const arg = args[0];
+    if (arg === void 0 || args.length !== 1)
+      return;
+    let value = arg.value;
+    while (value.kind === "ParenthesizedExpression")
+      value = value.expression;
+    if (value.kind === "VariableExpression" && (value.enumType !== void 0 || this.isEnumGlobalName(value, scope) && this.sourceEnumOwning(value.name) !== void 0)) {
+      return;
+    }
+    if (!this.isArrayValue(arg.value, scope))
+      return;
+    this.addError(`Argument 'IN' of '${upper}' is an ARRAY: a conversion takes one value; convert each element`, arg.value.sourceSpan.startLine, arg.value.sourceSpan.startCol, arg.value.sourceSpan.file);
+  }
+  /** `value` is a whole ARRAY: by its declaration (through `p^`, fields) or its resolved type. */
+  isArrayValue(value, scope) {
+    const type = this.resolveExprType(value, scope);
+    if (type?.typeKind === "array")
+      return true;
+    let name = type?.typeKind === "elementary" ? type.name : void 0;
+    if (value.kind === "VariableExpression") {
+      const sym = scope.lookup(value.name);
+      const declared = sym?.kind === "variable" ? sym.declaration?.type : void 0;
+      const access = declared !== void 0 && this.hasMemberAccess(value) ? resolveAccessType(declared, value, this.accessLookup) : declared;
+      if (access !== void 0) {
+        if (access.referenceKind === "none" && access.referenceChain === void 0 && access.arrayDimensions !== void 0) {
+          return true;
+        }
+        if (access.referenceKind === "none")
+          name = access.name;
+      }
+    }
+    return name !== void 0 && this.isArrayTypeName(name);
+  }
+  /** `name` names an ARRAY type: inline, variable-length, a TYPE of this compile or a library one. */
+  isArrayTypeName(name) {
+    let current = name.toUpperCase();
+    for (let depth = 0; depth < 16; depth++) {
+      if (/^__(INLINE_ARRAY_|VLA_)/.test(current))
+        return true;
+      const own = this.ast?.types.find((t) => t.name.toUpperCase() === current)?.definition ?? (this.symbolTables.globalScope.definedByLibrary(current) ? this.symbolTables.lookupType(current)?.declaration?.definition : void 0);
+      if (own?.kind === "ArrayDefinition")
+        return true;
+      const def = own?.kind === "TypeReference" ? own : void 0;
+      if (def === void 0 || def.referenceKind !== "none")
+        return false;
+      if (def.arrayDimensions !== void 0)
+        return true;
+      current = def.name.toUpperCase();
+    }
+    return false;
+  }
+  /**
+   * `expr` calls a standard function, not a user callable of the name (a
+   * FUNCTION, a method of this POU, an FB instance or PROGRAM, a dotted
+   * method call) or a library function.
+   */
+  isStandardFunctionCall(expr, scope) {
+    if (expr.instance !== void 0 || expr.functionName.includes(".") || this.findUserFunction(expr.functionName) || this.ownMethod(expr.functionName) !== void 0 || this.calledInstance(expr.functionName, scope)) {
+      return false;
+    }
+    const fn = this.symbolTables.lookupFunction(expr.functionName);
+    return fn === void 0 || fn.libraryName === STD_FUNCTIONS_LIBRARY;
+  }
+  /**
+   * `EQ(ADR(x), p)` and the other comparison functions given two operands,
+   * one a pointer or address: checked and built as the operator (`ADR(x) =
+   * p`), on copies of the operands. BOOL when so; undefined otherwise (EN/ENO
+   * or a third operand keep the function's checks).
+   */
+  comparisonAsOperator(expr, scope) {
+    delete expr.comparisonOperator;
+    const operator = COMPARISON_FUNCTION_OPERATORS[expr.functionName.toUpperCase()];
+    if (operator === void 0 || expr.arguments.length !== 2 || expr.arguments.some((a) => a.isOutput || a.name !== void 0 && !/^IN[12]$/i.test(a.name)) || !this.isStandardFunctionCall(expr, scope)) {
+      return void 0;
+    }
+    const named2 = (n) => expr.arguments.find((a) => a.name?.toUpperCase() === n)?.value;
+    const positional = expr.arguments.filter((a) => a.name === void 0);
+    const left = named2("IN1") ?? positional[0]?.value;
+    const right = named2("IN2") ?? positional.at(-1)?.value;
+    if (left === void 0 || right === void 0 || left === right) {
+      return void 0;
+    }
+    const leftAddress = this.isAddressArgument(left, scope);
+    const rightAddress = this.isAddressArgument(right, scope);
+    const integral = (e) => {
+      const t = e.resolvedType;
+      return t !== void 0 && (this.isIntegerType(t) || t.typeKind === "elementary" && STRICT_BIT_STRINGS.has(this.aliasBase(t.name).toUpperCase()));
+    };
+    if (!(leftAddress && (rightAddress || integral(right))) && !(rightAddress && integral(left))) {
+      return void 0;
+    }
+    const copies = /* @__PURE__ */ new Map();
+    const binary = {
+      kind: "BinaryExpression",
+      operator,
+      left: cloneAstNode(left, copies),
+      right: cloneAstNode(right, copies),
+      sourceSpan: expr.sourceSpan
+    };
+    const seen = new Set(this.warnings.map((w) => `${w.file}:${w.line}:${w.column}:${w.message}`));
+    const before2 = this.warnings.length;
+    this.resolveExprType(binary, scope);
+    this.warnings = [
+      ...this.warnings.slice(0, before2),
+      ...this.warnings.slice(before2).filter((w) => !seen.has(`${w.file}:${w.line}:${w.column}:${w.message}`))
+    ];
+    expr.comparisonOperator = binary;
+    const bool = ELEMENTARY_TYPES["BOOL"];
+    expr.resolvedType = bool;
+    return bool;
+  }
+  /**
+   * An address (ADR, REF, an `__XWORD`, a POINTER TO or REF_TO value)
+   * converted by `TO_Y` or `X_TO_Y` into an integer narrower than 64 bits,
+   * a REAL or a character: the conversion keeps part of it. A warning by
+   * default (the conversion is written out), an error under iec-3 and --strict.
+   */
+  checkAddressConversion(expr, scope) {
+    const upper = expr.functionName.toUpperCase();
+    const typed = this.stdRegistry?.resolveConversion(upper);
+    const targets = typed !== void 0 ? [typed.fromType, typed.toType] : /^TO_(\w+)$/.exec(upper)?.slice(1);
+    if (targets === void 0)
+      return;
+    const narrow = targets.map((t) => canonicalElementaryName(t)).find((t) => truncatesAddress(t));
+    if (narrow === void 0 || !this.isStandardFunctionCall(expr, scope)) {
+      return;
+    }
+    const arg = stripEnEno(expr.arguments)[0];
+    if (arg === void 0 || this.isAddressOffset(arg.value) || !this.isAddressArgument(arg.value, scope)) {
+      return;
+    }
+    const message = `${upper} of an address keeps only part of it: ${narrow} cannot hold a 64-bit address; convert to __XWORD, LWORD or ULINT to keep it`;
+    const span = arg.value.sourceSpan;
+    if (this.strict || this.inOutErrors) {
+      this.addError(message, span.startLine, span.startCol, span.file);
+    } else {
+      this.addWarning(message, span.startLine, span.startCol, span.file);
+    }
+  }
+  /**
    * `--strict`: the argument of a typed conversion `X_TO_Y` is an X, so it
    * follows the strict conversion rules into X (`BYTE_TO_INT(w)` with a WORD).
    */
   checkStrictConversionArgument(expr, scope) {
-    if (expr.instance !== void 0 || expr.functionName.includes(".") || this.findUserFunction(expr.functionName) || this.ownMethod(expr.functionName) !== void 0 || this.calledInstance(expr.functionName, scope)) {
-      return;
-    }
-    const fn = this.symbolTables.lookupFunction(expr.functionName);
-    if (fn !== void 0 && fn.libraryName !== STD_FUNCTIONS_LIBRARY)
+    if (!this.isStandardFunctionCall(expr, scope))
       return;
     const conv = this.stdRegistry?.resolveConversion(expr.functionName.toUpperCase());
     const from = conv ? ELEMENTARY_TYPES[conv.fromType] : void 0;
@@ -43198,6 +44029,8 @@ var TypeChecker = class _TypeChecker {
     const v = canonicalElementaryName(this.aliasBase(value.name));
     const t = canonicalElementaryName(conv.fromType);
     if (v === t || ELEMENTARY_TYPES[v] === void 0)
+      return;
+    if (v === "__XWORD" && truncatesAddress(t))
       return;
     if (strictKind(v) !== void 0 && strictKind(t) !== void 0)
       return;
@@ -43758,6 +44591,41 @@ function bitStringRange(name) {
 function article(name) {
   return /^(A|E|I|O|L(INT|REAL|WORD|TIME|DATE|TOD|DT)(_|$))/i.test(name) ? "an" : "a";
 }
+var STATEMENT_KINDS = /* @__PURE__ */ new Set([
+  "AssignmentStatement",
+  "RefAssignStatement",
+  "IfStatement",
+  "CaseStatement",
+  "ForStatement",
+  "WhileStatement",
+  "RepeatStatement",
+  "ExitStatement",
+  "ContinueStatement",
+  "ReturnStatement",
+  "FunctionCallStatement",
+  "ExternalCodePragma",
+  "DeleteStatement",
+  "AssertCall",
+  "AdvanceTimeStatement"
+]);
+var isStatementNode = (node) => typeof node === "object" && node !== null && STATEMENT_KINDS.has(node.kind ?? "");
+function ownParts(stmt) {
+  const strip = (node) => {
+    const out = {};
+    for (const [key, value] of Object.entries(node)) {
+      if (Array.isArray(value)) {
+        out[key] = value.filter((v) => !isStatementNode(v)).map((v) => {
+          const kind = v?.kind;
+          return kind === "ElsifClause" || kind === "CaseElement" ? strip(v) : v;
+        });
+      } else {
+        out[key] = isStatementNode(value) ? void 0 : value;
+      }
+    }
+    return out;
+  };
+  return strip(stmt);
+}
 function containsDereference(node) {
   if (typeof node !== "object" || node === null)
     return false;
@@ -43819,6 +44687,15 @@ function dereferenceCopyRunsWrong(to, from) {
   if (from === "DATE")
     return ["LDT", "LTIME", "LTOD", "LINT"].includes(to);
   return to === "LINT" && ["DT", "TIME", "TOD"].includes(from);
+}
+function accessLevels(type) {
+  if (type.referenceChain !== void 0)
+    return type.referenceChain;
+  return type.referenceKind === void 0 || type.referenceKind === "none" ? [] : [type.referenceKind];
+}
+function isAdrCall(value, userAdr) {
+  const inner = unparenthesized(value);
+  return !userAdr && inner.kind === "FunctionCallExpression" && inner.instance === void 0 && inner.functionName.toUpperCase() === "ADR";
 }
 
 // dist/semantic/type-registry.js
@@ -45612,7 +46489,7 @@ var AREA_FLAGS = {
 };
 var MAX_BIT_ADDRESS = 268435455;
 var refusedOperatorCalls = /* @__PURE__ */ new WeakSet();
-function globalNames(ast) {
+function globalNames2(ast) {
   const names = /* @__PURE__ */ new Set();
   for (const list of [
     ast.functions,
@@ -45713,7 +46590,7 @@ function bitAddressOf(address) {
 }
 function lowerPouOperators(ast, opts) {
   const errors = [];
-  const declared = globalNames(ast);
+  const declared = globalNames2(ast);
   const active = new Set([...POU_OPERATORS].filter((op) => !declared.has(op) && !opts.declaredByLibrary(op)));
   if (active.size === 0)
     return errors;
@@ -47364,6 +48241,7 @@ var SemanticAnalyzer = class {
         }
       }
     }
+    this.symbolTables.linkInheritedScopes(ast.functionBlocks);
     for (const ifaceDecl of ast.interfaces) {
       try {
         const resolvedType = {
@@ -50123,6 +51001,13 @@ var SemanticAnalyzer = class {
       this.requireFeature("reference_to", "REFERENCE TO", typeRef.sourceSpan);
     }
   }
+  /** The dialect features of a declaration's initial value: ADR, and `REF= x`. */
+  requireInitialValueFeatures(decl) {
+    if (decl.refAssign === true && decl.initialValue !== void 0) {
+      this.requireFeature("ref_assign", "REF=", decl.initialValue.sourceSpan);
+    }
+    this.requireAdrFeatureIn(decl.initialValue);
+  }
   /**
    * ADR is a dialect feature (pointer_to): refuse it in a declaration's
    * initial value too, where the statement walk does not reach.
@@ -50210,7 +51095,7 @@ var SemanticAnalyzer = class {
       for (const block of varBlocks) {
         for (const decl of block.declarations) {
           this.validateSingleTypeReference(decl.type, context);
-          this.requireAdrFeatureIn(decl.initialValue);
+          this.requireInitialValueFeatures(decl);
           this.refuseInOutReferenceArray(block, decl.type, context);
         }
       }
@@ -50276,19 +51161,26 @@ var SemanticAnalyzer = class {
     for (const block of ast.globalVarBlocks) {
       for (const decl of block.declarations) {
         this.validateSingleTypeReference(decl.type, "VAR_GLOBAL");
-        this.requireAdrFeatureIn(decl.initialValue);
+        this.requireInitialValueFeatures(decl);
       }
     }
     for (const config of ast.configurations) {
       for (const block of config.varBlocks) {
         for (const decl of block.declarations) {
           this.requireReferenceFeatures(decl.type);
-          this.requireAdrFeatureIn(decl.initialValue);
+          this.requireInitialValueFeatures(decl);
         }
       }
     }
     for (const typeDecl of ast.types) {
       this.validateTypeDefinitionReferences(typeDecl.name, typeDecl.definition);
+      if (typeDecl.definition.kind === "StructDefinition") {
+        for (const field of typeDecl.definition.fields) {
+          if (field.refAssign === true && field.initialValue !== void 0) {
+            this.requireFeature("ref_assign", "REF=", field.initialValue.sourceSpan);
+          }
+        }
+      }
     }
   }
   /** An ARRAY[*] type, inline or through TYPE aliases. */
@@ -51430,6 +52322,19 @@ var SemanticAnalyzer = class {
     }
     if (sym.kind === "program" && this.reachedMemberNodes.has(expr))
       return;
+    if (sym.kind === "program" && this.testInternalAccess) {
+      const member = expr.accessChain?.[0]?.kind === "field" ? expr.accessChain[0].name : expr.fieldAccess[0];
+      if (member === void 0)
+        return;
+      const found = programMember(sym.declaration, member);
+      const span = expr.sourceSpan;
+      if (found === void 0) {
+        this.addError(`PROGRAM ${sym.declaration.name} has no variable '${member}'`, span.startLine, span.startCol, span.file);
+      } else if (found.blockType === "VAR_EXTERNAL") {
+        this.addError(`'${member}' is a VAR_EXTERNAL of PROGRAM ${sym.declaration.name}; a test names the global itself`, span.startLine, span.startCol, span.file);
+      }
+      return;
+    }
     if (sym.kind === "program" && this.features.has("program_methods") && ctx.programName?.toUpperCase() === expr.name.toUpperCase()) {
       this.addError(`PROGRAM ${expr.name.toUpperCase()} has no variable '${expr.fieldAccess[0] ?? expr.accessChain?.find((s) => s.kind === "field")?.name ?? ""}'`, expr.sourceSpan.startLine, expr.sourceSpan.startCol, expr.sourceSpan.file);
       return;
@@ -51682,11 +52587,14 @@ var SemanticAnalyzer = class {
    */
   /** The dialect a test file was parsed under, for the profiles a refusal names. */
   testFileDialect;
+  /** A TEST/SETUP/TEARDOWN body may reach same-project POUs' internal storage, as upstream does. */
+  testInternalAccess = false;
   /** The test file being analyzed, for names as written in its messages. */
   testFileSource;
   analyzeTestFile(testFile, sourceSymbolTables, sourceAst) {
     this.errors = [];
     this.warnings = [];
+    this.testInternalAccess = true;
     this.testFileDialect = testFile.dialect;
     this.testFileSource = testFile.source !== void 0 ? { file: testFile.fileName, text: testFile.source } : void 0;
     this.symbolTables = sourceSymbolTables;
@@ -51723,6 +52631,7 @@ var SemanticAnalyzer = class {
     for (const tc of testFile.testCases) {
       this.validateTestVarBlocks(tc.varBlocks, `TEST '${tc.name}'`);
     }
+    this.validateTestFbInitArguments(testFile, sourceAst);
     const setupScope = this.buildTestScope(testFile.setup?.varBlocks ?? [], typeScope);
     if (sourceAst !== void 0) {
       this.resolveTestGlobalListAccess(testFile, sourceAst, setupScope);
@@ -51964,6 +52873,11 @@ var SemanticAnalyzer = class {
     const ctx = { checkContinue: true };
     for (const block of blocks) {
       for (const decl of block.declarations) {
+        if (this.features.has("fb_init")) {
+          for (const arg of decl.fbInitArguments ?? []) {
+            this.checkExpressionForUndeclaredVars(arg.value, scope, ctx);
+          }
+        }
         if (decl.initialValue === void 0)
           continue;
         if (sourceAst !== void 0) {
@@ -52042,11 +52956,22 @@ var SemanticAnalyzer = class {
           return;
         const expr = node;
         const sym = scope.lookup(expr.name);
-        if (sym?.kind !== "variable")
+        const steps = expr.accessChain ?? expr.fieldAccess.map((name) => ({ kind: "field", name }));
+        let typeName2;
+        let first2 = 0;
+        if (sym?.kind === "variable") {
+          typeName2 = sym.declaration?.type?.name;
+        } else if (sym?.kind === "program") {
+          const head2 = steps[0];
+          if (head2?.kind !== "field")
+            return;
+          typeName2 = programMember(sym.declaration, head2.name)?.type;
+          first2 = 1;
+        } else {
           return;
-        let typeName2 = sym.declaration?.type?.name;
+        }
         const path = [expr.name.toUpperCase()];
-        for (const step of expr.accessChain ?? expr.fieldAccess.map((name) => ({ kind: "field", name }))) {
+        for (const step of steps.slice(first2)) {
           if (step.kind !== "field" || typeName2 === void 0)
             return;
           const fb = this.symbolTables.lookupFunctionBlock(typeName2);
@@ -52057,7 +52982,8 @@ var SemanticAnalyzer = class {
             return;
           path.push(step.name.toUpperCase());
           const write = writes.has(expr);
-          const refused2 = !onMockPath(path) && found.access !== "PUBLIC" && !(found.kind === "input" && write) && !(found.kind === "output" && !write);
+          const internalStorage = found.kind === "internal" && found.library !== true;
+          const refused2 = !onMockPath(path) && found.access !== "PUBLIC" && !(internalStorage && this.testInternalAccess) && !(found.kind === "input" && write) && !(found.kind === "output" && !write);
           if (refused2) {
             const fbText = `FUNCTION_BLOCK '${found.owner}'`;
             const message = {
@@ -52073,6 +52999,79 @@ var SemanticAnalyzer = class {
           typeName2 = found.type;
         }
       });
+    }
+    for (const stmt of roots) {
+      walkAST(stmt, (node) => this.checkTestLibraryMethodCall(node, scope));
+    }
+  }
+  /**
+   * A method a test calls on a library block must be PUBLIC: test access to
+   * PRIVATE and PROTECTED methods covers the project's own blocks only (the
+   * archive's C++ keeps the declared access).
+   */
+  checkTestLibraryMethodCall(node, scope) {
+    let path;
+    let method;
+    let span;
+    if (node.kind === "MethodCallExpression") {
+      const call = node;
+      if (call.object.kind !== "VariableExpression")
+        return;
+      const obj = call.object;
+      const steps = obj.accessChain ?? obj.fieldAccess.map((name) => ({ kind: "field", name }));
+      if (obj.subscripts.length > 0 || steps.some((s) => s.kind !== "field")) {
+        return;
+      }
+      path = [obj.name, ...steps.map((s) => s.name)];
+      method = call.methodName;
+      span = call.methodNameSpan ?? call.sourceSpan;
+    } else if (node.kind === "FunctionCallExpression") {
+      const call = node;
+      const parts = call.functionName.split(".");
+      if (parts.length < 2 || call.instance !== void 0)
+        return;
+      path = parts.slice(0, -1);
+      method = parts[parts.length - 1];
+      span = call.sourceSpan;
+    } else {
+      return;
+    }
+    const sym = scope.lookup(path[0]);
+    let typeName2;
+    let rest = path.slice(1);
+    if (sym?.kind === "variable") {
+      typeName2 = sym.declaration?.type?.name;
+    } else if (sym?.kind === "program" && rest.length > 0) {
+      typeName2 = programMember(sym.declaration, rest[0])?.type;
+      rest = rest.slice(1);
+    } else {
+      return;
+    }
+    for (const field of rest) {
+      const fb = typeName2 === void 0 ? void 0 : this.symbolTables.lookupFunctionBlock(typeName2);
+      if (fb === void 0)
+        return;
+      typeName2 = testMemberOf(this.symbolTables, fb.name, field)?.type;
+    }
+    const upper = method.toUpperCase();
+    const seen = /* @__PURE__ */ new Set();
+    while (typeName2 !== void 0 && !seen.has(typeName2.toUpperCase())) {
+      seen.add(typeName2.toUpperCase());
+      const fb = this.symbolTables.lookupFunctionBlock(typeName2);
+      if (fb === void 0)
+        return;
+      const library = fb.libraryName !== void 0;
+      const methods = library ? fb.libraryMethods?.() : fb.declaration.methods;
+      if (methods === void 0)
+        return;
+      const found = methods.find((m) => m.name.toUpperCase() === upper);
+      if (found !== void 0) {
+        if (library && found.visibility !== "PUBLIC") {
+          this.addError(`Cannot call ${found.visibility} method '${method}' of library FUNCTION_BLOCK '${fb.name}' from a test; a test calls only the PUBLIC methods of a library block`, span.startLine, span.startCol, span.file);
+        }
+        return;
+      }
+      typeName2 = fb.declaration.extends;
     }
   }
   /** Scope holding the TYPEs hoisted from a test file's inline enumerations and subranges. */
@@ -52102,6 +53101,26 @@ var SemanticAnalyzer = class {
       this.testTypeNames.add(typeDecl.name.toUpperCase());
     }
     return scope;
+  }
+  /** Init arguments in SETUP and TEST VARs, checked as a POU's (feature fb_init). */
+  validateTestFbInitArguments(testFile, sourceAst) {
+    const blocks = [
+      ...testFile.setup?.varBlocks ?? [],
+      ...testFile.testCases.flatMap((tc) => tc.varBlocks)
+    ];
+    if (!this.features.has("fb_init")) {
+      for (const block of blocks) {
+        for (const decl of block.declarations) {
+          if (decl.fbInitArguments === void 0)
+            continue;
+          this.requireFeature("fb_init", `The init argument list of '${decl.names[0] ?? ""}'`, decl.fbInitSpan ?? decl.sourceSpan);
+        }
+      }
+      return;
+    }
+    if (sourceAst === void 0)
+      return;
+    validateTestFbInitArguments(sourceAst, blocks, (upper) => this.symbolTables.lookupFunctionBlock(upper) !== void 0, (message, span) => this.addError(message, span.startLine, span.startCol, span.file));
   }
   /**
    * Validate type references in test var blocks.
@@ -52335,6 +53354,17 @@ function typeText(type) {
   const text = type.maxLength === void 0 ? type.name : `${type.name}(${String(type.maxLength)})`;
   return `${referencePrefix(chain)}${text}`;
 }
+function programMember(prog, member) {
+  const upper = member.toUpperCase();
+  for (const block of prog.varBlocks) {
+    for (const decl of block.declarations) {
+      if (decl.names.some((n) => n.toUpperCase() === upper)) {
+        return { type: decl.type.name, blockType: block.blockType };
+      }
+    }
+  }
+  return void 0;
+}
 function testMemberOf(tables, fbName, member) {
   const upper = member.toUpperCase();
   const seen = /* @__PURE__ */ new Set();
@@ -52365,7 +53395,8 @@ function testMemberOf(tables, fbName, member) {
         owner: fb.name,
         kind,
         type: decl.type.name,
-        ...access !== void 0 ? { access } : {}
+        ...access !== void 0 ? { access } : {},
+        ...fb.libraryName !== void 0 ? { library: true } : {}
       };
     }
     const lib = [
@@ -52380,7 +53411,8 @@ function testMemberOf(tables, fbName, member) {
         owner: fb.name,
         kind: lib.kind,
         type: lib.hit.declaration.type.name,
-        ...lib.hit.access !== void 0 ? { access: lib.hit.access } : {}
+        ...lib.hit.access !== void 0 ? { access: lib.hit.access } : {},
+        ...fb.libraryName !== void 0 ? { library: true } : {}
       };
     }
     current = fb.declaration.extends;
@@ -52450,9 +53482,14 @@ function withCppName(method, entry) {
     method.cppName = cppName;
   }
 }
-function respellParameters(method, params) {
-  const spelling = new Map(params.map((p) => [p.name.toUpperCase(), p.name]));
-  for (const block of method.varBlocks) {
+function respellParameters(pou, params) {
+  const spelling = /* @__PURE__ */ new Map();
+  for (const p of params) {
+    const upper = p.name.toUpperCase();
+    if (!spelling.has(upper))
+      spelling.set(upper, p.name);
+  }
+  for (const block of pou.varBlocks) {
     for (const decl of block.declarations) {
       decl.names = decl.names.map((n) => spelling.get(n.toUpperCase()) ?? n);
     }
@@ -52550,11 +53587,7 @@ function libraryFunctionDeclaration(fn, stringDefaultLength) {
     const declared = buildAST(parsed.cst).functions[0];
     if (declared !== void 0) {
       applyElementLengths(declared.varBlocks, fn.parameters);
-      for (const block of declared.varBlocks) {
-        for (const decl of block.declarations) {
-          decl.names = decl.names.map((n) => fn.parameters.find((p) => p.name.toUpperCase() === n.toUpperCase())?.name ?? n);
-        }
-      }
+      respellParameters(declared, fn.parameters);
     }
     if (declared !== void 0 && stringDefaultLength !== void 0) {
       lowerDefaultStringLength(declared, stringDefaultLength);
@@ -54658,6 +55691,8 @@ var CodeGenerator = class _CodeGenerator {
   fileScopeGlobalNameCache;
   /** UPPER library FB name → its methods, from archives that list them. */
   libraryMethods = /* @__PURE__ */ new Map();
+  /** Library FB (upper case) → every member its archive lists (upper case); absent when the archive lists not all. */
+  libraryFBMembers = /* @__PURE__ */ new Map();
   /** Library FB name → the library FB it EXTENDS (both upper case). */
   libraryFBExtends = /* @__PURE__ */ new Map();
   /** Upper-cased library FUNCTION_BLOCK → the interfaces its archive records it IMPLEMENTS (upper-cased). */
@@ -54677,6 +55712,8 @@ var CodeGenerator = class _CodeGenerator {
   libraryFunctionDecls = /* @__PURE__ */ new Map();
   /** Library FB field type map: "FBNAME.FIELDNAME" → type name (for field mangling in test codegen) */
   libraryFBFieldTypes = /* @__PURE__ */ new Map();
+  /** `FB.LOCAL` (upper case) → the type name of a library FB's VAR member. */
+  libraryFBLocalTypes = /* @__PURE__ */ new Map();
   /** `TYPE.FIELD` → field type name of a library STRUCT, for member chains (`s.f.M()`). */
   libraryStructFieldTypes = /* @__PURE__ */ new Map();
   /** Upper-cased names of the types library manifests declare. */
@@ -54989,7 +56026,7 @@ var CodeGenerator = class _CodeGenerator {
       }
       return typeName2;
     }
-    return IEC_TO_CPP_VAR_TYPE[typeName2.toUpperCase()] ?? `IEC_${typeName2}`;
+    return this.iecValueType(typeName2);
   }
   /**
    * Map a TypeReference to its C++ type string, including parameterized length
@@ -55354,14 +56391,19 @@ var CodeGenerator = class _CodeGenerator {
         const right = render(e.right, e.operator === "-" ? -sign : sign);
         return `${left} ${e.operator} ${right}`;
       }
+      if (e.resolvedType !== void 0 && typeName(e.resolvedType).toUpperCase() === "__XWORD") {
+        xwordNet += sign;
+      }
       return `strucpp::iec_byte_offset(${this.generateExpression(e)})`;
     };
+    let xwordNet = 0;
     const total = render(expr, 1);
     if (net === 1 && proto !== void 0) {
       return `reinterpret_cast<decltype(${proto})>(${total})`;
     }
-    if (net === 0)
+    if (net === 0 || net + xwordNet === 0) {
       return `static_cast<std::intptr_t>(${total})`;
+    }
     return void 0;
   }
   /** A POINTER TO variable or ARRAY OF POINTER TO element, read whole: an address term (pointerReadTarget, as the type checker). */
@@ -55543,6 +56585,20 @@ var CodeGenerator = class _CodeGenerator {
         this.libraryFunctionsByLibrary.set(`${archive.manifest.name.toUpperCase()}:${upper}`, fn);
       }
       for (const fb of archive.manifest.functionBlocks) {
+        if (Array.isArray(fb.locals) && Array.isArray(fb.methods) && Array.isArray(fb.properties)) {
+          this.libraryFBMembers.set(fb.name.toUpperCase(), new Set([
+            ...fb.inputs,
+            ...fb.outputs,
+            ...fb.inouts,
+            ...fb.locals,
+            ...fb.temps ?? [],
+            ...fb.methods,
+            ...fb.properties
+          ].map((m) => m.name.toUpperCase())));
+        }
+        for (const v of fb.locals ?? []) {
+          this.libraryFBLocalTypes.set(`${fb.name.toUpperCase()}.${v.name.toUpperCase()}`, v.type);
+        }
         this.libraryMemberCppNames.set(fb.name.toUpperCase(), new Map([
           ...fb.inputs,
           ...fb.outputs,
@@ -56938,6 +57994,9 @@ var CodeGenerator = class _CodeGenerator {
    * A PROGRAM's methods pass `nonVirtual`: plain members, so the program
    * class's vtable (the ProgramBase overrides) stays as it is (the analyzer
    * refuses ABSTRACT and OVERRIDE on them; FINAL needs no specifier).
+   * A test build declares them all public: a TEST calls PRIVATE and PROTECTED
+   * methods of the project's blocks from a free function (the analyzer checks
+   * access); other builds keep the declared C++ access.
    */
   generateMethodDeclarations(methods, nonVirtual = false, owner) {
     const groups = {
@@ -56952,7 +58011,7 @@ var CodeGenerator = class _CodeGenerator {
     for (const [visibility, visMethods] of Object.entries(groups)) {
       if (visMethods.length === 0)
         continue;
-      const cppVisibility = visibility.toLowerCase();
+      const cppVisibility = this.options.isTestBuild ? "public" : visibility.toLowerCase();
       if (cppVisibility !== currentVisibility) {
         this.emitHeader(`${cppVisibility}:`);
         currentVisibility = cppVisibility;
@@ -58099,6 +59158,58 @@ var CodeGenerator = class _CodeGenerator {
    * Generate code for a statement.
    */
   generateStatement(stmt, indent = "    ") {
+    if (!this.hoistingSharedReads && stmt.kind !== "RefAssignStatement" && !this.isCompoundStatement(stmt)) {
+      const names = this.sharedReferencesReadTwice(stmt);
+      const indices = this.sharedIndicesUnderLock(stmt);
+      if (names.length > 0 || indices.length > 0) {
+        const inner = indent + this.options.indent;
+        this.emit(`${indent}{`);
+        for (const name of names) {
+          const tmp = `__grb_${this.tempVarCounter++}`;
+          this.emit(`${inner}auto ${tmp} = ${this.externalPointer(name)}->read();`);
+          this.sharedReferenceBindings.set(name.toUpperCase(), tmp);
+        }
+        const snapshot = (ix) => {
+          const tmp = `__gri_${this.tempVarCounter++}`;
+          this.emit(`${inner}const auto ${tmp} = strucpp::iec_snapshot(${this.generateExpression(ix)});`);
+          this.argumentSnapshots.set(ix, tmp);
+        };
+        const valueFirst = stmt.kind === "AssignmentStatement" && this.indicesReadByBoundArguments(stmt) === "value first";
+        let value;
+        if (valueFirst) {
+          const inValue = (ix) => {
+            let found = false;
+            walkAST(stmt.value, (n) => {
+              if (n === ix)
+                found = true;
+              return found ? false : void 0;
+            });
+            return found;
+          };
+          indices.filter(inValue).forEach(snapshot);
+          value = stmt.value;
+          const tmp = `__asv_${this.tempVarCounter++}`;
+          this.emit(`${inner}const auto ${tmp} = strucpp::iec_snapshot(${this.generateExpression(value)});`);
+          this.argumentSnapshots.set(value, tmp);
+          indices.filter((ix) => !inValue(ix)).forEach(snapshot);
+        } else {
+          indices.forEach(snapshot);
+        }
+        this.hoistingSharedReads = true;
+        try {
+          this.generateStatement(stmt, inner);
+        } finally {
+          this.hoistingSharedReads = false;
+          this.sharedReferenceBindings.clear();
+          for (const ix of indices)
+            this.argumentSnapshots.delete(ix);
+          if (value !== void 0)
+            this.argumentSnapshots.delete(value);
+        }
+        this.emit(`${indent}}`);
+        return;
+      }
+    }
     this.currentStatementIndent = indent;
     this.emitLineDirective(stmt.sourceSpan.startLine);
     const cppStartLine = this.currentLine;
@@ -58323,7 +59434,7 @@ var CodeGenerator = class _CodeGenerator {
     if (stmt.target.kind === "VariableExpression" && stmt.target.fieldAccess.length === 0 && !stmt.target.isDereference && this.programExternals.has(stmt.target.name.toUpperCase())) {
       const value2 = this.generateExpression(stmt.value);
       const checked2 = this.subrangeStore(stmt.target, value2, stmt.value);
-      this.emit(`${indent}${stmt.target.name}->write(${checked2 ?? value2});`);
+      this.emit(`${indent}${this.externalScalarStore(stmt.target, checked2 ?? value2)}`);
       return;
     }
     const target = this.generateLvalue(stmt.target);
@@ -58507,6 +59618,13 @@ var CodeGenerator = class _CodeGenerator {
     const nameUpper = target.name.toUpperCase();
     const ptr = this.resolveVariableBaseName(target.name);
     const lastField = this.lastFieldBitIndex(target);
+    const viaReference = this.currentScopeVarRefKinds.get(nameUpper) === "reference_to" && this.reachesThroughReference(target);
+    if (!viaReference && lastField === void 0 && this.isPlainReference(target) && this.isLockedSharedReference(nameUpper)) {
+      return this.externalScalarStore(target, tmp);
+    }
+    const intoShared = viaReference && this.isLockedSharedReference(nameUpper);
+    const base = viaReference && !intoShared ? this.refTarget(this.sharedReferenceBinding(target.name), target.name, target) : "(*__glk)";
+    const locked = (store) => intoShared ? `${this.lockedReferenceAccess(target.name, target, store)};` : viaReference ? store : `${ptr}->with_lock([&](auto* __glk){ ${store} });`;
     if (lastField !== void 0) {
       const baseVar = {
         ...target,
@@ -58519,11 +59637,11 @@ var CodeGenerator = class _CodeGenerator {
         else
           delete baseVar.accessChain;
       }
-      const lv2 = this.renderAccessTail("(*__glk)", baseVar, nameUpper);
-      return `${ptr}->with_lock([&](auto* __glk){ ${lv2} = (${lv2} & ~(1ULL << ${lastField})) | ((${tmp} ? 1ULL : 0ULL) << ${lastField}); });`;
+      const lv2 = this.renderAccessTail(base, baseVar, nameUpper);
+      return locked(`${lv2} = (${lv2} & ~(1ULL << ${lastField})) | ((${tmp} ? 1ULL : 0ULL) << ${lastField});`);
     }
-    const lv = this.renderAccessTail("(*__glk)", target, nameUpper);
-    return `${ptr}->with_lock([&](auto* __glk){ ${lv} = ${tmp}; });`;
+    const lv = this.renderAccessTail(base, target, nameUpper);
+    return locked(`${lv} = ${tmp};`);
   }
   // ---------------------------------------------------------------------------
   // Arguments of a method or function call passed by copy-in / copy-out: a
@@ -58601,14 +59719,14 @@ var CodeGenerator = class _CodeGenerator {
     const upper = arg.name.toUpperCase();
     if (addressInto !== void 0 && cppType !== void 0) {
       const out2 = this.addressAsInteger(addressInto, tmp);
-      const store = this.bitStore(arg, out2) ?? (this.compositeExternals.has(upper) ? this.compositeGlobalStore(arg, out2) : this.programExternals.has(upper) && arg.fieldAccess.length === 0 && !arg.isDereference ? `${arg.name}->write(${out2});` : `${read} = ${out2};`);
+      const store = this.bitStore(arg, out2) ?? (this.compositeExternals.has(upper) ? this.compositeGlobalStore(arg, out2) : this.programExternals.has(upper) && arg.fieldAccess.length === 0 && !arg.isDereference ? this.externalScalarStore(arg, out2) : `${read} = ${out2};`);
       return { declaration: `${cppType} ${tmp};`, copyOut: store };
     }
     const outOf = (v) => copyArg.narrowOut !== void 0 ? `${copyArg.narrowOut}(static_cast<int64_t>(${v}))` : copyArg.ltimeIntoTime === true ? `LTIME_TO_TIME_VALUE(static_cast<int64_t>(${v}))` : v;
     const out = outOf(tmp);
     const bitStore = this.bitStore(arg, out);
     const plainLvalue = bitStore === void 0 && !arg.isDereference && arg.accessChain?.some((s) => s.kind === "dereference") !== true && this.currentScopeVarRefKinds.get(upper) !== "reference_to";
-    const copyOut = bitStore !== void 0 ? bitStore : this.compositeExternals.has(upper) ? this.compositeGlobalStore(arg, out) : this.programExternals.has(upper) && arg.fieldAccess.length === 0 && !arg.isDereference ? `${arg.name}->write(${out});` : `${read} = ${out};`;
+    const copyOut = bitStore !== void 0 ? bitStore : this.compositeExternals.has(upper) ? this.compositeGlobalStore(arg, out) : this.programExternals.has(upper) && arg.fieldAccess.length === 0 && !arg.isDereference ? this.externalScalarStore(arg, out) : `${read} = ${out};`;
     const narrowed = (v) => copyArg.narrowIn !== void 0 ? `${copyArg.narrowIn}(static_cast<int64_t>(${v}))` : v;
     const declaration = cppType !== void 0 ? `${cppType} ${tmp}; ${tmp} = ${narrowed(copyIn)};` : `auto ${tmp} = ${copyIn};`;
     if (once2 === true && plainLvalue && cppType !== void 0 && copyOut === `${read} = ${out};`) {
@@ -60150,15 +61268,17 @@ var CodeGenerator = class _CodeGenerator {
     const source = this.refWrapper(this.addressedOperand(stmt.source, "REF=", stmt));
     const targetKind = stmt.target.kind === "VariableExpression" ? this.refAssignTargetKind(stmt.target) : void 0;
     const external = this.externalRefAssignTarget(stmt.target);
+    const sharedRoot = targetKind !== "ref_to" && stmt.source.kind === "VariableExpression" && !stmt.source.isDereference && this.programExternals.has(stmt.source.name.toUpperCase()) && this.currentScopeVarRefKinds.get(stmt.source.name.toUpperCase()) === void 0 ? this.externalPointer(stmt.source.name) : void 0;
+    const bindTo = (ref) => sharedRoot !== void 0 ? `strucpp::iec_bind_shared(${ref}, ${source}, *${sharedRoot})` : `${ref}.bind(${source})`;
     if (external !== void 0) {
-      const rebind = targetKind === "ref_to" ? `(*__glk) = REF(${source})` : `(*__glk).bind(${source})`;
+      const rebind = targetKind === "ref_to" ? `(*__glk) = REF(${source})` : bindTo("(*__glk)");
       this.emit(`${indent}${external}->with_lock([&](auto* __glk) { ${rebind}; });`);
       return;
     }
     if (targetKind === "ref_to") {
       this.emit(`${indent}${target} = REF(${source});`);
     } else {
-      this.emit(`${indent}${target}.bind(${source});`);
+      this.emit(`${indent}${bindTo(target)};`);
     }
   }
   /** The C++ name of a REF= target that is a whole VAR_EXTERNAL of a program, if it is one. */
@@ -60551,6 +61671,10 @@ var CodeGenerator = class _CodeGenerator {
     }
     return expr.addressInto === void 0 ? code : this.addressAsInteger(expr.addressInto, code);
   }
+  /** The C++ value type of elementary `typeName` (`__XWORD` is `IEC_XWORD`). */
+  iecValueType(typeName2) {
+    return IEC_TO_CPP_VAR_TYPE[typeName2.toUpperCase()] ?? `IEC_${typeName2}`;
+  }
   /** An address (a pointer, a REF, a POINTER TO value) as the 64-bit integer type `typeName`. */
   addressAsInteger(typeName2, code) {
     return `static_cast<${this.typeCodeGen.mapTypeToCpp(typeName2)}>(strucpp::address_bits(${code}))`;
@@ -60704,21 +61828,57 @@ var CodeGenerator = class _CodeGenerator {
     if (selfProperty)
       return this.generateVariableExpression(selfProperty);
     const nameUpper = expr.name.toUpperCase();
+    if (this.isLockedSharedReference(nameUpper) && !this.keepReferenceWrapper && !expr.isDereference) {
+      const reached = this.inferExprType(expr);
+      if (this.reachesThroughReference(expr) && (reached === void 0 || !this.isFBType(reached) && !this.isInterfaceType(reached))) {
+        const early = this.accessSteps(expr).flatMap((st) => st.kind === "subscript" ? st.indices : []).filter((ix) => !this.argumentSnapshots.has(ix) && this.readsSharedGlobal(ix)).map((ix) => ({
+          ix,
+          tmp: `__gri_${this.tempVarCounter++}`,
+          code: this.generateExpression(ix)
+        }));
+        for (const e of early)
+          this.argumentSnapshots.set(e.ix, e.tmp);
+        try {
+          const inner = this.renderAccessTail("(*__glk)", expr, nameUpper);
+          const locked = this.lockedReferenceAccess(expr.name, expr, `return ${inner};`);
+          if (early.length === 0)
+            return locked;
+          const reads = early.map((e) => `const auto ${e.tmp} = strucpp::iec_snapshot(${e.code}); `).join("");
+          return `[&]() -> decltype(auto) { ${reads}return ${locked}; }()`;
+        } finally {
+          for (const e of early)
+            this.argumentSnapshots.delete(e.ix);
+        }
+      }
+      if (this.isPlainReference(expr)) {
+        const checked = this.refTarget(this.sharedReferenceBinding(expr.name), expr.name, expr);
+        return checked.replace(/^strucpp::iec_ref\(/, "strucpp::iec_ref_read(");
+      }
+    }
     if (!this.keepReferenceWrapper && this.isPlainStringReference(expr)) {
-      return this.refTarget(this.resolveVariableBaseName(expr.name), expr.name, expr);
+      return this.refTarget(this.programExternals.has(nameUpper) ? this.sharedReferenceBinding(expr.name) : this.resolveVariableBaseName(expr.name), expr.name, expr);
     }
     const reachedProgram = this.reachedProgramNamed(expr.name);
     if (reachedProgram !== void 0) {
       return this.renderAccessTail(this.sharedProgramInstance(reachedProgram), expr, nameUpper, reachedProgram);
     }
     if (this.programExternals.has(nameUpper) && !this.compositeExternals.has(nameUpper) && expr.fieldAccess.length === 0 && !expr.isDereference) {
-      return `${this.externalPointer(expr.name)}->read()`;
+      return this.sharedReferenceBinding(expr.name);
     }
     if (this.programExternals.has(nameUpper) && !this.compositeExternals.has(nameUpper) && !expr.isDereference && expr.subscripts.length === 0 && expr.fieldAccess.length > 0 && (expr.namedBitIndex === true || expr.fieldAccess.every((f) => /^\d+$/.test(f)))) {
-      return this.renderAccessTail(`${this.externalPointer(expr.name)}->read()`, expr, nameUpper);
+      return this.renderAccessTail(this.sharedReferenceBinding(expr.name), expr, nameUpper);
     }
     if (this.programExternals.has(nameUpper) && expr.isDereference) {
-      return this.renderAccessTail(`${this.externalPointer(expr.name)}->read()`, expr, nameUpper);
+      return this.renderAccessTail(this.sharedReferenceBinding(expr.name), expr, nameUpper);
+    }
+    if (this.programExternals.has(nameUpper) && this.currentScopeVarRefKinds.get(nameUpper) === "reference_to") {
+      const bound = this.sharedReferenceBinding(expr.name);
+      if (this.reachesThroughReference(expr)) {
+        return this.renderAccessTail(this.refTarget(bound, expr.name, expr), expr, nameUpper);
+      }
+      if (!this.keepReferenceWrapper && this.isPlainReference(expr)) {
+        return this.refTarget(bound, expr.name, expr);
+      }
     }
     if (this.compositeExternals.has(nameUpper) && !expr.isDereference) {
       const ptr = this.externalPointer(expr.name);
@@ -60841,7 +62001,7 @@ var CodeGenerator = class _CodeGenerator {
     }
     if (this.reachesThroughReference(expr)) {
       result = this.refTarget(result, expr.name, expr);
-    } else if (!this.keepReferenceWrapper && this.isPlainReference(expr)) {
+    } else if (!this.keepReferenceWrapper && (this.isPlainReference(expr) || this.isPlainGlobalReference(expr))) {
       return this.refTarget(result, expr.name, expr);
     }
     const rendered = this.renderAccessTail(result, expr, nameUpper);
@@ -60904,12 +62064,119 @@ var CodeGenerator = class _CodeGenerator {
     if (this.refWrapper(base) !== base)
       return base;
     const spell = this.options.spellings;
-    const shown = spell === void 0 ? name : name.split(".").map((part) => spell(part.toUpperCase()) ?? part).join(".");
+    const list = node.globalList;
+    const internal = list === void 0 ? "" : `${list.toUpperCase()}__`;
+    const parts = name.split(".");
+    if (internal !== "" && parts[0].toUpperCase().startsWith(internal)) {
+      parts[0] = parts[0].slice(internal.length);
+    }
+    const spelled2 = parts.map((part) => spell?.(part.toUpperCase()) ?? part).join(".");
+    const shown = list === void 0 ? spelled2 : `${list}.${spelled2}`;
     return `strucpp::iec_ref(${base}, "${shown}", ${this.faultSite(node)})`;
   }
+  /**
+   * Whether `upper` is a VAR_EXTERNAL `REFERENCE TO` whose target may live in
+   * a shared global (not a FUNCTION_BLOCK or INTERFACE, which no CONFIGURATION
+   * global holds): each access through it takes that global's lock.
+   */
+  isLockedSharedReference(upper) {
+    if (!this.programExternals.has(upper) || this.currentScopeVarRefKinds.get(upper) !== "reference_to") {
+      return false;
+    }
+    const type = this.currentScopeVarTypes.get(upper);
+    return type === void 0 || !this.isFBType(type) && !this.isInterfaceType(type);
+  }
+  /**
+   * The store of `value` into the scalar VAR_EXTERNAL `target`: under its own
+   * lock, or, for a shared `REFERENCE TO`, under that of the global it is bound into.
+   */
+  externalScalarStore(target, value) {
+    if (!this.isLockedSharedReference(target.name.toUpperCase())) {
+      return `${target.name}->write(${value});`;
+    }
+    const checked = this.refTarget(this.sharedReferenceBinding(target.name), target.name, target);
+    return `${checked.replace(/^strucpp::iec_ref\(/, "strucpp::iec_ref_store(").slice(0, -1)}, ${value});`;
+  }
+  /** The binding of the shared reference `name`: read once per statement when hoisted. */
+  sharedReferenceBinding(name) {
+    return this.sharedReferenceBindings.get(name.toUpperCase()) ?? `${this.externalPointer(name)}->read()`;
+  }
+  /** `body` run on `__glk`, the target of the shared reference `name`, under its global's lock. */
+  lockedReferenceAccess(name, node, body) {
+    const checked = this.refTarget(this.sharedReferenceBinding(name), name, node);
+    const args = checked.slice("strucpp::iec_ref(".length, -1);
+    return `strucpp::iec_ref_lock(${args}, [&](auto* __glk){ ${body} })`;
+  }
+  /** The shared references `stmt` reaches more than once, whose binding it reads once. */
+  sharedReferencesReadTwice(stmt) {
+    const counts = /* @__PURE__ */ new Map();
+    walkAST(stmt, (node) => {
+      const expr = node;
+      const name = expr.kind === "VariableExpression" ? expr.name : expr.kind === "FunctionCallExpression" ? expr.functionName.split(".")[0] : void 0;
+      if (name === void 0)
+        return;
+      const upper = name.toUpperCase();
+      if (!this.programExternals.has(upper) || this.currentScopeVarRefKinds.get(upper) !== "reference_to") {
+        return;
+      }
+      const seen = counts.get(upper) ?? { name, n: 0 };
+      seen.n += expr.kind === "FunctionCallExpression" && !name.includes(".") && expr.functionName.toUpperCase() === upper ? 2 : 1;
+      counts.set(upper, seen);
+    });
+    return [...counts.values()].filter((c) => c.n > 1).map((c) => c.name);
+  }
+  /**
+   * The subscripts of `stmt` that index a shared reference's target and read
+   * a shared global themselves (`gr.arr[gr2.a]`): evaluated inside the
+   * target's lock, they would take a second lock there.
+   */
+  sharedIndicesUnderLock(stmt) {
+    const indices = [];
+    walkAST(stmt, (node) => {
+      const e = node;
+      if (e.kind !== "VariableExpression" || !this.isLockedSharedReference(e.name.toUpperCase())) {
+        return;
+      }
+      for (const step of this.accessSteps(e)) {
+        if (step.kind !== "subscript")
+          continue;
+        for (const ix of step.indices) {
+          if (!indices.includes(ix) && this.readsSharedGlobal(ix)) {
+            indices.push(ix);
+          }
+        }
+      }
+    });
+    const nested = (ix) => {
+      let n = 0;
+      walkAST(ix, (node) => {
+        if (node !== ix && indices.includes(node))
+          n++;
+      });
+      return n;
+    };
+    return indices.map((ix) => ({ ix, n: nested(ix) })).sort((a, b) => a.n - b.n).map((e) => e.ix);
+  }
+  /** Whether `expr` reads a shared global (a VAR_EXTERNAL of the program). */
+  readsSharedGlobal(expr) {
+    let found = false;
+    walkAST(expr, (node) => {
+      const e = node;
+      const name = e.kind === "VariableExpression" ? e.name : e.kind === "FunctionCallExpression" ? e.functionName.split(".")[0] : void 0;
+      if (name !== void 0 && this.programExternals.has(name.toUpperCase())) {
+        found = true;
+      }
+      return found ? false : void 0;
+    });
+    return found;
+  }
+  /** Set while a statement whose shared reads were hoisted is generated. */
+  hoistingSharedReads = false;
+  /** Shared references whose binding the current statement read into a temporary, by upper-cased name. */
+  sharedReferenceBindings = /* @__PURE__ */ new Map();
   /** A REFERENCE TO itself, from its checked target: what binds another reference to the same object. */
   refWrapper(generated) {
-    const m = /^strucpp::iec_ref\((.*), "[^"]*", strucpp::iec_site\{"[^"]*", \d+\}\)$/.exec(generated);
+    const m = /^strucpp::iec_ref(?:_read)?\((.*), "[^"]*", strucpp::iec_site\{"[^"]*", \d+\}\)$/.exec(generated);
     return m === null ? generated : m[1];
   }
   /** Set while a REF= target is generated: it names the reference itself. */
@@ -60949,12 +62216,17 @@ var CodeGenerator = class _CodeGenerator {
    */
   isPlainGlobalReference(expr) {
     const upper = expr.name.toUpperCase();
-    return !this.atNamespaceScope && this.initializerDepth === 0 && !this.isCurrentFunctionResult(upper) && !expr.isDereference && expr.fieldAccess.length === 0 && expr.subscripts.length === 0 && (expr.accessChain?.length ?? 0) === 0 && this.inheritedMemberTypeName(upper) === void 0 && (this.namespaceGlobalTypeRef(upper)?.referenceKind === "reference_to" || this.isReferenceToAliasName(this.namespaceGlobalTypeRef(upper)?.name));
+    return !this.atNamespaceScope && this.initializerDepth === 0 && !this.isCurrentFunctionResult(upper) && !expr.isDereference && expr.fieldAccess.length === 0 && expr.subscripts.length === 0 && (expr.accessChain?.length ?? 0) === 0 && !this.baseMayHide(upper) && (this.namespaceGlobalTypeRef(upper)?.referenceKind === "reference_to" || this.isReferenceToAliasName(this.namespaceGlobalTypeRef(upper)?.name));
   }
   /** `rr`, a REFERENCE TO variable of the scope, with no access. */
   isPlainReference(expr) {
     const upper = expr.name.toUpperCase();
     return (this.currentScopeVarRefKinds.get(upper) === "reference_to" || this.isReferenceToAliasName(this.currentScopeVarTypeRefs.get(upper)?.name)) && !this.isCurrentFunctionResult(upper) && !expr.isDereference && expr.fieldAccess.length === 0 && expr.subscripts.length === 0 && (expr.accessChain?.length ?? 0) === 0;
+  }
+  /** `rf`, with no access, a REFERENCE TO member a base declares and the scope does not hide. */
+  isPlainInheritedReference(expr) {
+    const upper = expr.name.toUpperCase();
+    return !this.currentScopeVarTypes.has(upper) && this.inheritedReferenceKind(upper) === "reference_to" && !expr.isDereference && expr.fieldAccess.length === 0 && expr.subscripts.length === 0 && (expr.accessChain?.length ?? 0) === 0;
   }
   /** `rr`, a REFERENCE TO STRING / WSTRING variable of the scope, with no access. */
   isPlainStringReference(expr) {
@@ -60975,7 +62247,8 @@ var CodeGenerator = class _CodeGenerator {
    */
   reachesThroughReference(expr) {
     const upper = expr.name.toUpperCase();
-    if (this.currentScopeVarRefKinds.get(upper) !== "reference_to" || this.isCurrentFunctionResult(upper) || expr.isDereference) {
+    const kind = this.currentScopeVarTypes.has(upper) ? this.currentScopeVarRefKinds.get(upper) : this.inheritedReferenceKind(upper);
+    if (kind !== "reference_to" && !this.isGlobalReferenceRoot(upper) || this.isCurrentFunctionResult(upper) || expr.isDereference) {
       return false;
     }
     const first2 = expr.accessChain?.[0];
@@ -60986,6 +62259,68 @@ var CodeGenerator = class _CodeGenerator {
       return true;
     const field = expr.fieldAccess[0];
     return field !== void 0 && !/^\d+$/.test(field) && !(expr.namedBitIndex === true && expr.fieldAccess.length === 1);
+  }
+  /**
+   * The reference kind of member `upper` a base of the current FB declares
+   * (`rf : REFERENCE TO LocFB` in `Mid`, read in `D EXTENDS Mid`): an in-unit
+   * base's declaration, or a library base's recorded field shape.
+   */
+  inheritedReferenceKind(upper) {
+    if (this.currentFBName === void 0)
+      return void 0;
+    const own = this.currentFBName.toUpperCase();
+    let current = this.ast?.functionBlocks.find((f) => f.name.toUpperCase() === own)?.extends?.toUpperCase();
+    for (let depth = 0; current !== void 0 && depth < 32; depth++) {
+      const owner = current;
+      const fb = this.ast?.functionBlocks.find((f) => f.name.toUpperCase() === owner);
+      if (!fb) {
+        const shape = this.libraryFBFieldTypeRefs.get(`${owner}.${upper}`);
+        if (shape !== void 0)
+          return shape.referenceKind;
+        if (this.libraryFBFieldTypes.has(`${owner}.${upper}`))
+          return void 0;
+        current = this.libraryFBExtends.get(owner);
+        continue;
+      }
+      for (const block of fb.varBlocks) {
+        const decl = block.declarations.find((d) => d.names.some((n) => n.toUpperCase() === upper));
+        if (decl !== void 0)
+          return decl.type.referenceKind;
+      }
+      current = fb.extends?.toUpperCase();
+    }
+    return void 0;
+  }
+  /** `upper` names a file-level or library REFERENCE TO global, in a body, that nothing in scope hides. */
+  isGlobalReferenceRoot(upper) {
+    return !this.atNamespaceScope && this.initializerDepth === 0 && !this.baseMayHide(upper) && this.namespaceGlobalTypeRef(upper)?.referenceKind === "reference_to";
+  }
+  /**
+   * A base of the current FB declares a member `upper`: a base of this unit,
+   * or a library base whose archive lists it. A library base whose archive
+   * does not list every member, or no archive at all, may declare it.
+   */
+  baseMayHide(upper) {
+    if (this.currentFBExtends === void 0)
+      return false;
+    if (this.inheritedMemberTypeName(upper) !== void 0)
+      return true;
+    const seen = /* @__PURE__ */ new Set();
+    let current = this.currentFBExtends.toUpperCase();
+    while (current !== void 0 && !seen.has(current)) {
+      seen.add(current);
+      const base = current;
+      const own = this.ast?.functionBlocks.find((f) => f.name.toUpperCase() === base);
+      if (own !== void 0) {
+        current = own.extends?.toUpperCase();
+        continue;
+      }
+      const members2 = this.libraryFBMembers.get(base);
+      if (members2 === void 0 || members2.has(upper))
+        return true;
+      current = this.libraryFBExtends.get(base);
+    }
+    return false;
   }
   /**
    * A bare name inside a function block naming a PROPERTY of it or of a base
@@ -62033,7 +63368,7 @@ var CodeGenerator = class _CodeGenerator {
       if (paramType === "" || argType === paramType)
         continue;
       if (this.isBareLiteral(expr) || this.canImplicitWiden(argType, paramType)) {
-        args[i] = `static_cast<IEC_${paramType}>(${args[i]})`;
+        args[i] = `static_cast<${this.iecValueType(paramType)}>(${args[i]})`;
       }
     }
   }
@@ -62198,7 +63533,7 @@ var CodeGenerator = class _CodeGenerator {
     ].includes(arg.value.kind) || type === void 0 || !["BYTE", "WORD", "DWORD", "LWORD"].includes(type)) {
       return;
     }
-    args[i] = `static_cast<IEC_${type}>(${args[i]})`;
+    args[i] = `static_cast<${this.iecValueType(type)}>(${args[i]})`;
   }
   /**
    * AND/OR/XOR whose arguments are of different integer or bit-string types:
@@ -62220,7 +63555,7 @@ var CodeGenerator = class _CodeGenerator {
     expr.arguments.forEach((a, i) => {
       if (isEnEnoArgument(a) || a.isOutput)
         return;
-      args[i] = `static_cast<IEC_${typeName2}>(${args[i]})`;
+      args[i] = `static_cast<${this.iecValueType(typeName2)}>(${args[i]})`;
     });
     return true;
   }
@@ -62251,7 +63586,7 @@ var CodeGenerator = class _CodeGenerator {
     for (const { index, type } of inputs) {
       const long = type !== void 0 ? LONG_TEMPORAL_OF2[type] : void 0;
       if (long !== void 0 && types.has(long)) {
-        args[index] = `static_cast<IEC_${long}>(${args[index]})`;
+        args[index] = `static_cast<${this.iecValueType(long)}>(${args[index]})`;
       }
     }
   }
@@ -62264,7 +63599,7 @@ var CodeGenerator = class _CodeGenerator {
     if (all.some((a) => a.name !== void 0 || isEnEnoArgument(a)))
       return;
     const types = all.slice(1).map((a) => {
-      const t = this.inferExprType(a.value)?.toUpperCase();
+      const t = (this.xwordNumberBalance(a.value) ?? this.inferExprType(a.value))?.toUpperCase();
       return t !== void 0 && this.isBareLiteral(a.value) ? this.literalHoldingType(a.value, t) : t;
     });
     if (types.length < 2 || types.some((t) => t === void 0 || getTypeCategory(t) !== "SINT" && getTypeCategory(t) !== "UINT") || new Set(types).size === 1) {
@@ -62283,9 +63618,15 @@ var CodeGenerator = class _CodeGenerator {
     }
     for (let i = 1; i < args.length; i++) {
       if (types[i - 1] !== widest) {
-        args[i] = `static_cast<IEC_${widest}>(${args[i]})`;
+        args[i] = `static_cast<${this.iecValueType(widest)}>(${args[i]})`;
       }
     }
+  }
+  /** `xw * 2` (`xw : __XWORD`): the type a generic selection balances it as. */
+  xwordNumberBalance(e) {
+    while (e.kind === "ParenthesizedExpression")
+      e = e.expression;
+    return e.kind === "BinaryExpression" ? e.xwordNumberBalance : void 0;
   }
   harmonizeStdFuncArgs(args, argExprs, stdFunc) {
     if (stdFunc.params.length === 0)
@@ -62299,8 +63640,19 @@ var CodeGenerator = class _CodeGenerator {
       return;
     const mixedOverloads = MIXED_TYPE_STD_FUNCTIONS.has(name) || (name === "MAX" || name === "MIN") && stripEnEno([...argExprs]).length === 2;
     const argTypes = argExprs.map((a) => {
+      if (a.value.addressInto !== void 0)
+        return a.value.addressInto;
+      const balance = this.xwordNumberBalance(a.value);
+      if (balance !== void 0)
+        return balance;
       const t = this.inferExprType(a.value);
       return t !== void 0 && t.startsWith("ANY") ? void 0 : t;
+    });
+    argExprs.forEach((a, i) => {
+      const into = a.value.addressInto;
+      if (into !== void 0 && args[i] !== void 0) {
+        args[i] = `static_cast<${this.iecValueType(into)}>(${args[i]})`;
+      }
     });
     const varTypes = [];
     const literalIndices = [];
@@ -62355,13 +63707,13 @@ var CodeGenerator = class _CodeGenerator {
           continue;
         }
         const fit = mixedOverloads ? this.literalHoldingType(expr, dominant) : dominant;
-        args[i] = `static_cast<IEC_${fit}>(${args[i]})`;
+        args[i] = `static_cast<${this.iecValueType(fit)}>(${args[i]})`;
         continue;
       }
       if (litType === dominant)
         continue;
       if (this.isBareLiteral(expr) || this.canImplicitWiden(litType, dominant)) {
-        args[i] = `static_cast<IEC_${dominant}>(${args[i]})`;
+        args[i] = `static_cast<${this.iecValueType(dominant)}>(${args[i]})`;
       }
     }
     for (let i = 0; i < args.length && i < argExprs.length; i++) {
@@ -62369,14 +63721,14 @@ var CodeGenerator = class _CodeGenerator {
         continue;
       const t = argTypes[i];
       if (t && t !== dominant && this.canImplicitWiden(t, dominant)) {
-        args[i] = `static_cast<IEC_${dominant}>(${args[i]})`;
+        args[i] = `static_cast<${this.iecValueType(dominant)}>(${args[i]})`;
       }
     }
     if (!mixedOverloads && name !== "EXPT" && args.length > 1) {
       for (let i = 0; i < args.length && i < argExprs.length; i++) {
         const value = argExprs[i].value;
         if (argTypes[i] === dominant && !isEnEnoArgument(argExprs[i]) && value.kind === "VariableExpression" && endsWithDereference(value) && getTypeCategory(dominant) !== void 0) {
-          args[i] = `static_cast<IEC_${dominant}>(${args[i]})`;
+          args[i] = `static_cast<${this.iecValueType(dominant)}>(${args[i]})`;
         }
       }
     }
@@ -62387,7 +63739,7 @@ var CodeGenerator = class _CodeGenerator {
     const isVariable = argExprs.map((a, i) => !isEnEnoArgument(a) && (a.value.kind === "VariableExpression" || pair && literalIndices.includes(i) && (args[i] ?? "").startsWith("static_cast<IEC_")));
     for (let i = 0; i < args.length && i < argExprs.length; i++) {
       if (argTypes[i] === dominant && !literalIndices.includes(i) && COMPUTED_ARGUMENT_KINDS.has(argExprs[i].value.kind) && isVariable.some((v, j) => v && j !== i)) {
-        args[i] = `static_cast<IEC_${dominant}>(${args[i]})`;
+        args[i] = `static_cast<${this.iecValueType(dominant)}>(${args[i]})`;
       }
     }
   }
@@ -62481,10 +63833,11 @@ var CodeGenerator = class _CodeGenerator {
           name: prefix,
           subscripts: [],
           fieldAccess: [],
-          isDereference: false
+          isDereference: false,
+          ...expr.globalList !== void 0 ? { globalList: expr.globalList } : {}
         });
         const ownProperty = varType === void 0 && this.rootVariableType(prefix.toUpperCase()) === void 0 && this.ownPropertyValueType(prefix) !== void 0 ? this.propertyRead("(*this)", this.currentFBName, this.resolvePropertyName(this.currentFBName, prefix)) : void 0;
-        const receiver = ownProperty !== void 0 ? ownerType !== void 0 && this.isInterfaceType(ownerType) ? `itf_ref(${ownProperty})` : ownProperty : ownerType !== void 0 && this.isInterfaceType(ownerType) ? `itf_ref(${instance()})` : reachedProgram !== void 0 ? this.sharedProgramInstance(reachedProgram) : varType !== void 0 && (this.memberMangledNames.has(prefix.toUpperCase()) || this.varInstMangledNames.has(prefix.toUpperCase())) ? instance() : this.currentScopeVarRefKinds.get(prefix.toUpperCase()) === "reference_to" ? this.refTarget(instance(), prefix, expr) : this.resolveVariableBaseName(prefix);
+        const receiver = ownProperty !== void 0 ? ownerType !== void 0 && this.isInterfaceType(ownerType) ? `itf_ref(${ownProperty})` : ownProperty : ownerType !== void 0 && this.isInterfaceType(ownerType) ? `itf_ref(${instance()})` : reachedProgram !== void 0 ? this.sharedProgramInstance(reachedProgram) : varType !== void 0 && (this.memberMangledNames.has(prefix.toUpperCase()) || this.varInstMangledNames.has(prefix.toUpperCase())) ? instance() : this.currentScopeVarRefKinds.get(prefix.toUpperCase()) === "reference_to" || this.isGlobalReferenceRoot(prefix.toUpperCase()) ? this.refTarget(instance(), prefix, expr) : this.resolveVariableBaseName(prefix);
         const hiddenOwner = ownerType === void 0 ? void 0 : this.isInterfaceType(ownerType) ? this.hiddenInterfaceMethodOwner(ownerType, methodName) : this.hiddenMethodOwner(ownerType, methodName);
         return hiddenOwner !== void 0 ? `static_cast<${hiddenOwner}&>(${receiver}).${resolvedMethod}(${args2.join(", ")})` : `${receiver}.${resolvedMethod}(${args2.join(", ")})`;
       }
@@ -62522,7 +63875,10 @@ var CodeGenerator = class _CodeGenerator {
         } finally {
           this.keepReferenceWrapper = kept;
         }
-        return vendorOperatorCpp(expr.vendorOperator, args2);
+        return vendorOperatorCpp(expr.vendorOperator, args2, expr.queryPointerAddress === true);
+      }
+      if (expr.comparisonOperator !== void 0) {
+        return `(${this.generateExpression(expr.comparisonOperator)})`;
       }
       if (expr.durationOperator !== void 0) {
         const operands = stripEnEno(expr.arguments);
@@ -63459,7 +64815,31 @@ var CodeGenerator = class _CodeGenerator {
         return result;
     }
     const key = `${typeName2.toUpperCase()}.${memberName.toUpperCase()}`;
-    return this.libraryFBFieldTypes.get(key) ?? this.libraryStructFieldTypes.get(key);
+    return this.libraryBaseFieldType(typeName2, memberName) ?? this.libraryStructFieldTypes.get(key);
+  }
+  /**
+   * The type of field `member` that a library FB in the EXTENDS chain of
+   * `typeName` declares; local FBs on the chain are passed through.
+   */
+  libraryBaseFieldType(typeName2, member) {
+    const field = member.toUpperCase();
+    const seen = /* @__PURE__ */ new Set();
+    let current = typeName2.toUpperCase();
+    while (current !== void 0 && !seen.has(current)) {
+      seen.add(current);
+      const owner = current;
+      const local = this.ast?.functionBlocks.find((f) => f.name.toUpperCase() === owner);
+      if (local !== void 0) {
+        current = local.extends?.toUpperCase();
+        continue;
+      }
+      const key = `${owner}.${field}`;
+      const type = this.libraryFBFieldTypes.get(key) ?? this.libraryFBLocalTypes.get(key);
+      if (type !== void 0)
+        return type;
+      current = this.libraryFBExtends.get(owner);
+    }
+    return void 0;
   }
   /**
    * Detect if an assignment target is a property write (e.g., m.Speed := 75).
@@ -63534,7 +64914,8 @@ var CodeGenerator = class _CodeGenerator {
           delete baseExpr.accessChain;
         }
       }
-      const base = this.generateVariableExpression(baseExpr);
+      const generated = this.generateVariableExpression(baseExpr);
+      const base = this.isPlainGlobalReference(baseExpr) || this.isPlainInheritedReference(baseExpr) ? this.refTarget(generated, baseExpr.name, expr) : generated;
       objectCode = this.isInterfaceType(currentType) ? `itf_ref(${base}).` : `${base}.`;
     }
     return { objectCode, propertyName: propName };
@@ -63921,7 +65302,7 @@ var CodeGenerator = class _CodeGenerator {
       seen.add(base);
       const fb = this.ast?.functionBlocks.find((f) => f.name.toUpperCase() === base);
       if (!fb)
-        return void 0;
+        return this.libraryBaseFieldType(base, upper);
       for (const block of fb.varBlocks) {
         for (const d of block.declarations) {
           if (d.names.some((n) => n.toUpperCase() === upper)) {
@@ -63940,7 +65321,9 @@ var CodeGenerator = class _CodeGenerator {
     if (this.namespaceGlobalType(upper) === void 0)
       return void 0;
     const sym = this._symbolTables?.globalScope.lookup(upper);
-    return sym?.kind === "variable" ? sym.declaration.type : void 0;
+    if (sym?.kind === "variable")
+      return sym.declaration.type;
+    return this._symbolTables === void 0 ? this.globalDeclType(upper) : void 0;
   }
   /** The type of the variable an access path starts at: a local or member, else a file-level or library global. */
   rootVariableType(upper) {
@@ -63979,7 +65362,10 @@ var CodeGenerator = class _CodeGenerator {
     if (!this.isNamespaceGlobal(upper))
       return void 0;
     const sym = this._symbolTables?.globalScope.lookup(upper);
-    return sym?.kind === "variable" || sym?.kind === "constant" ? sym.declaration.type.name : void 0;
+    if (sym?.kind === "variable" || sym?.kind === "constant") {
+      return sym.declaration.type.name;
+    }
+    return this.ast ? collectFileScopeGlobals(this.ast).get(upper)?.typeName : void 0;
   }
   /**
    * Generate code for an FB invocation.
@@ -64085,10 +65471,10 @@ var CodeGenerator = class _CodeGenerator {
   }
   generateFBInvocation(call, indent, program) {
     const rawName = this.resolveVariableBaseName(call.functionName);
-    if (this.compositeExternals.has(call.functionName.toUpperCase())) {
+    if (this.compositeExternals.has(call.functionName.toUpperCase()) && this.currentScopeVarRefKinds.get(call.functionName.toUpperCase()) !== "reference_to") {
       throw new Error(`Shared global '${call.functionName}' is a function-block instance and is invoked in a program body. Calling a shared function-block global is not yet supported in the mutex-based shared-global model \u2014 scalar globals only for now.`);
     }
-    const instanceName = program !== void 0 ? this.sharedProgramInstance(program) : call.instance !== void 0 ? this.generateExpression(call.instance) : rawName.includes(".") ? this.generateExpression(this.dottedInstanceExpression(call)) : this.currentScopeVarRefKinds.get(rawName.toUpperCase()) === "reference_to" ? this.refTarget(this.memberMangledNames.get(rawName.toUpperCase()) ?? rawName, rawName, call) : this.scopeInOutRefs.has(rawName.toUpperCase()) ? `(*${this.memberMangledNames.get(rawName.toUpperCase()) ?? rawName})` : this.varInstMangledNames.get(rawName.toUpperCase()) ?? this.memberMangledNames.get(rawName.toUpperCase()) ?? rawName;
+    const instanceName = program !== void 0 ? this.sharedProgramInstance(program) : call.instance !== void 0 ? this.generateExpression(call.instance) : rawName.includes(".") ? this.generateExpression(this.dottedInstanceExpression(call)) : this.currentScopeVarRefKinds.get(rawName.toUpperCase()) === "reference_to" || this.isGlobalReferenceRoot(rawName.toUpperCase()) ? this.refTarget(this.programExternals.has(rawName.toUpperCase()) ? this.sharedReferenceBinding(rawName) : this.memberMangledNames.get(rawName.toUpperCase()) ?? rawName, rawName, call) : this.scopeInOutRefs.has(rawName.toUpperCase()) ? `(*${this.memberMangledNames.get(rawName.toUpperCase()) ?? rawName})` : this.varInstMangledNames.get(rawName.toUpperCase()) ?? this.memberMangledNames.get(rawName.toUpperCase()) ?? rawName;
     const { enExpr, enoVar, filteredArgs } = this.extractEnEno(call.arguments);
     const fbTypeName = program ?? this.getFBInvocationType(call.functionName, call.instance);
     const programType = program ?? (fbTypeName !== void 0 && this.knownProgramTypes.has(fbTypeName.toUpperCase()) ? fbTypeName : void 0);
@@ -64333,7 +65719,11 @@ var CodeGenerator = class _CodeGenerator {
   renderInOutBound(value) {
     const upper = value.name.toUpperCase();
     if (this.programExternals.has(upper) && !value.isDereference) {
-      return this.renderAccessTail(`${this.externalPointer(value.name)}->value`, value, upper);
+      const storage = `${this.externalPointer(value.name)}->value`;
+      if (this.currentScopeVarRefKinds.get(upper) === "reference_to") {
+        return this.renderAccessTail(this.refTarget(storage, value.name, value), value, upper);
+      }
+      return this.renderAccessTail(storage, value, upper);
     }
     if (this.currentScopeVarRefKinds.get(upper) === "reference_to" && value.fieldAccess.length === 0 && value.subscripts.length === 0 && (value.accessChain?.length ?? 0) === 0 && !value.isDereference) {
       return this.refTarget(this.resolveVariableBaseName(value.name), value.name, value);
@@ -64426,7 +65816,7 @@ var CodeGenerator = class _CodeGenerator {
       return;
     }
     if (target.kind === "VariableExpression" && target.fieldAccess.length === 0 && !target.isDereference && this.programExternals.has(target.name.toUpperCase())) {
-      this.emit(`${indent}${target.name}->write(${source});`);
+      this.emit(`${indent}${this.externalScalarStore(target, source)}`);
       return;
     }
     const propWrite = this.detectPropertyWrite(target);
@@ -70181,16 +71571,23 @@ function ownCppNames(ast, libraryCppNames2) {
     ...RUNTIME_NAMESPACE_NAMES,
     ...libraryCppNames2.keys(),
     ...libraryCppNames2.values(),
-    ...own.map((d) => d.name.toUpperCase())
+    ...own.map((d) => d.name.toUpperCase()),
+    // A PROGRAM or global named like the rename (`Div_`) takes it too
+    ...ast.programs.map((p) => p.name.toUpperCase()),
+    ...[
+      ...ast.globalVarBlocks,
+      ...ast.configurations.flatMap((c) => c.varBlocks)
+    ].flatMap((b) => b.declarations.flatMap((d) => d.names.map((n) => n.toUpperCase())))
   ]);
   const names = /* @__PURE__ */ new Map();
   for (const d of own) {
     const upper = d.name.toUpperCase();
     if (names.has(upper))
       continue;
-    let cpp = RUNTIME_NAMESPACE_NAMES.has(upper) ? renamed(d.name) : d.name;
+    const runtime = RUNTIME_NAMESPACE_NAMES.has(upper);
+    let cpp = runtime ? renamed(d.name) : d.name;
     const library = libraryCppNames2.get(cpp.toUpperCase());
-    if (library !== void 0 && library !== upper) {
+    if (runtime || library !== void 0 && library !== upper) {
       while (taken.has(cpp.toUpperCase()))
         cpp += "_";
     }
@@ -70207,32 +71604,34 @@ function ownGlobalCppNames(ast, libraryCppNames2, ownPous) {
     ...ast.configurations.flatMap((c) => c.varBlocks)
   ].flatMap((b) => b.declarations.flatMap((d) => d.names));
   const names = /* @__PURE__ */ new Map();
-  if (libraryCppNames2.size > 0) {
-    const taken = /* @__PURE__ */ new Set([
-      ...RUNTIME_NAMESPACE_NAMES,
-      ...libraryCppNames2.keys(),
-      ...libraryCppNames2.values(),
-      ...globals.map((g) => g.toUpperCase()),
-      ...[
-        ...ast.functions,
-        ...ast.functionBlocks,
-        ...ast.interfaces,
-        ...ast.types
-      ].map((d) => d.name.toUpperCase()),
-      ...[...ownPous.values()].map((n) => n.toUpperCase())
-    ]);
-    for (const g of globals) {
-      const upper = g.toUpperCase();
-      let cpp = RUNTIME_NAMESPACE_NAMES.has(upper) ? `${g}_` : g;
-      const library = libraryCppNames2.get(cpp.toUpperCase());
-      if (library === void 0 || library === upper || names.has(upper)) {
-        continue;
-      }
-      while (taken.has(cpp.toUpperCase()))
-        cpp += "_";
-      taken.add(cpp.toUpperCase());
-      names.set(upper, cpp);
+  const taken = /* @__PURE__ */ new Set([
+    ...RUNTIME_NAMESPACE_NAMES,
+    ...libraryCppNames2.keys(),
+    ...libraryCppNames2.values(),
+    ...globals.map((g) => g.toUpperCase()),
+    ...[
+      ...ast.functions,
+      ...ast.functionBlocks,
+      ...ast.interfaces,
+      ...ast.types
+    ].map((d) => d.name.toUpperCase()),
+    ...[...ownPous.values()].map((n) => n.toUpperCase())
+  ]);
+  for (const g of globals) {
+    const upper = g.toUpperCase();
+    if (names.has(upper))
+      continue;
+    const runtime = RUNTIME_NAMESPACE_NAMES.has(upper);
+    let cpp = runtime ? `${g}_` : g;
+    const library = libraryCppNames2.get(cpp.toUpperCase());
+    const libraryClash = library !== void 0 && library !== upper;
+    if (!libraryClash && !(runtime && taken.has(cpp.toUpperCase()))) {
+      continue;
     }
+    while (taken.has(cpp.toUpperCase()))
+      cpp += "_";
+    taken.add(cpp.toUpperCase());
+    names.set(upper, cpp);
   }
   globalNamesByUnit.set(ast, names);
   return names;
@@ -73234,8 +74633,13 @@ var TestCodeGenerator = class extends CodeGenerator {
   setupVarNames = /* @__PURE__ */ new Set();
   /** User-defined function names (upper case) — skip std registry for these */
   userFunctionNames = /* @__PURE__ */ new Set();
+  /** Feature fb_init: a declared instance's FB_init runs at start-up. */
+  fbInitEnabled;
+  /** The PROGRAMs the project's own code reaches by name: their one instance is the header's. */
+  productionPrograms = /* @__PURE__ */ new Set();
   constructor(pous, options = {}) {
     super(void 0, options);
+    this.fbInitEnabled = options.fbInit === true;
     this.pouMap = /* @__PURE__ */ new Map();
     for (const pou of pous) {
       this.pouMap.set(pou.name.toUpperCase(), pou);
@@ -73249,6 +74653,35 @@ var TestCodeGenerator = class extends CodeGenerator {
         this.userFunctionNames.add(pou.name.toUpperCase());
       }
     }
+  }
+  /**
+   * PROGRAMs a TEST, SETUP or TEARDOWN names (`MAIN.x`) that the project's
+   * code does not: each gets one instance in the test main, named by
+   * {@link testProgramInstances}. Returns those names as declared.
+   */
+  reachProgramsFromTests(names) {
+    const added = (this.ast?.programs ?? []).map((p) => p.name).filter((name) => names.has(name.toUpperCase()) && !this.productionPrograms.has(name.toUpperCase()));
+    this.reachedPrograms = /* @__PURE__ */ new Set([
+      ...this.productionPrograms,
+      ...added.map((n) => n.toUpperCase())
+    ]);
+    return added;
+  }
+  /** C++ name of the test main's one instance of PROGRAM `name`, which the project's code does not reach. */
+  testProgramInstance(name) {
+    return `__test_program_${name}`;
+  }
+  /** `MAIN.x` in a test: the header's instance when the project reaches MAIN by name, else the test main's. */
+  sharedProgramInstance(name) {
+    return this.productionPrograms.has(name.toUpperCase()) ? super.sharedProgramInstance(name) : this.testProgramInstance(name);
+  }
+  /** `p : MAIN` names the header's instance only; a program reached only from tests stays fresh per variable. */
+  sharedInstanceOfType(typeName2) {
+    return this.productionPrograms.has(typeName2.toUpperCase()) ? super.sharedProgramInstance(typeName2.toUpperCase()) : void 0;
+  }
+  /** Emit with run-time faults sited in `section` (`TEST`, `SETUP` or `TEARDOWN`; the task names the TEST). */
+  withTestFaultSite(section, emit) {
+    this.withFaultPou(section, void 0, emit);
   }
   /**
    * The errors code generation has collected so far (see
@@ -73266,6 +74699,7 @@ var TestCodeGenerator = class extends CodeGenerator {
   initFromAST(ast) {
     this.ast = ast;
     this.methodRenaming = void 0;
+    this.fbInitPlan = this.fbInitEnabled ? new FbInitPlan(ast) : void 0;
     for (const iface of ast.interfaces) {
       this.knownInterfaceTypes.add(iface.name.toUpperCase());
       const ifaceMethods = /* @__PURE__ */ new Set();
@@ -73305,6 +74739,7 @@ var TestCodeGenerator = class extends CodeGenerator {
       this.knownProgramTypes.add(prog.name.toUpperCase());
     }
     this.reachedPrograms = programsReachedByName(ast);
+    this.productionPrograms = this.reachedPrograms;
     for (const func of ast.functions) {
       this.userFunctionNames.add(func.name.toUpperCase());
     }
@@ -73389,6 +74824,14 @@ var TestCodeGenerator = class extends CodeGenerator {
       right,
       sourceSpan: left.sourceSpan
     });
+  }
+  /**
+   * FB_init start-up statements for a SETUP declaration: the instance's
+   * FB_init, with its declared arguments (empty when the feature is off or
+   * the type has none).
+   */
+  emitSetupFbInit(decl, cppName) {
+    return this.fbInitInstanceLines(decl, cppName);
   }
   /** Generate C++ statement(s) and append to output buffer. */
   emitStatement(stmt, indent) {
@@ -73561,7 +75004,9 @@ function emitTestMain(testFiles, options) {
   const lines = [];
   if (options.ast)
     renamePouReferencesInTests(options.ast, testFiles);
-  const testCodegen = new TestCodeGenerator(options.pous);
+  const testCodegen = new TestCodeGenerator(options.pous, {
+    fbInit: options.fbInit === true
+  });
   const inlineTypes = collectTestInlineTypes(testFiles);
   if (options.ast) {
     testCodegen.initFromAST({
@@ -73587,6 +75032,16 @@ function emitTestMain(testFiles, options) {
     lines.push("namespace strucpp {");
     for (const [alias, name] of aliases) {
       lines.push(`inline auto& ${alias} = ${globalCppName(name)};`);
+    }
+    lines.push("} // namespace strucpp");
+    lines.push("");
+  }
+  const testPrograms = testCodegen.reachProgramsFromTests(rootNamesInTests(testFiles));
+  if (testPrograms.length > 0) {
+    lines.push("namespace strucpp {");
+    for (const name of testPrograms) {
+      const args = testCodegen.programInstanceArgs(name);
+      lines.push(`inline Program_${name} ${testCodegen.testProgramInstance(name)}${args !== void 0 ? `(${args})` : ""};`);
     }
     lines.push("} // namespace strucpp");
     lines.push("");
@@ -73644,7 +75099,7 @@ function emitTestMain(testFiles, options) {
     if (testFile.setup || testFile.teardown) {
       setupIndex++;
       setupStructName = `TestSetup_${setupIndex}`;
-      const gen = new TestFunctionGenerator(testCodegen, testFile.fileName, astFunctionMap);
+      const gen = new TestFunctionGenerator(testCodegen, testFile.fileName, astFunctionMap, testFile.source);
       const structCode = gen.generateSetupStruct(setupStructName, testFile.setup, testFile.teardown);
       lines.push(structCode);
       lines.push("");
@@ -73652,14 +75107,15 @@ function emitTestMain(testFiles, options) {
     for (const tc of testFile.testCases) {
       testIndex++;
       const funcName = `test_${testIndex}`;
-      const gen = new TestFunctionGenerator(testCodegen, testFile.fileName, astFunctionMap);
+      const gen = new TestFunctionGenerator(testCodegen, testFile.fileName, astFunctionMap, testFile.source);
       const code = gen.generateTestFunction(funcName, tc, testFile.setup, testFile.teardown, setupStructName, mockedFunctionNames);
       lines.push(code);
       lines.push("");
       registrations.push({
         fileName: testFile.fileName,
         name: tc.name,
-        funcName
+        funcName,
+        line: tc.sourceSpan.startLine
       });
     }
   }
@@ -73681,7 +75137,7 @@ function emitTestMain(testFiles, options) {
     lines.push(`    strucpp::TestRunner runner("${escapeString(fileName)}");`);
     lines.push("    runner.set_json_mode(json_mode);");
     for (const reg of regs) {
-      lines.push(`    runner.add("${escapeString(reg.name)}", ${reg.funcName});`);
+      lines.push(`    runner.add("${escapeString(reg.name)}", ${reg.funcName}, ${reg.line});`);
     }
     lines.push("    return runner.run();");
   } else {
@@ -73691,7 +75147,7 @@ function emitTestMain(testFiles, options) {
       lines.push(`        strucpp::TestRunner runner("${escapeString(fileName)}");`);
       lines.push("        runner.set_json_mode(json_mode);");
       for (const reg of regs) {
-        lines.push(`        runner.add("${escapeString(reg.name)}", ${reg.funcName});`);
+        lines.push(`        runner.add("${escapeString(reg.name)}", ${reg.funcName}, ${reg.line});`);
       }
       lines.push("        if (runner.run() != 0) exit_code = 1;");
       lines.push("    }");
@@ -73712,6 +75168,36 @@ function emitTestMain(testFiles, options) {
   }
   return lines.join("\n");
 }
+function rootNamesInTests(testFiles) {
+  const names = /* @__PURE__ */ new Set();
+  const visit = (value) => {
+    if (Array.isArray(value)) {
+      for (const item of value)
+        visit(item);
+      return;
+    }
+    if (value === null || typeof value !== "object")
+      return;
+    const node = value;
+    if (node.kind === "VariableExpression") {
+      names.add(node.name.toUpperCase());
+    } else if (node.kind === "FunctionCallExpression") {
+      const call = node;
+      names.add(call.functionName.split(".")[0].toUpperCase());
+    }
+    for (const [key, child] of Object.entries(value)) {
+      if (key !== "sourceSpan")
+        visit(child);
+    }
+  };
+  for (const tf of testFiles) {
+    visit(tf.setup?.body);
+    visit(tf.teardown?.body);
+    for (const tc of tf.testCases)
+      visit(tc.body);
+  }
+  return names;
+}
 function collectMockedFunctions(body, names) {
   for (const stmt of body) {
     if (stmt.kind === "MockFunctionStatement") {
@@ -73728,9 +75214,12 @@ var TestFunctionGenerator = class {
   returnValueCpp = " true";
   /** Names of variables from SETUP block (need s. prefix for mock paths) */
   setupVarNames;
-  constructor(testCodegen, fileName, astFunctionMap) {
+  /** The test file's parsed text, by line: spells an assertion's operands as written. */
+  sourceLines;
+  constructor(testCodegen, fileName, astFunctionMap, source) {
     this.testCodegen = testCodegen;
     this.fileName = fileName;
+    this.sourceLines = source?.split(/\r\n|\r|\n/);
     this.astFunctionMap = astFunctionMap ?? /* @__PURE__ */ new Map();
   }
   /**
@@ -73752,17 +75241,19 @@ var TestFunctionGenerator = class {
       }
     }
     this.testCodegen.setScopeFromVarTypes(varTypes, varTypeRefs);
-    for (const varBlock of setupVarBlocks) {
-      for (const decl of varBlock.declarations) {
-        const cppType = this.testCodegen.resolveType(decl.type);
-        const shared = this.testCodegen.sharedInstanceOfType(decl.type.name);
-        const init = decl.initialValue !== void 0 ? ` = ${this.testCodegen.emitInitializer(decl.initialValue, cppType, decl.type.name)}` : "";
-        const ctorArgs = this.testCodegen.programInstanceArgs(decl.type.name);
-        for (const name of decl.names) {
-          lines.push(shared !== void 0 ? `    ${cppType}& ${name} = ${shared};` : ctorArgs !== void 0 && decl.initialValue !== void 0 ? `    ${cppType} ${name} = ${this.programInstanceInit(decl, cppType, ctorArgs)};` : ctorArgs !== void 0 ? `    ${cppType} ${name}{${ctorArgs}};` : `    ${cppType} ${name}${init};`);
+    this.testCodegen.withTestFaultSite("SETUP", () => {
+      for (const varBlock of setupVarBlocks) {
+        for (const decl of varBlock.declarations) {
+          const cppType = this.testCodegen.resolveType(decl.type);
+          const shared = this.testCodegen.sharedInstanceOfType(decl.type.name);
+          const init = decl.initialValue !== void 0 ? ` = ${this.testCodegen.emitInitializer(decl.initialValue, cppType, decl.type.name)}` : "";
+          const ctorArgs = this.testCodegen.programInstanceArgs(decl.type.name);
+          for (const name of decl.names) {
+            lines.push(shared !== void 0 ? `    ${cppType}& ${name} = ${shared};` : ctorArgs !== void 0 && decl.initialValue !== void 0 ? `    ${cppType} ${name} = ${this.programInstanceInit(decl, cppType, ctorArgs)};` : ctorArgs !== void 0 ? `    ${cppType} ${name}{${ctorArgs}};` : `    ${cppType} ${name}${init};`);
+          }
         }
       }
-    }
+    });
     lines.push("");
     this.returnValueCpp = " true";
     this.testCodegen.setReturnValue("true");
@@ -73770,9 +75261,22 @@ var TestFunctionGenerator = class {
     lines.push("        (void)ctx;");
     const savedIndent = this.indent;
     this.indent = "        ";
-    for (const stmt of setup?.body ?? []) {
-      this.generateTestStatement(lines, stmt);
-    }
+    this.testCodegen.withTestFaultSite("SETUP", () => {
+      for (const varBlock of setupVarBlocks) {
+        for (const decl of varBlock.declarations) {
+          if (this.testCodegen.sharedInstanceOfType(decl.type.name) !== void 0) {
+            continue;
+          }
+          for (const name of decl.names) {
+            for (const line of this.testCodegen.emitSetupFbInit(decl, name)) {
+              lines.push(`        ${line}`);
+            }
+          }
+        }
+      }
+      for (const stmt of setup?.body ?? [])
+        this.generateTestStatement(lines, stmt);
+    });
     lines.push("        return true;");
     this.indent = savedIndent;
     lines.push("    }");
@@ -73781,9 +75285,10 @@ var TestFunctionGenerator = class {
     lines.push("        (void)ctx;");
     if (teardown) {
       this.indent = "        ";
-      for (const stmt of teardown.body) {
-        this.generateTestStatement(lines, stmt);
-      }
+      this.testCodegen.withTestFaultSite("TEARDOWN", () => {
+        for (const stmt of teardown.body)
+          this.generateTestStatement(lines, stmt);
+      });
       this.indent = savedIndent;
     }
     lines.push("        return true;");
@@ -73825,7 +75330,7 @@ var TestFunctionGenerator = class {
     this.testCodegen.setScopeFromVarTypes(varTypes, varTypeRefs);
     if (setupStructName) {
       lines.push(`${this.indent}${setupStructName} s;`);
-      lines.push(`${this.indent}try { if (!s.setup(ctx)) { s.teardown(ctx); return false; } } catch (...) { s.teardown(ctx); throw; }`);
+      lines.push(`${this.indent}bool __set_up = false;`, `${this.indent}try { __set_up = s.setup(ctx); } catch (...) { strucpp::teardown_after_fault(ctx, [&]() { s.teardown(ctx); }); throw; }`, `${this.indent}if (!__set_up) { s.teardown(ctx); return false; }`);
       this.setupVarNames = /* @__PURE__ */ new Set();
       const own = new Set(tc.varBlocks.flatMap((b) => b.declarations.flatMap((d) => d.names.map((n) => n.toUpperCase()))));
       if (setup) {
@@ -73843,27 +75348,28 @@ var TestFunctionGenerator = class {
       this.setupVarNames = void 0;
       this.testCodegen.clearSetupVars();
     }
-    for (const varBlock of tc.varBlocks) {
-      this.generateVarBlock(lines, varBlock);
-    }
     this.testCodegen.setReturnValue("true");
     if (setupStructName) {
       lines.push(`${this.indent}bool __passed = false;`);
       lines.push(`${this.indent}try { __passed = [&]() -> bool {`);
       const savedIndent = this.indent;
       this.indent += "    ";
-      for (const stmt of tc.body) {
-        this.generateTestStatement(lines, stmt);
-      }
+      this.testCodegen.withTestFaultSite("TEST", () => {
+        this.generateTestLocals(lines, tc.varBlocks);
+        for (const stmt of tc.body)
+          this.generateTestStatement(lines, stmt);
+      });
       lines.push(`${this.indent}return true;`);
       this.indent = savedIndent;
-      lines.push(`${this.indent}}(); } catch (...) { s.teardown(ctx); throw; }`);
+      lines.push(`${this.indent}}(); } catch (...) { strucpp::teardown_after_fault(ctx, [&]() { s.teardown(ctx); }); throw; }`);
       lines.push(`${this.indent}const bool __torn_down = s.teardown(ctx);`);
       lines.push(`${this.indent}return __passed && __torn_down;`);
     } else {
-      for (const stmt of tc.body) {
-        this.generateTestStatement(lines, stmt);
-      }
+      this.testCodegen.withTestFaultSite("TEST", () => {
+        this.generateTestLocals(lines, tc.varBlocks);
+        for (const stmt of tc.body)
+          this.generateTestStatement(lines, stmt);
+      });
       lines.push(`${this.indent}return true;`);
     }
     this.testCodegen.setReturnValue(void 0);
@@ -73879,9 +75385,24 @@ var TestFunctionGenerator = class {
     const head2 = `strucpp::iec_struct_init<${cppType}>(`;
     return init.startsWith(head2) ? `strucpp::iec_struct_init_from<${cppType}>(${cppType}(${ctorArgs}), ${init.slice(head2.length)}` : init;
   }
-  generateVarBlock(lines, varBlock) {
-    for (const decl of varBlock.declarations) {
-      this.generateVarDeclaration(lines, decl);
+  /** A TEST's VAR declarations, then each instance's FB_init, which may read any of them. */
+  generateTestLocals(lines, varBlocks) {
+    for (const varBlock of varBlocks) {
+      for (const decl of varBlock.declarations) {
+        this.generateVarDeclaration(lines, decl);
+      }
+    }
+    for (const varBlock of varBlocks) {
+      for (const decl of varBlock.declarations) {
+        if (this.testCodegen.sharedInstanceOfType(decl.type.name) !== void 0) {
+          continue;
+        }
+        for (const name of decl.names) {
+          for (const line of this.testCodegen.emitSetupFbInit(decl, name)) {
+            lines.push(`${this.indent}${line}`);
+          }
+        }
+      }
     }
   }
   generateVarDeclaration(lines, decl) {
@@ -73982,14 +75503,14 @@ var TestFunctionGenerator = class {
     const line = stmt.sourceSpan.startLine;
     const prefix = this.resolveSetupPrefix(stmt.instancePath[0] ?? "");
     const path = this.testCodegen.resolveMemberPath(stmt.instancePath, prefix);
-    lines.push(`${this.indent}if (!ctx.assert_true(${path}.__mock_state_.call_count > 0, "MOCK_VERIFY_CALLED(${escapeString(stmt.instancePath.join("."))})", ${line})) return false;`);
+    lines.push(`${this.indent}if (!ctx.assert_true(${path}.__mock_state_.call_count > 0, "MOCK_VERIFY_CALLED(${escapeString(this.writtenPath(stmt.instancePath, stmt))})", ${line})) return false;`);
   }
   generateMockVerifyCallCount(lines, stmt) {
     const line = stmt.sourceSpan.startLine;
     const prefix = this.resolveSetupPrefix(stmt.instancePath[0] ?? "");
     const path = this.testCodegen.resolveMemberPath(stmt.instancePath, prefix);
     const expected = this.testCodegen.emitExpression(stmt.expectedCount);
-    lines.push(`${this.indent}if (!ctx.assert_eq<int>(${path}.__mock_state_.call_count, ${expected}, "${escapeString(stmt.instancePath.join("."))} call count", "${escapeString(expected)}", ${line})) return false;`);
+    lines.push(`${this.indent}if (!ctx.assert_eq<int>(${path}.__mock_state_.call_count, ${expected}, "${escapeString(this.writtenPath(stmt.instancePath, stmt))} call count", "${escapeString(expected)}", ${line})) return false;`);
   }
   /**
    * Resolve SETUP prefix for a variable name.
@@ -74083,6 +75604,40 @@ var TestFunctionGenerator = class {
    * Used for assertion failure messages (NOT for C++ generation).
    */
   expressionToString(expr) {
+    return this.writtenText(expr) ?? this.rebuiltText(expr);
+  }
+  /** An instance path as written in `stmt`, else joined from the AST's upper-case names. */
+  writtenPath(path, stmt) {
+    const joined = path.join(".");
+    const text = this.writtenText(stmt);
+    if (text === void 0)
+      return joined;
+    const pattern = path.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*\\.\\s*");
+    const found = new RegExp(`(?<![A-Za-z0-9_])${pattern}(?![A-Za-z0-9_])`, "i").exec(text);
+    return found === null ? joined : found[0].replace(/\s+/g, "");
+  }
+  /** The text of `node` as written in the test file, comments dropped and whitespace runs as one space. */
+  writtenText(node) {
+    const span = node.sourceSpan;
+    const lines = this.sourceLines;
+    if (lines === void 0 || span === void 0)
+      return void 0;
+    const { startLine, startCol, endLine, endCol } = span;
+    if (startLine < 1 || endLine < startLine || endLine > lines.length) {
+      return void 0;
+    }
+    const parts = [];
+    for (let n = startLine; n <= endLine; n++) {
+      const line = lines[n - 1];
+      const from = n === startLine ? startCol - 1 : 0;
+      const to = n === endLine ? endCol : line.length;
+      parts.push(line.slice(from, to));
+    }
+    const text = withoutComments(parts.join("\n")).replace(/\s+/g, " ").trim();
+    return text === "" ? void 0 : text;
+  }
+  /** `expr` rebuilt from the AST, which spells names upper-case. */
+  rebuiltText(expr) {
     switch (expr.kind) {
       case "VariableExpression": {
         let result = expr.name;
@@ -74110,6 +75665,45 @@ var TestFunctionGenerator = class {
     }
   }
 };
+function withoutComments(text) {
+  let out = "";
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    const two = text.slice(i, i + 2);
+    if (c === "'" || c === '"') {
+      let j = i + 1;
+      while (j < text.length && text[j] !== c)
+        j += text[j] === "$" ? 2 : 1;
+      out += text.slice(i, j + 1);
+      i = j + 1;
+    } else if (two === "(*") {
+      let depth = 1;
+      i += 2;
+      while (i < text.length && depth > 0) {
+        const pair = text.slice(i, i + 2);
+        if (pair === "(*") {
+          depth++;
+          i += 2;
+        } else if (pair === "*)") {
+          depth--;
+          i += 2;
+        } else {
+          i++;
+        }
+      }
+      out += " ";
+    } else if (two === "//") {
+      const end = text.indexOf("\n", i);
+      i = end < 0 ? text.length : end;
+      out += " ";
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return out;
+}
 function escapeString(s) {
   return s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\?/g, "\\?").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t").replace(/\f/g, "\\f").replace(/./gsu, (c) => {
     const code = c.charCodeAt(0);
@@ -75426,13 +77020,13 @@ function generateCode(pipeline, ast, keepNames = false) {
   const libraryNames = libraryCppNames(pipeline.allArchives);
   const opts = pipeline.mergedOptions;
   let own = /* @__PURE__ */ new Map();
-  let globalNames2 = /* @__PURE__ */ new Map();
+  let globalNames3 = /* @__PURE__ */ new Map();
   if (opts.ownCppNames !== void 0) {
     own = new Map(Object.entries(opts.ownCppNames));
   } else if (opts.cppNamesAsDeclared !== true && !keepNames) {
     const library = libraryDeclaredCppNames(pipeline.allArchives);
     own = ownCppNames(ast, library);
-    globalNames2 = ownGlobalCppNames(ast, library, own);
+    globalNames3 = ownGlobalCppNames(ast, library, own);
   }
   const pouDisplayNames = keepNames ? /* @__PURE__ */ new Map() : renameRuntimeCollidingPous(ast, pipeline.symbolTables, pipeline.projectModel, libraryNames, own);
   const emittedArchives = archivesWithCppNames(pipeline.allArchives, libraryNames);
@@ -75460,12 +77054,12 @@ function generateCode(pipeline, ast, keepNames = false) {
     ...pipeline.mergedOptions.emitChunkMarkers ? { emitChunkMarkers: true } : {},
     ...pipeline.fbInit ? { fbInit: true } : {},
     ...pipeline.mergedOptions.threaded === true ? { threaded: true } : {},
-    // A library's declarations emitted under another C++ name fault under their own
-    ...opts.ownCppNames !== void 0 ? {
-      faultSiteNames: new Map(Object.entries(opts.ownCppNames).map(([st, cpp]) => [
-        cpp.toUpperCase(),
-        st
-      ]))
+    // A declaration emitted under another C++ name faults under its own
+    ...opts.ownCppNames !== void 0 || pouDisplayNames.size > 0 ? {
+      faultSiteNames: new Map([
+        ...pouDisplayNames,
+        ...Object.entries(opts.ownCppNames ?? {}).map(([st, cpp]) => [cpp.toUpperCase(), st])
+      ])
     } : {}
   });
   codegen.setProjectModel(pipeline.projectModel);
@@ -75479,7 +77073,7 @@ function generateCode(pipeline, ast, keepNames = false) {
     codegen.addLibraryChunks(archive, reachable);
   }
   return {
-    codeResult: withGlobalCppNames(globalNames2, () => codegen.generate(ast)),
+    codeResult: withGlobalCppNames(globalNames3, () => codegen.generate(ast)),
     pouDisplayNames
   };
 }
@@ -75733,6 +77327,9 @@ function findBundledLibsDir() {
   return null;
 }
 
+// dist/backend/cxx-standard.js
+var GENERATED_CXX_STD = "c++17";
+
 // dist/node/cli.js
 var enableColor = process.env.NO_COLOR === void 0 && process.stderr.isTTY === true;
 function definesThreaded(cxxFlags) {
@@ -75783,6 +77380,7 @@ function parseArgs(args) {
     libVersion: "1.0.0",
     noSource: false,
     builtin: false,
+    listTests: false,
     test: [],
     defines: {},
     pragmaDefines: {},
@@ -75830,6 +77428,8 @@ function parseArgs(args) {
       options.printDialect = true;
     } else if (arg === "--check") {
       options.check = true;
+    } else if (arg === "--list-tests") {
+      options.listTests = true;
     } else if (arg === "--json") {
       options.json = true;
     } else if (arg === "--no-line-mapping") {
@@ -76062,7 +77662,8 @@ Options:
   --check                   Parse and analyse only: no C++ output, no g++.
                             Exit 0 = no errors, 1 = errors, 2 = usage,
                             unreadable file or dialect problem
-  --json                    With --check: print one JSON report on stdout
+  --json                    With --check or --test: print one JSON report on stdout
+  --list-tests              List the TEST cases of --test files (no g++, no run)
   --no-line-mapping         Disable line mapping
   --line-directives         Include #line directives in output
   --source-comments         Include ST source as comments
@@ -76352,12 +77953,9 @@ function compileLibraryMode(options) {
   console.log(`Library archive written to ${stlibPath}`);
   console.log("Library compilation successful!");
 }
-function runTestMode(options) {
-  ensureCompilersAvailable(options, false);
+function prepareTestRun(options) {
   if (options.inputs.length === 0) {
-    console.error("Error: No source files specified for testing");
-    console.error("Usage: strucpp <source.st> --test <test.st>");
-    process.exit(1);
+    failTestMode(options, "Error: No source files specified for testing\nUsage: strucpp <source.st> --test <test.st>");
   }
   const primaryInput = options.inputs[0];
   const inputPath = (0, import_path2.resolve)(primaryInput);
@@ -76365,8 +77963,7 @@ function runTestMode(options) {
   try {
     source = (0, import_fs2.readFileSync)(inputPath, "utf-8");
   } catch {
-    console.error(`Error: Cannot read source file: ${inputPath}`);
-    process.exit(1);
+    failTestMode(options, `Error: Cannot read source file: ${inputPath}`);
   }
   const additionalSources = [];
   for (const extra of options.inputs.slice(1)) {
@@ -76377,8 +77974,7 @@ function runTestMode(options) {
         fileName: (0, import_path2.basename)(extraPath)
       }));
     } catch {
-      console.error(`Error: Cannot read source file: ${extraPath}`);
-      process.exit(1);
+      failTestMode(options, `Error: Cannot read source file: ${extraPath}`);
     }
   }
   const effectiveLibPaths = getEffectiveLibraryPaths(options);
@@ -76405,11 +78001,16 @@ function runTestMode(options) {
     { fileName: (0, import_path2.basename)(inputPath), source },
     ...additionalSources
   ];
+  const sourcePaths = new Map([
+    [(0, import_path2.basename)(inputPath), primaryInput],
+    ...options.inputs.slice(1).map((given, i) => [additionalSources[i]?.fileName ?? (0, import_path2.basename)(given), given])
+  ]);
+  const withPaths = (errors) => errors.map((e) => {
+    const given = e.file === void 0 ? void 0 : sourcePaths.get(e.file);
+    return given === void 0 ? e : { ...e, file: given };
+  });
   if (!result.success) {
-    console.error("Error compiling source files:\n");
-    printDiagnostics(result.errors, sourceDiagSources);
-    printDiagnostics(result.warnings, sourceDiagSources, "warn");
-    process.exit(1);
+    failTestMode(options, "Error compiling source files:\n", withPaths(result.errors), sourceDiagSources);
   }
   printDiagnostics(result.warnings, sourceDiagSources, "warn");
   const { pous } = result.ast ? buildPOUInfoFromAST(result.ast) : { pous: [] };
@@ -76421,46 +78022,152 @@ function runTestMode(options) {
     try {
       testSource = (0, import_fs2.readFileSync)(resolvedPath, "utf-8");
     } catch {
-      console.error(`Error: Cannot read test file: ${resolvedPath}`);
-      process.exit(1);
+      failTestMode(options, `Error: Cannot read test file: ${resolvedPath}`);
     }
-    testSources.push({ fileName: (0, import_path2.basename)(testPath), source: testSource });
-    const parseResult = parseTestFile(testSource, (0, import_path2.basename)(testPath), dialectCompileOptions(options));
+    testSources.push({ fileName: testPath, source: testSource });
+    const parseResult = parseTestFile(testSource, testPath, dialectCompileOptions(options));
     if (parseResult.errors.length > 0) {
-      console.error(`Error parsing ${(0, import_path2.basename)(testPath)}:
-`);
-      printDiagnostics(parseResult.errors, testSources);
-      process.exit(1);
+      failTestMode(options, `Error parsing ${testPath}:
+`, parseResult.errors, testSources);
     }
     if (parseResult.testFile) {
       testFiles.push(parseResult.testFile);
     }
   }
   if (testFiles.length === 0) {
-    console.error("Error: No test cases found in test files");
-    process.exit(1);
+    failTestMode(options, "Error: No test cases found in test files");
   }
+  const testDialect = resolveDialect(dialectCompileOptions(options), nodeDialectIO.readFile, nodeDialectIO.listDir, nodeDialectIO.realPath, nodeDialectIO.foldCase);
   if (result.symbolTables) {
-    let hasTestErrors = false;
-    const testDialect = resolveDialect(dialectCompileOptions(options), nodeDialectIO.readFile, nodeDialectIO.listDir, nodeDialectIO.realPath, nodeDialectIO.foldCase);
+    const testErrors = [];
     for (const tf of testFiles) {
       const analysisResult = analyzeTestFile(tf, result.symbolTables, result.ast, testDialect, options.strict);
-      if (analysisResult.errors.length > 0) {
-        hasTestErrors = true;
-        console.error(`Error in test file '${tf.fileName}':
-`);
-        printDiagnostics(analysisResult.errors, testSources);
-      }
+      testErrors.push(...analysisResult.errors);
       printDiagnostics(analysisResult.warnings, testSources, "warn");
     }
-    if (hasTestErrors) {
-      process.exit(1);
+    if (testErrors.length > 0) {
+      failTestMode(options, "Error in test files:\n", testErrors, testSources);
     }
   }
+  return {
+    result,
+    testFiles,
+    testSources,
+    pous,
+    fbInit: testDialect.features.has("fb_init")
+  };
+}
+function testRunSummary(files, tests) {
+  const count = (status) => tests.filter((t) => t.status === status).length;
+  return {
+    files,
+    tests: tests.length,
+    passed: count("passed"),
+    failed: count("failed"),
+    skipped: count("skipped"),
+    faulted: count("faulted")
+  };
+}
+var NO_TESTS = testRunSummary(0, []);
+function printTestJson(files, diagnostics, summary) {
+  console.log(JSON.stringify({ version: 2, files, diagnostics, summary }, null, 2));
+}
+function failTestMode(options, message, errors = [], sources = []) {
+  if (options.json) {
+    printTestJson([], errors.length > 0 ? errors.map((e) => ({
+      file: e.file ?? null,
+      line: e.line ?? 0,
+      column: e.column ?? 1,
+      severity: e.severity,
+      message: e.message
+    })) : [{ file: null, line: 0, column: 1, severity: "error", message }], NO_TESTS);
+  } else {
+    console.error(message);
+    if (errors.length > 0)
+      printDiagnostics(errors, sources);
+  }
+  process.exit(options.json || options.listTests ? 2 : 1);
+}
+function isTestBinaryRun(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const run = value;
+  return (run.file === void 0 || typeof run.file === "string") && (run.results === void 0 || Array.isArray(run.results));
+}
+function testJsonReport(testFiles, stdout) {
+  const runs = [];
+  for (const line of stdout.split(/\r?\n/)) {
+    const text = line.trim();
+    if (!text.startsWith("{"))
+      continue;
+    try {
+      const run = JSON.parse(text);
+      if (isTestBinaryRun(run))
+        runs.push(run);
+    } catch {
+    }
+  }
+  if (runs.length === 0) {
+    printTestJson([], [{ severity: "error", message: "the test runner produced no report" }], NO_TESTS);
+    return false;
+  }
+  const files = testFiles.map((tf) => {
+    const run = runs.find((r) => r.file === tf.fileName);
+    const tests = (run?.results ?? []).map((result) => {
+      const declared = tf.testCases.find((tc) => tc.name === result.name);
+      return {
+        name: result.name,
+        line: result.line ?? declared?.sourceSpan.startLine ?? 0,
+        status: result.status ?? (result.passed === true ? "passed" : "failed"),
+        durationMs: 0,
+        failures: (result.failures ?? []).map((f) => {
+          const text = [f.detail, f.message].filter((x) => x).join(": ");
+          const faultLine = /line (\d+)/.exec(text);
+          return {
+            line: f.line || (faultLine ? Number(faultLine[1]) : 0),
+            message: text,
+            assertion: f.assertType ?? ""
+          };
+        })
+      };
+    });
+    return { path: tf.fileName, tests };
+  });
+  printTestJson(files, [], testRunSummary(files.length, files.flatMap((f) => f.tests)));
+  return true;
+}
+function runListTestsMode(options) {
+  const { testFiles } = prepareTestRun(options);
+  const files = testFiles.map((tf) => ({
+    path: tf.fileName,
+    tests: tf.testCases.map((tc) => ({
+      name: tc.name,
+      line: tc.sourceSpan.startLine
+    }))
+  }));
+  if (options.json) {
+    printTestJson(files, [], {
+      files: files.length,
+      tests: files.reduce((n, f) => n + f.tests.length, 0)
+    });
+    return;
+  }
+  for (const file of files) {
+    console.log(file.path);
+    for (const test of file.tests) {
+      console.log(`  ${test.line}: ${test.name}`);
+    }
+  }
+}
+function runTestMode(options) {
+  ensureCompilersAvailable(options, false);
+  const { result, testFiles, testSources, pous, fbInit } = prepareTestRun(options);
   const testMainOpts = {
     headerFileName: "generated.hpp",
     pous,
-    isTestBuild: true
+    isTestBuild: true,
+    fbInit
   };
   if (result.ast) {
     testMainOpts.ast = result.ast;
@@ -76474,14 +78181,28 @@ function runTestMode(options) {
   } catch (err) {
     if (!(err instanceof TestMainCodegenError))
       throw err;
-    console.error("Error in test files:\n");
-    printDiagnostics(err.errors, testSources);
-    process.exit(1);
+    failTestMode(options, "Error in test files:\n", err.errors, testSources);
   }
   const tempDir = (0, import_fs2.mkdtempSync)((0, import_path2.join)((0, import_os.tmpdir)(), "strucpp-test-"));
   let exitCode = 1;
   try {
-    exitCode = buildAndRunTests(tempDir, result.headerCode, result.cppCode, testMainCpp, options);
+    const outcome = buildAndRunTests(tempDir, result.headerCode, result.cppCode, testMainCpp, options);
+    exitCode = outcome.exitCode;
+    if (options.json) {
+      if (!outcome.built) {
+        printTestJson([], [
+          {
+            severity: "error",
+            message: "the test build or run failed; see stderr"
+          }
+        ], NO_TESTS);
+        exitCode = 2;
+      } else if (!testJsonReport(testFiles, outcome.stdout)) {
+        exitCode = 2;
+      }
+    } else {
+      process.stdout.write(outcome.stdout);
+    }
   } finally {
     try {
       (0, import_fs2.rmSync)(tempDir, { recursive: true, force: true });
@@ -76497,12 +78218,12 @@ function buildAndRunTests(tempDir, headerCode, cppCode, testMainCpp, options) {
   const runtimeIncludeDir = findRuntimeIncludeDir(options.cxxFlags);
   if (!runtimeIncludeDir) {
     console.error('Error: Could not locate runtime include directory.\n  Use --cxx-flags "-I/path/to/runtime/include" to specify it.');
-    return 1;
+    return { exitCode: 1, stdout: "", built: false };
   }
   const binaryPath = (0, import_path2.join)(tempDir, process.platform === "win32" ? "test_runner.exe" : "test_runner");
   try {
     (0, import_child_process.execFileSync)(options.gpp, [
-      "-std=c++14",
+      `-std=${GENERATED_CXX_STD}`,
       // Pointer punning is valid IEC; the runtime marks its types
       // may_alias, and this covers anything it cannot mark.
       "-fno-strict-aliasing",
@@ -76520,26 +78241,24 @@ function buildAndRunTests(tempDir, headerCode, cppCode, testMainCpp, options) {
     console.error("Error: C++ compilation failed:");
     if (stderr)
       console.error(stderr);
-    return 1;
+    return { exitCode: 1, stdout: "", built: false };
   }
   let exitCode = 0;
+  let stdout = "";
   try {
-    const output = (0, import_child_process.execFileSync)(binaryPath, [], {
+    stdout = (0, import_child_process.execFileSync)(binaryPath, options.json ? ["--json"] : [], {
       encoding: "utf-8",
       timeout: 3e4
     });
-    process.stdout.write(output);
   } catch (err) {
     const execErr = err;
-    if (execErr.stdout) {
-      process.stdout.write(execErr.stdout);
-    }
+    stdout = execErr.stdout ?? "";
     if (execErr.signal) {
       console.error(`Error: Test binary crashed with signal ${execErr.signal}`);
     }
     exitCode = execErr.status ?? 1;
   }
-  return exitCode;
+  return { exitCode, stdout, built: true };
 }
 function decompileLibMode(options) {
   let archive;
@@ -76761,8 +78480,12 @@ async function main() {
   if (options.check && !options.printDialect) {
     checkMode(options);
   }
-  if (options.json && !options.check) {
-    console.error("error: --json is only valid with --check");
+  if (options.listTests && options.test.length === 0) {
+    console.error("error: --list-tests needs --test <test file>");
+    process.exit(2);
+  }
+  if (options.json && !options.check && options.test.length === 0) {
+    console.error("error: --json is only valid with --check or --test");
     process.exit(1);
   }
   checkDialect(options);
@@ -76776,6 +78499,10 @@ async function main() {
   }
   if (options.compileLib) {
     compileLibraryMode(options);
+    return;
+  }
+  if (options.listTests) {
+    runListTestsMode(options);
     return;
   }
   if (options.test.length > 0) {
@@ -76913,7 +78640,7 @@ async function main() {
       process.exit(1);
     }
     const gppArgs = [
-      "-std=c++14",
+      `-std=${GENERATED_CXX_STD}`,
       // Pointer punning is valid IEC; the runtime marks its types
       // may_alias, and this covers anything it cannot mark.
       "-fno-strict-aliasing",

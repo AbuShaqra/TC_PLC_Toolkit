@@ -274,6 +274,23 @@ struct TestContext {
     }
 
     /**
+     * Record a run-time fault beside the one the test is reported for (a
+     * TEARDOWN that faults after the body faulted).
+     */
+    void record_fault(const std::string& what) {
+        if (json_mode) {
+            FailureRecord rec;
+            rec.assert_type = "EXCEPTION";
+            rec.detail = what;
+            rec.file = test_file;
+            failure_records.push_back(std::move(rec));
+        } else {
+            printf("         Fault: %s\n", what.c_str());
+        }
+        failures++;
+    }
+
+    /**
      * ASSERT_EQ: check actual == expected (same type)
      */
     template<typename T>
@@ -439,11 +456,27 @@ struct TestContext {
 // TestRunner
 // ============================================================================
 
+/**
+ * Run TEARDOWN after a fault in SETUP or the body: a fault of its own is
+ * recorded, and the caller rethrows the first one, which the test reports.
+ */
+template<typename F>
+void teardown_after_fault(TestContext& ctx, F&& teardown) {
+    try {
+        teardown();
+    } catch (const std::exception& e) {
+        ctx.record_fault(e.what());
+    } catch (...) {
+        ctx.record_fault("unknown exception");
+    }
+}
+
 using TestFunc = std::function<bool(TestContext&)>;
 
 struct TestCaseEntry {
     const char* name;
     TestFunc func;
+    int line = 0;
 };
 
 /**
@@ -451,6 +484,7 @@ struct TestCaseEntry {
  */
 struct TestCaseResult {
     const char* name;
+    int line = 0;
     bool passed;
     std::string exception_msg;           // Non-empty if test threw an exception
     std::vector<FailureRecord> failures; // Assertion failures (from TestContext)
@@ -472,8 +506,8 @@ public:
 
     void set_json_mode(bool enabled) { json_mode_ = enabled; }
 
-    void add(const char* name, TestFunc func) {
-        tests_.push_back({name, std::move(func)});
+    void add(const char* name, TestFunc func, int line = 0) {
+        tests_.push_back({name, std::move(func), line});
     }
 
     int run() {
@@ -529,6 +563,7 @@ private:
 
             TestCaseResult result;
             result.name = tc.name;
+            result.line = tc.line;
             result.passed = false;
 
             try {
@@ -537,8 +572,10 @@ private:
                 result.failures = std::move(ctx.failure_records);
             } catch (const std::exception& e) {
                 result.exception_msg = e.what();
+                result.failures = std::move(ctx.failure_records);
             } catch (...) {
                 result.exception_msg = "unknown exception";
+                result.failures = std::move(ctx.failure_records);
             }
 
             if (result.passed) passed_++;
@@ -554,21 +591,24 @@ private:
         for (size_t i = 0; i < results.size(); i++) {
             if (i > 0) printf(",");
             const auto& r = results[i];
-            printf("{\"name\":\"%s\",\"passed\":%s",
-                   json_escape(r.name).c_str(),
-                   r.passed ? "true" : "false");
+            const char* status = r.passed ? "passed"
+                : (r.exception_msg.empty() ? "failed" : "faulted");
+            printf("{\"name\":\"%s\",\"line\":%d,\"status\":\"%s\"",
+                   json_escape(r.name).c_str(), r.line, status);
 
             if (!r.passed) {
-                // Emit first failure (most relevant for IDE) or exception
+                printf(",\"failures\":[");
                 if (!r.exception_msg.empty()) {
-                    printf(",\"failure\":{\"assertType\":\"EXCEPTION\","
+                    printf("{\"assertType\":\"EXCEPTION\","
                            "\"detail\":\"%s\","
                            "\"file\":\"%s\",\"line\":0}",
                            json_escape(r.exception_msg).c_str(),
                            json_escape(test_file_).c_str());
-                } else if (!r.failures.empty()) {
-                    const auto& f = r.failures[0];
-                    printf(",\"failure\":{\"assertType\":\"%s\","
+                }
+                for (size_t j = 0; j < r.failures.size(); j++) {
+                    if (j > 0 || !r.exception_msg.empty()) printf(",");
+                    const auto& f = r.failures[j];
+                    printf("{\"assertType\":\"%s\","
                            "\"detail\":\"%s\","
                            "\"file\":\"%s\",\"line\":%d",
                            json_escape(f.assert_type).c_str(),
@@ -586,11 +626,12 @@ private:
                     }
                     printf("}");
                 }
+                printf("]");
             }
             printf("}");
         }
 
-        printf("],\"summary\":{\"total\":%d,\"passed\":%d,\"failed\":%d}}",
+        printf("],\"summary\":{\"total\":%d,\"passed\":%d,\"failed\":%d}}\n",
                total, passed_, failed_);
 
         return failed_ > 0 ? 1 : 0;

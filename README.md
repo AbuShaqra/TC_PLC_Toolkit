@@ -38,7 +38,7 @@ this way, **fully restart VS Code**.
 
 **Requirements**
 
-- **VS Code** `^1.66.0` — nothing else for editing, the explorers and the language support.
+- **VS Code** `^1.67.0` — nothing else for editing, the explorers and the language support.
 - **Node.js 22 or newer** for *Build Project* — found by itself (VS Code's own runtime is enough when
   it is Node.js 22+); otherwise install it or set `tcToolkit.compiler.nodePath`.
 - **Windows with TwinCAT XAE** (and Windows PowerShell) for *Update Library Definitions* and *Build
@@ -119,7 +119,9 @@ Values set under the old `twincat.*` names (versions up to 0.10.1) are moved ove
 | XAE | `tcToolkit.xaeShell.*`, `tcToolkit.xaeBuild.*`, `tcToolkit.libraryDefinitions.shell` |
 | Online monitoring | `tcToolkit.online.*`, `tcToolkit.adsDll.*` |
 | Start page | `tcToolkit.startPage.recentProjectsShown` |
-| AI agents | `tcToolkit.mcp.allowXaeBuild` — let agents build through XAE (off; user settings only); `tcToolkit.mcp.confirmXaeBuild` — ask before each such build (on; user settings only) |
+| Unit tests | `tcToolkit.tests.*` — Test Explorer on/off, run timeout, g++ path |
+| Git | `tcToolkit.git.stDiff` — ST in plain `git diff` (manual/on/off) |
+| AI agents | `tcToolkit.mcp.allowXaeBuild` — let agents build through XAE (off; user settings only); `tcToolkit.mcp.confirmXaeBuild` — ask before each such build (on; user settings only); `tcToolkit.mcp.allowTestRun` — let agents run unit tests (off; user settings only) |
 
 Every setting, its default and what it does: [user guide, Settings](docs/user-guide.md#settings).
 

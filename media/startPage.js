@@ -98,6 +98,7 @@
     $('xae-change').addEventListener('click', () => vscode.postMessage({ type: 'openSettings', section: 'xaeShell' }));
     $('gpp-change').addEventListener('click', () => vscode.postMessage({ type: 'openSettings', section: 'gpp' }));
     $('xae-build-change').addEventListener('click', () => vscode.postMessage({ type: 'openSettings', section: 'xaeBuild' }));
+    $('st-diff-setting-change').addEventListener('click', () => vscode.postMessage({ type: 'openSettings', section: 'stDiff' }));
 
     /** The last recent list and row limit the host sent; kept so the toggle can re-render without it. */
     let lastRecents = [];
@@ -388,6 +389,13 @@
                 renderCompileOptions(msg.compileOptions);
                 renderXaeOptions(msg.xaeOptions, !!msg.hasProject);
                 renderOnlineTile(typeof msg.online === 'string' ? msg.online : 'offline', !!msg.hasProject);
+                {
+                    const testsLast = $('tests-last');
+                    if (testsLast) {
+                        testsLast.textContent = typeof msg.testsLast === 'string' ? msg.testsLast : '';
+                        testsLast.hidden = !testsLast.textContent;
+                    }
+                }
                 refresh();
                 break;
             case 'location':

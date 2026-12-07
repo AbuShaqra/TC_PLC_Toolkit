@@ -30,7 +30,7 @@ const {
 } = require('../src/core/mcpConfig');
 const { stateDir } = require('../src/core/unsavedEdits');
 const { acquireXaeLock, lockHolder, lockFile, lockDir } = require('../src/core/xaeLock');
-const { readServerSettings, configKeys, ALLOW_XAE_BUILD, CONFIRM_XAE_BUILD, USER_SCOPE_SETTINGS } = require('../src/mcp/settings');
+const { readServerSettings, configKeys, envName, ALLOW_XAE_BUILD, CONFIRM_XAE_BUILD, ALLOW_TEST_RUN, USER_SCOPE_SETTINGS } = require('../src/mcp/settings');
 const { CLIENTS, clientConfigPath, serverEntry, mergeJsonConfig, mergeTomlConfig, mergeClientConfig, chooseLaunch, ENTRY_NAME } = require('../src/mcp/clientConfig');
 const { writeUserFileAtomic } = require('../src/core/fsio');
 const { createBuildTools } = require('../src/mcp/buildTools');
@@ -128,7 +128,7 @@ function runLauncher(args, env, messages = []) {
     // The confirmation: off only from the user scope; a workspace (which an agent can edit) cannot skip it.
     const recWith = (ins) => settingsForConfig(configKeys(), USER_SCOPE_SETTINGS, (k) => ins[k], () => undefined);
     rec = recWith({});
-    assert(rec[ALLOW_XAE_BUILD] === false && rec[CONFIRM_XAE_BUILD] === true && Object.keys(rec).length === 2,
+    assert(rec[ALLOW_XAE_BUILD] === false && rec[CONFIRM_XAE_BUILD] === true && rec[ALLOW_TEST_RUN] === false && Object.keys(rec).length === 3,
         'CONFIG: with nothing set, both user-scope keys are recorded at their safe values (gate off, confirmation on)');
     rec = recWith({ [CONFIRM_XAE_BUILD]: { workspaceValue: false, workspaceFolderValue: false } });
     assert(rec[CONFIRM_XAE_BUILD] === true, 'CONFIG: the confirmation turned off only in a workspace is recorded as on');
@@ -512,6 +512,27 @@ function runLauncher(args, env, messages = []) {
         assert(gate(good(true)).value === true, 'GATE: a valid config.json holding JSON true opens it');
     }
 
+    // The test-run gate follows the same rule: the environment cannot open it while config.json exists.
+    {
+        const gd = path.join(tmp, 'test gate dir');
+        const gate = (text) => {
+            fs.mkdirSync(gd, { recursive: true });
+            fs.writeFileSync(configPath(gd), text);
+            const { config, problem } = readMcpConfig(gd);
+            return readServerSettings({ [envName(ALLOW_TEST_RUN)]: '1' }, { config, configProblem: problem }).value(ALLOW_TEST_RUN);
+        };
+        const good = (settings) => JSON.stringify(Object.assign({ version: 1 }, baseConfig({ settings })));
+        for (const [label, text] of [
+            ['broken JSON', '{ "version": 1, '],
+            ['no value', good({})],
+            ['the string "yes"', good({ [ALLOW_TEST_RUN]: 'yes' })]
+        ]) {
+            const v = gate(text);
+            assert(v.value === false && /ignored/.test(v.source), `TEST GATE: a config.json with ${label} keeps run_tests off (${v.source})`);
+        }
+        assert(gate(good({ [ALLOW_TEST_RUN]: true })).value === true, 'TEST GATE: a valid config.json holding JSON true opens it');
+    }
+
     // Connect keeps what the user put in the tc-toolkit entry; only command, args and ELECTRON_RUN_AS_NODE are ours.
     {
         const userJson = JSON.stringify({ mcpServers: { [ENTRY_NAME]: { command: 'node', args: ['/old'], env: { TC_TOOLKIT_COMPILER_PATH: '/my/c.cjs', ELECTRON_RUN_AS_NODE: '1' }, disabled: false, timeout: 9 } } }, null, 2);
@@ -654,7 +675,8 @@ function runLauncher(args, env, messages = []) {
         const tStart = Date.now();
         const r4 = acquireXaeLock(tl, { slnPath: tsln, owner: 'vscode' }, { guardWaitMs: 40 });
         const took = Date.now() - tStart;
-        assert(!r4.ok && took < 200 && fs.existsSync(path.join(g, 'owner')), `LOCK: a held guard makes a short-wait acquire give up within its budget (${took} ms), the guard left alone`);
+        // Far under the 3000 ms default wait; a tighter bound flaked on a loaded Windows runner (273 ms).
+        assert(!r4.ok && took < 1500 && fs.existsSync(path.join(g, 'owner')), `LOCK: a held guard makes a short-wait acquire give up within its budget (${took} ms), the guard left alone`);
         fs.rmSync(g, { recursive: true });
     }
 

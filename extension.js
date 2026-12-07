@@ -20,6 +20,8 @@ const { registerXaeBuildCommands } = require('./src/commands/xaeBuildCommands');
 const { registerGppCommands } = require('./src/commands/gppCommands');
 const { registerOnlineCommands } = require('./src/commands/onlineCommands');
 const { registerMcpCommands } = require('./src/commands/mcpCommands');
+const { registerStDiffCommands } = require('./src/commands/stDiffCommands');
+const { registerTestCommands } = require('./src/commands/testCommands');
 const { defaultMsys2RootCache } = require('./src/msys2Detect');
 const { registerCppToolsProvider } = require('./src/commands/cppToolsCommands');
 const { migrateSettings } = require('./src/settingsMigration');
@@ -652,6 +654,11 @@ function activate(context) {
     // AI agents (R16): the MCP launcher and its config.json (this install, this window's settings),
     // "Connect AI Agent…", and the server for VS Code's own agent mode where that API exists.
     registerMcpCommands(context);
+    registerStDiffCommands(context);
+    const tests = registerTestCommands(context, {
+        getProjectMap: () => hostProjectMap,
+        onRunFinished: () => { if (start) start.startPage.postState(); }
+    });
     // Online monitoring over ADS (R15): Go Online/Offline, inline values, Write value…, PLC Watch.
     // Nothing connects until the user goes online; deactivate() closes whatever is open.
     const onlineCommands = registerOnlineCommands(context, { provider, getProjectMap: () => hostProjectMap });
@@ -667,7 +674,8 @@ function activate(context) {
         isCompilerAvailable: compile.isAvailable,
         compileOptions: compile.compileOptions, setCompileOption: compile.setCompileOption,
         xaeOptions: xaeBuild.xaeOptions, setXaeOption: xaeBuild.setXaeOption,
-        onlineState: () => onlineSession.state
+        onlineState: () => onlineSession.state,
+        lastTests: () => tests.lastRun()
     });
     /** @type {any} */ (start).recordOpenSolutions();
 

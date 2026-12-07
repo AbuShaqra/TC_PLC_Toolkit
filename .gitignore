@@ -31,3 +31,4 @@ test/browser/out/
 
 # Local playground. Nothing here is tracked — anything worth keeping belongs in test/ or scripts/.
 scratch/
+_site/
