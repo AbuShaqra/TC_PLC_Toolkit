@@ -412,6 +412,10 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     reference member; `THIS.r`/`SUPER.r` paths are unchanged. Comparisons and assignments that fail g++ unrefused: a
     subrange REF_TO against its base, named ARRAY targets of other bounds, REF of an interface variable, two-level
     references, a REF_TO an INT alias against REF_TO INT.
+    Comparisons fixed on `bugfix/s20-ref-compare-rest` (stacked on item 78): storage held alike (a subrange and its
+    base, an alias) compares, the rest is refused; `ri := REF(s)` and `rai := REF(ai4)` (accepted, failed g++) are
+    refused; REF_TOs of two interfaces compare instances. **Left:** `rf = ADR(itf)`, `ADR(itf) = ADR(it2)`, ARRAYs of
+    subrange elements and library subrange targets.
 86. **`CONCAT(ar[i]^, 'k')` over an `ARRAY OF REF_TO STRING(n)` fails g++ (found by item 81's work; predates it).**
     The literal is cast to a type that does not exist (`IEC___INLINE_ARRAY_STRING`).
     Fixed on `bugfix/s20-concat-ref-string-elem`: codegen's type fallback now follows subscripts (also FIND, WSTRING,
