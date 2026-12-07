@@ -303,14 +303,15 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 65. **`gs.r REF= g` fails g++ (found by item 59's work; predates it).** A `REF=` on a REFERENCE TO field of a
     composite CONFIGURATION global, bound to a shared global: `iec_bind_shared` is given an rvalue. Fixed on
     `bugfix/s20-shared-field-ref-bind`: the bind happens in place under the composite global's lock (`gs.r REF= lv`
-    silently bound a copy too); item 67's warning was spurious for `gr`/`lr REF= g` and is dropped there.
+    silently bound a copy too); item 67's warning was spurious for `gr`/`lr REF= g` and is dropped there. **Merged
+    (#366, `54cb8ab`).**
 66. **A VAR_IN_OUT `POINTER TO DINT` given a `REFERENCE TO DINT` copies the value (found by item 59's work).** It
     compiles and puts the target's value into the pointer; it should be refused. Fixed on
     `bugfix/s20-pointer-inout-ref-arg`: a reference, a non-address variable or a pointer of another pointee given to a
     POINTER TO / REF_TO in-out is refused, library METHOD/FUNCTION calls included.
 67. **A possibly spurious "REF= … not serialized" warning (found by item 59's work; not confirmed).** In a two-task
     configuration, `gr REF= g` warns that the shared global's REF= is not serialized, though the code uses
-    `iec_bind_shared`. Confirm against development first. Confirmed spurious; fixed with item 65.
+    `iec_bind_shared`. Confirm against development first. Confirmed spurious; fixed with item 65. **Merged (#366).**
 68. **A shared STRUCT global passed straight to an FB's `REFERENCE TO` input fails g++ (found by item 60's work;
     predates it).** `f(r := s)` emits `ref_bind(S->with_lock(... return (*__glk); ))`, an rvalue ("cannot bind
     non-const lvalue reference"); `lr REF= s; f(r := lr)` works. Fixed on `bugfix/s20-shared-struct-ref-input` (stacked on
