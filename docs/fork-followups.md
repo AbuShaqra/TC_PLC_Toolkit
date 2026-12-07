@@ -218,7 +218,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `331f1b0`):** local, member and input references, conditions, bits, the initial binding, ADR / VAR_IN_OUT /
     `REF=` all take the lock; two tasks under ThreadSanitizer show no race.
 53. **A plain composite global indexed by another may deadlock in a threaded build (inferred by item 39's work).**
-    `s.arr[s2.a]` in one task against `s2.arr[s.a]` in another.
+    `s.arr[s2.a]` in one task against `s2.arr[s.a]` in another. Reproduced (a hang, 3 of 3; TSan lock-order
+    inversion). Fixed on `bugfix/s20-index-lock-order`: such an index is read before the target's lock.
 54. **A subrange `REFERENCE TO` binds a converted temporary (found by item 39's review; predates it).** `y := rsr + 1`
     gives 1. Wider: `:= REF(sr)` and a VAR_INPUT `REFERENCE TO SRT` failed g++. Fixed on `bugfix/s20-subrange-ref`.
 55. **A comparison of UDINT and DINT compares unsigned (found by item 46's work; predates it).** `ud > d` with
@@ -259,6 +260,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 63. **A test cannot name a global declared inside a CONFIGURATION (found by item 57's work).** "Undeclared variable
     'g'"; so the hint item 56 gives for `MAIN.g` (and item 57 for `p.g`), "a test names the global itself", does not
     help there.
+64. **A user FUNCTION as an index can still nest two globals' locks (found by item 53's work).** `s.arr[F()]`
+    where F reads `s2` through a VAR_EXTERNAL takes S2's lock inside S's; item 53 hoists only indices that name the
+    other global (or pass it as an argument). Needs analysis across functions.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
