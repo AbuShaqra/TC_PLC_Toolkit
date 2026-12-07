@@ -293,8 +293,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     lock; scalar globals and function/method inputs failed the same way and are fixed too.
 69. **A program's store into a library subrange variable is not range-checked (found by item 61's work; predates
     it).** Direct or through a reference; stores inside the library block are checked. The archive records only the
-    low bound (`subrangeLow`), so a check needs the upper bound too. In progress on
-    `bugfix/s20-library-subrange-store` (an optional upper-bound field, as item 57).
+    low bound (`subrangeLow`), so a check needs the upper bound too. Fixed on
+    `bugfix/s20-library-subrange-store`: no archive field needed (the library header has carried `<T>_MAX` since
+    long before `subrangeLow`); a program's stores into library subranges are checked like a local's.
 70. **References item 61 left (found by its work).** `ARRAY OF REF_TO SRT` / `ARRAY OF REFERENCE TO SRT` do not hold
     the element raw (untested); a `REFERENCE TO`/`REF_TO` a plain alias (`TYPE MI : INT`) stays refused or fails g++,
     though the same `IEC_RAW` approach could serve it. In progress on `bugfix/s20-ref-arrays-plain-alias`.
