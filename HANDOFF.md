@@ -92,7 +92,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   Disable removes a legacy `.gitattributes` block only when the old `originalEol` key is set. Older
   object-extension lists outside R19 (`codeIdentity`, `xaeErrorPlacement`, `customEditorProvider`) differ on
   purpose and stay.
-- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–22 and 32–61 merged as fork #267–#358 (`1f5fd60`); 62 gating, 63–69 fixed on branches, 70, 23 and 25 in progress; 23–31, 62–73 open):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
+- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–22 and 32–62 merged as fork #267–#360 (`5e3af63`); 63 gating, 64–70, 23 and 24 fixed on branches, 25 and 71 in progress; 23–31, 63–73 open):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
   Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". **Decided
   (user, 2026-12-05): new commands use `tcToolkit.*`**; existing `twincat.*` ids stay (CLAUDE.md). **Done
   (user, 2026-12-05): the `Co-Authored-By: Claude` trailers of #71–#74 removed** — `dev` rewritten from `c8ac6d7`

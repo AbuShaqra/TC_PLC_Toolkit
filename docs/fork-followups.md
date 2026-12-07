@@ -119,14 +119,25 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 23. **Other shared diagnostic texts (found by item 6).** `Cannot assign X to Y` (9 sites), `Argument '…' of '…'
     expects` (4), `Cannot compare X with Y` (3), the PRIVATE access texts (`type-checker.ts`, `analyzer.ts`),
     "Output argument '…' should be a variable" (`codegen.ts` ×2): check each for same rule vs distinct. A BOOL
-    beside a date/time gets the plain text in `b / t` and the BOOL text in `t / b`.
+    beside a date/time gets the plain text in `b / t` and the BOOL text in `t / b`. Fixed on
+    `bugfix/s20-shared-diagnostic-texts`: four compare texts, the enum-ordering argument text and the PROTECTED
+    other-instance text name their rule; BOOL/time gives one text in both orders; the plain assignability texts are
+    one rule and parsed by the softening code, so unchanged. Acceptance unchanged.
 24. **Selection matrix baseline (found by item 7; predates it).** `tests/cli/cli-s20-selection-matrix.test.ts`
     ratchets 132 violations per mode: a selection of ADRs only, or ADR beside an integer, is an `__XWORD` passed to
     a POINTER TO or REF_TO input (g++ "could not convert … to IEC_Ptr<int>"); ADRs of different types into a
     REF_TO depend on the order, and the accepted order `rd := SEL(g, ADR(x), ADR(i))` type-puns (`rd^` reads
-    3342335 with `i := -1`).
+    3342335 with `i := -1`). Fixed on `bugfix/s20-selection-matrix`: 132 → 0 in both modes; same-type address
+    selections build into POINTER TO / REF_TO inputs; an integer beside an ADR, and mixed types into REF_TO, are
+    refused in both orders. **Decided (user, 2026-12-07):** mixed-type ADRs into a POINTER TO input are accepted
+    and build, as `FPD(ADR(i))` is (POINTER TO stays untyped for ADR).
 25. **An enum initial value on a shared declaration line (found by item 7's final check).** `e1 : TE := E2` on a
-    line with other declarations does not read as E2 at run time.
+    line with other declarations does not read as E2 at run time. **Not a bug:** initial values are right; the
+    probe had a variable `e2` beside the enumerator `E2`, and a bare `E2` means the enumerator in an initial value
+    but the variable in a statement. **Decided (user, 2026-12-07):** keep those meanings and warn on such a clash
+    (an error under iec-3/`--strict`), suggesting `TE#E2`. Also fixing: FUNCTION/METHOD locals' enum initial
+    values are emitted unqualified (g++ fails or copies a variable); `TO_DINT(enumVar)` in arithmetic fails g++. In
+    progress on `bugfix/s20-enum-init-shared-line`.
 26. **Pointer arithmetic and conversions (found by item 7; predate it).** `po := r + 0` (r REF_TO) passes and
     fails g++; `pi := pp^` (POINTER TO POINTER TO DINT into POINTER TO INT) gets no diagnostic; `ADR(x) + n`
     beside a pointer is refused "mixes __XWORD and POINTER TO DINT".
@@ -265,7 +276,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     and comparing any FB instance (`o = 0`, `o = o2`) gets no type error and fails g++ in default mode too;
     MAX/MIN/LIMIT/SEL/MUX of `THIS` are not covered. Fixed on `bugfix/s20-this-instance-operands`: `xw := THIS` and
     MAX/MIN/LIMIT/SEL/MUX of `THIS` use its address; comparing FB instances or ARRAYs is refused (TwinCAT
-    refuses it; the hint names `ADR`); iec-3 `THIS` comparisons are refused.
+    refuses it; the hint names `ADR`); iec-3 `THIS` comparisons are refused. **Merged (#360, `5e3af63`).**
 63. **A test cannot name a global declared inside a CONFIGURATION (found by item 57's work).** "Undeclared variable
     'g'"; so the hint item 56 gives for `MAIN.g` (and item 57 for `p.g`), "a test names the global itself", does not
     help there. Fixed on `bugfix/s20-test-config-globals`: a test reaches CONFIGURATION/RESOURCE globals (one
@@ -298,10 +309,13 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     long before `subrangeLow`); a program's stores into library subranges are checked like a local's.
 70. **References item 61 left (found by its work).** `ARRAY OF REF_TO SRT` / `ARRAY OF REFERENCE TO SRT` do not hold
     the element raw (untested); a `REFERENCE TO`/`REF_TO` a plain alias (`TYPE MI : INT`) stays refused or fails g++,
-    though the same `IEC_RAW` approach could serve it. In progress on `bugfix/s20-ref-arrays-plain-alias`.
+    though the same `IEC_RAW` approach could serve it. Fixed on `bugfix/s20-ref-arrays-plain-alias`:
+    reference arrays of a subrange hold the element raw; a reference to a numeric/bit/BOOL/time alias binds (an
+    `IEC_RAW`-free view through the runtime's layout-checked `iec_var_at`); `r REF= q^` (q REF_TO SRT) fixed too.
 71. **Address and instance operands item 62 left (found by its work; predate it).** `SEL(c, ADR(x), ADR(x)) = ADR(x)`
     and `MAX(ADR(x), xw) = ADR(x)` (a selected address compared with an ADR) fail g++; `F(x := o)`, an FB instance
-    given to an LWORD input, is not refused; `MAX(a1, …)` with an ARRAY argument is not checked.
+    given to an LWORD input, is not refused; `MAX(a1, …)` with an ARRAY argument is not checked. In progress on
+    `bugfix/s20-address-instance-operands`.
 72. **Accesses through a reference field reach a shared global unlocked (found by item 65's work; predates it).**
     `gs.r := 7` writes g under gs's lock only; `x := gs.r` reads outside any lock; a local struct's `ls.r` likewise.
     Single-threaded values are right; under `STRUCPP_THREADED` a second task using g races. Needs member-chain
