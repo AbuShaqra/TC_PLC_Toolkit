@@ -12,7 +12,11 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   demo in code-server), `.github/workflows/pages.yml` (deploys on pushes to `main`). DEVELOPMENT.md "The website".
   Pages source is GitHub Actions (user set it 2026-12-07). **`dev` merged into `main` without a release** (user, 2026-12-07,
   so the site goes live now): `main` now holds unreleased work at version 0.13.0; the next release is still a `dev → main`
-  PR plus the *Release* run, and its notes cover everything since v0.13.0. The docs link
+  PR plus the *Release* run, and its notes cover everything since v0.13.0. **Custom domain `tctoolkit.dev`** (user bought it
+  at Cloudflare, 2026-12-07): site tags and README point there (`package.json` `homepage` stays on GitHub: `test_start_contributions.js` pins it); the user set up the Cloudflare DNS
+  and *Settings → Pages → Custom domain*, and the site is live there (2026-12-07; DEVELOPMENT.md "The website"). Contact address
+  `hello@tctoolkit.dev` (user, 2026-12-07; a forward, never write the personal address): site footer and closing section,
+  docs footer, README "Contact", new `SECURITY.md`. The docs link
   the guide's anchors: renaming a guide `##` heading renames its page URL.
 - **R21 merged 2026-12-06 (PR #102, `06d7031`; suite 162/162 FULL, CI green):** (1) the Test Results panel said "The test
   run did not record any output" — `testCommands.js` wrote only to the output channel; every line now also goes to
@@ -94,7 +98,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   Disable removes a legacy `.gitattributes` block only when the old `originalEol` key is set. Older
   object-extension lists outside R19 (`codeIdentity`, `xaeErrorPlacement`, `customEditorProvider`) differ on
   purpose and stay.
-- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–22, 32–52 and 54–56 merged as fork #267–#346 (`6186c14`); 58 gating, 53 and 57 fixed on branches, 59 in progress; 23–31, 53 and 57–64 open):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
+- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–22 and 32–58 merged as fork #267–#352 (`1f78879`); 59 gating, 60 and 61 fixed on branches, 62 in progress; 23–31 and 59–70 open):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
   Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". **Decided
   (user, 2026-12-05): new commands use `tcToolkit.*`**; existing `twincat.*` ids stay (CLAUDE.md). **Done
   (user, 2026-12-05): the `Co-Authored-By: Claude` trailers of #71–#74 removed** — `dev` rewritten from `c8ac6d7`
@@ -314,6 +318,11 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **Two sessions republishing the roadmap page (2026-12-07):** one session's record cards lived only on its own
+  branch; another session merged its own work into `dev` and republished `docs/roadmap.html` from `dev`, which
+  silently dropped the first session's cards from the live page (items 57 and 58 until v402). The Artifact
+  publish refuses a stale write only from the session that is behind. Before publishing, `git merge origin/dev`;
+  keep record commits flowing into `dev` (a records PR) rather than letting them pile up on a branch.
 - **Recording the IDE demo in code-server (2026-12-07):** (1) starting code-server was refused by this harness's
   auto-mode check until the user approved it on a card — ask first; (2) a fresh Playwright context lands in
   Restricted Mode (workspace trust is kept in the browser) and the extension never activates: use a persistent
