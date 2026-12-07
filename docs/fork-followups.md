@@ -247,8 +247,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `(*this)`, so `THIS <> 0` and `THIS = p` fail ("no match for 'operator!='"). Item 47 refuses only `THIS` beside
     a REAL, STRING or BOOL. **Merged (#348, `2ba17a2`):** a bare `THIS` compared is `ADR(THIS)`.
 59. **A VAR_IN_OUT of type `REFERENCE TO` given a reference fails g++ (found by item 52's work; predates it).**
-    `f(io := gr)` for an FB and `Fn(v := lr)` for a function, where the argument is itself a `REFERENCE TO`. Fixed on
-    `bugfix/s20-inout-ref-arg`: the parameter aliases the caller's reference; a POINTER/REF_TO argument or another
+    `f(io := gr)` for an FB and `Fn(v := lr)` for a function, where the argument is itself a `REFERENCE TO`. **Merged
+    (#354, `8e43b4a`):** the parameter aliases the caller's reference; a POINTER/REF_TO argument or another
     FB/STRUCT type is refused; library METHOD reference in-outs, broken for every argument, work too.
 60. **A library compiled on its own does not lock its local references to shared globals (item 52's limit).**
     Item 52 locks a local or member reference only in a unit with a `REF=`/`REF()` of a CONFIGURATION global; a
