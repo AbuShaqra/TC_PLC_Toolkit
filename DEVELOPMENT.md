@@ -128,7 +128,7 @@ every push to `main` that touches them (and by hand). None of it ships in the VS
 
 - **`site/`** — the landing page (`index.html`) and its own assets: `assets/site.css`, `assets/docs.css`,
   the IDE demo (`assets/demo.mp4`, `demo.webm`, `demo-poster.png`), the full-window screenshot
-  (`assets/ide.png`) and the *Connect AI Agent…* picker (`assets/connect-ai-agent.png`, captured by hand in
+  (`assets/ide.png`, used only as the link-preview `og:image`: shown on the page it repeated the hero demo) and the *Connect AI Agent…* picker (`assets/connect-ai-agent.png`, captured by hand in
   code-server with `HOME=/home/engineer` so its paths read naturally). The logo is not copied here: the build
   takes it from `media/marketplace-icon.png`.
 - **`scripts/landing-page/build-site.js`** — builds `_site/` (git-ignored): copies `site/` and those
