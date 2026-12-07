@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TC Toolkit: Structured Text in VS Code for TwinCAT 3 PLC projects</title>
+<meta name="description" content="TC Toolkit is a free, open-source VS Code extension for Beckhoff TwinCAT 3 PLC projects: a two-pane Structured Text editor, an offline language server, project and library explorers, builds and online monitoring.">
+<meta property="og:title" content="TC Toolkit">
+<meta property="og:description" content="Edit, check, build and monitor Beckhoff TwinCAT 3 PLC projects in VS Code.">
+<meta property="og:image" content="https://abushaqra.github.io/TC_PLC_Toolkit/assets/ide.png">
+<link rel="icon" type="image/png" href="assets/marketplace-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/marketplace-icon.png" alt="">TC Toolkit</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#quality">Tests &amp; diffs</a>
+      <a href="#ai">AI agents</a>
+      <a href="#start">Get started</a>
+      <a href="docs/">Docs</a>
+      <a class="gh" href="https://github.com/AbuShaqra/TC_PLC_Toolkit">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <img class="logo" src="assets/marketplace-icon.png" alt="TC Toolkit logo">
+    <div><span class="eyebrow">Free &amp; open source VS Code extension</span></div>
+    <h1>Write your PLC code<br>in <span class="accent">VS Code</span>.</h1>
+    <p class="lead">TC Toolkit opens Beckhoff TwinCAT&nbsp;3 PLC projects in a clean two-pane Structured Text editor, with an offline language server, project and library explorers, unit tests, ST-only Git diffs, builds and online monitoring. Your edits go back into the original XML byte for byte, so TwinCAT and Git see only what you changed.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://marketplace.visualstudio.com/items?itemName=a-abushaqra.twincat-plc-toolkit">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 21h14"/></svg>
+        Install from the Marketplace
+      </a>
+      <a class="btn" href="https://github.com/AbuShaqra/TC_PLC_Toolkit">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.7.5.5 5.7.5 12.1c0 5.1 3.3 9.4 7.9 11 .6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17.3 4.8 18.3 5.1 18.3 5.1c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6a11.6 11.6 0 0 0 7.9-11C23.5 5.7 18.3.5 12 .5z"/></svg>
+        View on GitHub
+      </a>
+    </div>
+    <p class="install-line">Or run <code>code --install-extension a-abushaqra.twincat-plc-toolkit</code></p>
+    <div class="chips"><span class="chip">.TcPOU</span><span class="chip">.TcGVL</span><span class="chip">.TcDUT</span><span class="chip">.TcIO</span><span class="chip">IEC 61131-3 ST</span></div>
+  </div>
+  <div class="wrap" style="margin-top:56px">
+    <div class="shot">
+      <video autoplay muted loop playsinline poster="assets/demo-poster.png" width="1600" height="900" aria-label="Typing in the TC Toolkit editor: a snippet, completion of a global variable list and its members, then going online with live values next to every variable">
+        <source src="assets/demo.webm" type="video/webm">
+        <source src="assets/demo.mp4" type="video/mp4">
+      </video>
+    </div>
+    <p class="caption">Open a POU from PLC Objects, type with a snippet and completion, then go online: values appear next to every variable. Recorded in VS Code; the PLC values are simulated.</p>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>Why TC Toolkit</h2>
+    <p class="section-lead">TwinCAT is a great runtime. Its project files are less great to live with every day.</p>
+    <div class="why">
+      <div><h3>Tested code</h3><p>Write unit tests in Structured Text, keep them out of the TwinCAT project, and run them on your PC from the Test Explorer.</p></div>
+      <div><h3>Clean Git diffs</h3><p>Structured Text buried in XML makes reviews noisy. TC Toolkit only touches the code you change, and shows diffs as ST with the XML stripped.</p></div>
+      <div><h3>Ready for AI agents</h3><p>Coding agents work far better in VS Code. A built-in MCP server lets them read, check and change PLC objects safely.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="features">
+  <div class="wrap">
+    <h2>Everything you need to work on a PLC project</h2>
+    <p class="section-lead">Editing, navigation and checks run fully offline, without TwinCAT installed. Building through XAE and online monitoring use the TwinCAT installation on your PC.</p>
+    <div class="grid">
+      <a class="card" href="https://github.com/AbuShaqra/TC_PLC_Toolkit/blob/main/docs/user-guide.md#two-pane-editor">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 11h18"/></svg></div>
+        <h3>Two-pane editor</h3>
+        <p>Declaration and implementation side by side for every POU, method, property and action. Edits are written back into the original CDATA.</p>
+      </a>
+      <a class="card" href="https://github.com/AbuShaqra/TC_PLC_Toolkit/blob/main/docs/user-guide.md#structured-text-language-support">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg></div>
+        <h3>Structured Text language server</h3>
+        <p>Context-aware completion, Go to Definition, Find References, hover, pragmas and conservative diagnostics that never flag what they cannot resolve.</p>
+      </a>
+      <a class="card" href="https://github.com/AbuShaqra/TC_PLC_Toolkit/blob/main/docs/user-guide.md#plc-objects-explorer">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4h6v6H4zM14 14h6v6h-6zM7 10v7h7"/></svg></div>
+        <h3>PLC Objects explorer</h3>
+        <p>The solution, its PLC projects and their objects. Create, delete, drag and drop, copy and paste, and rename with references, with the <code>.plcproj</code> kept in sync.</p>
+      </a>
+      <a class="card" href="https://github.com/AbuShaqra/TC_PLC_Toolkit/blob/main/docs/user-guide.md#plc-libraries-explorer">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V5M9 19V5M14 19l-1-14M19 19l-3-14"/></svg></div>
+        <h3>PLC Libraries explorer</h3>
+        <p>Every referenced library by its namespace, with types, members and methods. Insert a ready-to-fill call with its full parameter list.</p>
+      </a>
+      <a class="card" href="https://github.com/AbuShaqra/TC_PLC_Toolkit/blob/main/docs/user-guide.md#build-project">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></div>
+        <h3>Build Project <span class="tag">offline</span></h3>
+        <p>Check a whole PLC project with the bundled IEC 61131-3 compiler. Optionally generate C++ and compile it with g++.</p>
+      </a>
+      <a class="card" href="https://github.com/AbuShaqra/TC_PLC_Toolkit/blob/main/docs/user-guide.md#build-and-activate-through-xae">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></div>
+        <h3>Build and activate through XAE <span class="tag">Windows</span></h3>
+        <p>Build with XAE's own compiler, headless by default, and activate on a runtime you pick and confirm.</p>
+      </a>
+      <a class="card" href="https://github.com/AbuShaqra/TC_PLC_Toolkit/blob/main/docs/user-guide.md#online-monitoring-live-values-write-plc-watch">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div>
+        <h3>Online monitoring</h3>
+        <p>Live values next to the code over ADS, a PLC Watch view, confirmed one-off writes and Start / Stop PLC.</p>
+      </a>
+      <a class="card" href="https://github.com/AbuShaqra/TC_PLC_Toolkit/blob/main/docs/user-guide.md#generate-st">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 14h6M9 18h4"/></svg></div>
+        <h3>Generate ST</h3>
+        <p>Export each PLC project to plain <code>.st</code> files for clean diffs, reviews and tools that expect text.</p>
+      </a>
+      <a class="card" href="https://github.com/AbuShaqra/TC_PLC_Toolkit/blob/main/docs/user-guide.md#create-a-new-twincat-project">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+        <h3>New projects without XAE</h3>
+        <p>Create a TwinCAT 3.1.4024 or 3.1.4026 project from the start page, then open recent projects in one click.</p>
+      </a>
+    </div>
+    <div class="shot" style="margin-top:48px"><img src="assets/ide.png" width="3200" height="1800" alt="VS Code with TC Toolkit: the PLC Objects and PLC Libraries explorers on the left, and MAIN open online in the two-pane editor with live values next to its variables"></div>
+    <p class="caption">PLC Objects and PLC Libraries on the left, the two-pane editor online on the right, with Git and ST compare built in.</p>
+  </div>
+</section>
+
+<section id="quality">
+  <div class="wrap">
+    <h2>Test and review PLC code like any other software</h2>
+    <p class="section-lead">Write unit tests in Structured Text and run them from VS Code's Test Explorer. Review changes as ST, not as XML.</p>
+    <div class="duo">
+      <div class="panel">
+        <div class="body">
+          <h3>Unit tests in Structured Text</h3>
+          <p>Put tests in <code>*.test.st</code> files next to your project. They never go into the <code>.plcproj</code>, so TwinCAT and XAE never see them.</p>
+          <ul>
+            <li><strong>Test Explorer</strong> lists every file and test case, with pass or fail per test and one click to the failing assertion.</li>
+            <li><strong>SETUP, TEARDOWN and assertions</strong> such as <code>ASSERT_EQ</code> and <code>ASSERT_TRUE</code>. Tests can read and write the internals of your own POUs.</li>
+            <li><strong>Runs on your PC</strong> with the bundled compiler and g++, with no PLC and no TwinCAT runtime.</li>
+          </ul>
+        </div>
+        <div class="window">
+          <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>&nbsp;Tests/FB_Counter.test.st</div>
+<pre><span class="kw">SETUP</span>
+    <span class="kw">VAR</span> c : FB_Counter; <span class="kw">END_VAR</span>
+<span class="kw">END_SETUP</span>
+
+<span class="kw">TEST</span> <span class="str">'counts up'</span>
+    c.Count := c.Count + <span class="num">1</span>;
+    <span class="fn">ASSERT_EQ</span>(c.Count, <span class="num">1</span>, <span class="str">'one step'</span>);
+<span class="kw">END_TEST</span></pre>
+          <div class="results">
+            <div><span class="ok">&#10003;</span> starts at zero</div>
+            <div><span class="ok">&#10003;</span> counts up</div>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="body">
+          <h3>Git diffs of the ST, not the XML</h3>
+          <p>A one-line code change in a <code>.TcPOU</code> can show up as a wall of XML. TC Toolkit compares only the Structured Text.</p>
+          <ul>
+            <li><strong>Compare with Git, Index or a Revision</strong> from the object's context menu or editor title.</li>
+            <li><strong>Source Control</strong> opens TwinCAT objects as ST diffs, and a <strong>TC Toolkit ST changes</strong> view lists what changed.</li>
+            <li><strong>Plain <code>git diff</code> and <code>git log -p</code></strong> can show the same ST too. It is opt-in, per clone, and leaves nothing to commit.</li>
+          </ul>
+        </div>
+        <div class="window">
+          <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>&nbsp;FB_Cylinder.TcPOU (ST) &mdash; HEAD &harr; Working Tree</div>
+          <div class="diff">
+            <div>
+              <div class="h">HEAD</div>
+              <div class="l"><span class="kw">METHOD</span> Extend</div>
+              <div class="l">refRetractOut := <span class="kw">FALSE</span>;</div>
+              <div class="l del">refExtendOut  := <span class="kw">TRUE</span>;</div>
+              <div class="l"> </div>
+            </div>
+            <div>
+              <div class="h">Working Tree</div>
+              <div class="l"><span class="kw">METHOD</span> Extend</div>
+              <div class="l">refRetractOut := <span class="kw">FALSE</span>;</div>
+              <div class="l add">refExtendOut  := bEnable;</div>
+              <div class="l"> </div>
+            </div>
+          </div>
+          <div class="not-shown">Left out of the diff: <s>LineIds</s> <s>GUIDs</s> <s>XML declarations</s> <s>timestamps</s></div>
+        </div>
+      </div>
+    </div>
+    <p style="margin-top:24px; color:var(--muted); font-size:15px">Read more: <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/blob/main/docs/user-guide.md#unit-tests">Unit tests</a> &middot; <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/blob/main/docs/user-guide.md#compare-twincat-xml-as-st">Compare TwinCAT XML as ST</a></p>
+  </div>
+</section>
+
+<section id="ai">
+  <div class="wrap split">
+    <div>
+      <h2>Let an AI agent work on your PLC code</h2>
+      <p class="section-lead" style="margin-bottom:24px">TC Toolkit includes an MCP server, so a coding agent works through TC Toolkit's own engine instead of hand-editing the XML.</p>
+      <ul>
+        <li><strong>Read and replace</strong> declarations and implementations, and create or delete objects, members and folders with the <code>.plcproj</code> kept in step.</li>
+        <li><strong>Check its own work</strong> with the language checks and the bundled compiler, write unit tests, and see its changes as ST diffs.</li>
+        <li><strong>Safe by default:</strong> never writes a file you have unsaved edits in, and builds through XAE and test runs stay off until you allow them.</li>
+        <li><strong>One click to connect:</strong> <em>Connect AI Agent&hellip;</em> sets up your MCP clients. VS Code's own agent mode needs no setup.</li>
+      </ul>
+      <p style="margin-top:24px"><a class="btn" href="https://github.com/AbuShaqra/TC_PLC_Toolkit/blob/main/docs/user-guide.md#ai-agents-mcp-server">Read about AI agents</a></p>
+    </div>
+    <div><div class="shot"><img src="assets/connect-ai-agent.png" width="1206" height="668" alt="TC Toolkit: Connect AI Agent… in VS Code, offering Claude Code, Cursor, Windsurf, Claude Desktop and Codex"></div>
+    <p class="caption">Connect AI Agent&hellip; adds TC Toolkit's MCP server to the clients you pick.</p></div>
+  </div>
+</section>
+
+<section class="alt" id="start">
+  <div class="wrap">
+    <h2>Get started in a minute</h2>
+    <p class="section-lead">Nothing else is needed for editing, the explorers and the language support.</p>
+    <div class="steps">
+      <div class="step"><h3>Install</h3><p>In VS Code's Extensions view, search for <strong>TC Toolkit</strong> and click Install. Offline PC? Download the <code>.vsix</code> from <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/releases">GitHub Releases</a>.</p></div>
+      <div class="step"><h3>Open your project</h3><p>Open the folder with your TwinCAT solution or PLC project. The TC Toolkit sidebar shows its objects and libraries.</p></div>
+      <div class="step"><h3>Start editing</h3><p>Open any <code>.TcPOU</code>. If it shows raw XML, right-click the tab and choose <em>Reopen Editor With&hellip; &rarr; TC Toolkit</em>.</p></div>
+    </div>
+    <div class="reqs">
+      <div><strong>VS Code 1.66+</strong> for editing, explorers and language support.</div>
+      <div><strong>Node.js 22+</strong> for Build Project (VS Code's own runtime is often enough).</div>
+      <div><strong>Windows with TwinCAT XAE</strong> to build and activate through XAE and update library definitions.</div>
+      <div><strong>TwinCAT XAE or XAR</strong> for online monitoring. Optional: <strong>g++ 7+</strong> for C++ builds and unit tests.</div>
+    </div>
+  </div>
+</section>
+
+<section class="closing">
+  <div class="wrap">
+    <h2>Free, open source, and built in the open</h2>
+    <p class="section-lead">Licensed under AGPL-3.0-or-later. Issues, ideas and pull requests are very welcome, or <a href="https://www.linkedin.com/in/aabushaqra/">connect with the author on LinkedIn</a>.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://marketplace.visualstudio.com/items?itemName=a-abushaqra.twincat-plc-toolkit">Install TC Toolkit</a>
+      <a class="btn" href="https://github.com/AbuShaqra/TC_PLC_Toolkit/issues">Report an issue</a>
+      <a class="btn" href="https://github.com/AbuShaqra/TC_PLC_Toolkit/blob/main/CHANGELOG.md">What's new</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>Built by <a href="https://www.linkedin.com/in/aabushaqra/">A. AbuShaqra</a>. TC Toolkit is an independent project, not affiliated with, endorsed by, or sponsored by Beckhoff Automation GmbH &amp; Co. KG. TwinCAT is a registered trademark of Beckhoff Automation GmbH, used here only to describe compatibility.</p>
+    <div class="links">
+      <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit">GitHub</a>
+      <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/blob/main/docs/user-guide.md">User guide</a>
+      <a href="https://github.com/AbuShaqra/TC_PLC_Toolkit/blob/main/LICENSE">License</a>
+      <a href="https://www.linkedin.com/in/aabushaqra/">LinkedIn</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
