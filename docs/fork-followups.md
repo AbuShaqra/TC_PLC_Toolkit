@@ -308,7 +308,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 66. **A VAR_IN_OUT `POINTER TO DINT` given a `REFERENCE TO DINT` copies the value (found by item 59's work).** It
     compiles and puts the target's value into the pointer; it should be refused. Fixed on
     `bugfix/s20-pointer-inout-ref-arg`: a reference, a non-address variable or a pointer of another pointee given to a
-    POINTER TO / REF_TO in-out is refused, library METHOD/FUNCTION calls included.
+    POINTER TO / REF_TO in-out is refused, library METHOD/FUNCTION calls included. **Merged (#370, `fee2626`).**
 67. **A possibly spurious "REF= … not serialized" warning (found by item 59's work; not confirmed).** In a two-task
     configuration, `gr REF= g` warns that the shared global's REF= is not serialized, though the code uses
     `iec_bind_shared`. Confirm against development first. Confirmed spurious; fixed with item 65. **Merged (#366).**
