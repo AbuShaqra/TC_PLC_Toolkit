@@ -121,6 +121,35 @@ tag `v<version>`, target `both` / `marketplace` / `openvsx` (or
 `gh workflow run publish.yml -f tag=v0.11.1`). `--skip-duplicate` makes a retry of a version that is
 already up a no-op. Publish's token is read-only (`contents: read`).
 
+## The website (GitHub Pages)
+
+The project's landing page and its docs are a static site, published by `.github/workflows/pages.yml` on
+every push to `main` that touches them (and by hand). None of it ships in the VSIX (`.vscodeignore`).
+
+- **`site/`** — the landing page (`index.html`) and its own assets: `assets/site.css`, `assets/docs.css`,
+  the IDE demo (`assets/demo.mp4`, `demo.webm`, `demo-poster.png`), the full-window screenshot
+  (`assets/ide.png`) and the *Connect AI Agent…* picker (`assets/connect-ai-agent.png`, captured by hand in
+  code-server with `HOME=/home/engineer` so its paths read naturally). The logo is not copied here: the build
+  takes it from `media/marketplace-icon.png`.
+- **`scripts/landing-page/build-site.js`** — builds `_site/` (git-ignored): copies `site/` and those
+  images, and renders the docs pages from `docs/user-guide.md` (one page per `##` section), README's
+  *Install* section and `CHANGELOG.md`, with `marked` (installed `--no-save` by the workflow; not a
+  dependency). The sidebar groups live in its `GROUPS` table, and the build **fails** when the guide gains a
+  `##` section that no group names, so a new section cannot silently drop out of the site. Links into the
+  guide (`#anchor`, or the GitHub `docs/user-guide.md#…` URLs the landing page uses) are rewritten to the page
+  that holds the anchor. Locally: `npm i --no-save marked@18.4.0 && node scripts/landing-page/build-site.js`,
+  then open `_site/index.html`.
+- **`scripts/landing-page/record-demo.js`** — re-records the IDE demo (`demo.mp4`/`.webm`/`-poster.png`) and the
+  full-window screenshot (`ide.png`) in a real VS Code: code-server (`CODE_SERVER=<path to bin/code-server>`, bound
+  to 127.0.0.1 for the run) with a temp copy of the extension and of `sample/TcToolkitSample`. The copy has two
+  demo-only patches, applied by `patchOnce` (which fails if the code they target moved): Go Online connects to the
+  in-memory PLC of `test/_fakeAds.js` with ticking values, and the code check reports that PLC as running the code
+  on screen. So the values are simulated, as the page's caption says. Needs Playwright, Chromium and ffmpeg.
+  Re-run it when the UI changes, so the page does not show an old look.
+
+**Enabling it** (once, by a repo admin): *Settings → Pages → Build and deployment → Source: GitHub
+Actions*. The site is then at `https://abushaqra.github.io/TC_PLC_Toolkit/`.
+
 ## Tests
 
 The language server has a standalone test suite; no VS Code instance is required.

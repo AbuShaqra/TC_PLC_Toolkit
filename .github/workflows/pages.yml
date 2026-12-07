@@ -1,0 +1,53 @@
+name: Pages
+
+# Publishes the landing page and the docs (scripts/landing-page/build-site.js) to GitHub Pages.
+# Runs on pushes to main that touch the site or the docs it renders, and by hand. Needs
+# Settings > Pages > Source set to "GitHub Actions" once.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'docs/user-guide.md'
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'media/marketplace-icon.png'
+      - 'scripts/landing-page/build-site.js'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer push replaces a queued one, a running one finishes.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Build the site
+        run: |
+          npm i --no-save --ignore-scripts marked@18.4.0
+          node scripts/landing-page/build-site.js
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
