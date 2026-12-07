@@ -328,7 +328,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     the element raw (untested); a `REFERENCE TO`/`REF_TO` a plain alias (`TYPE MI : INT`) stays refused or fails g++,
     though the same `IEC_RAW` approach could serve it. Fixed on `bugfix/s20-ref-arrays-plain-alias`:
     reference arrays of a subrange hold the element raw; a reference to a numeric/bit/BOOL/time alias binds (an
-    `IEC_RAW`-free view through the runtime's layout-checked `iec_var_at`); `r REF= q^` (q REF_TO SRT) fixed too.
+    `IEC_RAW`-free view through the runtime's layout-checked `iec_var_at`); `r REF= q^` (q REF_TO SRT) fixed too. **Merged
+    (#374, `a3436ba`).**
 71. **Address and instance operands item 62 left (found by its work; predate it).** `SEL(c, ADR(x), ADR(x)) = ADR(x)`
     and `MAX(ADR(x), xw) = ADR(x)` (a selected address compared with an ADR) fail g++; `F(x := o)`, an FB instance
     given to an LWORD input, is not refused; `MAX(a1, …)` with an ARRAY argument is not checked. Fixed on
