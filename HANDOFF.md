@@ -13,8 +13,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   Pages source is GitHub Actions (user set it 2026-12-07). **`dev` merged into `main` without a release** (user, 2026-12-07,
   so the site goes live now): `main` now holds unreleased work at version 0.13.0; the next release is still a `dev → main`
   PR plus the *Release* run, and its notes cover everything since v0.13.0. **Custom domain `tctoolkit.dev`** (user bought it
-  at Cloudflare, 2026-12-07): site tags and README point there (`package.json` `homepage` stays on GitHub: `test_start_contributions.js` pins it); owed by the user: the Cloudflare
-  DNS records and *Settings → Pages → Custom domain* (DEVELOPMENT.md "The website"). The docs link
+  at Cloudflare, 2026-12-07): site tags and README point there (`package.json` `homepage` stays on GitHub: `test_start_contributions.js` pins it); the user set up the Cloudflare DNS
+  and *Settings → Pages → Custom domain*, and the site is live there (2026-12-07; DEVELOPMENT.md "The website"). The docs link
   the guide's anchors: renaming a guide `##` heading renames its page URL.
 - **R21 merged 2026-12-06 (PR #102, `06d7031`; suite 162/162 FULL, CI green):** (1) the Test Results panel said "The test
   run did not record any output" — `testCommands.js` wrote only to the output channel; every line now also goes to
