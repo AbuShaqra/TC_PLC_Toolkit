@@ -279,7 +279,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     refuses it; the hint names `ADR`); iec-3 `THIS` comparisons are refused. **Merged (#360, `5e3af63`).**
 63. **A test cannot name a global declared inside a CONFIGURATION (found by item 57's work).** "Undeclared variable
     'g'"; so the hint item 56 gives for `MAIN.g` (and item 57 for `p.g`), "a test names the global itself", does not
-    help there. Fixed on `bugfix/s20-test-config-globals`: a test reaches CONFIGURATION/RESOURCE globals (one
+    help there. **Merged (#362, `7d209dd`):** a test reaches CONFIGURATION/RESOURCE globals (one
     instance, locked when threaded); a test writing a CONSTANT global is refused.
 64. **A user FUNCTION as an index can still nest two globals' locks (found by item 53's work).** `s.arr[F()]`
     where F reads `s2` through a VAR_EXTERNAL takes S2's lock inside S's; item 53 hoists only indices that name the
