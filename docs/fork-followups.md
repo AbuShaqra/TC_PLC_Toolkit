@@ -152,7 +152,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     is refused twice (a call's STRING pointee has no length). Fixed on `bugfix/s20-selection-limits`: both build and read
     the right values; mismatched shapes or lengths are one error. Left: `REF_TO ARRAY[..] OF T` does not parse.
 28. **`THIS^` as an operand (found by item 8).** `REF(THIS^)` is a parse error; `o := ADR(THIS^)` into a
-    `REF_TO FDer` output reads "Cannot assign __XWORD to FDer".
+    `REF_TO FDer` output reads "Cannot assign __XWORD to FDer". Fixed on `bugfix/s20-this-deref-operand`: `REF(THIS^)` and
+    `REF= THIS^` parse and build; ADR(THIS^)/ADR(fb) into a matching REF_TO build; bare THIS into a REF_TO is refused
+    with a `REF(THIS^)` hint.
 29. **A REFERENCE TO output fails g++ (found by item 8's review; predates it).** A function or method `REFERENCE
     TO` output fails g++ even captured into its own type; it is accepted, against the severity rule. Fixed on
     `bugfix/s20-reference-outputs`: a FUNCTION/METHOD REFERENCE TO output's capture is an error and its declaration
@@ -336,13 +338,18 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 73. **A target reached through a global's reference member (found by item 68's work; predates it).**
     `f(rd := g.r.a)` (`g.r` a REFERENCE TO) given to a REFERENCE TO input fails g++; `lr REF= g.r.a` builds but binds
     under g's lock, not the lock of the global the target lives in.
-74. **User FUNCTION inputs have no general argument type check (found by item 71's work; predates it).**
+74. **User FUNCTION inputs have no general argument type check (found by item 71's work; predates it; FB and METHOD
+    inputs have the same gaps; in progress on `bugfix/s20-function-input-types`).**
     `Fl(x := s)` (a STRUCT into an LWORD input), `Fc(x := i)` and `Fst(x := o)` (a mismatch at a STRUCT or FB input)
     reach g++ unrefused.
 75. **SEL/MUX of a named ARRAY type beside an inline ARRAY of other bounds (found by item 71's work).** Not judged,
     because the named type's shape is not compared; fails g++.
 76. **Pointer and REF_TO operators item 26 left (found by its work; predate it).** `lw := p * 2` (a bare POINTER TO
-    operand), `x := -r` and `b := r > r2` (REF_TO) pass the checker and fail g++.
+    operand), `x := -r` and `b := r > r2` (REF_TO) pass the checker and fail g++. In progress on `bugfix/s20-pointer-ref-operators`
+    (stacked on item 26).
+77. **Instance and reference operands item 28 left (found by its work; predate it).** An FB instance given to a
+    REF_TO input (`t(rt := f)`) is accepted and fails g++ (`r := f` is refused); `rb = ADR(d)` (a base REF_TO
+    against a derived address) fails g++; a METHOD call on a VAR_IN_OUT FB (`io.Add(1)`) fails g++.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
