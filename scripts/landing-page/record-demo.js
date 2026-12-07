@@ -1,7 +1,9 @@
 /**
  * @file scripts/landing-page/record-demo.js
  * @description Records the landing page's IDE demo and screenshot in a real VS Code (code-server):
- *   site/assets/demo.mp4, demo.webm, demo-poster.png (the video) and ide.png (the full-window screenshot).
+ *   site/assets/demo.mp4, demo.webm, demo-poster.png (the video), ide.png (the full-window screenshot, the page's
+ *   link-preview image) and tests.png (Test Explorer after a real run of the sample's unit tests).
+ *   ONLY=tests captures tests.png alone.
  *
  * The demo: open MAIN from PLC Objects, type with an IF snippet and completion of a global variable
  * list and its member, then TC Toolkit: Go Online, and live values appear next to every variable.
@@ -165,6 +167,39 @@ async function play(p) {
     return began;
 }
 
+/** Test Explorer after a real run of the sample's *.test.st files (bundled compiler + g++, nothing simulated). */
+async function captureTests(p) {
+    const w = (ms) => p.waitForTimeout(ms);
+    const command = async (name) => {
+        await p.keyboard.press('Control+Shift+P'); await w(500);
+        await p.keyboard.type(name, { delay: 15 }); await w(700); await p.keyboard.press('Enter'); await w(1000);
+    };
+    await command('TC Toolkit: Open Test Explorer'); await w(4000);
+    await command('TC Toolkit: Run All Unit Tests');
+    // Wait for the run to finish: the Test Results view reports it, or give up after 3 minutes.
+    const until = Date.now() + 180000;
+    while (Date.now() < until && !(await p.locator('.test-explorer .monaco-list-row .codicon-testing-passed-icon').count())) await w(2000);
+    await w(3000);
+    await command('Test: Collapse All Tests');
+    // Expand the files, then open one test file next to the list.
+    for (let i = 0; i < 6; i++) {
+        const closed = p.locator('.test-explorer .monaco-list-row[aria-expanded="false"]');
+        if (!(await closed.count())) break;
+        await closed.first().click(); await p.keyboard.press('ArrowRight'); await w(600);
+    }
+    // Open a test file next to the list, with no selection and no hover.
+    await p.keyboard.press('Control+P'); await w(500);
+    await p.keyboard.type('FB_Cylinder.test.st', { delay: 15 }); await w(1200); await p.keyboard.press('Enter'); await w(2500);
+    await command('View: Close Panel');
+    await command('Notifications: Clear All');
+    await p.keyboard.press('Escape');
+    await p.mouse.click(TESTS_CLIP.width - 60, H - 120); await w(300);
+    await p.mouse.move(TESTS_CLIP.width - 30, 200); await w(1500);
+}
+
+/** The part of the window that tests.png keeps: Test Explorer and the start of the test file. */
+const TESTS_CLIP = { x: 0, y: 0, width: 1040, height: 620 };
+
 (async () => {
     prepare();
     const server = spawn(CODE_SERVER, ['--bind-addr', `127.0.0.1:${PORT}`, '--auth', 'none', '--user-data-dir', USER_DATA,
@@ -172,6 +207,15 @@ async function play(p) {
     try {
         await waitForServer(`http://127.0.0.1:${PORT}/`, 30000);
         fs.mkdirSync(OUT_DIR, { recursive: true });
+
+        if (process.env.ONLY === 'tests') {
+            const { ctx, p } = await openWorkbench({ dsf: 2 });
+            await captureTests(p);
+            await p.screenshot({ path: path.join(OUT_DIR, 'tests.png'), clip: TESTS_CLIP });
+            await ctx.close();
+            console.log('written: tests.png');
+            return;
+        }
 
         // 1. The video.
         let { ctx, p } = await openWorkbench({ videoDir: path.join(TMP, 'video') });
@@ -195,7 +239,14 @@ async function play(p) {
         await p.screenshot({ path: path.join(OUT_DIR, 'ide.png') });
         await ctx.close();
 
-        console.log('written:', ['demo.mp4', 'demo.webm', 'demo-poster.png', 'ide.png']
+        // 3. Test Explorer after a real run, on a fresh copy of the sample.
+        execFileSync('git', ['checkout', '-q', '--', '.'], { cwd: WS });
+        ({ ctx, p } = await openWorkbench({ dsf: 2 }));
+        await captureTests(p);
+        await p.screenshot({ path: path.join(OUT_DIR, 'tests.png'), clip: TESTS_CLIP });
+        await ctx.close();
+
+        console.log('written:', ['demo.mp4', 'demo.webm', 'demo-poster.png', 'ide.png', 'tests.png']
             .map(f => `${f} ${(fs.statSync(path.join(OUT_DIR, f)).size / 1024).toFixed(0)} KB`).join(', '));
     } finally {
         server.kill();
