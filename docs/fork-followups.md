@@ -142,11 +142,15 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `m : INT := n + 1` beside an enumerator `N` gave 1 and now gives 4); FB members, FUNCTION/METHOD locals and an
     ADR initial value build. Left: a value of two enumerations, library enumerations, globals and inherited members
     do not warn; a CASE label naming such a variable fails g++ (it warns).
+    Its first gate failed 5 tests: `e1 : E := B` beside `b : BOOL` now built `E(b)` and failed g++, and ARRAY, STRUCT
+    and SEL/MUX/MAX/MIN/LIMIT initial values in a PROGRAM regressed the same way. Fixed (`39ac87c`): a bare name where
+    an enumeration holding that value is expected is the enumerator (`enumeratorInitialNames`, shared by codegen and
+    the check), in every POU kind (FB/FUNCTION/METHOD ones were already broken on development). Left: library types.
 26. **Pointer arithmetic and conversions (found by item 7; predate it).** `po := r + 0` (r REF_TO) passes and
     fails g++; `pi := pp^` (POINTER TO POINTER TO DINT into POINTER TO INT) gets no diagnostic; `ADR(x) + n`
     beside a pointer is refused "mixes __XWORD and POINTER TO DINT". Fixed on `bugfix/s20-pointer-arith-conversions`: REF_TO
     arithmetic is refused (one error); `pi := pp^` is judged like `pi := pd`; `ADR(x) ± n` beside a pointer in SEL/MUX
-    builds. Left: `lw := p * 2`, `x := -r`, `b := r > r2` still reach g++.
+    builds. Left: `lw := p * 2`, `x := -r`, `b := r > r2` still reach g++. Merged (#382, `a9d9472`).
 27. **Selection limits (found by item 7).** `SEL(g, pai, ADR(ai))^[1]` with an inline ARRAY is refused (the
     access check needs a named ARRAY type); `SEL(TRUE, FS(ADR(s2)), ADR(s))` with FS returning POINTER TO STRING
     is refused twice (a call's STRING pointee has no length). Fixed on `bugfix/s20-selection-limits`: both build and read
