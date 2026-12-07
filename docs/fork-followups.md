@@ -138,7 +138,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     (an error under iec-3/`--strict`), suggesting `TE#E2`. Also fixing: FUNCTION/METHOD locals' enum initial
     values are emitted unqualified (g++ fails or copies a variable); `TO_DINT(enumVar)` in arithmetic fails g++. Fixed on
     `bugfix/s20-enum-init-shared-line`: the warning fires where a clashing bare name is read; in an initial value it
-    means the enumerator only for a variable of that enumeration (keeps every running program unchanged; a PROGRAM's
+    means the enumerator only for a variable of that enumeration (**user confirmed 2026-12-07**; keeps every running program unchanged; a PROGRAM's
     `m : INT := n + 1` beside an enumerator `N` gave 1 and now gives 4); FB members, FUNCTION/METHOD locals and an
     ADR initial value build. Left: a value of two enumerations, library enumerations, globals and inherited members
     do not warn; a CASE label naming such a variable fails g++ (it warns).
@@ -149,7 +149,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     builds. Left: `lw := p * 2`, `x := -r`, `b := r > r2` still reach g++.
 27. **Selection limits (found by item 7).** `SEL(g, pai, ADR(ai))^[1]` with an inline ARRAY is refused (the
     access check needs a named ARRAY type); `SEL(TRUE, FS(ADR(s2)), ADR(s))` with FS returning POINTER TO STRING
-    is refused twice (a call's STRING pointee has no length).
+    is refused twice (a call's STRING pointee has no length). Fixed on `bugfix/s20-selection-limits`: both build and read
+    the right values; mismatched shapes or lengths are one error. Left: `REF_TO ARRAY[..] OF T` does not parse.
 28. **`THIS^` as an operand (found by item 8).** `REF(THIS^)` is a parse error; `o := ADR(THIS^)` into a
     `REF_TO FDer` output reads "Cannot assign __XWORD to FDer".
 29. **A REFERENCE TO output fails g++ (found by item 8's review; predates it).** A function or method `REFERENCE
