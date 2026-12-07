@@ -73,3 +73,4 @@ node_modules/vscode-cpptools/out/testApi.*
 site/**
 _site/**
 scripts/landing-page/**
+.oss-scanner/**
