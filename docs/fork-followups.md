@@ -214,7 +214,9 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 52. **Lock gaps left by item 39.** Local and FB-member references to a shared global, bit writes and reads, the
     initial binding, ADR / VAR_IN_OUT / `lr REF= gr`, and lost updates on `gr.a := gr.a + 1` across tasks.
     **Decided (user, 2026-12-06):** read-modify-write stays two locked steps, as for a plain shared global
-    (`s.a := s.a + 1`); the fork's docs say so. Fix only the accesses that skip the lock.
+    (`s.a := s.a + 1`); the fork's docs say so. Fix only the accesses that skip the lock. **Merged (#342,
+    `331f1b0`):** local, member and input references, conditions, bits, the initial binding, ADR / VAR_IN_OUT /
+    `REF=` all take the lock; two tasks under ThreadSanitizer show no race.
 53. **A plain composite global indexed by another may deadlock in a threaded build (inferred by item 39's work).**
     `s.arr[s2.a]` in one task against `s2.arr[s.a]` in another.
 54. **A subrange `REFERENCE TO` binds a converted temporary (found by item 39's review; predates it).** `y := rsr + 1`
@@ -234,6 +236,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     test, `p.g` (`p : MAIN`, `g` its VAR_EXTERNAL) and an unknown member (`a.zz`, `MAIN.fa.zz`) pass analysis and
     fail g++. A library private method on an array element (`arr[1].LPriv()`) is not refused at analysis. A
     test-only program instance gets a test variable's FB_init, not production's start-up segment.
+    **Decided (user, 2026-12-07):** archives record each property's visibility as an optional field, with no
+    format-version bump; an older archive without it reads as public, as today.
 58. **`THIS` compared with anything fails g++ (found by item 47's work; predates it).** Codegen writes `THIS` as
     `(*this)`, so `THIS <> 0` and `THIS = p` fail ("no match for 'operator!='"). Item 47 refuses only `THIS` beside
     a REAL, STRING or BOOL. Fixed on `bugfix/s20-this-compare`: a bare `THIS` compared is `ADR(THIS)`.
