@@ -127,7 +127,7 @@ a.card:hover { border-color: #444851; transform: translateY(-2px); }
 
 footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 13px; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 32px; justify-content: space-between; }
-footer .links { display: flex; gap: 20px; }
+footer .links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 footer p { margin: 0; max-width: 640px; }
 
 @media (max-width: 900px) {
