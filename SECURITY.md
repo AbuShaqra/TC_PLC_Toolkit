@@ -7,3 +7,6 @@ Say which version you use, what the problem is, and how to reproduce it. A fix i
 the CHANGELOG names it once it is out.
 
 Only the latest released version gets security fixes.
+
+[.oss-scanner/threat_model.md](.oss-scanner/threat_model.md) describes where untrusted input enters the extension
+and how reports are rated.

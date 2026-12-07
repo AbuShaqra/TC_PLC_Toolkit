@@ -18,6 +18,12 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `hello@tctoolkit.dev` (user, 2026-12-07; a forward, never write the personal address): site footer and closing section,
   docs footer, README "Contact", new `SECURITY.md`. The docs link
   the guide's anchors: renaming a guide `##` heading renames its page URL.
+- **Anthropic OSS scanner enrollment (2026-12-07, user request):** `.oss-scanner/Dockerfile` (node:24-bookworm + g++,
+  `npm ci --ignore-scripts`, lint, typecheck, `npm test`; a failing step only warns) and `.oss-scanner/threat_model.md`
+  (untrusted input = every file of an opened project; severity scale). Built locally with Docker: 162/162 FULL, and
+  162/162 again with `--network none`. `SECURITY.md` links the threat model. The enrollment `projects/tc-toolkit/project.yaml` in
+  `anthropics/oss-scanner` pins `#dev`; it passes `tools/validate.py`. `tools/check` was not run here: the sandbox's
+  TLS proxy breaks npm inside its build. Acceptance is Anthropic's call (they target critical projects).
 - **R21 merged 2026-12-06 (PR #102, `06d7031`; suite 162/162 FULL, CI green):** (1) the Test Results panel said "The test
   run did not record any output" — `testCommands.js` wrote only to the output channel; every line now also goes to
   `TestRun.appendOutput` (CRLF), plus a line per result and a summary (`src/core/testRunOutput.js`; harnesses
@@ -51,7 +57,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   real-file diagnostics in Problems (temporary units in the output), `tests.timeoutMs`, failure location,
   `tests.enabled`. The real R18 run found a blocker the unit tests could not: the test build omitted
   `-I resources/compiler/include` (fixed, now covered by `test_test_runner_real.js`; the timeout/process-tree
-  path by `test_test_runner_timeout.js`). `engines.vscode` is now `^1.67.0`: the Testing API's tab resolution
+  path by `test_test_runner_timeout.js`). The user guide lists every assertion, `ADVANCE_TIME` and the mocks
+  (2026-12-07, user ask); `test_test_runner_real.js` runs each of them through the toolkit's pipeline. `engines.vscode` is now `^1.67.0`: the Testing API's tab resolution
   used by both R18/R19 does not exist on 1.66.
   **R19:** compare with Git/index/revision, a Source Control group of changed objects, Git textconv with an
   Electron wrapper and a version token; query tokens are decoded once, absent sides (staged deletion, unborn
@@ -161,7 +168,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   is `selected` + GitHub-owned (`local_only` killed every run with `startup_failure`). Confirm a run's real
   conclusion before trusting a badge; scan workflow YAML bytes before pushing
   (`.claude/memory/workflow-yaml-needs-a-byte-scan.md`).
-- Repo is **Private**. History was rewritten twice and the repo deleted-and-recreated 2026-08-26; that sweep is
+- Repo is **public** (checked 2026-12-07). History was rewritten twice and the repo deleted-and-recreated 2026-08-26; that sweep is
   complete. Before any future sweep read `.claude/memory/leaks-hide-in-metadata-not-content.md`, and never restate
   the original names that the synthetic ones (`Acme*`, `FB_Gripper`, `Modules_bak\`, …) replaced.
 - **Stale remote branches:** `claude/new-session-ynrdo4` and `claude/project-thread-o6i1sa` are merged into `dev`
@@ -318,6 +325,11 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **Docker builds in the cloud sandbox (2026-12-07):** `dockerd` starts with `sudo dockerd &`, but `npm ci` inside
+  a build fails `SELF_SIGNED_CERT_IN_CHAIN` (the sandbox's TLS proxy), and repeated pulls of `node:*` hit Docker Hub's
+  429 rate limit; passing proxy build-args or `--network host` broke `apt-get`. Cost three failed builds. Instead:
+  build from a throwaway copy of the Dockerfile with `FROM mirror.gcr.io/library/node:…` and
+  `ENV NODE_EXTRA_CA_CERTS=<copy of ~/.ccr/ca-bundle.crt in the context>`, no build-args; never commit either.
 - **Two sessions republishing the roadmap page (2026-12-07):** one session's record cards lived only on its own
   branch; another session merged its own work into `dev` and republished `docs/roadmap.html` from `dev`, which
   silently dropped the first session's cards from the live page (items 57 and 58 until v402). The Artifact

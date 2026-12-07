@@ -128,7 +128,7 @@ every push to `main` that touches them (and by hand). None of it ships in the VS
 
 - **`site/`** — the landing page (`index.html`) and its own assets: `assets/site.css`, `assets/docs.css`,
   the IDE demo (`assets/demo.mp4`, `demo.webm`, `demo-poster.png`), the full-window screenshot
-  (`assets/ide.png`) and the *Connect AI Agent…* picker (`assets/connect-ai-agent.png`, captured by hand in
+  (`assets/ide.png`, used only as the link-preview `og:image`: shown on the page it repeated the hero demo) and the *Connect AI Agent…* picker (`assets/connect-ai-agent.png`, captured by hand in
   code-server with `HOME=/home/engineer` so its paths read naturally). The logo is not copied here: the build
   takes it from `media/marketplace-icon.png`.
 - **`scripts/landing-page/build-site.js`** — builds `_site/` (git-ignored): copies `site/` and those
@@ -170,7 +170,7 @@ node test/test_mcp_server.js  # the MCP server over stdio on a copy of sample/ (
 node test/test_mcp_connect.js # config.json, settings precedence, the launcher, Connect's config writer, the XAE lock, the setup tools
 node test/test_pending_conflict.js   # pending edits kept as a conflict after an outside write
 node test/test_test_runner.js # R18: sidecar discovery, project export as compiler input, reportSummary
-node test/test_test_runner_real.js    # R18 end to end: the sample's TEST cases through the compiler and g++
+node test/test_test_runner_real.js    # R18 end to end through the compiler and g++, incl. every assertion, ADVANCE_TIME and the mocks
 node test/test_test_runner_timeout.js # R18: a timeout kills the compiler's own children (skipped on Windows)
 node test/test_test_run_output.js     # R21: the text a run records for the Test Results panel (CRLF, per-test lines, summary)
 node test/test_test_run_panel.js      # R21: the real run handler under a stubbed vscode records the sample's run (needs g++)
@@ -188,6 +188,14 @@ npm run lint                  # ESLint 10, flat config — a DEFECT check, not a
 
 REQUIRE_FULL_SUITE=1 npm test # fail unless the full-run fixtures are present (see below)
 ```
+
+### Security scanning (Anthropic OSS scanner)
+
+`.oss-scanner/Dockerfile` builds the repo the way CI does (`npm ci --ignore-scripts`, lint, typecheck, `npm test`)
+for Anthropic's OSS scanner, which builds it online and then scans offline; `.oss-scanner/threat_model.md` tells
+the scanner where untrusted input enters and how findings are rated. Keep the Dockerfile in step with `ci.yml`,
+and the threat model in step with the architecture (a new process spawn, file write path or network input belongs
+in it). Neither ships (`.vscodeignore`). Reports go to hello@tctoolkit.dev; `SECURITY.md` is the public policy.
 
 ### Full vs reduced runs — read this before trusting a green suite
 
