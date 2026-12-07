@@ -419,9 +419,16 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
 87. **Library subranges item 80 left (found by its work; predate it).** A variable of a library subrange with no
     `subrangeLow` starts at 0, below its low bound (`LSRX C{};` with low 2): a silent wrong initial value. A library
     ARRAY alias of a subrange (`x : LARR; x[1] := v`) is not range-checked.
+    Fixed on `bugfix/s20-library-subrange-init` (stacked on item 80): such subranges start at their low bound, local
+    ones too (they also started at 0); the library compiler records `subrangeLow` for them; library ARRAY alias stores
+    are checked.
 88. **Typing through `ar[i]^` (found by item 86's work; predate it).** The checker's subscript step drops the
     element's REF_TO, so `ar[i]^ := 5` (an INT into a STRING element) passes and fails g++ (`n := ar[i]^` is
     refused); fixing it changes how every `ar[i]^` is checked. `ARRAY OF ARRAY OF REF_TO STRING` does not parse.
+89. **Subranges item 87 left (found by its work; predate it).** A subrange bounded by a CONSTANT past 2^53
+    (`LINT(BIG..BIG + 10)`) does not build: `constexpr LINT_t X_MIN = BIG;` calls a non-constexpr conversion, and the
+    local `_MIN` line is emitted before `BIG`. A local bound with a typed literal (`INT(INT#1 + 2..10)`) is not folded
+    for STRUCT fields, globals and ARRAY elements, which start at 0.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
