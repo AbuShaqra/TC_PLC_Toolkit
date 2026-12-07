@@ -141,6 +141,18 @@ function renderMd(md, prefix) {
                 if (!/^(st|iecst|structured-text)$/i.test(lang || '')) return false;
                 return `<pre><code class="language-st">${highlightSt(text)}</code></pre>\n`;
             },
+            image({ href, title, text }) {
+                // The guide's screenshots live in docs/images/ and are copied next to the pages.
+                // They are captured at 2x, so they are shown at half their pixel size.
+                const local = /^images\//.test(href) ? path.join(REPO, 'docs', href) : undefined;
+                const src = local ? prefix + href : href;
+                let size = '';
+                if (local) {
+                    const png = fs.readFileSync(local);
+                    size = ` width="${png.readUInt32BE(16) / 2}" height="${png.readUInt32BE(20) / 2}"`;
+                }
+                return `<img src="${esc(src)}" alt="${esc(text)}"${size}${title ? ` title="${esc(title)}"` : ''} loading="lazy">`;
+            },
             link({ href, title, tokens }) {
                 const text = this.parser.parseInline(tokens);
                 const h = rewriteHref(href, prefix);
@@ -220,6 +232,7 @@ fs.writeFileSync(indexPath, fs.readFileSync(indexPath, 'utf8').replace(GUIDE_URL
 
 const docsDir = path.join(OUT, 'docs');
 fs.mkdirSync(docsDir, { recursive: true });
+fs.cpSync(path.join(REPO, 'docs', 'images'), path.join(docsDir, 'images'), { recursive: true });
 for (let i = 0; i < order.length; i++) {
     const p = pages.get(order[i]);
     const prev = i > 0 ? pages.get(order[i - 1]) : null;
