@@ -209,7 +209,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     generated test code names the ST name, not the C++ one. **Merged (#338, `0d4554c`):** a TEST reads and writes a
     library global through the C++ name the program uses.
 51. **Inherited-reference uses that still fail g++ (found by item 37's review; predate it).** A library private VAR
-    `rp`, `rf.M(5)`, `rf(i:=21)`, a VAR_IN_OUT `TAKE(RF)`, `SUPER^.rf.P`, `CONCAT(rstr, …)`.
+    `rp`, `rf.M(5)`, `rf(i:=21)`, a VAR_IN_OUT `TAKE(RF)`, `SUPER^.rf.P`, `CONCAT(rstr, …)`. **Merged (#340,
+    `db3798f`):** each reaches the bound object, base in the unit or in a library (`SUPER^.rf.P` already did).
 52. **Lock gaps left by item 39.** Local and FB-member references to a shared global, bit writes and reads, the
     initial binding, ADR / VAR_IN_OUT / `lr REF= gr`, and lost updates on `gr.a := gr.a + 1` across tasks.
     **Decided (user, 2026-12-06):** read-modify-write stays two locked steps, as for a plain shared global
