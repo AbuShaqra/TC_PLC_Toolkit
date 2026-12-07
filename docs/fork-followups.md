@@ -254,8 +254,8 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     Item 52 locks a local or member reference only in a unit with a `REF=`/`REF()` of a CONFIGURATION global; a
     library has none, so one of its FBs given a reference bound to a shared global reaches it unlocked.
     **Decided (user, 2026-12-07):** a library's references are always lock-capable (a reference not bound to a
-    shared global carries no lock, so it costs a null check); non-threaded builds unchanged. Fixed on
-    `bugfix/s20-library-ref-locks`: a library compile always locks; TSan shows no race; bundled libraries unchanged.
+    shared global carries no lock, so it costs a null check); non-threaded builds unchanged. **Merged (#356,
+    `2dc47ae`):** a library compile always locks; TSan shows no race; bundled libraries unchanged.
 61. **Subrange references item 54 left (found by item 54's work).** `REF_TO SRT` (`REF(sr)` has no matching
     overload, g++ fails); a `REFERENCE TO` an alias of a subrange (`TYPE SRA : SRT`) is still refused as "not
     supported yet"; subrange types from a library are not seen as subranges by the reference codegen. Fixed on
@@ -268,10 +268,12 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     refuses it; the hint names `ADR`); iec-3 `THIS` comparisons are refused.
 63. **A test cannot name a global declared inside a CONFIGURATION (found by item 57's work).** "Undeclared variable
     'g'"; so the hint item 56 gives for `MAIN.g` (and item 57 for `p.g`), "a test names the global itself", does not
-    help there.
+    help there. Fixed on `bugfix/s20-test-config-globals`: a test reaches CONFIGURATION/RESOURCE globals (one
+    instance, locked when threaded); a test writing a CONSTANT global is refused.
 64. **A user FUNCTION as an index can still nest two globals' locks (found by item 53's work).** `s.arr[F()]`
     where F reads `s2` through a VAR_EXTERNAL takes S2's lock inside S's; item 53 hoists only indices that name the
-    other global (or pass it as an argument). Needs analysis across functions.
+    other global (or pass it as an argument). Needs analysis across functions. In progress on
+    `bugfix/s20-index-function-locks`.
 65. **`gs.r REF= g` fails g++ (found by item 59's work; predates it).** A `REF=` on a REFERENCE TO field of a
     composite CONFIGURATION global, bound to a shared global: `iec_bind_shared` is given an rvalue.
 66. **A VAR_IN_OUT `POINTER TO DINT` given a `REFERENCE TO DINT` copies the value (found by item 59's work).** It
