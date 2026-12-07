@@ -385,6 +385,9 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
 80. **Library subrange stores item 69 left.** An ARRAY field of a library STRUCT is not resolved (its stores are
     unchecked); a library subrange whose low bound is not an integer literal has no `subrangeLow` (unchecked); an
     in-range constant store still gets a runtime check.
+    Fixed on `bugfix/s20-library-subrange-fields`: ARRAY fields are stepped into; a subrange with no `subrangeLow`
+    (bounds of literals only, or past 2^53; bounds naming constants were already recorded) is checked against the
+    `_MIN`/`_MAX` its header declares; an in-range constant skips the check.
 81. **Reference to a STRING or enumeration alias (item 70 left).** A `REFERENCE TO`/`REF_TO` a STRING or enumeration
     alias stays refused; numeric/bit/BOOL/time aliases bind since item 70.
     Fixed on `bugfix/s20-ref-string-enum-alias` (stacked on item 70): STRING/WSTRING aliases bind via `iec_var_at`
@@ -407,6 +410,9 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     references, a REF_TO an INT alias against REF_TO INT.
 86. **`CONCAT(ar[i]^, 'k')` over an `ARRAY OF REF_TO STRING(n)` fails g++ (found by item 81's work; predates it).**
     The literal is cast to a type that does not exist (`IEC___INLINE_ARRAY_STRING`).
+87. **Library subranges item 80 left (found by its work; predate it).** A variable of a library subrange with no
+    `subrangeLow` starts at 0, below its low bound (`LSRX C{};` with low 2): a silent wrong initial value. A library
+    ARRAY alias of a subrange (`x : LARR; x[1] := v`) is not range-checked.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
