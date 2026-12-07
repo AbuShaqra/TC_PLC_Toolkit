@@ -219,7 +219,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     `REF=` all take the lock; two tasks under ThreadSanitizer show no race.
 53. **A plain composite global indexed by another may deadlock in a threaded build (inferred by item 39's work).**
     `s.arr[s2.a]` in one task against `s2.arr[s.a]` in another. Reproduced (a hang, 3 of 3; TSan lock-order
-    inversion). Fixed on `bugfix/s20-index-lock-order`: such an index is read before the target's lock.
+    inversion). **Merged (#352, `1f78879`):** such an index is read before the target's lock.
 54. **A subrange `REFERENCE TO` binds a converted temporary (found by item 39's review; predates it).** `y := rsr + 1`
     gives 1. Wider: `:= REF(sr)` and a VAR_INPUT `REFERENCE TO SRT` failed g++. **Merged (#346, `6186c14`):** the
     reference binds the variable itself, and a write through it is range-checked.
@@ -240,20 +240,26 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     fail g++. A library private method on an array element (`arr[1].LPriv()`) is not refused at analysis. A
     test-only program instance gets a test variable's FB_init, not production's start-up segment.
     **Decided (user, 2026-12-07):** archives record each property's visibility as an optional field, with no
-    format-version bump; an older archive without it reads as public, as today. Fixed on `bugfix/s20-test-mode-gaps`:
+    format-version bump; an older archive without it reads as public, as today. **Merged (#350, `0bcef31`):**
     a library PRIVATE/PROTECTED property is refused in tests and production; `p.g`, unknown members and
     `arr[1].LPriv()` are refused before g++; the start-up difference was not real.
 58. **`THIS` compared with anything fails g++ (found by item 47's work; predates it).** Codegen writes `THIS` as
     `(*this)`, so `THIS <> 0` and `THIS = p` fail ("no match for 'operator!='"). Item 47 refuses only `THIS` beside
-    a REAL, STRING or BOOL. Fixed on `bugfix/s20-this-compare`: a bare `THIS` compared is `ADR(THIS)`.
+    a REAL, STRING or BOOL. **Merged (#348, `2ba17a2`):** a bare `THIS` compared is `ADR(THIS)`.
 59. **A VAR_IN_OUT of type `REFERENCE TO` given a reference fails g++ (found by item 52's work; predates it).**
-    `f(io := gr)` for an FB and `Fn(v := lr)` for a function, where the argument is itself a `REFERENCE TO`.
+    `f(io := gr)` for an FB and `Fn(v := lr)` for a function, where the argument is itself a `REFERENCE TO`. Fixed on
+    `bugfix/s20-inout-ref-arg`: the parameter aliases the caller's reference; a POINTER/REF_TO argument or another
+    FB/STRUCT type is refused; library METHOD reference in-outs, broken for every argument, work too.
 60. **A library compiled on its own does not lock its local references to shared globals (item 52's limit).**
     Item 52 locks a local or member reference only in a unit with a `REF=`/`REF()` of a CONFIGURATION global; a
     library has none, so one of its FBs given a reference bound to a shared global reaches it unlocked.
+    **Decided (user, 2026-12-07):** a library's references are always lock-capable (a reference not bound to a
+    shared global carries no lock, so it costs a null check); non-threaded builds unchanged. Fixed on
+    `bugfix/s20-library-ref-locks`: a library compile always locks; TSan shows no race; bundled libraries unchanged.
 61. **Subrange references item 54 left (found by item 54's work).** `REF_TO SRT` (`REF(sr)` has no matching
     overload, g++ fails); a `REFERENCE TO` an alias of a subrange (`TYPE SRA : SRT`) is still refused as "not
-    supported yet"; subrange types from a library are not seen as subranges by the reference codegen.
+    supported yet"; subrange types from a library are not seen as subranges by the reference codegen. Fixed on
+    `bugfix/s20-subrange-ref-rest`: `REF_TO SRT`, a reference to an alias of a subrange, and library subranges.
 62. **`THIS` and FB-instance operands item 58 left (found by item 58's work).** `xw := THIS` / `lw := THIS` (an
     `__XWORD` or LWORD target) still fail g++; under iec-3 (no `pointer_to`) a `THIS` comparison still fails g++,
     and comparing any FB instance (`o = 0`, `o = o2`) gets no type error and fails g++ in default mode too;
@@ -264,6 +270,22 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 64. **A user FUNCTION as an index can still nest two globals' locks (found by item 53's work).** `s.arr[F()]`
     where F reads `s2` through a VAR_EXTERNAL takes S2's lock inside S's; item 53 hoists only indices that name the
     other global (or pass it as an argument). Needs analysis across functions.
+65. **`gs.r REF= g` fails g++ (found by item 59's work; predates it).** A `REF=` on a REFERENCE TO field of a
+    composite CONFIGURATION global, bound to a shared global: `iec_bind_shared` is given an rvalue.
+66. **A VAR_IN_OUT `POINTER TO DINT` given a `REFERENCE TO DINT` copies the value (found by item 59's work).** It
+    compiles and puts the target's value into the pointer; it should be refused.
+67. **A possibly spurious "REF= … not serialized" warning (found by item 59's work; not confirmed).** In a two-task
+    configuration, `gr REF= g` warns that the shared global's REF= is not serialized, though the code uses
+    `iec_bind_shared`. Confirm against development first.
+68. **A shared STRUCT global passed straight to an FB's `REFERENCE TO` input fails g++ (found by item 60's work;
+    predates it).** `f(r := s)` emits `ref_bind(S->with_lock(... return (*__glk); ))`, an rvalue ("cannot bind
+    non-const lvalue reference"); `lr REF= s; f(r := lr)` works.
+69. **A program's store into a library subrange variable is not range-checked (found by item 61's work; predates
+    it).** Direct or through a reference; stores inside the library block are checked. The archive records only the
+    low bound (`subrangeLow`), so a check needs the upper bound too.
+70. **References item 61 left (found by its work).** `ARRAY OF REF_TO SRT` / `ARRAY OF REFERENCE TO SRT` do not hold
+    the element raw (untested); a `REFERENCE TO`/`REF_TO` a plain alias (`TYPE MI : INT`) stays refused or fails g++,
+    though the same `IEC_RAW` approach could serve it.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 

@@ -92,7 +92,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   Disable removes a legacy `.gitattributes` block only when the old `originalEol` key is set. Older
   object-extension lists outside R19 (`codeIdentity`, `xaeErrorPlacement`, `customEditorProvider`) differ on
   purpose and stay.
-- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–22, 32–52 and 54–56 merged as fork #267–#346 (`6186c14`); 58 gating, 53 and 57 fixed on branches, 59 in progress; 23–31, 53 and 57–64 open):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
+- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–22 and 32–58 merged as fork #267–#352 (`1f78879`); 59 gating, 60 and 61 fixed on branches, 62 in progress; 23–31 and 59–70 open):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
   Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". **Decided
   (user, 2026-12-05): new commands use `tcToolkit.*`**; existing `twincat.*` ids stay (CLAUDE.md). **Done
   (user, 2026-12-05): the `Co-Authored-By: Claude` trailers of #71–#74 removed** — `dev` rewritten from `c8ac6d7`
@@ -312,6 +312,11 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **Two sessions republishing the roadmap page (2026-12-07):** one session's record cards lived only on its own
+  branch; another session merged its own work into `dev` and republished `docs/roadmap.html` from `dev`, which
+  silently dropped the first session's cards from the live page (items 57 and 58 until v402). The Artifact
+  publish refuses a stale write only from the session that is behind. Before publishing, `git merge origin/dev`;
+  keep record commits flowing into `dev` (a records PR) rather than letting them pile up on a branch.
 - **Recording the IDE demo in code-server (2026-12-07):** (1) starting code-server was refused by this harness's
   auto-mode check until the user approved it on a card — ask first; (2) a fresh Playwright context lands in
   Restricted Mode (workspace trust is kept in the browser) and the extension never activates: use a persistent
