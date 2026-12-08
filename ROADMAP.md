@@ -410,6 +410,7 @@ Shipped work lives in git history and the [releases](https://github.com/AbuShaqr
 Newest first; details are in each PR.
 
 **Toolkit**
+- **Stub packs: TwinCAT 3 index only** (user, 2026-12-08) — PR [#126](https://github.com/AbuShaqra/tc-toolkit/pull/126) into `dev`: test runs refuse a pack index whose `platform` is not `twincat3`, so TwinCAT and CODESYS stubs never mix.
 - **Repository renamed to `tc-toolkit`** (user, 2026-12-08) — PR [#125](https://github.com/AbuShaqra/tc-toolkit/pull/125) into `dev`: every link names the new repository.
 - **R23 library stub packs** (user, 2026-12-08) — PR [#124](https://github.com/AbuShaqra/tc-toolkit/pull/124) into `dev`: unit test runs download a compile-only stub pack per referenced library (first release v0.1.0, 12 packs, on the public `tc-toolkit-stubs`), and the PLC Libraries view shows a pack's definitions for a library with no local data. Build keeps its exact local declarations.
 - **R22 website on GitHub Pages** (user, 2026-12-07) — PR [#107](https://github.com/AbuShaqra/tc-toolkit/pull/107) into `dev`: a landing page with a VS Code demo recorded in code-server (simulated PLC), and Docs rendered from the user guide on every deploy; `dev` merged into `main` without a release the same day (user) so it publishes
