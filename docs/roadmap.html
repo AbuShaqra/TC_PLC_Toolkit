@@ -145,7 +145,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       <div class="eyebrow">VS Code extension · twincat-plc-toolkit</div>
       <h1>TC Toolkit Roadmap</h1>
       <div class="meta">
-        <span>Updated <b>2026-12-07</b></span>
+        <span>Updated <b>2026-12-08</b></span>
         <span>Release <b>v0.13.0</b></span>
         <span>Re-measured <b>Nov 11</b></span>
         <span>Next <b>S20 fork review follow-ups</b></span>
@@ -844,6 +844,21 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       </div>
     </details>
 
+    <details class="card" id="r23">
+      <summary>
+        <div class="card-top"><span>#26</span><span class="id">R23</span><span class="pill progress">In progress</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-title">Library stub packs in unit test runs</div>
+        <div class="card-foot"><span>~1 d (my sizing)</span><span>Started Dec 8</span></div>
+      </summary>
+      <div class="body">
+        <div class="block wide"><h4>Why (your ask Dec 8)</h4><p>A test run fails to compile as soon as the code under test uses a vendor library block (<code>AXIS_REF</code>, <code>MC_Power</code> …): the compiler has no declarations for it. A stub pack is one compiled <code>.stlib</code> per library, with its types and blocks and empty bodies, named as the library's public documentation names them.</p></div>
+        <div class="block wide"><h4>How</h4><p>A test run (Test Explorer, run commands, MCP <code>run_tests</code>) reads the <code>.plcproj</code>'s library references, downloads the matching packs once from the public <code>tc-toolkit-stubs</code> releases into <code>~/.tc-toolkit/library-stubs</code>, checks each by SHA-256, and passes one folder per pack with <code>-L</code>. Settings <code>tcToolkit.tests.libraryStubs</code> (<code>download</code>/<code>off</code>) and <code>tcToolkit.tests.libraryStubsFolder</code>. Offline, the cached packs are used.</p></div>
+        <div class="block wide settled"><h4>Only referenced packs; Build unchanged</h4><p>The compiler builds every <code>.stlib</code> on <code>-L</code> into each test run, so only the project's libraries are passed. Build keeps its exact declarations from your own installed libraries: a stub leaves out a pin whose type it lacks, which in a check would flag correct code.</p></div>
+        <div class="block wide"><h4>Libraries view (your ask Dec 8)</h4><p>A library this machine has no local data for (a fresh clone has no <code>_Libraries</code> or <code>.tmc</code>) shows its pack's blocks and types in <b>PLC Libraries</b>, marked <b>stub</b>. Local data always wins.</p></div>
+        <div class="block wide"><h4>Release</h4><p>Nothing: the first release, v0.1.0 with 12 packs, is published (Dec 8). Left: review and merge.</p></div>
+      </div>
+    </details>
+
     <details class="card" id="s8">
       <summary>
         <div class="card-top"><span>#10</span><span class="id">S8</span><span class="pill wait">On hold until iec-4</span><span class="chev" aria-hidden="true">›</span></div>
@@ -1079,6 +1094,7 @@ var PLAN = [
   { lane: 'TC Toolkit',     num: 22, id: 'R20', card: 'r20', name: 'R18/R19 follow-ups', est: '~1.5–2 d', start: '2026-12-05', end: '2026-12-08', status: 'done', actualStart: '2026-12-05T10:30:00Z', actualEnd: '2026-12-05T13:06:02Z' },
   { lane: 'TC Toolkit',     num: 24, id: 'R21', card: 'r21', name: 'Test output, SCM ST diffs', est: '~0.5 d (my sizing)', start: '2026-12-06', end: '2026-12-06', status: 'done', actualStart: '2026-12-06T12:00:00Z', actualEnd: '2026-12-06T13:21:40Z' },
   { lane: 'TC Toolkit',     num: 25, id: 'R22', card: 'r22', name: 'Website + docs', est: '~0.5 d (my sizing)', start: '2026-12-07', end: '2026-12-07', status: 'done', actualStart: '2026-12-07T09:24:34Z', actualEnd: '2026-12-07T10:09:00Z' },
+  { lane: 'TC Toolkit',     num: 26, id: 'R23', card: 'r23', name: 'Library stub packs', est: '~1 d (my sizing)', start: '2026-12-08', end: '2026-12-08', status: 'progress', actualStart: '2026-12-08T08:46:26Z' },
   { lane: 'STruC++ fork',   num: 1, id: 'S2',   card: 's2',   name: 'Fork compiler gaps',     est: '27.5 d → ~11.2 h', start: '2026-11-09', end: '2026-11-09', status: 'done', actualStart: '2026-11-09T12:04:17Z', actualEnd: '2026-11-09T23:16:55Z' },
   { lane: 'STruC++ fork',   num: 2, id: 'S3a',  card: 's3a',  name: 'False positives',        est: '3 d → ~1 h',  start: '2026-11-09', end: '2026-11-10', days: 0.3, status: 'done', actualStart: '2026-11-09T23:18:00Z', actualEnd: '2026-11-10T00:12:35Z' },
   { lane: 'STruC++ fork',   num: 3, id: 'S3b',  card: 's3b',  name: 'S2 follow-ups',          est: '7 d → ~3.5 h', start: '2026-11-10', end: '2026-11-12', days: 1.2, offset: 0.3, status: 'done', actualStart: '2026-11-10T00:14:00Z', actualEnd: '2026-11-12T00:20:00Z' },
