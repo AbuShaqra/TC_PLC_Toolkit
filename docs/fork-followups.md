@@ -537,7 +537,12 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     value. Cause: `FbInitPlan` indexes only the unit's own FBs (`fbIndex(ast)`, `fb-init.ts:503`), so
     `fbInitInstanceLines` (`codegen.ts:5944`) emits nothing for a library FB; the library defines
     `__fb_init_members()` but the program never calls it. `fb-init.ts:589` refuses only a library FB instance *with*
-    init arguments. **Scheduled (user, 2026-12-08):** next, before item 94. In progress on `bugfix/s20-library-fb-init`.
+    init arguments. **Scheduled (user, 2026-12-08):** next, before item 94. Merged (#436, `bd678e4`) after seven reviewer
+    passes and a gate that caught an unguarded archive field: library FB_init runs for program instances, members and
+    library globals (`__FB_INIT_GLOBALS_<lib>`, libraries in dependency order); a program global whose creation reads a
+    library global before its FB_init is refused, through `fbInitReads` the archive records per block and type.
+    **Left:** reads through code an initial value calls are not followed; with `fb_init` off no FB_init runs, library
+    ones included, without a warning.
 98. **A bare name two libraries declare (user 2026-12-08, settles item 92's open question).** With two libraries
     declaring `X`, an unqualified `X` warns that it is ambiguous and takes the first `-L` path's library, and the
     warning names that library. Today it takes the first silently. In progress on `feature/s20-ambiguous-bare-name`.
