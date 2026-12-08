@@ -187,6 +187,7 @@ node test/test_pending_conflict.js   # pending edits kept as a conflict after an
 node test/test_test_runner.js # R18: sidecar discovery, project export as compiler input, reportSummary
 node test/test_test_runner_real.js    # R18 end to end through the compiler and g++, incl. every assertion, ADVANCE_TIME and the mocks
 node test/test_test_runner_timeout.js # R18: a timeout kills the compiler's own children (skipped on Windows)
+node test/test_stub_packs.js  # R23: library stub packs (index cache, SHA-256, dependencies, off/folder) and a stub run end to end (needs g++ for that part)
 node test/test_test_run_output.js     # R21: the text a run records for the Test Results panel (CRLF, per-test lines, summary)
 node test/test_test_run_panel.js      # R21: the real run handler under a stubbed vscode records the sample's run (needs g++)
 node test/test_mcp_test_diff_tools.js # R18/R19 MCP tools: list_tests, gated run_tests, list_st_changes, st_diff
@@ -1055,8 +1056,17 @@ src/
                         --json`, process-tree kill on cancel/timeout), runProjectTests (one project's run
                         for the Test Explorer and MCP run_tests alike: temp dir, export, the project's and
                         objects' pragma defines, `--test --json` — or `mode: ['--list-tests']` for MCP
-                        list_tests, no g++ — cleanup) and reportSummary (the report's
+                        list_tests, no g++ — cleanup; `libraryStubs` adds core/stubPacks' folders with
+                        `-L`, omitted = none) and reportSummary (the report's
                         counts, counted from the statuses when it has no `summary`)
+    stubPacks           R23: library stub packs for test runs. referencedLibraries reads the `.plcproj`'s
+                        library references; stubPackDirs fetches the pack index (DEFAULT_INDEX_URL, the
+                        public tc-toolkit-stubs latest release; cached in ~/.tc-toolkit/library-stubs,
+                        refreshed at most daily, the cached one kept when a refresh fails), downloads the
+                        referenced packs and their dependencies once (SHA-256 from the index, atomic
+                        writes) and returns one folder per pack — only referenced packs, because the
+                        compiler builds every `.stlib` on `-L` into each test. `mode: 'off'`; `folder`
+                        passes a user's own folder as it is. Never used by Compile Project
     compile             The compile check of one project (R3.2's orchestration): checkCompileSetup,
                         runProjectCheck (object files read through the caller's readText — the
                         extension folds unsaved and pending edits in —, check units, library
