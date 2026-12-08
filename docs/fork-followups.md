@@ -431,13 +431,15 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     reference member; `THIS.r`/`SUPER.r` paths are unchanged. Comparisons and assignments that fail g++ unrefused: a
     subrange REF_TO against its base, named ARRAY targets of other bounds, REF of an interface variable, two-level
     references, a REF_TO an INT alias against REF_TO INT.
-    Comparisons fixed on `bugfix/s20-ref-compare-rest` (stacked on item 78): storage held alike (a subrange and its
+    Comparisons fixed on `bugfix/s20-ref-compare-rest` (ported onto development's split REF_TO store check; `ADR(THIS)`
+    in a comparison is the instance's address): storage held alike (a subrange and its
     base, an alias) compares, the rest is refused; `ri := REF(s)` and `rai := REF(ai4)` (accepted, failed g++) are
     refused; REF_TOs of two interfaces compare instances. **Left:** `rf = ADR(itf)`, `ADR(itf) = ADR(it2)`, ARRAYs of
     subrange elements and library subrange targets.
-    Locks fixed on `bugfix/s20-ref-member-locks-rest` (stacked on items 72–73): a binding is read once per statement,
+    Locks fixed on `bugfix/s20-ref-member-locks-rest`: a binding is read once per statement,
     nested references take each target's lock (also `lr.r2`), the callee analysis counts structs holding a reference,
-    `THIS.r`/`SUPER.r` are locked. **Left:** `ADR(gs.r)` gives the wrapper's address; a call in an index prefix.
+    `THIS.r`/`SUPER.r` are locked. **Left:** `ADR(gs.r)` gives the wrapper's address; a call in an index prefix. Locks
+    merged (#420, `3072266`).
 86. **`CONCAT(ar[i]^, 'k')` over an `ARRAY OF REF_TO STRING(n)` fails g++ (found by item 81's work; predates it).**
     The literal is cast to a type that does not exist (`IEC___INLINE_ARRAY_STRING`).
     Fixed on `bugfix/s20-concat-ref-string-elem`: codegen's type fallback now follows subscripts (also FIND, WSTRING,
