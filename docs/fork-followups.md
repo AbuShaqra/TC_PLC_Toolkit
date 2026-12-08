@@ -529,6 +529,13 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     predates it).** `VAR_GLOBAL CONSTANT gc : INT := 5` with `VAR_EXTERNAL gc : INT` (no CONSTANT) in an FB: `gc := 3`
     is accepted and writes a `const inline` global (undefined behaviour in C++). IEC wants the external declared
     CONSTANT too. Also `ADR(kc)` of a constant is allowed, so `p^ := …` writes it. Not started; queued after item 95.
+97. **A library block's FB_init work never runs from a program (found by item 92's third review, predates it).** A
+    program instance of a library FB skips that FB's FB_init: an FB_init setting `v := 7` gives 7 for a project FB and
+    0 from a library, and a library `FB_Y` with a member `inst : FB_Q(s := 3)` gives 0 instead of 300. A silent wrong
+    value. Cause: `FbInitPlan` indexes only the unit's own FBs (`fbIndex(ast)`, `fb-init.ts:503`), so
+    `fbInitInstanceLines` (`codegen.ts:5944`) emits nothing for a library FB; the library defines
+    `__fb_init_members()` but the program never calls it. `fb-init.ts:589` refuses only a library FB instance *with*
+    init arguments. **Scheduled (user, 2026-12-08):** next, before item 94. In progress on `bugfix/s20-library-fb-init`.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
