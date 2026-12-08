@@ -358,7 +358,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     reach g++ unrefused. Fixed on `bugfix/s20-function-input-types`: a STRUCT/UNION, FB instance or ARRAY into an input
     it has no conversion to, an unrelated FB or a scalar into an FB input, are one error in every mode on FUNCTION,
     FB, METHOD and library calls; a derived FB into a base input stays accepted. **Left:** an FB whose EXTENDS chain
-    reaches a library block is never judged unrelated.
+    reaches a library block is never judged unrelated. Merged (#396, `48ca0e0`).
 75. **SEL/MUX of a named ARRAY type beside an inline ARRAY of other bounds (found by item 71's work).** Not judged,
     because the named type's shape is not compared; fails g++. Fixed on `bugfix/s20-sel-named-array` (stacked on item 71):
     a named ARRAY type or alias is judged by its bounds and element type, as an inline ARRAY is. **Left:** a STRING
@@ -464,7 +464,9 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     2026-12-08):** two non-built-in libraries declaring one name (two user libraries, or one and OSCAT, e.g.
     `A_TRIG`) is an error naming both, in every build mode (today: first loaded wins silently, `--test` fails g++).
     **Decided (user, 2026-12-08):** with `library_namespaces` on, today's need-based rule stays (an error only when
-    the program needs both), and `--test` builds follow it instead of emitting both.
+    the program needs both), and `--test` builds follow it instead of emitting both. Fixed on
+    `bugfix/s20-library-block-override` (`bbd3c0a`); the CLI error for an OSCAT clash says `--no-default-libs` leaves
+    the bundled libraries out (no flag drops OSCAT alone; it declares 564 names).
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
