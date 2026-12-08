@@ -488,7 +488,7 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     **Decided (user, 2026-12-08):** with `library_namespaces` on, today's need-based rule stays (an error only when
     the program needs both), and `--test` builds follow it instead of emitting both. Fixed on
     `bugfix/s20-library-block-override` (`bbd3c0a`); the CLI error for an OSCAT clash says `--no-default-libs` leaves
-    the bundled libraries out (no flag drops OSCAT alone; it declares 564 names). Merged (#398, `dde0463`).
+    the bundled libraries out (no flag drops OSCAT alone, and none is to be added: user 2026-12-08; it declares 564 names). Merged (#398, `dde0463`).
 92. **Two libraries declaring one POU name, each reached through its namespace (user 2026-12-08).** Measured on
     development `5c634c1` with two `--compile-lib` archives LA and LB that both declare `FB_X` and `F_X`, under
     `library_namespaces`: the program can use only one library's `X` at a time. `LA.FB_X` builds; `LB.FB_X` is refused
