@@ -1,3 +1,4 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>TC Toolkit Roadmap</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -872,6 +873,20 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       </div>
     </details>
 
+    <details class="card" id="r24">
+      <summary>
+        <div class="card-top"><span>#27</span><span class="id">R24</span><span class="pill planned">Planned · after the next stubs release</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-title">Library tools for AI agents</div>
+        <div class="card-foot"><span>~3–4 d (my sizing)</span><span>Dec 9 → Dec 14</span></div>
+      </summary>
+      <div class="body">
+        <div class="block wide"><h4>Why (your ask Dec 8)</h4><p>An AI agent writing PLC code should find which library has the block it needs, see its exact declaration, and know whether the project already references that library. Offline, from the stub packs test runs already download (R23).</p></div>
+        <div class="block wide"><h4>The tools</h4><p>A "PLC libraries" group in the MCP server: <code>list_libraries</code> (by category or keyword), <code>find_library_symbol</code> (library, folder DUT/GVL/ITF/POU, kind), <code>get_library</code> (description and contents by folder), <code>get_library_symbol</code> (full declaration: pins, types, defaults) and <code>suggest_libraries</code> (ranks libraries for a task; marks each as referenced by the <code>.plcproj</code> or to add in XAE's Library Manager). The names keep clear of the existing <code>find_symbol</code>, which searches the project's own code.</p></div>
+        <div class="block wide settled"><h4>Data and rules</h4><p>Each pack gains a <code>&lt;Lib&gt;.docs.json</code> beside its <code>.stlib</code>, listed in the index with its SHA-256: a one-line library description in our own words, and per symbol its folder, declaration, one-line summary and a link to the public documentation, never its text. TwinCAT 3 packs only; every result is marked as a stub declaration. Free.</p></div>
+        <div class="block wide"><h4>Waits for</h4><p>The stubs release that adds the remaining libraries and the docs files.</p></div>
+      </div>
+    </details>
+
     <details class="card" id="s8">
       <summary>
         <div class="card-top"><span>#10</span><span class="id">S8</span><span class="pill wait">On hold until iec-4</span><span class="chev" aria-hidden="true">›</span></div>
@@ -961,6 +976,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       <div class="body">
         <div class="block wide"><h4>Toolkit</h4>
           <ul>
+            <li><b>Library tools, follow-up (R24):</b> once packs carry one-line summaries, PLC Libraries can show them as tooltips.</li>
             <li><b>Stub packs, follow-ups (R23):</b> PLC Libraries does not list a pack's global constants (the pack does not record their GVL), and could show each library's mock category. Two libraries that declare one block (Tc2_NcDrive, Tc2_MC2_Drive) cannot both load until the fork resolves <code>Ns.X</code> per library (fork S20 item 92); three blocks wait for <code>ANY</code> parameters (fork S20 item 93).</li>
             <li><b><code>__QUERYINTERFACE</code> / <code>__QUERYPOINTER</code> refusals not flagged (your XAE probe, Dec 2):</b> the language checks find nothing where XAE refuses a source interface that does not extend <code>__SYSTEM.IQueryInterface</code> (C0239) or a <code>__QUERYPOINTER</code> destination that is <code>PVOID</code> or not a pointer (C0241). The compile check gains them with fork S18 H.</li>
             <li><b>Property accessor diagnostics (R16 follow-up):</b> a problem in a GET accessor's variable block shows one line low, with a false "not declared"; the compile check places it right.</li>
@@ -1111,6 +1127,7 @@ var PLAN = [
   { lane: 'TC Toolkit',     num: 24, id: 'R21', card: 'r21', name: 'Test output, SCM ST diffs', est: '~0.5 d (my sizing)', start: '2026-12-06', end: '2026-12-06', status: 'done', actualStart: '2026-12-06T12:00:00Z', actualEnd: '2026-12-06T13:21:40Z' },
   { lane: 'TC Toolkit',     num: 25, id: 'R22', card: 'r22', name: 'Website + docs', est: '~0.5 d (my sizing)', start: '2026-12-07', end: '2026-12-07', status: 'done', actualStart: '2026-12-07T09:24:34Z', actualEnd: '2026-12-07T10:09:00Z' },
   { lane: 'TC Toolkit',     num: 26, id: 'R23', card: 'r23', name: 'Library stub packs', est: '~1 d (my sizing)', start: '2026-12-08', end: '2026-12-08', status: 'done', actualStart: '2026-12-08T08:46:26Z', actualEnd: '2026-12-08T12:27:41Z' },
+  { lane: 'TC Toolkit',     num: 27, id: 'R24', card: 'r24', name: 'Library tools for agents', est: '~3–4 d (my sizing)', start: '2026-12-09', end: '2026-12-14' },
   { lane: 'STruC++ fork',   num: 1, id: 'S2',   card: 's2',   name: 'Fork compiler gaps',     est: '27.5 d → ~11.2 h', start: '2026-11-09', end: '2026-11-09', status: 'done', actualStart: '2026-11-09T12:04:17Z', actualEnd: '2026-11-09T23:16:55Z' },
   { lane: 'STruC++ fork',   num: 2, id: 'S3a',  card: 's3a',  name: 'False positives',        est: '3 d → ~1 h',  start: '2026-11-09', end: '2026-11-10', days: 0.3, status: 'done', actualStart: '2026-11-09T23:18:00Z', actualEnd: '2026-11-10T00:12:35Z' },
   { lane: 'STruC++ fork',   num: 3, id: 'S3b',  card: 's3b',  name: 'S2 follow-ups',          est: '7 d → ~3.5 h', start: '2026-11-10', end: '2026-11-12', days: 1.2, offset: 0.3, status: 'done', actualStart: '2026-11-10T00:14:00Z', actualEnd: '2026-11-12T00:20:00Z' },
@@ -1273,3 +1290,5 @@ var DOMAIN_START = '2026-11-09', DOMAIN_END = '2026-12-16'; /* exclusive */
   root.appendChild(handle);
 })();
 </script>
+
+</body></html>
