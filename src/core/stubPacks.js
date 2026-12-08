@@ -67,8 +67,8 @@ function referencedLibraries(plcprojPath) {
 function indexProblem(index) {
     if (!index || typeof index !== 'object' || !index.libraries || typeof index.libraries !== 'object') return 'the pack index is not valid';
     if (index.formatVersion !== 1) return `the pack index has format ${index.formatVersion}; this TC Toolkit reads format 1`;
-    // TwinCAT and CODESYS stubs are released apart; an index of another platform is never used (an index without
-    // the field predates it and is TwinCAT's).
+    // The packs are for TwinCAT 3 only; an index of another platform is never used (an index without the field
+    // predates it and is TwinCAT's).
     if (index.platform !== undefined && index.platform !== 'twincat3') return `the pack index is for ${index.platform}, not TwinCAT 3`;
     return '';
 }
