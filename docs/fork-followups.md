@@ -458,7 +458,11 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     work; predates it).** A user `.stlib` with `MC_Power` beside the bundled plcopen-softmotion `MC_Power` fails g++
     (redefinition). This bears on mock packs of motion blocks. **Decided (user, 2026-12-08):** the user's library
     wins — its declaration replaces the bundled one, with a warning naming both libraries. In progress on
-    `bugfix/s20-library-block-override` (stacked on item 90).
+    `bugfix/s20-library-block-override` (stacked on item 90). Found there: a plain build silently used the bundled
+    block (the user's was ignored); 33 of the 76 built-in library POUs use another built-in POU, so a replacement
+    must keep the replaced block's whole public interface when such a dependent is used. **Decided (user,
+    2026-12-08):** two non-built-in libraries declaring one name (two user libraries, or one and OSCAT, e.g.
+    `A_TRIG`) is an error naming both, in every build mode (today: first loaded wins silently, `--test` fails g++).
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
