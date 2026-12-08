@@ -482,6 +482,12 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     manifest's C++ namespace, `--lib-namespace`), `NS.X` resolves to that library's declaration, and a library's own
     calls bind to its own. The rule holds for a library given as sources too. Open: what an unqualified `X` means
     when two libraries declare it (today the first `-L` path's). Not started; queued after item 89.
+93. **ANY and ANY_* as a declared input type (user 2026-12-08).** On development `5c634c1`, `VAR_INPUT v : ANY;` in a
+    user FUNCTION is "Undefined type 'ANY' in FUNCTION 'F_Any'"; `ANY_NUM` likewise. ANY/ANY_* exist only as
+    constraints on the standard functions' parameters (`std-function-registry.ts`). TwinCAT library FUNCTIONs declare
+    such inputs (the callee gets a descriptor: value pointer, size, type class, `__SYSTEM.AnyType`), so a stub `.stlib`
+    (R23) keeping that signature cannot compile. **Decided (user, 2026-12-08):** the full descriptor — a body reads
+    the value pointer, size and type class (`__SYSTEM.AnyType`), as in TwinCAT. Not started; queued after item 92.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
