@@ -117,6 +117,17 @@ a.card:hover { border-color: #444851; transform: translateY(-2px); }
 .split li strong { color: var(--text); font-weight: 600; }
 .split li::before { content: ""; position: absolute; left: 4px; top: 19px; width: 8px; height: 8px; background: var(--red); border-radius: 2px; }
 .split .shot { margin: 0; }
+.split > div { min-width: 0; }
+.split li code { overflow-wrap: anywhere; }
+.split .window { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.results .pack { margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 12px; }
+
+/* coming soon */
+.soon { margin-top: 24px; padding: 20px 22px; background: var(--card); border: 1px dashed var(--line); border-radius: var(--radius); }
+.soon h3 { margin: 0 0 6px; font-size: 18px; }
+.soon p { margin: 0 0 8px; color: var(--muted); font-size: 15px; }
+.split .soon li { padding: 5px 0 5px 22px; border-bottom: 0; font-size: 14px; }
+.split .soon li::before { top: 13px; width: 6px; height: 6px; background: var(--muted); }
 
 /* steps */
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; counter-reset: step; }

@@ -139,6 +139,7 @@
             <li><strong>Test Explorer</strong> lists every file and test case, with pass or fail per test and one click to the failing assertion.</li>
             <li><strong>SETUP, TEARDOWN and assertions</strong> such as <code>ASSERT_EQ</code> and <code>ASSERT_TRUE</code>. Tests can read and write the internals of your own POUs.</li>
             <li><strong>Runs on your PC</strong> with the bundled compiler and g++, with no PLC and no TwinCAT runtime.</li>
+            <li><strong>Calls into Beckhoff libraries compile too</strong>, thanks to free <a href="#stubs">library stub packs</a>.</li>
           </ul>
         </div>
         <div class="window">
@@ -193,6 +194,48 @@
   </div>
 </section>
 
+<section class="alt" id="stubs">
+  <div class="wrap split">
+    <div>
+      <h2>Test code that calls Beckhoff libraries, without TwinCAT</h2>
+      <p class="section-lead" style="margin-bottom:24px">A function block that uses <code>MC_Power</code>, <code>AXIS_REF</code> or <code>F_GetSystemTime</code> won't compile on a PC without those libraries. Free stub packs fill the gap, so your unit tests build and run anyway.</p>
+      <ul>
+        <li><strong>One pack per library:</strong> its types, function blocks, functions and interfaces, with empty bodies. A stub block does nothing and keeps its outputs at their initial values, so you test your own logic around the library calls.</li>
+        <li><strong>Nothing to set up:</strong> a test run reads the libraries your <code>.plcproj</code> references, downloads the matching packs once and checks each one against its SHA-256. After that it works offline.</li>
+        <li><strong>No silent surprises:</strong> an input or output a pack can't type is left out, so a test that uses it fails to compile with a clear error instead of running wrongly.</li>
+        <li><strong>Also in PLC Libraries:</strong> the view shows a pack's definitions for a library your machine has no local data for.</li>
+        <li><strong>Bring your own:</strong> point <code>tcToolkit.tests.libraryStubsFolder</code> at a folder of your own <code>.stlib</code> files, or turn packs off.</li>
+      </ul>
+      <p style="margin-top:24px"><a class="btn" href="https://github.com/AbuShaqra/tc-toolkit-stubs">Browse the stub packs</a> <a class="btn" href="docs/unit-tests.html#library-stubs">Read about library stubs</a></p>
+    </div>
+    <div>
+      <div class="window">
+        <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>&nbsp;Tests/FB_AxisEnable.test.st</div>
+<pre><span class="cm">// FB_AxisEnable calls MC_Power from Tc2_MC2</span>
+<span class="kw">SETUP</span>
+    <span class="kw">VAR</span> ax : FB_AxisEnable; <span class="kw">END_VAR</span>
+<span class="kw">END_SETUP</span>
+
+<span class="kw">TEST</span> <span class="str">'no power without a request'</span>
+    ax(bRequest := <span class="kw">FALSE</span>);
+    <span class="fn">ASSERT_FALSE</span>(ax.fbPower.Enable);
+<span class="kw">END_TEST</span>
+
+<span class="kw">TEST</span> <span class="str">'a request enables the drive'</span>
+    ax(bRequest := <span class="kw">TRUE</span>);
+    <span class="fn">ASSERT_TRUE</span>(ax.fbPower.Enable);
+<span class="kw">END_TEST</span></pre>
+        <div class="results">
+          <div><span class="ok">&#10003;</span> no power without a request</div>
+          <div><span class="ok">&#10003;</span> a request enables the drive</div>
+          <div class="pack">Library stubs used: Tc2_MC2, Tc2_System</div>
+        </div>
+      </div>
+      <p class="caption">Stub packs are original work, not made by or affiliated with Beckhoff, and are for tests on a PC only. Build Project keeps using the libraries installed on your machine.</p>
+    </div>
+  </div>
+</section>
+
 <section id="ai">
   <div class="wrap split">
     <div>
@@ -204,6 +247,16 @@
         <li><strong>Safe by default:</strong> never writes a file you have unsaved edits in, and builds through XAE and test runs stay off until you allow them.</li>
         <li><strong>One click to connect:</strong> <em>Connect AI Agent&hellip;</em> sets up your MCP clients. VS Code's own agent mode needs no setup.</li>
       </ul>
+      <div class="soon">
+        <h3>PLC library tools</h3>
+        <p>An agent can look up Beckhoff libraries while it writes code, offline and free, from the same stub packs your tests use.</p>
+        <ul>
+          <li><code>list_libraries</code> and <code>get_library</code>: what each library is for and what it holds</li>
+          <li><code>find_library_symbol</code>: which library declares a block, type or interface</li>
+          <li><code>get_library_symbol</code>: a full declaration, with a link to the vendor's docs</li>
+          <li><code>suggest_libraries</code>: the right library for a task, and whether your project already references it</li>
+        </ul>
+      </div>
       <p style="margin-top:24px"><a class="btn" href="https://github.com/AbuShaqra/tc-toolkit/blob/main/docs/user-guide.md#ai-agents-mcp-server">Read about AI agents</a></p>
     </div>
     <div><div class="shot"><img src="assets/connect-ai-agent.png" width="1206" height="668" alt="TC Toolkit: Connect AI Agent… in VS Code, offering Claude Code, Cursor, Windsurf, Claude Desktop and Codex"></div>
