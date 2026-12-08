@@ -453,7 +453,7 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     hooks. Fixed on `bugfix/s20-mock-library-fb` (`5d0983f`): a `--test` build adds the hooks to each library FB's
     stored C++ as it is written out (`library-mock-hooks.ts`); without `--test` the output is byte-identical; an
     archive the hooks cannot be added to gives a test-file error naming the library. Also fixed: MOCK on a path
-    through a PROGRAM-typed variable (`m.cell.axis.power`) was refused.
+    through a PROGRAM-typed variable (`m.cell.axis.power`) was refused. Merged (#392, `38db1c6`).
 91. **A user library declaring a block the bundled libraries also declare emits the class twice (found by item 90's
     work; predates it).** A user `.stlib` with `MC_Power` beside the bundled plcopen-softmotion `MC_Power` fails g++
     (redefinition). This bears on mock packs of motion blocks. **Decided (user, 2026-12-08):** the user's library
@@ -463,6 +463,8 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     must keep the replaced block's whole public interface when such a dependent is used. **Decided (user,
     2026-12-08):** two non-built-in libraries declaring one name (two user libraries, or one and OSCAT, e.g.
     `A_TRIG`) is an error naming both, in every build mode (today: first loaded wins silently, `--test` fails g++).
+    **Decided (user, 2026-12-08):** with `library_namespaces` on, today's need-based rule stays (an error only when
+    the program needs both), and `--test` builds follow it instead of emitting both.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
