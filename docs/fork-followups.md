@@ -417,10 +417,11 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
 83. **SEL/MUX ARRAY elements item 75 left.** A STRING element's length (`STRING(10)` beside `STRING(20)`) and a
     pointer element's target (`ARRAY OF POINTER TO INT` beside `… TO DINT`) are not compared; both fail g++, inline
     ARRAYs too. Fixed on `bugfix/s20-sel-array-elements`: an element is keyed by
-    its name, reference levels and STRING length (none = 254); named pointer ARRAYs are judged too.
+    its name, reference levels and STRING length (none = 254); named pointer ARRAYs are judged too. Merged (#416,
+    `1a368fc`).
 84. **Address arithmetic message item 26/76 left.** The narrowing message for `TO_LWORD(r) + 4` stored into a
     narrower target; re-probe on the heads of items 26 and 76 and align it with their texts.
-    Fixed on `bugfix/s20-address-arith-message` (stacked on item 76): integer targets were right; `p2 :=
+    Fixed on `bugfix/s20-address-arith-message`: integer targets were right; `p2 :=
     TO_LWORD(p) + 2` into a POINTER TO wrongly warned of narrowing to the pointee, and `r2 := TO_LWORD(r) + 4` was an
     error while `lw + 4` warns; both now match the plain-integer forms. **Left:** the POINTER TO input path.
 85. **Leftovers of items 72–73 and 78 (found by their work; predate them).** A statement reaching one member
