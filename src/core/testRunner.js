@@ -15,6 +15,7 @@ const { buildCheckUnit } = require('../checkUnit');
 const os = require('os');
 const { runChild } = require('../compileCheck');
 const { projectDefineArgs, fileDefineArgs } = require('../compilerDefines');
+const { stubPackDirs } = require('./stubPacks');
 
 const TEST_FILE = /\.test\.st$/i;
 
@@ -129,6 +130,7 @@ async function runCompiler(options, mode, control = {}) {
         ...(options.defineArgs ?? []),
         ...(options.gppPath ? ['--gpp', options.gppPath] : []),
         ...(options.globalLists ?? []).flatMap((g) => ['--global-list', `${g.file}=${g.name}`]),
+        ...(options.libraryDirs ?? []).flatMap((d) => ['-L', d]),
         ...options.sources,
         ...options.testFiles.flatMap((f) => ['--test', f]),
         '--json'
@@ -195,7 +197,9 @@ function reportSummary(report) {
  * @param {string[]} testFiles Absolute sidecar paths of this project.
  * @param {{extensionRoot: string, compilerPath: string, nodePath?: string, nodeEnv?: Object,
  *   gppPath?: string, signal?: AbortSignal, timeoutMs?: number, tempPrefix?: string,
- *   mode?: string[]}} options `mode: ['--list-tests']` lists the cases (no g++, no run).
+ *   mode?: string[], libraryStubs?: Parameters<typeof stubPackDirs>[1]}} options `mode: ['--list-tests']` lists
+ *   the cases (no g++, no run). `libraryStubs`: the stub packs of the libraries the `.plcproj` references are
+ *   passed with `-L` (core/stubPacks.js); omitted or `{mode: 'off'}` passes none.
  * @returns {Promise<{result: {exitCode: number, report: any, stderr: string, outcome: string},
  *   inputs: {filePath: string, name: string}[], notes: string[]}>} `inputs` name the exported
  *   (temporary, already deleted) files, so their diagnostics can be told apart.
@@ -204,6 +208,8 @@ async function runProjectTests(project, testFiles, options) {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), options.tempPrefix || 'tctoolkit-tests-'));
     try {
         const { sources, globalLists, inputs } = await exportProjectSources(project, temp);
+        // Callers opt in (the Test Explorer and MCP pass the user's setting); a bare call passes no stubs.
+        const stubs = await stubPackDirs(project.plcprojPath, options.libraryStubs ?? { mode: 'off' });
         const projectDefines = projectDefineArgs(project.plcprojPath);
         const objectDefines = fileDefineArgs(projectDefines.objects, inputs, project.plcprojPath);
         const result = await runCompiler(
@@ -217,12 +223,14 @@ async function runProjectTests(project, testFiles, options) {
                 gppPath: options.gppPath,
                 sources,
                 globalLists,
+                libraryDirs: stubs.dirs,
                 testFiles
             },
             options.mode ?? [],
             { signal: options.signal, timeoutMs: options.timeoutMs }
         );
-        return { result, inputs, notes: [...projectDefines.notes, ...objectDefines.notes] };
+        const stubNote = stubs.used.length ? [`Library stubs: ${stubs.used.join(', ')}.`] : [];
+        return { result, inputs, notes: [...stubs.notes, ...stubNote, ...projectDefines.notes, ...objectDefines.notes] };
     } finally {
         fs.rmSync(temp, { recursive: true, force: true });
     }

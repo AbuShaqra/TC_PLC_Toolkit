@@ -221,7 +221,11 @@ function registerTestCommands(context, options = {}) {
                         nodeEnv: setup.nodeEnv,
                         gppPath: gpp.path,
                         signal: abort.signal,
-                        timeoutMs
+                        timeoutMs,
+                        libraryStubs: {
+                            mode: String(testConfig.get('libraryStubs', 'download') || 'download'),
+                            folder: String(testConfig.get('libraryStubsFolder', '') || '')
+                        }
                     });
                     for (const note of notes) log(note);
                     const report = result.report;

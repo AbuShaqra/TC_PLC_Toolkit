@@ -204,17 +204,21 @@ class TwinCatLibraryTreeDataProvider {
      * @param {(method: string, params?: Object) => Thenable<any>} sendRequest Sends a custom request
      *        to the LSP. extension.js owns the client handle and passes a closure over it, so this
      *        module never imports it.
-     * @param {{getProjectMap?: () => (Object|null), setDescription?: (text: string) => void}} [deps]
+     * @param {{getProjectMap?: () => (Object|null), setDescription?: (text: string) => void,
+     *         addStubTypes?: (catalog: Array<Object>) => Promise<Array<Object>>}} [deps]
      *        `getProjectMap` supplies the extension host's partition and is re-read on every call (a
      *        `.plcproj` edit rebuilds it — the same contract the tree and the status bar have).
      *        `setDescription` writes the TreeView's description; the view handle lives in
      *        extension.js, so this module never touches vscode.window.
+     *        `addStubTypes` fills the libraries the machine has no local types for from their stub packs
+     *        (src/core/stubCatalog.js); it may download, so a failure leaves the catalog as it came.
      */
     constructor(sendRequest, deps) {
         this._onDidChangeTreeData = new vscode.EventEmitter();
         this.onDidChangeTreeData = this._onDidChangeTreeData.event;
         this.sendRequest = sendRequest;
-        const { getProjectMap = () => null, setDescription = () => {} } = deps || {};
+        const { getProjectMap = () => null, setDescription = () => {}, addStubTypes = null } = deps || {};
+        this.addStubTypes = addStubTypes;
         this.getProjectMap = getProjectMap;
         this.setDescription = setDescription;
         /** Cached catalog; null until the first fetch, and dropped by refresh(). @type {Array<Object>|null} */
@@ -278,7 +282,15 @@ class TwinCatLibraryTreeDataProvider {
         } catch (e) {
             response = null;
         }
-        this.catalog = response ? response.libraries : [];
+        let libraries = response ? response.libraries : [];
+        if (this.addStubTypes && libraries.length) {
+            try {
+                libraries = await this.addStubTypes(libraries);
+            } catch {
+                // keep the catalog as the LSP gave it
+            }
+        }
+        this.catalog = libraries;
         // Deliberately after the assignment and outside the try: writing the description touches the
         // view handle, and a failure there must never be mistaken for a failed request and blank a
         // catalog that arrived intact.
@@ -452,7 +464,7 @@ class TwinCatLibraryTreeDataProvider {
     libraryItem(entry) {
         const item = new vscode.TreeItem(entry.namespace, vscode.TreeItemCollapsibleState.Collapsed);
         const titled = [entry.title, entry.version].filter(Boolean).join(' ');
-        item.description = entry.company ? `${titled} · ${entry.company}` : titled;
+        item.description = (entry.company ? `${titled} · ${entry.company}` : titled) + (entry.stub ? ' · stub' : '');
         item.iconPath = new vscode.ThemeIcon('library');
 
         const md = new vscode.MarkdownString();
@@ -466,6 +478,12 @@ class TwinCatLibraryTreeDataProvider {
             md.appendMarkdown(`**${entry.kind === 'placeholder' ? 'Placeholder' : 'Reference'}:** ${entry.include}\n\n`);
         }
         md.appendMarkdown(`_Use as:_ \`${entry.namespace}.Symbol\``);
+        if (entry.stub) {
+            md.appendMarkdown(`\n\n**Stub definitions**${entry.stub.packVersion ? ` (pack ${entry.stub.packVersion})` : ''}: `
+                + 'this machine has no local data for the library, so its blocks and types come from the TC Toolkit '
+                + 'stub pack used by unit tests. They are written from the public documentation, not read from the '
+                + 'library, and may leave out an input or output whose type the pack lacks.');
+        }
         item.tooltip = md;
 
         item.contextValue = 'twincatLibrary';
