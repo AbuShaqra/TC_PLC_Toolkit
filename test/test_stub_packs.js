@@ -122,9 +122,9 @@ async function unit() {
             fetchImpl: fakeFetch(new Map([[INDEX_URL, Buffer.from(JSON.stringify(cyclic))], [`${base}LibA.stlib`, packA], [`${base}LibB.stlib`, packB]])) });
         assert(loop.used.length === 2, `a dependency cycle in the index (and a self-dependency) neither loops nor drops a pack (${loop.used})`);
 
-        const codesys = { ...index, platform: 'codesys' };
+        const foreign = { ...index, platform: 'other' };
         const other = await stubPackDirs(proj, { cacheDir: path.join(temp, 'c4'), indexUrl: INDEX_URL, now,
-            fetchImpl: fakeFetch(new Map([[INDEX_URL, Buffer.from(JSON.stringify(codesys))], [`${base}LibA.stlib`, packA], [`${base}LibB.stlib`, packB]])) });
+            fetchImpl: fakeFetch(new Map([[INDEX_URL, Buffer.from(JSON.stringify(foreign))], [`${base}LibA.stlib`, packA], [`${base}LibB.stlib`, packB]])) });
         assert(other.used.length === 0 && /not TwinCAT 3/.test(other.notes.join(' ')), `an index of another platform is not used (${other.notes})`);
 
         const none = await stubPackDirs(proj, { cacheDir: path.join(temp, 'c2'), indexUrl: INDEX_URL, fetchImpl: fakeFetch(new Map()), now });
