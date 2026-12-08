@@ -450,8 +450,13 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
 90. **MOCK on an instance of a library FUNCTION_BLOCK fails g++ (user report 2026-12-07, found while prototyping
     mocks).** `MOCK m.t` on a `TON`/`CTU` (bundled `.stlib`) or a block from a user-compiled `.stlib` gives
     `'class strucpp::TON' has no member named '__mocked_'`; a project FB mocks fine. Library FB classes carry no mock
-    hooks. In progress on `bugfix/s20-mock-library-fb`: hooks for library FBs in test builds only, normal builds
-    byte-identical.
+    hooks. Fixed on `bugfix/s20-mock-library-fb` (`5d0983f`): a `--test` build adds the hooks to each library FB's
+    stored C++ as it is written out (`library-mock-hooks.ts`); without `--test` the output is byte-identical; an
+    archive the hooks cannot be added to gives a test-file error naming the library. Also fixed: MOCK on a path
+    through a PROGRAM-typed variable (`m.cell.axis.power`) was refused.
+91. **A user library declaring a block the bundled libraries also declare emits the class twice (found by item 90's
+    work; predates it).** A user `.stlib` with `MC_Power` beside the bundled plcopen-softmotion `MC_Power` fails g++
+    (redefinition). This bears on mock packs of motion blocks. Open.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
