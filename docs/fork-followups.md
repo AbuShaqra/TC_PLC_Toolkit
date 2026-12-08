@@ -435,7 +435,7 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     in a comparison is the instance's address): storage held alike (a subrange and its
     base, an alias) compares, the rest is refused; `ri := REF(s)` and `rai := REF(ai4)` (accepted, failed g++) are
     refused; REF_TOs of two interfaces compare instances. **Left:** `rf = ADR(itf)`, `ADR(itf) = ADR(it2)`, ARRAYs of
-    subrange elements and library subrange targets.
+    subrange elements and library subrange targets. Comparisons merged (#422, `b2073d7`).
     Locks fixed on `bugfix/s20-ref-member-locks-rest`: a binding is read once per statement,
     nested references take each target's lock (also `lr.r2`), the callee analysis counts structs holding a reference,
     `THIS.r`/`SUPER.r` are locked. **Left:** `ADR(gs.r)` gives the wrapper's address; a call in an index prefix. Locks
