@@ -109,7 +109,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   Disable removes a legacy `.gitattributes` block only when the old `originalEol` key is set. Older
   object-extension lists outside R19 (`codeIdentity`, `xaeErrorPlacement`, `customEditorProvider`) differ on
   purpose and stay.
-- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–28, 32–66, 68–71, 77 and 90 merged as fork #267–#392 (`38db1c6`; 77 and 90 fix the user's VAR_IN_OUT METHOD and library MOCK reports); 29–31 gating, 91 (library name clashes, user decisions 2026-12-08) in progress, 72–76 and 78–87 fixed on branches; 29–31, 72–76, 78–89, 91 open; 79–84 are the known gaps, scheduled by the user 2026-12-07):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
+- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–66, 68–71, 77 and 90 merged as fork #267–#394 (`6e05be8`; 77 and 90 fix the user's VAR_IN_OUT METHOD and library MOCK reports); 74 gating, 91 (library name clashes, user decisions 2026-12-08) in final checks, 72–73, 75, 76 and 78–87 fixed on branches; 72–76, 78–89, 91 open; 79–84 are the known gaps, scheduled by the user 2026-12-07):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
   Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". **Decided
   (user, 2026-12-05): new commands use `tcToolkit.*`**; existing `twincat.*` ids stay (CLAUDE.md). **Done
   (user, 2026-12-05): the `Co-Authored-By: Claude` trailers of #71–#74 removed** — `dev` rewritten from `c8ac6d7`
@@ -329,6 +329,10 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **Two full fork suites at once flake (2026-12-08):** a gate run beside an agent's full `npx vitest run` took 2444 s
+  (vs ~1300 s) and `tests/cli/cli-test-nested-return.test.ts` hit its 120 s spawn timeout with empty output (items
+  29–31's gate; passed on rerun). Tell agents to finish their full run before a gate starts, or rerun the failure
+  alone before treating it as real.
 - **A merge commit pushed without its checks (2026-12-07):** `typecheck && build && tests; git commit && git push`
   in one shell line committed and pushed a fork merge (item 25, `1d60b1e`) that failed typecheck — the `;` ran the
   commit after the `&&` chain stopped. Fixed with a follow-up commit. Chain the commit and push with `&&` too, or

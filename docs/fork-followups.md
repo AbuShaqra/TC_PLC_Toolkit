@@ -171,7 +171,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 31. **Library FB method outputs are unchecked (found by item 8's re-review; predates it).** `f.M(o => rb)` on a
     library FB passes a mismatched REF_TO or POINTER TO output, which fails g++. Fixed on
     `bugfix/s20-reference-outputs`: checked like in-unit methods (when the archive records shapes); value outputs
-    that failed g++ build with in-unit diagnostics.
+    that failed g++ build with in-unit diagnostics. Items 29–31 merged (#394, `6e05be8`).
 32. **An array assignment gets a scalar conversion hint (found by item 13's review; predates it).** Under --strict,
     `x := a` (`x : ARRAY[*] OF INT`, `a : ARRAY OF DINT`) hints `DINT_TO_INT`, and `x := DINT_TO_INT(a);` compiles;
     whether it runs right is untested. **Merged (#308, `eb2b5fb`):** `DINT_TO_INT(a)` of an ARRAY failed g++; it is refused
