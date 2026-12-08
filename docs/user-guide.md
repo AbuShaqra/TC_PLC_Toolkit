@@ -18,11 +18,12 @@ projects. The [README](../README.md) gives the short overview, install steps and
 - [Build and activate through XAE](#build-and-activate-through-xae)
 - [Online monitoring](#online-monitoring-live-values-write-plc-watch), including the
   [TwinCAT 3.1.4026 user-mode runtime](#twincat-314026-user-mode-runtime)
-- [Unit tests](#unit-tests)
+- [Unit tests](#unit-tests) and their [library stubs](#library-stubs)
 - [Compare TwinCAT XML as ST](#compare-twincat-xml-as-st)
 - [For AI coding assistants](#for-ai-coding-assistants)
 - [AI agents (MCP server)](#ai-agents-mcp-server): [connect](#connect-an-agent),
   [what an agent can do](#what-an-agent-can-do) and [cannot do](#what-an-agent-cannot-do),
+  [library tools](#library-tools),
   [safety](#safety), [remote windows](#remote-windows), [troubleshooting](#troubleshooting-the-connection)
 - [Settings](#settings)
 - [How library symbols are resolved](#how-library-symbols-are-resolved)
@@ -229,7 +230,7 @@ Right-click a row for:
 - **Copy Namespace** / **Copy Qualified Name**.
 
 **A library with no local data** (a fresh clone has no `_Libraries` folder or `.tmc`) shows the
-definitions from its unit-test stub pack, when there is one (see *Library stubs* under Unit tests): its
+definitions from its unit-test stub pack, when there is one (see [Library stubs](#library-stubs)): its
 row says **stub**, and its tooltip says where the definitions come from. They are written from the public
 documentation, not read from the library, and may leave out an input or output whose type the pack lacks.
 A library with local data always shows that instead. `tcToolkit.tests.libraryStubs` set to `off` turns
@@ -703,6 +704,21 @@ file. Each write says what it changed, and `write_object` returns the file's lan
   `.plcproj` changes only as a side effect of a create or delete.
 - **Move or copy objects** — create and delete only.
 
+### Library tools
+
+The server has a set of tools that read the same cached [library stub packs](#library-stubs) the unit tests use,
+so an agent can look up a vendor library while it writes PLC code. They work offline, like the rest of the server.
+
+| Tool | What it answers |
+|------|-----------------|
+| `list_libraries` | The libraries, filtered by category or keyword, each with a one-line description and its dependencies. |
+| `find_library_symbol` | Which library declares a block, type, interface or global, and in which folder (DUT, GVL, ITF or POU). |
+| `get_library` | A library's description and its contents, grouped by folder. |
+| `get_library_symbol` | One symbol's full declaration (inputs, outputs, types and defaults) and a link to the vendor's public documentation. |
+| `suggest_libraries` | Libraries ranked for a task such as "read a drive parameter over SoE", each marked as already referenced by your `.plcproj` or still to be added in XAE's Library Manager. |
+
+Every answer says it comes from a stub: the declaration only, with no behaviour.
+
 ### Safety
 
 **Your unsaved edits are never overwritten.** Each VS Code window lists the files you have unsaved
@@ -919,19 +935,50 @@ to its line in the test file; compiler messages appear in the **TC Toolkit Tests
 Unit Tests** runs every project's tests, and **Run Unit Test File** (editor title and context menus of a
 `*.test.st` file) runs one file.
 
-**Library stubs.** Code that uses a vendor library block (`AXIS_REF`, `MC_Power`, `F_GetSystemTime` …) only
-compiles in a test run when that library's declarations are present. A test run therefore looks at the libraries
-the `.plcproj` references and loads a **stub pack** for each one there is a pack for: the library's types and blocks,
-named as its public documentation names them, with empty bodies. A stub block does nothing and keeps its outputs'
-initial values; a stub function returns its type's default value. So you can test your own logic around library
-calls, but not what the library itself would do. The packs are downloaded once from TC Toolkit's public stub releases
-into `~/.tc-toolkit/library-stubs` (each file is checked against the release's SHA-256), refreshed at most once a day,
-and used from the cache when you are offline; the **TC Toolkit Tests** output names the packs a run used. A block
-input or output whose type a pack lacks is left out of it, so a test that sets it fails to compile with a clear
-error rather than running wrongly. Set `tcToolkit.tests.libraryStubs` to `off` to use none, or
-`tcToolkit.tests.libraryStubsFolder` to a folder of your own `.stlib` files to use those instead. The stub packs
-are not made by or affiliated with Beckhoff, and are for tests on a PC only. *Compile Project* does not use them:
-it keeps the exact declarations it builds from the libraries installed on your machine.
+### Library stubs
+
+Code that uses a vendor library block (`AXIS_REF`, `MC_Power`, `F_GetSystemTime` …) only compiles in a test run
+when that library's declarations are present, and on a PC without TwinCAT they are not. **Stub packs** fill that
+gap: a pack declares one library's types, function blocks, functions and interfaces, named as its public
+documentation names them, with empty bodies. A stub block does nothing and keeps its outputs' initial values; a
+stub function returns its type's default value. So you can test your own logic around library calls, but not what
+the library itself would do.
+
+How a test run uses them:
+
+- It looks at the libraries the `.plcproj` references and loads a pack for each one there is a pack for.
+- The packs come from TC Toolkit's public stub releases,
+  [tc-toolkit-stubs](https://github.com/AbuShaqra/tc-toolkit-stubs), one compiled `.stlib` per library. They are
+  downloaded once into `~/.tc-toolkit/library-stubs`, each file is checked against the release's SHA-256, they
+  are refreshed at most once a day, and they are used from the cache when you are offline.
+- The **TC Toolkit Tests** output names the packs a run used.
+
+For example, a function block that switches a drive on through `MC_Power` (from `Tc2_MC2`) can be tested on its
+own. The test reads the stub instance's input to check what your code asked for:
+
+```st
+SETUP
+    VAR ax : FB_AxisEnable; END_VAR   // FB_AxisEnable calls fbPower : MC_Power
+END_SETUP
+
+TEST 'a request enables the drive'
+    ax(bRequest := TRUE);
+    ASSERT_TRUE(ax.fbPower.Enable);
+END_TEST
+```
+
+The stub's outputs, such as `Status`, keep their initial values (`FALSE`), so to the test the drive never
+reports ready.
+
+**Settings.** Set `tcToolkit.tests.libraryStubs` to `off` to use no packs, or `tcToolkit.tests.libraryStubsFolder`
+to a folder of your own `.stlib` files to use those instead. The **PLC Libraries** view also shows a pack's
+definitions for a library your machine has no local data for (see
+[PLC Libraries explorer](#plc-libraries-explorer)).
+
+**Limits.** A block input or output whose type a pack lacks is left out of it, so a test that sets it fails to
+compile with a clear error rather than running wrongly. *Compile Project* does not use the packs: it keeps the
+exact declarations it builds from the libraries installed on your machine. The stub packs are not made by or
+affiliated with Beckhoff, and are for tests on a PC only.
 
 ## Compare TwinCAT XML as ST
 
@@ -977,7 +1024,7 @@ old entry is removed from your `settings.json`.
 | `tcToolkit.tests.enabled` | `true` | List and run sidecar `*.test.st` files in the Test Explorer. Off hides them without touching the files. |
 | `tcToolkit.tests.timeoutMs` | `30000` | Timeout for one project's test run (compile, build and execute). |
 | `tcToolkit.tests.gppPath` | *(empty)* | Full path to the `g++` that runs the tests. Empty = `tcToolkit.compiler.gppPath`, else `g++` on `PATH`. Per machine. |
-| `tcToolkit.tests.libraryStubs` | `download` | `download` loads a stub pack for each library the project references (downloaded once into `~/.tc-toolkit/library-stubs`); `off` loads none. See *Library stubs* under Unit tests. |
+| `tcToolkit.tests.libraryStubs` | `download` | `download` loads a stub pack for each library the project references (downloaded once into `~/.tc-toolkit/library-stubs`); `off` loads none. See [Library stubs](#library-stubs). |
 | `tcToolkit.tests.libraryStubsFolder` | *(empty)* | A folder of your own `.stlib` files to use in test runs instead of the downloaded packs. Every `.stlib` in it is compiled into each test run. Per machine. |
 | `tcToolkit.git.stDiff` | `manual` | `on`/`off` enable or remove the ST filter from plain `git diff` in every repository in the workspace; `manual` leaves it to the **Enable/Disable ST diffs in Git** commands. The filter writes the untracked `.git/info/attributes` and local `diff.tcst.*` Git config. |
 | `tcToolkit.xaeBuild.showWindow` | `false` | **Show the XAE window**: show the XAE Shell window for the whole *Build through XAE* instead of building headless. The window is always shown during activation, so a licence or download dialog can be answered, and it stays visible after an XAE version switch. Also in the editor's Actions menu. |
