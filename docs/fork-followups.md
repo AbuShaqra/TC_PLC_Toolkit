@@ -540,6 +540,10 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
 98. **A bare name two libraries declare (user 2026-12-08, settles item 92's open question).** With two libraries
     declaring `X`, an unqualified `X` warns that it is ambiguous and takes the first `-L` path's library, and the
     warning names that library. Today it takes the first silently. In progress on `feature/s20-ambiguous-bare-name`.
+99. **Library global emission order (found by item 97's second review; predate it, fail with fb_init off too).** A
+    library global whose block type is declared later is emitted before its class ("incomplete type"); a program
+    global initialised from a library global gives "'LG1' was not declared"; libraries passed in reverse dependency
+    order give "'FB_D' does not name a type". All fail g++, none is silent. Not started; queued after item 98.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
