@@ -423,7 +423,8 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     narrower target; re-probe on the heads of items 26 and 76 and align it with their texts.
     Fixed on `bugfix/s20-address-arith-message`: integer targets were right; `p2 :=
     TO_LWORD(p) + 2` into a POINTER TO wrongly warned of narrowing to the pointee, and `r2 := TO_LWORD(r) + 4` was an
-    error while `lw + 4` warns; both now match the plain-integer forms. **Left:** the POINTER TO input path.
+    error while `lw + 4` warns; both now match the plain-integer forms. **Left:** the POINTER TO input path. Merged (#418,
+    `8f72c4a`).
 85. **Leftovers of items 72–73 and 78 (found by their work; predate them).** A statement reaching one member
     reference twice (`gs.r := gs.r + 1`) reads its binding twice; a reference inside the target (`gs.ri.r2.x`) is
     reached under the first target's lock only; item 64's callee analysis misses a callee's struct local with a
