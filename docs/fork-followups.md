@@ -525,6 +525,10 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     only as a FUNCTION's VAR_INPUT; TwinCAT also allows it on FB and METHOD inputs, refused here because an FB keeps its
     inputs between calls (the descriptor's pointer must stay valid). Needed by the library stub packs. Queued after
     item 94.
+96. **A non-CONSTANT `VAR_EXTERNAL` bound to a `VAR_GLOBAL CONSTANT` is writable (found by item 93's second review,
+    predates it).** `VAR_GLOBAL CONSTANT gc : INT := 5` with `VAR_EXTERNAL gc : INT` (no CONSTANT) in an FB: `gc := 3`
+    is accepted and writes a `const inline` global (undefined behaviour in C++). IEC wants the external declared
+    CONSTANT too. Also `ADR(kc)` of a constant is allowed, so `p^ := …` writes it. Not started; queued after item 95.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
