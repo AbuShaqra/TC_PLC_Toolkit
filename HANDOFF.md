@@ -41,6 +41,10 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   with Git (ST) and a click on the object in Source Control *Changes* both open the side-by-side ST diff (R21's
   replacement works there; Windows still unchecked). Not captured: the Start Page (its paths show the capture's temp folder), PLC Libraries (the sample indexes no types). The docs link
   the guide's anchors: renaming a guide `##` heading renames its page URL.
+  Library stubs on the site (user ask 2026-12-08, branch `claude/project-thread-xpo7od`): landing section `#stubs`
+  (between Tests & diffs and AI agents) and a "PLC library tools — coming soon" box in `#ai` for R24; the guide's
+  *Library stubs* is now a `###` under Unit tests (anchor `#library-stubs`) and *Library tools (planned)* a `###`
+  under AI agents. Move the R24 box and guide section out of "planned" when R24 ships.
 - **Anthropic OSS scanner enrollment (2026-12-07, user request):** `.oss-scanner/Dockerfile` (node:24-bookworm + g++,
   `npm ci --ignore-scripts`, lint, typecheck, `npm test`; a failing step only warns) and `.oss-scanner/threat_model.md`
   (untrusted input = every file of an opened project; severity scale). Built locally with Docker: 162/162 FULL, and
