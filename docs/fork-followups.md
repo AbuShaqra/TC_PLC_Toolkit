@@ -346,12 +346,12 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     Single-threaded values are right; under `STRUCPP_THREADED` a second task using g races. Needs member-chain
     reference accesses routed through `iec_ref_read`/`iec_ref_store` as item 52 did for locals.
     Fixed on `bugfix/s20-ref-member-locks` (with item 73): an access is split at its first REFERENCE TO member; the
-    binding is read under the composite's lock, the target read/stored under its own; item 65's warning is dropped.
+    binding is read under the composite's lock, the target read/stored under its own; item 65's warning is dropped. Merged (#404, `4afdf28`).
 73. **A target reached through a global's reference member (found by item 68's work; predates it).**
     `f(rd := g.r.a)` (`g.r` a REFERENCE TO) given to a REFERENCE TO input fails g++; `lr REF= g.r.a` builds but binds
     under g's lock, not the lock of the global the target lives in.
     Fixed on `bugfix/s20-ref-member-locks`: runtime `iec_ref_member` carries the target's lock; both build and bind
-    under it.
+    under it. Merged (#404, `4afdf28`).
 74. **User FUNCTION inputs have no general argument type check (found by item 71's work; predates it; FB and METHOD
     inputs have the same gaps).**
     `Fl(x := s)` (a STRUCT into an LWORD input), `Fc(x := i)` and `Fst(x := o)` (a mismatch at a STRUCT or FB input)
