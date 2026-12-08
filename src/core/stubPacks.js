@@ -165,8 +165,10 @@ async function stubPackDirs(plcprojPath, options = {}) {
     /** @type {Map<string, string>} upper-cased name → the index's spelling */
     const byUpper = new Map(Object.keys(index.libraries).map((name) => [name.toUpperCase(), name]));
     const wanted = [];
+    const seen = new Set(); // marked before recursing, so a dependency cycle in the index cannot loop
     const add = (name) => {
-        if (wanted.includes(name)) return;
+        if (seen.has(name)) return;
+        seen.add(name);
         const entry = index.libraries[name];
         if (!entry || (entry.stlibFormatVersion ?? STLIB_FORMAT) !== STLIB_FORMAT) return;
         for (const dep of Array.isArray(entry.dependencies) ? entry.dependencies : []) {

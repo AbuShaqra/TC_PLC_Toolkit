@@ -112,6 +112,13 @@ async function unit() {
         const folder = await stubPackDirs(proj, { ...opts, folder: own });
         assert(folder.dirs.length === 1 && folder.dirs[0] === own && folder.used[0] === 'Mine', 'a custom folder is passed as it is, instead of downloading');
 
+        const cyclic = { formatVersion: 1, packVersion: '0.1.1', libraries: {
+            LibA: { file: 'LibA.stlib', sha256: sha(packA), dependencies: ['LibB', 'LibA'] },
+            LibB: { file: 'LibB.stlib', sha256: sha(packB), dependencies: ['LibA'] } } };
+        const loop = await stubPackDirs(proj, { cacheDir: path.join(temp, 'c3'), indexUrl: INDEX_URL, now,
+            fetchImpl: fakeFetch(new Map([[INDEX_URL, Buffer.from(JSON.stringify(cyclic))], [`${base}LibA.stlib`, packA], [`${base}LibB.stlib`, packB]])) });
+        assert(loop.used.length === 2, `a dependency cycle in the index (and a self-dependency) neither loops nor drops a pack (${loop.used})`);
+
         const none = await stubPackDirs(proj, { cacheDir: path.join(temp, 'c2'), indexUrl: INDEX_URL, fetchImpl: fakeFetch(new Map()), now });
         assert(none.dirs.length === 0 && /running without library stubs/.test(none.notes.join(' ')), 'no index and no cache: the run goes on without stubs, with a note');
     } finally {
