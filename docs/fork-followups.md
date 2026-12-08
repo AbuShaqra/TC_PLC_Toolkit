@@ -521,6 +521,10 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     `arrayType`, the type model (`elementTypeName`, ~232 uses in `src/`), initializers and codegen; lowering to a
     synthesized named TYPE is one route (its naming in messages to be settled). Likely a dialect feature, refused
     under `--dialect iec-3`. Not started; queued after item 93.
+95. **ANY inputs on FUNCTION_BLOCKs and METHODs (user 2026-12-08, left by item 93).** Item 93 supports `ANY`/`ANY_*`
+    only as a FUNCTION's VAR_INPUT; TwinCAT also allows it on FB and METHOD inputs, refused here because an FB keeps its
+    inputs between calls (the descriptor's pointer must stay valid). Needed by the library stub packs. Queued after
+    item 94.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 

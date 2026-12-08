@@ -128,7 +128,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   Disable removes a legacy `.gitattributes` block only when the old `originalEol` key is set. Older
   object-extension lists outside R19 (`codeIdentity`, `xaeErrorPlacement`, `customEditorProvider`) differ on
   purpose and stay.
-- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–66, 68–89, 90 and 91 merged as fork #267–#430 (`4328629`; 77, 90 and 91 fix the user's VAR_IN_OUT METHOD, library MOCK and library-clash reports; the toolkit re-pins once the queue empties, user 2026-12-08); 92 gating, 93 in progress; 92–94 open (92: two libraries declaring one POU name, each used through its namespace; 93: ANY/ANY_* inputs; both for the stub packs; 94: arrays of arrays); 79–84 are the known gaps, scheduled by the user 2026-12-07):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
+- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–66, 68–89, 90 and 91 merged as fork #267–#430 (`4328629`; 77, 90 and 91 fix the user's VAR_IN_OUT METHOD, library MOCK and library-clash reports; the toolkit re-pins once the queue empties, user 2026-12-08); 92 in review fixes, 93 in review; 92–95 open (92: two libraries declaring one POU name, each used through its namespace; 93: ANY/ANY_* inputs; both for the stub packs; 94: arrays of arrays); 79–84 are the known gaps, scheduled by the user 2026-12-07):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
   Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". **Decided
   (user, 2026-12-05): new commands use `tcToolkit.*`**; existing `twincat.*` ids stay (CLAUDE.md). **Done
   (user, 2026-12-05): the `Co-Authored-By: Claude` trailers of #71–#74 removed** — `dev` rewritten from `c8ac6d7`
@@ -348,6 +348,10 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **S20 items merged with no reviewer pass (found 2026-12-08):** the fork's rule (user 2026-12-03, fork HANDOFF "How
+  work is done here") wants an independent reviewer agent per finished task; no S20 PR from #300 to #430 records one.
+  The first reviewer run (item 92) found three bugs the gate missed, one a silent wrong value. Your call 2026-12-08:
+  no retroactive review; from item 92 on, a reviewer runs before the gate and its result goes in the PR's "Review".
 - **Two full fork suites at once flake (2026-12-08):** a gate run beside an agent's full `npx vitest run` took 2444 s
   (vs ~1300 s) and `tests/cli/cli-test-nested-return.test.ts` hit its 120 s spawn timeout with empty output (items
   29–31's gate; passed on rerun). Tell agents to finish their full run before a gate starts, or rerun the failure
