@@ -502,8 +502,8 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     real C++ definitions (empty bodies), and TwinCAT libraries declare the same names; a program qualifies them.
     Both libraries' C++ must then compile and link side by side, so each library's C++ goes in its own namespace (the
     manifest's C++ namespace, `--lib-namespace`), `NS.X` resolves to that library's declaration, and a library's own
-    calls bind to its own. The rule holds for a library given as sources too. Open: what an unqualified `X` means
-    when two libraries declare it (today the first `-L` path's; kept). In progress on `feature/s20-two-library-same-name`:
+    calls bind to its own. The rule holds for a library given as sources too. Settled by item 98 (user 2026-12-08): an
+    unqualified `X` two libraries declare warns as ambiguous, naming the first `-L` path's library it takes. In progress on `feature/s20-two-library-same-name`:
     the second library's clashing POU is renamed `X__LB` in C++ only when both are needed (`clash-renames.ts`), so
     programs without a clash are byte-identical; FUNCTION, FB (methods, EXTENDS), STRUCT, enum and subrange, from
     `.stlib` or sources; merged (#432, `4be11a7`) after three reviewer passes (the first found a silent wrong value in a library
@@ -537,6 +537,9 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     `fbInitInstanceLines` (`codegen.ts:5944`) emits nothing for a library FB; the library defines
     `__fb_init_members()` but the program never calls it. `fb-init.ts:589` refuses only a library FB instance *with*
     init arguments. **Scheduled (user, 2026-12-08):** next, before item 94. In progress on `bugfix/s20-library-fb-init`.
+98. **A bare name two libraries declare (user 2026-12-08, settles item 92's open question).** With two libraries
+    declaring `X`, an unqualified `X` warns that it is ambiguous and takes the first `-L` path's library, and the
+    warning names that library. Today it takes the first silently. In progress on `feature/s20-ambiguous-bare-name`.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
