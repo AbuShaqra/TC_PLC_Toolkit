@@ -375,7 +375,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
     acts on the caller's instance. **Reported again by the user 2026-12-07** (found while prototyping mocks): on
     development every METHOD/PROPERTY use through a VAR_IN_OUT FB fails g++ (`IEC_INOUT<FB_AXIS>` has no member
     `MOVE`); on this branch statement and expression calls, outputs, properties, a VAR_IN_OUT of a METHOD and a
-    derived instance all compile. Gated right after item 28, ahead of 29–31.
+    derived instance all compile. Gated right after item 28, ahead of 29–31. Merged (#390, `fd37884`).
 78. **REF_TO comparisons of unrelated types (found by item 77's work; predate it).** `rb = ro`, `rd = rb`,
     `rd = ADR(f)`, `rb = ADR(i)`, `rb = pb`, `rb = REF(i)` have no type check and fail g++; `rb = SEL(c, ADR(d),
     ADR(d))` selects an integer and fails g++.
@@ -456,7 +456,9 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     through a PROGRAM-typed variable (`m.cell.axis.power`) was refused.
 91. **A user library declaring a block the bundled libraries also declare emits the class twice (found by item 90's
     work; predates it).** A user `.stlib` with `MC_Power` beside the bundled plcopen-softmotion `MC_Power` fails g++
-    (redefinition). This bears on mock packs of motion blocks. Open.
+    (redefinition). This bears on mock packs of motion blocks. **Decided (user, 2026-12-08):** the user's library
+    wins — its declaration replaces the bundled one, with a warning naming both libraries. In progress on
+    `bugfix/s20-library-block-override` (stacked on item 90).
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
