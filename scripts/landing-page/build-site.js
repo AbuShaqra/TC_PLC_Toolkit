@@ -21,9 +21,9 @@ const { Marked } = require('marked');
 
 const REPO = path.resolve(__dirname, '..', '..');
 const OUT = path.join(REPO, process.env.SITE_OUT || '_site');
-const GH = 'https://github.com/AbuShaqra/TC_PLC_Toolkit';
+const GH = 'https://github.com/AbuShaqra/tc-toolkit';
 const GH_BLOB = GH + '/blob/main/';
-const GUIDE_URL_RE = /https:\/\/github\.com\/AbuShaqra\/TC_PLC_Toolkit\/blob\/main\/docs\/user-guide\.md(#[\w-]+)?/g;
+const GUIDE_URL_RE = /https:\/\/github\.com\/AbuShaqra\/tc-toolkit\/blob\/main\/docs\/user-guide\.md(#[\w-]+)?/g;
 
 /** The sidebar: group title -> the guide's `##` anchors, in order. 'install' and 'changelog' are extra pages. */
 const GROUPS = [

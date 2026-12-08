@@ -23,8 +23,8 @@ const { SETTING_GPP_PATH } = require('../gpp');
 /** Public pages the help links open. The repository's releases and issues; the roadmap page. */
 const LINKS = Object.freeze({
     roadmap: 'https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv',
-    releaseNotes: 'https://github.com/AbuShaqra/TC_PLC_Toolkit/releases',
-    reportIssue: 'https://github.com/AbuShaqra/TC_PLC_Toolkit/issues'
+    releaseNotes: 'https://github.com/AbuShaqra/tc-toolkit/releases',
+    reportIssue: 'https://github.com/AbuShaqra/tc-toolkit/issues'
 });
 
 /** How to open a created or chosen project, offered as a quick pick. */
