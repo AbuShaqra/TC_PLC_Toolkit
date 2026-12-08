@@ -11,8 +11,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   existing harnesses never fetch) and passes one `-L` folder per referenced pack; the Test Explorer and MCP
   `run_tests` pass `tcToolkit.tests.libraryStubs` (`download` default / `off`) and `tcToolkit.tests.libraryStubsFolder`.
   Index URL `https://github.com/AbuShaqra/tc-toolkit-stubs/releases/latest/download/index.json` (format 1:
-  `{formatVersion, packVersion, libraries: {Name: {file, sha256, dependencies, stlibFormatVersion}}}`). **Owed by the
-  user:** create the public `AbuShaqra/tc-toolkit-stubs` repository and its first release; until then every run notes
+  `{formatVersion, packVersion, libraries: {Name: {file, sha256, dependencies, stlibFormatVersion}}}`). The PLC Libraries view fills a library that has no local types from its pack
+  (`src/core/stubCatalog.js`, marked "stub"; same setting). **Owed by the user:** the first release of the public
+  `AbuShaqra/tc-toolkit-stubs` repository (created 2026-12-08); until then every run notes
   "could not fetch the pack index" and runs without stubs, as before. Harness `test/test_stub_packs.js` (fake fetch;
   the end-to-end part builds a demo `.stlib` with the bundled compiler and needs g++). **Build is deliberately not
   wired:** a stub leaves out a pin whose type it lacks, so in Compile Project correct code using that pin would be

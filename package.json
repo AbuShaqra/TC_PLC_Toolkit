@@ -1063,7 +1063,7 @@
             ],
             "default": "download",
             "scope": "window",
-            "markdownDescription": "**Library stubs for unit tests.** Code that uses a vendor library block (`AXIS_REF`, `MC_Power` …) only compiles in a test run when that library's declarations are present. A stub pack declares a library's types and blocks with empty bodies: the blocks do nothing and keep their outputs' initial values. `download` fetches the packs of the libraries the `.plcproj` references from TC Toolkit's public stub releases, once, and checks each file; `off` uses none. Packs are not made by or affiliated with Beckhoff and are for tests on a PC only. See `#tcToolkit.tests.libraryStubsFolder#` to use your own."
+            "markdownDescription": "**Library stubs for unit tests.** Code that uses a vendor library block (`AXIS_REF`, `MC_Power` …) only compiles in a test run when that library's declarations are present. A stub pack declares a library's types and blocks with empty bodies: the blocks do nothing and keep their outputs' initial values. `download` fetches the packs of the libraries the `.plcproj` references from TC Toolkit's public stub releases, once, and checks each file; `off` uses none. The **PLC Libraries** view also shows a pack's definitions for a library this machine has no local data for. Packs are not made by or affiliated with Beckhoff and are for tests on a PC only. See `#tcToolkit.tests.libraryStubsFolder#` to use your own."
           },
           "tcToolkit.tests.libraryStubsFolder": {
             "type": "string",

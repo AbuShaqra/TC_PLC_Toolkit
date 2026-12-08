@@ -4,7 +4,9 @@
  * pack index cached for a day and kept when a refresh fails, SHA-256 checks, a pack's dependencies coming with
  * it, `off` and a custom folder. Then end to end: a POU that uses a library block compiles and its test passes
  * through runProjectTests once a stub pack (built here with the bundled compiler) is served. All fetches are
- * fakes: no network. The end-to-end part skips when g++ is absent.
+ * fakes: no network. The end-to-end part skips when g++ is absent. Last, the "PLC Libraries" view's stub
+ * definitions (src/core/stubCatalog.js): a library with no local types takes its pack's blocks and types, spelled
+ * as the pack's source spells them; one with local types is left alone.
  */
 
 'use strict';
@@ -14,7 +16,8 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const childProcess = require('child_process');
-const { stubPackDirs, referencedLibraries } = require('../src/core/stubPacks');
+const { stubPackDirs, stubPacksFor, referencedLibraries } = require('../src/core/stubPacks');
+const { stlibTypes, withStubTypes, untypedLibraryNames } = require('../src/core/stubCatalog');
 const { runProjectTests } = require('../src/core/testRunner');
 const { resolveGpp, thisMachine } = require('../src/gpp');
 
@@ -164,6 +167,56 @@ END_VAR
 END_FUNCTION_BLOCK
 `;
 
+const CATALOG_LIB = `TYPE E_DemoMode : (eIdle := 0, eRun := 5); END_TYPE
+
+FUNCTION F_DemoAdd : DINT
+VAR_INPUT
+    nA : DINT;
+    nB : DINT;
+END_VAR
+F_DemoAdd := nA + nB;
+END_FUNCTION
+`;
+
+async function catalog() {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-stubs-cat-'));
+    try {
+        const libSrc = path.join(temp, 'DemoLib.st');
+        const built = path.join(temp, 'built');
+        fs.writeFileSync(libSrc, DEMO_LIB + CATALOG_LIB);
+        const lib = childProcess.spawnSync(process.execPath, [COMPILER, '--compile-lib', libSrc, '-o', built, '--lib-name', 'DemoLib', '--lib-version', '0.3.0', '--dialect-file', DIALECT], { encoding: 'utf8' });
+        assert(lib.status === 0, `the catalog demo library compiles (${lib.stdout}${lib.stderr})`);
+        const stlib = path.join(built, 'DemoLib.stlib');
+        const types = stlibTypes(JSON.parse(fs.readFileSync(stlib, 'utf8')));
+        const byName = new Map(types.map((t) => [t.name, t]));
+        const fb = byName.get('FB_Demo');
+        assert(fb && fb.kind === 'fb' && JSON.stringify(fb.members) === JSON.stringify([
+            { name: 'bExecute', type: 'BOOL', scope: 'VAR_INPUT' }, { name: 'bBusy', type: 'BOOL', scope: 'VAR_OUTPUT' },
+            { name: 'stRef', type: 'ST_DemoRef', scope: 'VAR_IN_OUT' }]),
+            `an FB keeps its source spelling and its pins in VAR_INPUT / VAR_OUTPUT / VAR_IN_OUT order (${JSON.stringify(fb)})`);
+        assert(byName.get('ST_DemoRef')?.kind === 'struct' && byName.get('ST_DemoRef')?.members[0]?.name === 'nId', 'a struct and its fields');
+        const en = byName.get('E_DemoMode');
+        assert(en?.kind === 'enum' && en.members.map((m) => `${m.name}=${m.type}`).join(',') === 'eIdle=0,eRun=5', `an enum and its values (${JSON.stringify(en)})`);
+        const fn = byName.get('F_DemoAdd');
+        assert(fn?.kind === 'function' && fn.returnType === 'DINT' && fn.members.length === 2, `a function, its return type and inputs (${JSON.stringify(fn)})`);
+
+        const entries = [
+            { namespace: 'DemoLib', title: 'DemoLib', include: 'DemoLib', types: [] },
+            { namespace: 'Other', title: 'Other', types: [] },
+            { namespace: 'Local', title: 'DemoLib', types: [{ name: 'FromTmc', kind: 'fb' }] }
+        ];
+        const names = untypedLibraryNames(entries);
+        assert(names.has('DEMOLIB') && names.has('OTHER') && !names.has('LOCAL'), `only untyped libraries ask for a pack (${[...names]})`);
+        const packs = await stubPacksFor(names, { folder: built });
+        assert(packs.files.get('DEMOLIB') === stlib, 'a custom folder maps each pack name to its file');
+        const filled = withStubTypes(entries, packs.files);
+        assert(filled[0].types.length === types.length && filled[0].stub?.packVersion === '0.3.0', `an untyped library takes its pack's types, marked as stubs (${JSON.stringify(filled[0].stub)})`);
+        assert(filled[1] === entries[1] && filled[2] === entries[2] && !filled[2].stub, 'a library with no pack, and one with local types, are left as they were');
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+}
+
 async function endToEnd() {
     const gpp = resolveGpp({ configured: '', ...thisMachine() });
     if (gpp.ok !== true) {
@@ -208,6 +261,7 @@ async function endToEnd() {
 (async () => {
     await unit();
     await endToEnd();
+    await catalog();
     if (errors > 0) {
         console.error(`\n${errors} failure(s)`);
         process.exit(1);

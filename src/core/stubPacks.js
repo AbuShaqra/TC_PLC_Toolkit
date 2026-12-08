@@ -137,31 +137,34 @@ async function ensurePack(index, name, entry, cacheDir, indexUrl, fetchImpl) {
 }
 
 /**
- * The library stub folders for one project's test run.
- * @param {string} plcprojPath
+ * The stub packs for a set of library names: each name that has a pack, plus that pack's dependencies.
+ * @param {Set<string>} names Upper-cased library names (Include, resolution head or namespace).
  * @param {{mode?: string, folder?: string, cacheDir?: string, indexUrl?: string, fetchImpl?: typeof fetch,
  *   now?: number}} [options] `mode`: `download` (default) or `off`. `folder`: a folder of `.stlib` files to use
  *   instead of downloading (all of them are passed).
- * @returns {Promise<{dirs: string[], used: string[], notes: string[]}>}
+ * @returns {Promise<{dirs: string[], used: string[], notes: string[], files: Map<string, string>}>} `dirs` for
+ *   `-L`; `used` the pack names, in dependency order; `files` upper-cased pack name → its `.stlib` path.
  */
-async function stubPackDirs(plcprojPath, options = {}) {
+async function stubPacksFor(names, options = {}) {
     const notes = [];
+    /** @type {Map<string, string>} */
+    const files = new Map();
     const mode = String(options.mode || 'download');
-    if (mode === 'off') return { dirs: [], used: [], notes };
+    if (mode === 'off') return { dirs: [], used: [], notes, files };
     const folder = String(options.folder || '').trim();
     if (folder) {
-        if (!fs.existsSync(folder)) return { dirs: [], used: [], notes: [`Library stubs: the folder ${folder} does not exist.`] };
+        if (!fs.existsSync(folder)) return { dirs: [], used: [], notes: [`Library stubs: the folder ${folder} does not exist.`], files };
         const used = fs.readdirSync(folder).filter((f) => /\.stlib$/i.test(f)).map((f) => f.replace(/\.stlib$/i, ''));
-        return { dirs: [folder], used, notes };
+        for (const name of used) files.set(name.toUpperCase(), path.join(folder, `${name}.stlib`));
+        return { dirs: [folder], used, notes, files };
     }
-    const referenced = referencedLibraries(plcprojPath);
-    if (referenced.size === 0) return { dirs: [], used: [], notes };
+    if (names.size === 0) return { dirs: [], used: [], notes, files };
     const cacheDir = options.cacheDir || defaultCacheDir();
     const indexUrl = options.indexUrl || DEFAULT_INDEX_URL;
     const fetchImpl = options.fetchImpl || globalThis.fetch;
     const { index, note } = await loadIndex(cacheDir, indexUrl, fetchImpl, options.now ?? Date.now());
     if (note) notes.push(note);
-    if (!index) return { dirs: [], used: [], notes };
+    if (!index) return { dirs: [], used: [], notes, files };
     /** @type {Map<string, string>} upper-cased name → the index's spelling */
     const byUpper = new Map(Object.keys(index.libraries).map((name) => [name.toUpperCase(), name]));
     const wanted = [];
@@ -177,7 +180,7 @@ async function stubPackDirs(plcprojPath, options = {}) {
         }
         wanted.push(name);
     };
-    for (const ref of referenced) {
+    for (const ref of names) {
         const name = byUpper.get(ref);
         if (name) add(name);
     }
@@ -185,13 +188,28 @@ async function stubPackDirs(plcprojPath, options = {}) {
     const used = [];
     for (const name of wanted) {
         try {
-            dirs.push(await ensurePack(index, name, index.libraries[name], cacheDir, indexUrl, fetchImpl));
+            const dir = await ensurePack(index, name, index.libraries[name], cacheDir, indexUrl, fetchImpl);
+            dirs.push(dir);
             used.push(name);
+            files.set(name.toUpperCase(), path.join(dir, `${name}.stlib`));
         } catch (e) {
             notes.push(`Library stubs: ${name} is not available (${e instanceof Error ? e.message : String(e)}).`);
         }
     }
+    return { dirs, used, notes, files };
+}
+
+/**
+ * The library stub folders for one project's test run (see stubPacksFor for `options`).
+ * @param {string} plcprojPath
+ * @param {Parameters<typeof stubPacksFor>[1]} [options]
+ * @returns {Promise<{dirs: string[], used: string[], notes: string[]}>}
+ */
+async function stubPackDirs(plcprojPath, options = {}) {
+    const mode = String(options.mode || 'download');
+    const names = mode === 'off' || String(options.folder || '').trim() ? new Set() : referencedLibraries(plcprojPath);
+    const { dirs, used, notes } = await stubPacksFor(names, options);
     return { dirs, used, notes };
 }
 
-module.exports = { stubPackDirs, referencedLibraries, defaultCacheDir, DEFAULT_INDEX_URL, STLIB_FORMAT };
+module.exports = { stubPackDirs, stubPacksFor, referencedLibraries, defaultCacheDir, DEFAULT_INDEX_URL, STLIB_FORMAT };

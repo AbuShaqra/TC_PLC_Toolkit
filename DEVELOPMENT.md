@@ -1066,7 +1066,13 @@ src/
                         referenced packs and their dependencies once (SHA-256 from the index, atomic
                         writes) and returns one folder per pack — only referenced packs, because the
                         compiler builds every `.stlib` on `-L` into each test. `mode: 'off'`; `folder`
-                        passes a user's own folder as it is. Never used by Compile Project
+                        passes a user's own folder as it is. Never used by Compile Project.
+                        stubPacksFor(names) is the same for a set of names and maps each pack to its file
+    stubCatalog         The "PLC Libraries" view's stub definitions: stlibTypes turns a `.stlib` manifest
+                        into the view's type list (spelling from the pack's shipped ST source, since the
+                        manifest upper-cases names); withStubTypes fills only catalog entries with no
+                        types (local data wins) and marks them `stub`. extension.js hands the library
+                        provider an addStubTypes closure over it
     compile             The compile check of one project (R3.2's orchestration): checkCompileSetup,
                         runProjectCheck (object files read through the caller's readText — the
                         extension folds unsaved and pending edits in —, check units, library

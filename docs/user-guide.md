@@ -228,6 +228,13 @@ Right-click a row for:
   ```
 - **Copy Namespace** / **Copy Qualified Name**.
 
+**A library with no local data** (a fresh clone has no `_Libraries` folder or `.tmc`) shows the
+definitions from its unit-test stub pack, when there is one (see *Library stubs* under Unit tests): its
+row says **stub**, and its tooltip says where the definitions come from. They are written from the public
+documentation, not read from the library, and may leave out an input or output whose type the pack lacks.
+A library with local data always shows that instead. `tcToolkit.tests.libraryStubs` set to `off` turns
+this off too.
+
 The view re-indexes itself when the `.plcproj` changes, so a library added in TwinCAT appears without
 a reload.
 
