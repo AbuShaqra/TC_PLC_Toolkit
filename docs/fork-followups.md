@@ -515,7 +515,8 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     such inputs (the callee gets a descriptor: value pointer, size, type class, `__SYSTEM.AnyType`), so a stub `.stlib`
     (R23) keeping that signature cannot compile. **Decided (user, 2026-12-08):** the full descriptor — a body reads
     the value pointer, size and type class (`__SYSTEM.AnyType`), as in TwinCAT. A constant or expression passed to an
-    ANY input is refused in every mode, as TwinCAT does (user 2026-12-08). In progress on `feature/s20-any-inputs`.
+    ANY input is refused in every mode, as TwinCAT does (user 2026-12-08). Merged (#434, `ea3e5fe`) after five reviewer
+    passes. **Left:** ANY on FUNCTION_BLOCK and METHOD inputs (item 95).
 94. **Arrays of arrays (user 2026-12-08, found by item 88's work).** `ARRAY[0..2] OF ARRAY[0..1] OF INT` is a parse error
     ("Expected `Identifier`, found `ARRAY`"). IEC 61131-3 does not allow it (an element is a type name); TwinCAT and
     CODESYS accept it as an array of arrays, indexed `a[i][j]`. A named inner ARRAY type works today. Needs the parser's
@@ -543,7 +544,21 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
 99. **Library global emission order (found by item 97's second review; predate it, fail with fb_init off too).** A
     library global whose block type is declared later is emitted before its class ("incomplete type"); a program
     global initialised from a library global gives "'LG1' was not declared"; libraries passed in reverse dependency
-    order give "'FB_D' does not name a type". All fail g++, none is silent. Not started; queued after item 98.
+    order give "'FB_D' does not name a type". All fail g++, none is silent. The third case is fixed by item 97 (it emits libraries in
+    dependency order), and with fb_init on item 97 refuses the second when the library global has FB_init work. Queued after item 98.
+100. **A library block member named like a renamed name is refused (found by item 98's work, predates it; item 92's
+    rename).** lib_c and lib_d both declare a FUNCTION `G_S`; lib_d's `FB_Q_d` has `VAR_INPUT G_S`. A program calling
+    the bare `G_S` and declaring a block `EXTENDS lib_d.FB_Q_d` is refused: "Library 'lib_d' has a member named 'G_S',
+    like the 'G_S' of library 'lib_d' that is renamed beside another library's: not supported", though the program
+    never uses lib_d's `G_S`. A false refusal; fails on `93fca9cc` too. Not started; queued after item 99.
+101. **A library base found by load order (found by item 98's third review, predates it).** lib_n3 is built against
+    lib_n1 and declares `FB_D3 EXTENDS FB_K` (lib_n1's, with input `F_S`); lib_n2, loaded earlier, also declares
+    `FB_K`. A program block `EXTENDS FB_D3` is type-checked against lib_n2's `FB_K`: `u(F_S := 3)` fails "FB_U has no
+    input or output named F_S", while the generated C++ uses lib_n1's. A false refusal. Not started; queued after item 100.
+102. **A library alias type's default is dropped (found by item 97's seventh review, predates it).** A library
+    `TYPE TI : INT := lg.q; END_TYPE` gives a program `g : TI` no initial value (`inline TI G{};`); a library STRUCT
+    field of type `TI` keeps it. To confirm with a constant default (a silent wrong value if so). Not started; queued
+    after item 101.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
