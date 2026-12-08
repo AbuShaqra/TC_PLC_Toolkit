@@ -228,6 +228,13 @@ Right-click a row for:
   ```
 - **Copy Namespace** / **Copy Qualified Name**.
 
+**A library with no local data** (a fresh clone has no `_Libraries` folder or `.tmc`) shows the
+definitions from its unit-test stub pack, when there is one (see *Library stubs* under Unit tests): its
+row says **stub**, and its tooltip says where the definitions come from. They are written from the public
+documentation, not read from the library, and may leave out an input or output whose type the pack lacks.
+A library with local data always shows that instead. `tcToolkit.tests.libraryStubs` set to `off` turns
+this off too.
+
 The view re-indexes itself when the `.plcproj` changes, so a library added in TwinCAT appears without
 a reload.
 
@@ -912,6 +919,20 @@ to its line in the test file; compiler messages appear in the **TC Toolkit Tests
 Unit Tests** runs every project's tests, and **Run Unit Test File** (editor title and context menus of a
 `*.test.st` file) runs one file.
 
+**Library stubs.** Code that uses a vendor library block (`AXIS_REF`, `MC_Power`, `F_GetSystemTime` …) only
+compiles in a test run when that library's declarations are present. A test run therefore looks at the libraries
+the `.plcproj` references and loads a **stub pack** for each one there is a pack for: the library's types and blocks,
+named as its public documentation names them, with empty bodies. A stub block does nothing and keeps its outputs'
+initial values; a stub function returns its type's default value. So you can test your own logic around library
+calls, but not what the library itself would do. The packs are downloaded once from TC Toolkit's public stub releases
+into `~/.tc-toolkit/library-stubs` (each file is checked against the release's SHA-256), refreshed at most once a day,
+and used from the cache when you are offline; the **TC Toolkit Tests** output names the packs a run used. A block
+input or output whose type a pack lacks is left out of it, so a test that sets it fails to compile with a clear
+error rather than running wrongly. Set `tcToolkit.tests.libraryStubs` to `off` to use none, or
+`tcToolkit.tests.libraryStubsFolder` to a folder of your own `.stlib` files to use those instead. The stub packs
+are not made by or affiliated with Beckhoff, and are for tests on a PC only. *Compile Project* does not use them:
+it keeps the exact declarations it builds from the libraries installed on your machine.
+
 ## Compare TwinCAT XML as ST
 
 Right-click a TwinCAT object (or use its editor title buttons) to open **Compare with Git (ST)**,
@@ -956,6 +977,8 @@ old entry is removed from your `settings.json`.
 | `tcToolkit.tests.enabled` | `true` | List and run sidecar `*.test.st` files in the Test Explorer. Off hides them without touching the files. |
 | `tcToolkit.tests.timeoutMs` | `30000` | Timeout for one project's test run (compile, build and execute). |
 | `tcToolkit.tests.gppPath` | *(empty)* | Full path to the `g++` that runs the tests. Empty = `tcToolkit.compiler.gppPath`, else `g++` on `PATH`. Per machine. |
+| `tcToolkit.tests.libraryStubs` | `download` | `download` loads a stub pack for each library the project references (downloaded once into `~/.tc-toolkit/library-stubs`); `off` loads none. See *Library stubs* under Unit tests. |
+| `tcToolkit.tests.libraryStubsFolder` | *(empty)* | A folder of your own `.stlib` files to use in test runs instead of the downloaded packs. Every `.stlib` in it is compiled into each test run. Per machine. |
 | `tcToolkit.git.stDiff` | `manual` | `on`/`off` enable or remove the ST filter from plain `git diff` in every repository in the workspace; `manual` leaves it to the **Enable/Disable ST diffs in Git** commands. The filter writes the untracked `.git/info/attributes` and local `diff.tcst.*` Git config. |
 | `tcToolkit.xaeBuild.showWindow` | `false` | **Show the XAE window**: show the XAE Shell window for the whole *Build through XAE* instead of building headless. The window is always shown during activation, so a licence or download dialog can be answered, and it stays visible after an XAE version switch. Also in the editor's Actions menu. |
 | `tcToolkit.xaeBuild.configuration` | `Release` | The solution configuration *Build through XAE* builds. |
