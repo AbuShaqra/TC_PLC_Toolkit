@@ -23,7 +23,7 @@ projects. The [README](../README.md) gives the short overview, install steps and
 - [For AI coding assistants](#for-ai-coding-assistants)
 - [AI agents (MCP server)](#ai-agents-mcp-server): [connect](#connect-an-agent),
   [what an agent can do](#what-an-agent-can-do) and [cannot do](#what-an-agent-cannot-do),
-  [library tools (planned)](#library-tools-planned),
+  [library tools](#library-tools),
   [safety](#safety), [remote windows](#remote-windows), [troubleshooting](#troubleshooting-the-connection)
 - [Settings](#settings)
 - [How library symbols are resolved](#how-library-symbols-are-resolved)
@@ -704,21 +704,20 @@ file. Each write says what it changed, and `write_object` returns the file's lan
   `.plcproj` changes only as a side effect of a create or delete.
 - **Move or copy objects** — create and delete only.
 
-### Library tools (planned)
+### Library tools
 
-*Not released yet: this is on the roadmap (R24).* The server will get a set of tools that read the same cached
-[library stub packs](#library-stubs) the unit tests use, so an agent can look up a vendor library while it writes
-PLC code. They will work offline, like the rest of the server.
+The server has a set of tools that read the same cached [library stub packs](#library-stubs) the unit tests use,
+so an agent can look up a vendor library while it writes PLC code. They work offline, like the rest of the server.
 
-| Tool | What it will answer |
-|------|---------------------|
+| Tool | What it answers |
+|------|-----------------|
 | `list_libraries` | The libraries, filtered by category or keyword, each with a one-line description and its dependencies. |
 | `find_library_symbol` | Which library declares a block, type, interface or global, and in which folder (DUT, GVL, ITF or POU). |
 | `get_library` | A library's description and its contents, grouped by folder. |
 | `get_library_symbol` | One symbol's full declaration (inputs, outputs, types and defaults) and a link to the vendor's public documentation. |
 | `suggest_libraries` | Libraries ranked for a task such as "read a drive parameter over SoE", each marked as already referenced by your `.plcproj` or still to be added in XAE's Library Manager. |
 
-Every answer will say it comes from a stub: the declaration only, with no behaviour.
+Every answer says it comes from a stub: the declaration only, with no behaviour.
 
 ### Safety
 
