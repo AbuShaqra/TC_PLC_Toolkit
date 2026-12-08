@@ -466,7 +466,7 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     **Decided (user, 2026-12-08):** with `library_namespaces` on, today's need-based rule stays (an error only when
     the program needs both), and `--test` builds follow it instead of emitting both. Fixed on
     `bugfix/s20-library-block-override` (`bbd3c0a`); the CLI error for an OSCAT clash says `--no-default-libs` leaves
-    the bundled libraries out (no flag drops OSCAT alone; it declares 564 names).
+    the bundled libraries out (no flag drops OSCAT alone; it declares 564 names). Merged (#398, `dde0463`).
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
