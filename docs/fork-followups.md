@@ -467,6 +467,21 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     the program needs both), and `--test` builds follow it instead of emitting both. Fixed on
     `bugfix/s20-library-block-override` (`bbd3c0a`); the CLI error for an OSCAT clash says `--no-default-libs` leaves
     the bundled libraries out (no flag drops OSCAT alone; it declares 564 names). Merged (#398, `dde0463`).
+92. **Two libraries declaring one POU name, each reached through its namespace (user 2026-12-08).** Measured on
+    development `5c634c1` with two `--compile-lib` archives LA and LB that both declare `FB_X` and `F_X`, under
+    `library_namespaces`: the program can use only one library's `X` at a time. `LA.FB_X` builds; `LB.FB_X` is refused
+    ("'LB.FB_X' names the 'FB_X' of library LB, but library LA also declares 'FB_X' and its one is used; a name two
+    libraries declare cannot be qualified"), because `NS.X` is rewritten to the bare `X` before analysis and every
+    library's C++ shares namespace `strucpp`. Needing both (`LA.F_X(1)` beside `LB.G_B(1)`, `G_B` calling LB's
+    own `F_X`) is "'F_X' is declared by the libraries 'LB' and 'LA', and this program needs each one's: they cannot
+    share one C++ name". Nothing is miscompiled: when one is needed it is the right one. Unqualified `F_X` takes the
+    first `-L` path's. **Decided (user, 2026-12-08):** two libraries declaring the same POU name, each used through
+    its namespace, must build. Why: the TwinCAT library stub packs (R23) ship each TwinCAT library as a `.stlib` with
+    real C++ definitions (empty bodies), and TwinCAT libraries declare the same names; a program qualifies them.
+    Both libraries' C++ must then compile and link side by side, so each library's C++ goes in its own namespace (the
+    manifest's C++ namespace, `--lib-namespace`), `NS.X` resolves to that library's declaration, and a library's own
+    calls bind to its own. The rule holds for a library given as sources too. Open: what an unqualified `X` means
+    when two libraries declare it (today the first `-L` path's). Not started; queued after item 89.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
