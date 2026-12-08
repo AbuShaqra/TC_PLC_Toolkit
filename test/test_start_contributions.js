@@ -139,8 +139,8 @@ assert((c.views['twincat-references-panel'] || []).find(v => v.id === 'twincatRe
     const { SETTING_RENAMES } = require(path.join(REPO, 'src', 'settingsMigration.js'));
     const live = Object.keys(allProps).filter(k => !allProps[k].deprecationMessage);
     const deprecated = Object.keys(allProps).filter(k => allProps[k].deprecationMessage);
-    assert(live.length === 39 && live.every(k => k.startsWith('tcToolkit.')),
-        `all 39 live settings are tcToolkit.* (got ${JSON.stringify(live)})`);
+    assert(live.length === 41 && live.every(k => k.startsWith('tcToolkit.')),
+        `all 41 live settings are tcToolkit.* (got ${JSON.stringify(live)})`);
     // The ADS DLL locations (user request 2026-11-16): machine-scoped strings, empty = search as before,
     // in their own "ADS DLLs" section; each description names its file, its usual folder and what empty means.
     {

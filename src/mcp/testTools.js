@@ -181,7 +181,11 @@ async function runProjectTests(root, project, settings, env, ctx) {
             gppPath: gpp.path,
             signal: abort.signal,
             timeoutMs,
-            tempPrefix: 'tctoolkit-mcp-tests-'
+            tempPrefix: 'tctoolkit-mcp-tests-',
+            libraryStubs: {
+                mode: String(settings.get('tcToolkit.tests.libraryStubs') || 'download'),
+                folder: String(settings.get('tcToolkit.tests.libraryStubsFolder') || '')
+            }
         }
     );
     const lines = [];

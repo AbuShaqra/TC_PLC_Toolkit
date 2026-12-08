@@ -9,6 +9,22 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 - **Repository renamed `TC_PLC_Toolkit` → `AbuShaqra/tc-toolkit` (user, 2026-12-08).** Every link in the repo now names
   `tc-toolkit` (GitHub redirects the old one); `docs/handoff-findings.md` history and the `C:\work\TC_PLC_Toolkit` paths in
   `test/fixtures/xae/` are left as recorded. A local clone's folder may still be called `TC_PLC_Toolkit`.
+- **R23 library stub packs in test runs (2026-12-08, user ask; branch `claude/project-thread-trza0u`, PR into `dev`):**
+  new `src/core/stubPacks.js`; `runProjectTests` takes `libraryStubs` (omitted = none, so bare callers and the
+  existing harnesses never fetch) and passes one `-L` folder per referenced pack; the Test Explorer and MCP
+  `run_tests` pass `tcToolkit.tests.libraryStubs` (`download` default / `off`) and `tcToolkit.tests.libraryStubsFolder`.
+  Index URL `https://github.com/AbuShaqra/tc-toolkit-stubs/releases/latest/download/index.json` (format 1:
+  `{formatVersion, packVersion, libraries: {Name: {file, sha256, dependencies, stlibFormatVersion}}}`). The PLC Libraries view fills a library that has no local types from its pack
+  (`src/core/stubCatalog.js`, marked "stub"; same setting). First release v0.1.0 (12 packs) published 2026-12-08 from the pack CI to the public `AbuShaqra/tc-toolkit-stubs`; a real download of Tc2_MC2 (+ Tc2_System) through `stubPackDirs` was checked. Offline with no cache, a run notes "could not fetch the pack index" and runs without stubs. Harness `test/test_stub_packs.js` (fake fetch;
+  the end-to-end part builds a demo `.stlib` with the bundled compiler and needs g++). **Build is deliberately not
+  wired:** a stub leaves out a pin whose type it lacks, so in Compile Project correct code using that pin would be
+  flagged (the zero-false-positive rule); Build keeps R3.4's exact local declarations. **Security note:** a pack is
+  compiled into C++ that the test run executes; the index's SHA-256 only guards transport, so signing the index is
+  the next step if packs ever come from anywhere but the user's own release.
+  **Compiler gaps found while building packs (not yet in docs/fork-followups.md, user to decide):** a METHOD call on
+  a `VAR_IN_OUT` FB fails g++ (also in plain project code; workaround `REFERENCE TO` + `REF=`); `MOCK` of a library FB
+  instance fails g++ (`__mock_state_`); a library cannot export a STRUCT with BIT members; an enum value named like a
+  C macro (`SEEK_SET`) breaks the generated C++; an enum value initialised with `TO_DINT(…)` is refused.
 - **R22 website (GitHub Pages) merged into `dev` (2026-12-07, PR #107, `9207c37`):** `site/` (landing page + `assets/` CSS, IDE demo video, `ide.png`),
   `scripts/landing-page/build-site.js` (docs pages from `docs/user-guide.md`, README Install, CHANGELOG into `_site/`;
   fails when a new `##` guide section is in no `GROUPS` entry), `scripts/landing-page/record-demo.js` (re-records the
@@ -332,6 +348,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **Every `.stlib` on `-L` is compiled into every test run (2026-12-08):** used or not, so one bad library breaks all
+  tests and each adds build time (12 stub packs: +1.5 s). Pass only what a project references (R23 does), and
+  build-check a new library with a trivial `--test` run, not only `--compile-lib` (which never runs g++).
 - **Screenshots of VS Code-only UI from code-server (2026-12-07):** code-server opened the ST diff in the custom
   editor, empty, and the shot was dropped as "not checkable"; the user then asked for desktop VS Code. It runs in
   the cloud sandbox: `update.code.visualstudio.com` is blocked, but the `.deb` from `packages.microsoft.com` is not

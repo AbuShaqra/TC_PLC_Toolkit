@@ -69,6 +69,8 @@ const SETTINGS = Object.freeze({
     'tcToolkit.mcp.allowTestRun': { type: 'boolean', default: false },
     'tcToolkit.tests.gppPath': { type: 'path', default: '' },
     'tcToolkit.tests.timeoutMs': { type: 'number', default: 30000 },
+    'tcToolkit.tests.libraryStubs': { type: 'string', default: 'download' },
+    'tcToolkit.tests.libraryStubsFolder': { type: 'path', default: '' },
     'tcToolkit.xaeBuild.showWindow': { type: 'boolean', default: XAE_BUILD_DEFAULTS.showWindow },
     'tcToolkit.xaeBuild.configuration': { type: 'string', default: XAE_BUILD_DEFAULTS.configuration },
     'tcToolkit.xaeBuild.platform': { type: 'string', default: XAE_BUILD_DEFAULTS.platform },
