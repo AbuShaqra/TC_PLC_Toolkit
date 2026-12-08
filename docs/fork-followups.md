@@ -160,7 +160,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 28. **`THIS^` as an operand (found by item 8).** `REF(THIS^)` is a parse error; `o := ADR(THIS^)` into a
     `REF_TO FDer` output reads "Cannot assign __XWORD to FDer". Fixed on `bugfix/s20-this-deref-operand`: `REF(THIS^)` and
     `REF= THIS^` parse and build; ADR(THIS^)/ADR(fb) into a matching REF_TO build; bare THIS into a REF_TO is refused
-    with a `REF(THIS^)` hint.
+    with a `REF(THIS^)` hint. Merged (#388, `8d576ad`).
 29. **A REFERENCE TO output fails g++ (found by item 8's review; predates it).** A function or method `REFERENCE
     TO` output fails g++ even captured into its own type; it is accepted, against the severity rule. Fixed on
     `bugfix/s20-reference-outputs`: a FUNCTION/METHOD REFERENCE TO output's capture is an error and its declaration

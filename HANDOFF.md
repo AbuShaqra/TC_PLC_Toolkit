@@ -109,7 +109,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   Disable removes a legacy `.gitattributes` block only when the old `originalEol` key is set. Older
   object-extension lists outside R19 (`codeIdentity`, `xaeErrorPlacement`, `customEditorProvider`) differ on
   purpose and stay.
-- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–27, 32–66 and 68–71 merged as fork #267–#386 (`11f93e1`); 28 gating, 77 next (fixes the user's VAR_IN_OUT METHOD report), 72–87 and 29–31 fixed on branches, 90 (MOCK on library FBs, user report) in progress; 28–31, 72–90 open; 79–84 are the known gaps, scheduled by the user 2026-12-07):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
+- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–28, 32–66 and 68–71 merged as fork #267–#388 (`8d576ad`); 77 gating (fixes the user's VAR_IN_OUT METHOD report), 72–87 and 29–31 fixed on branches, 90 (MOCK on library FBs, user report) in progress; 29–31, 72–90 open; 79–84 are the known gaps, scheduled by the user 2026-12-07):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
   Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". **Decided
   (user, 2026-12-05): new commands use `tcToolkit.*`**; existing `twincat.*` ids stay (CLAUDE.md). **Done
   (user, 2026-12-05): the `Co-Authored-By: Claude` trailers of #71–#74 removed** — `dev` rewritten from `c8ac6d7`
