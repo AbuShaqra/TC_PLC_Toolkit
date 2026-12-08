@@ -449,7 +449,7 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     ARRAY alias of a subrange (`x : LARR; x[1] := v`) is not range-checked.
     Fixed on `bugfix/s20-library-subrange-init`: such subranges start at their low bound, local
     ones too (they also started at 0); the library compiler records `subrangeLow` for them; library ARRAY alias stores
-    are checked.
+    are checked. Merged (#426, `fa5f84a`).
 88. **Typing through `ar[i]^` (found by item 86's work; predate it).** The checker's subscript step drops the
     element's REF_TO, so `ar[i]^ := 5` (an INT into a STRING element) passes and fails g++ (`n := ar[i]^` is
     refused); fixing it changes how every `ar[i]^` is checked. `ARRAY OF ARRAY OF REF_TO STRING` does not parse.
