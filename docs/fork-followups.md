@@ -545,7 +545,10 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     ones included, without a warning.
 98. **A bare name two libraries declare (user 2026-12-08, settles item 92's open question).** With two libraries
     declaring `X`, an unqualified `X` warns that it is ambiguous and takes the first `-L` path's library, and the
-    warning names that library. Today it takes the first silently. In progress on `feature/s20-ambiguous-bare-name`.
+    warning names that library. Today it takes the first silently. Merged (#438, `84da6f9`) after three reviewer passes:
+    every body is walked (actions, GET/SET each with its own VARs, initial values, type positions), and a source
+    declaration, local, member (inherited ones included, library bases too) or enum value hides the name. **Left:**
+    test-file warnings come only from the CLI; the walk is syntactic, so an unqualified library enum value is not seen.
 99. **Library global emission order (found by item 97's second review; predate it, fail with fb_init off too).** A
     library global whose block type is declared later is emitted before its class ("incomplete type"); a program
     global initialised from a library global gives "'LG1' was not declared"; libraries passed in reverse dependency
@@ -564,6 +567,9 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     `TYPE TI : INT := lg.q; END_TYPE` gives a program `g : TI` no initial value (`inline TI G{};`); a library STRUCT
     field of type `TI` keeps it. To confirm with a constant default (a silent wrong value if so). Not started; queued
     after item 101.
+103. **A named `ARRAY[*]` type as an array element fails g++ (found by item 94's work, predates it).** With
+    `TYPE T : ARRAY[*] OF INT; END_TYPE`, an `ARRAY[0..1] OF T` lowers the element to `IEC_INT`. Item 94 refuses the
+    inline form `ARRAY[..] OF ARRAY[*] OF …`. Not started; queued after item 102.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
