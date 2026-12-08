@@ -405,11 +405,13 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     `_MIN`/`_MAX` its header declares; an in-range constant skips the check. Merged (#410, `3f1a75f`).
 81. **Reference to a STRING or enumeration alias (item 70 left).** A `REFERENCE TO`/`REF_TO` a STRING or enumeration
     alias stays refused; numeric/bit/BOOL/time aliases bind since item 70.
-    Fixed on `bugfix/s20-ref-string-enum-alias` (stacked on item 70): STRING/WSTRING aliases bind via `iec_var_at`
-    (now also alignment/layout-checked), enumeration aliases bind directly. **Left:** CHAR/WCHAR and STRUCT aliases.
+    Fixed on `bugfix/s20-ref-string-enum-alias`: STRING/WSTRING aliases bind via `iec_var_at`
+    (now also alignment/layout-checked), enumeration aliases bind directly; an S18 test that pinned the refusal of
+    REF= to a library STRING alias now expects it accepted. **Left:** CHAR/WCHAR and STRUCT aliases. Merged (#412,
+    `0f77a52`).
 82. **FB inputs whose EXTENDS chain reaches a library block (item 74 left).** Never judged unrelated, so an unrelated
     FB given to such an input still reaches g++.
-    Fixed on `bugfix/s20-fb-input-library-base` (stacked on item 74): the chain is followed through library blocks of
+    Fixed on `bugfix/s20-fb-input-library-base`: the chain is followed through library blocks of
     archives that record their base (no format change). **Left:** older-archive and native-source blocks.
 83. **SEL/MUX ARRAY elements item 75 left.** A STRING element's length (`STRING(10)` beside `STRING(20)`) and a
     pointer element's target (`ARRAY OF POINTER TO INT` beside `… TO DINT`) are not compared; both fail g++, inline
