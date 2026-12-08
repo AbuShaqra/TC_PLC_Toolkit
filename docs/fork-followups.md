@@ -379,11 +379,11 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 78. **REF_TO comparisons of unrelated types (found by item 77's work; predate it).** `rb = ro`, `rd = rb`,
     `rd = ADR(f)`, `rb = ADR(i)`, `rb = pb`, `rb = REF(i)` have no type check and fail g++; `rb = SEL(c, ADR(d),
     ADR(d))` selects an integer and fails g++.
-    Fixed on `bugfix/s20-ref-compare-types` (stacked on item 77): unrelated targets refused in `=`/`<>`/EQ/NE;
+    Fixed on `bugfix/s20-ref-compare-types`: unrelated targets refused in `=`/`<>`/EQ/NE;
     related ones (same, or derived either way) now build; same-C++-storage pairs (DWORD/UDINT …) stay accepted, though
     `rdw := rud` is refused; the SEL case builds with item 71. **Decided (user, 2026-12-07):** same-storage pairs
     are refused too (`rdw = rud`, `rdw = REF(ud)`), as the assignment is; done on item 85's comparisons branch
-    (`396c400`), which also refuses `raw := REF(au)` (REF_TO ARRAY OF WORD given ARRAY OF UINT).
+    (`396c400`), which also refuses `raw := REF(au)` (REF_TO ARRAY OF WORD given ARRAY OF UINT). Item 78 merged (#406, `08b0dba`).
 
 **Known gaps scheduled (user 2026-12-07: "Schedule the known gaps").** Left by items 25, 26/76, 69, 70, 74 and 75;
 each is worked after its parent merges or on top of its branch. Re-probe each on the head first.
