@@ -458,11 +458,17 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     arrays and `pa^[i]^`; each gets the diagnostics of the plain `r^`. Newly refused (built before): a STRING into an INT
     element through a reference (`ai[i]^ := 'abc'`); newly warned by default: `IF ai[i]^ THEN`, narrowing stores.
     Corpus differ=0. The nested-array parse is item 94. **Left:** `^^` (also plain `rr^^`) stays untyped; `pa^` as a
-    whole ARRAY.
+    whole ARRAY. Merged (#428, `3ae32f0`).
 89. **Subranges item 87 left (found by its work; predate it).** A subrange bounded by a CONSTANT past 2^53
     (`LINT(BIG..BIG + 10)`) does not build: `constexpr LINT_t X_MIN = BIG;` calls a non-constexpr conversion, and the
     local `_MIN` line is emitted before `BIG`. A local bound with a typed literal (`INT(INT#1 + 2..10)`) is not folded
     for STRUCT fields, globals and ARRAY elements, which start at 0.
+    Fixed on `bugfix/s20-subrange-const-bounds` (`b979086`, gating): `resolveArrayBounds` (`array-bounds.ts`) folds
+    such bounds in BigInt to an exact literal, so `_MIN`/`_MAX`, start values of locals, STRUCT fields, globals, ARRAY
+    elements, FB members and CONFIGURATION globals are exact (INT64's minimum as `(-9223372036854775807LL - 1)`); a
+    named bound past 2^53 with no exact value in the base type is refused. Corpus differ=0. **Left (predate it):** a
+    VAR_INST member of any subrange starts at 0 (`collectVarInstMembers`, `codegen.ts:4621`, no `scalarTypeInit`); a
+    literal bound `LINT(-9223372036854775808..0)` emits `-9223372036854775808ULL`, a g++ narrowing error in braces.
 90. **MOCK on an instance of a library FUNCTION_BLOCK fails g++ (user report 2026-12-07, found while prototyping
     mocks).** `MOCK m.t` on a `TON`/`CTU` (bundled `.stlib`) or a block from a user-compiled `.stlib` gives
     `'class strucpp::TON' has no member named '__mocked_'`; a project FB mocks fine. Library FB classes carry no mock
@@ -497,7 +503,8 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     Both libraries' C++ must then compile and link side by side, so each library's C++ goes in its own namespace (the
     manifest's C++ namespace, `--lib-namespace`), `NS.X` resolves to that library's declaration, and a library's own
     calls bind to its own. The rule holds for a library given as sources too. Open: what an unqualified `X` means
-    when two libraries declare it (today the first `-L` path's). Not started; queued after item 89.
+    when two libraries declare it (today the first `-L` path's; kept). In progress on `feature/s20-two-library-same-name`:
+    the second library's clashing POU is renamed `X__LB` in C++ only when both are needed (`clash-renames.ts`).
 93. **ANY and ANY_* as a declared input type (user 2026-12-08).** On development `5c634c1`, `VAR_INPUT v : ANY;` in a
     user FUNCTION is "Undefined type 'ANY' in FUNCTION 'F_Any'"; `ANY_NUM` likewise. ANY/ANY_* exist only as
     constraints on the standard functions' parameters (`std-function-registry.ts`). TwinCAT library FUNCTIONs declare
