@@ -453,6 +453,12 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
 88. **Typing through `ar[i]^` (found by item 86's work; predate it).** The checker's subscript step drops the
     element's REF_TO, so `ar[i]^ := 5` (an INT into a STRING element) passes and fails g++ (`n := ar[i]^` is
     refused); fixing it changes how every `ar[i]^` is checked. `ARRAY OF ARRAY OF REF_TO STRING` does not parse.
+    Fixed on `bugfix/s20-ar-deref-typing` (`3b621b8`): the checker's dereference step types `ar[i]^` through the access
+    chain (`reachedPointee`, `type-checker.ts`), for REF_TO/POINTER TO elements, 2-D, named ARRAY types, STRUCT member
+    arrays and `pa^[i]^`; each gets the diagnostics of the plain `r^`. Newly refused (built before): a STRING into an INT
+    element through a reference (`ai[i]^ := 'abc'`); newly warned by default: `IF ai[i]^ THEN`, narrowing stores.
+    Corpus differ=0. The nested-array parse is item 94. **Left:** `^^` (also plain `rr^^`) stays untyped; `pa^` as a
+    whole ARRAY.
 89. **Subranges item 87 left (found by its work; predate it).** A subrange bounded by a CONSTANT past 2^53
     (`LINT(BIG..BIG + 10)`) does not build: `constexpr LINT_t X_MIN = BIG;` calls a non-constexpr conversion, and the
     local `_MIN` line is emitted before `BIG`. A local bound with a typed literal (`INT(INT#1 + 2..10)`) is not folded
@@ -498,6 +504,12 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     such inputs (the callee gets a descriptor: value pointer, size, type class, `__SYSTEM.AnyType`), so a stub `.stlib`
     (R23) keeping that signature cannot compile. **Decided (user, 2026-12-08):** the full descriptor — a body reads
     the value pointer, size and type class (`__SYSTEM.AnyType`), as in TwinCAT. Not started; queued after item 92.
+94. **Arrays of arrays (user 2026-12-08, found by item 88's work).** `ARRAY[0..2] OF ARRAY[0..1] OF INT` is a parse error
+    ("Expected `Identifier`, found `ARRAY`"). IEC 61131-3 does not allow it (an element is a type name); TwinCAT and
+    CODESYS accept it as an array of arrays, indexed `a[i][j]`. A named inner ARRAY type works today. Needs the parser's
+    `arrayType`, the type model (`elementTypeName`, ~232 uses in `src/`), initializers and codegen; lowering to a
+    synthesized named TYPE is one route (its naming in messages to be settled). Likely a dialect feature, refused
+    under `--dialect iec-3`. Not started; queued after item 93.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
