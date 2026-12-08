@@ -349,7 +349,7 @@ assert(/^\^1\.67\./.test(pkg.engines.vscode), `engine stays ^1.67 (${pkg.engines
     assert(cmdLinks.every(id => contributed.has(id)), 'every welcome command link names a contributed command');
     const web = links.filter(l => /^https:/.test(l));
     assert(web.includes('https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv'), 'Start view links the roadmap page');
-    assert(web.includes('https://github.com/AbuShaqra/TC_PLC_Toolkit/releases') && web.includes('https://github.com/AbuShaqra/TC_PLC_Toolkit/issues'),
+    assert(web.includes('https://github.com/AbuShaqra/tc-toolkit/releases') && web.includes('https://github.com/AbuShaqra/tc-toolkit/issues'),
         'Start view links the release notes and the issue tracker');
 }
 
@@ -394,7 +394,7 @@ assert(/^\^1\.67\./.test(pkg.engines.vscode), `engine stays ^1.67 (${pkg.engines
 
 // ── Marketplace manifest (R11): what vsce and Open VSX publish from ─────────────────────────────
 {
-    const GITHUB = 'https://github.com/AbuShaqra/TC_PLC_Toolkit';
+    const GITHUB = 'https://github.com/AbuShaqra/tc-toolkit';
     assert(pkg.publisher === 'a-abushaqra', 'the publisher is the Marketplace / Open VSX publisher ID');
     assert(pkg.repository && pkg.repository.url === `${GITHUB}.git` && pkg.bugs && pkg.bugs.url === `${GITHUB}/issues`
         && typeof pkg.homepage === 'string' && pkg.homepage.startsWith(GITHUB),

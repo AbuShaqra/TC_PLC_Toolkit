@@ -29,7 +29,7 @@ other editors that use it):
 
 **Without marketplace access** (an offline PC, or a version before 0.11.1): download
 `twincat-plc-toolkit-<version>.vsix` from the
-[GitHub Releases](https://github.com/AbuShaqra/TC_PLC_Toolkit/releases) and install it with
+[GitHub Releases](https://github.com/AbuShaqra/tc-toolkit/releases) and install it with
 **Extensions** view → **⋯** → **Install from VSIX…**, or
 `code --install-extension twincat-plc-toolkit-<version>.vsix --force`. After replacing an older version
 this way, **fully restart VS Code**.
@@ -147,7 +147,7 @@ What is planned next, in what order and when:
 ## Contact
 
 Questions, feedback and security reports: **[hello@tctoolkit.dev](mailto:hello@tctoolkit.dev)**. Bugs and feature requests are
-welcome as [GitHub issues](https://github.com/AbuShaqra/TC_PLC_Toolkit/issues); report a security problem by email
+welcome as [GitHub issues](https://github.com/AbuShaqra/tc-toolkit/issues); report a security problem by email
 instead (see [SECURITY.md](SECURITY.md)).
 
 ## License

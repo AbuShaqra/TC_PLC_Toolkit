@@ -55,7 +55,7 @@ code --install-extension twincat-plc-toolkit-<version>.vsix --force
 ```
 
 No flags are needed: `package.json` names the GitHub `repository` (vsce rewrites the README's relative links
-to `github.com/AbuShaqra/TC_PLC_Toolkit/blob/HEAD/...` and its images to `.../raw/HEAD/...`, so they work on
+to `github.com/AbuShaqra/tc-toolkit/blob/HEAD/...` and its images to `.../raw/HEAD/...`, so they work on
 the Marketplace; `media/readme/` itself does not ship) and `LICENSE` is found and shipped. CI, Release and
 Publish all use this vsce version (`test_start_contributions.js` checks they agree); change it in all three
 workflows and here together. `npx --yes @vscode/vsce@4.1.1 ls` lists what would ship (≈770 files, ≈5 MB
@@ -166,7 +166,7 @@ every push to `main` that touches them (and by hand). None of it ships in the VS
 Actions*. The site is served at **`https://tctoolkit.dev`** (custom domain, registered at Cloudflare): *Settings → Pages →
 Custom domain* holds `tctoolkit.dev` (an Actions-deployed site needs no `CNAME` file), and the Cloudflare DNS has the
 apex `A`/`AAAA` records for GitHub Pages plus `www` → `abushaqra.github.io`, DNS-only (grey cloud). Without the domain
-it is `https://abushaqra.github.io/TC_PLC_Toolkit/`. Every link in `site/` and the generated docs is relative, so the
+it is `https://abushaqra.github.io/tc-toolkit/`. Every link in `site/` and the generated docs is relative, so the
 site works under either base path; only the `og:url`/`og:image`/canonical tags in `site/index.html` name the domain.
 
 ## Tests
