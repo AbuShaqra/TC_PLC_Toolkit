@@ -391,9 +391,12 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
 79. **Enumerator/variable clashes item 25 left.** A value of two enumerations, a library enumeration, a global
     variable and an inherited member get no clash warning; in an `EXTENDS` FB a base member named like an enumerator
     is the enumerator in a statement too; a CASE label naming such a variable (`CASE x OF E2:`) is accepted and
-    fails g++. Fixed on `bugfix/s20-enum-clash-scope` (stacked on item 25): item 25's rule covers all five; a
+    fails g++. Fixed on `bugfix/s20-enum-clash-scope`: item 25's rule covers all five; a
     CASE label on an enumeration selector is the enumerator; a file-level VAR_GLOBAL so named stays refused (your
-    call A). **Left:** a CASE label naming any non-constant variable is accepted and fails g++.
+    call A). At an initial-value position expecting one of two enumerations that have the value, the warning names
+    that one; item 25's "no warning for a value of two enumerations" test is dropped (item 79 warns there).
+    **Left:** a CASE label naming any non-constant variable is accepted and fails g++; at a position expecting an
+    inline enumeration the warning can name another enumerator than codegen uses. Merged (#408, `8f7dcb4`).
 80. **Library subrange stores item 69 left.** An ARRAY field of a library STRUCT is not resolved (its stores are
     unchecked); a library subrange whose low bound is not an integer literal has no `subrangeLow` (unchecked); an
     in-range constant store still gets a runtime check.
