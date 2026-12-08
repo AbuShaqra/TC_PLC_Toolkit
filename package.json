@@ -12,13 +12,13 @@
   },
   "pricing": "Free",
   "qna": false,
-  "homepage": "https://github.com/AbuShaqra/TC_PLC_Toolkit#readme",
+  "homepage": "https://github.com/AbuShaqra/tc-toolkit#readme",
   "bugs": {
-    "url": "https://github.com/AbuShaqra/TC_PLC_Toolkit/issues"
+    "url": "https://github.com/AbuShaqra/tc-toolkit/issues"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/AbuShaqra/TC_PLC_Toolkit.git"
+    "url": "https://github.com/AbuShaqra/tc-toolkit.git"
   },
   "engines": {
     "vscode": "^1.67.0"
@@ -178,7 +178,7 @@
     "viewsWelcome": [
       {
         "view": "twincatStart",
-        "contents": "Create a TwinCAT 3 project, or open one.\n[Create New Project…](command:twincat.createProject)\n[Open Existing Project…](command:twincat.openProject)\n[Open Start Page](command:twincat.openStartPage)\n[Getting started](command:twincat.openGettingStarted) · [Roadmap](https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv) · [Release notes](https://github.com/AbuShaqra/TC_PLC_Toolkit/releases) · [Report an issue](https://github.com/AbuShaqra/TC_PLC_Toolkit/issues) · [Settings](command:twincat.openSettings)"
+        "contents": "Create a TwinCAT 3 project, or open one.\n[Create New Project…](command:twincat.createProject)\n[Open Existing Project…](command:twincat.openProject)\n[Open Start Page](command:twincat.openStartPage)\n[Getting started](command:twincat.openGettingStarted) · [Roadmap](https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv) · [Release notes](https://github.com/AbuShaqra/tc-toolkit/releases) · [Report an issue](https://github.com/AbuShaqra/tc-toolkit/issues) · [Settings](command:twincat.openSettings)"
       },
       {
         "view": "twincatExplorer",
@@ -1053,6 +1053,23 @@
             "default": "",
             "scope": "machine",
             "markdownDescription": "Full path to the `g++` executable that runs the project's **TEST** files. Empty = use `#tcToolkit.compiler.gppPath#`, else `g++` from `PATH`. Test files are sidecar `*.test.st` files outside the `.plcproj`; they run on the development machine, never in XAE."
+          },
+          "tcToolkit.tests.libraryStubs": {
+            "type": "string",
+            "enum": ["download", "off"],
+            "enumDescriptions": [
+              "Download the stub packs of the libraries the project references (once, into ~/.tc-toolkit/library-stubs) and use them in test runs.",
+              "Use no library stubs."
+            ],
+            "default": "download",
+            "scope": "window",
+            "markdownDescription": "**Library stubs for unit tests.** Code that uses a vendor library block (`AXIS_REF`, `MC_Power` …) only compiles in a test run when that library's declarations are present. A stub pack declares a library's types and blocks with empty bodies: the blocks do nothing and keep their outputs' initial values. `download` fetches the packs of the libraries the `.plcproj` references from TC Toolkit's public stub releases, once, and checks each file; `off` uses none. The **PLC Libraries** view also shows a pack's definitions for a library this machine has no local data for. Packs are not made by or affiliated with Beckhoff and are for tests on a PC only. See `#tcToolkit.tests.libraryStubsFolder#` to use your own."
+          },
+          "tcToolkit.tests.libraryStubsFolder": {
+            "type": "string",
+            "default": "",
+            "scope": "machine",
+            "markdownDescription": "A folder of your own `.stlib` library files to use in test runs **instead of** the downloaded stub packs. Every `.stlib` in it is compiled into each test run. Empty = use `#tcToolkit.tests.libraryStubs#`."
           }
         }
       },

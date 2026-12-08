@@ -55,7 +55,7 @@ code --install-extension twincat-plc-toolkit-<version>.vsix --force
 ```
 
 No flags are needed: `package.json` names the GitHub `repository` (vsce rewrites the README's relative links
-to `github.com/AbuShaqra/TC_PLC_Toolkit/blob/HEAD/...` and its images to `.../raw/HEAD/...`, so they work on
+to `github.com/AbuShaqra/tc-toolkit/blob/HEAD/...` and its images to `.../raw/HEAD/...`, so they work on
 the Marketplace; `media/readme/` itself does not ship) and `LICENSE` is found and shipped. CI, Release and
 Publish all use this vsce version (`test_start_contributions.js` checks they agree); change it in all three
 workflows and here together. `npx --yes @vscode/vsce@4.1.1 ls` lists what would ship (≈770 files, ≈5 MB
@@ -166,7 +166,7 @@ every push to `main` that touches them (and by hand). None of it ships in the VS
 Actions*. The site is served at **`https://tctoolkit.dev`** (custom domain, registered at Cloudflare): *Settings → Pages →
 Custom domain* holds `tctoolkit.dev` (an Actions-deployed site needs no `CNAME` file), and the Cloudflare DNS has the
 apex `A`/`AAAA` records for GitHub Pages plus `www` → `abushaqra.github.io`, DNS-only (grey cloud). Without the domain
-it is `https://abushaqra.github.io/TC_PLC_Toolkit/`. Every link in `site/` and the generated docs is relative, so the
+it is `https://abushaqra.github.io/tc-toolkit/`. Every link in `site/` and the generated docs is relative, so the
 site works under either base path; only the `og:url`/`og:image`/canonical tags in `site/index.html` name the domain.
 
 ## Tests
@@ -187,6 +187,7 @@ node test/test_pending_conflict.js   # pending edits kept as a conflict after an
 node test/test_test_runner.js # R18: sidecar discovery, project export as compiler input, reportSummary
 node test/test_test_runner_real.js    # R18 end to end through the compiler and g++, incl. every assertion, ADVANCE_TIME and the mocks
 node test/test_test_runner_timeout.js # R18: a timeout kills the compiler's own children (skipped on Windows)
+node test/test_stub_packs.js  # R23: library stub packs (index cache, SHA-256, dependencies, off/folder) and a stub run end to end (needs g++ for that part)
 node test/test_test_run_output.js     # R21: the text a run records for the Test Results panel (CRLF, per-test lines, summary)
 node test/test_test_run_panel.js      # R21: the real run handler under a stubbed vscode records the sample's run (needs g++)
 node test/test_mcp_test_diff_tools.js # R18/R19 MCP tools: list_tests, gated run_tests, list_st_changes, st_diff
@@ -1055,8 +1056,23 @@ src/
                         --json`, process-tree kill on cancel/timeout), runProjectTests (one project's run
                         for the Test Explorer and MCP run_tests alike: temp dir, export, the project's and
                         objects' pragma defines, `--test --json` — or `mode: ['--list-tests']` for MCP
-                        list_tests, no g++ — cleanup) and reportSummary (the report's
+                        list_tests, no g++ — cleanup; `libraryStubs` adds core/stubPacks' folders with
+                        `-L`, omitted = none) and reportSummary (the report's
                         counts, counted from the statuses when it has no `summary`)
+    stubPacks           R23: library stub packs for test runs. referencedLibraries reads the `.plcproj`'s
+                        library references; stubPackDirs fetches the pack index (DEFAULT_INDEX_URL, the
+                        public tc-toolkit-stubs latest release; cached in ~/.tc-toolkit/library-stubs,
+                        refreshed at most daily, the cached one kept when a refresh fails), downloads the
+                        referenced packs and their dependencies once (SHA-256 from the index, atomic
+                        writes) and returns one folder per pack — only referenced packs, because the
+                        compiler builds every `.stlib` on `-L` into each test. `mode: 'off'`; `folder`
+                        passes a user's own folder as it is. Never used by Compile Project.
+                        stubPacksFor(names) is the same for a set of names and maps each pack to its file
+    stubCatalog         The "PLC Libraries" view's stub definitions: stlibTypes turns a `.stlib` manifest
+                        into the view's type list (spelling from the pack's shipped ST source, since the
+                        manifest upper-cases names); withStubTypes fills only catalog entries with no
+                        types (local data wins) and marks them `stub`. extension.js hands the library
+                        provider an addStubTypes closure over it
     compile             The compile check of one project (R3.2's orchestration): checkCompileSetup,
                         runProjectCheck (object files read through the caller's readText — the
                         extension folds unsaved and pending edits in —, check units, library
