@@ -506,7 +506,8 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     when two libraries declare it (today the first `-L` path's; kept). In progress on `feature/s20-two-library-same-name`:
     the second library's clashing POU is renamed `X__LB` in C++ only when both are needed (`clash-renames.ts`), so
     programs without a clash are byte-identical; FUNCTION, FB (methods, EXTENDS), STRUCT, enum and subrange, from
-    `.stlib` or sources; gating (`890ed6e`). **Left:** a global or INTERFACE two libraries declare is still refused, as is
+    `.stlib` or sources; merged (#432, `4be11a7`) after three reviewer passes (the first found a silent wrong value in a library
+    compile, now refused). **Left:** a global or INTERFACE two libraries declare is still refused, as is
     one with its own `cppName` or beside a same-named standard function; a test file does not lower `NS.X`.
 93. **ANY and ANY_* as a declared input type (user 2026-12-08).** On development `5c634c1`, `VAR_INPUT v : ANY;` in a
     user FUNCTION is "Undefined type 'ANY' in FUNCTION 'F_Any'"; `ANY_NUM` likewise. ANY/ANY_* exist only as
