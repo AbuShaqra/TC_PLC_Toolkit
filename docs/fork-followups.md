@@ -443,11 +443,11 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
 86. **`CONCAT(ar[i]^, 'k')` over an `ARRAY OF REF_TO STRING(n)` fails g++ (found by item 81's work; predates it).**
     The literal is cast to a type that does not exist (`IEC___INLINE_ARRAY_STRING`).
     Fixed on `bugfix/s20-concat-ref-string-elem`: codegen's type fallback now follows subscripts (also FIND, WSTRING,
-    POINTER TO, named and STRUCT field arrays, 2-D).
+    POINTER TO, named and STRUCT field arrays, 2-D). Merged (#424, `40c41fb`).
 87. **Library subranges item 80 left (found by its work; predate it).** A variable of a library subrange with no
     `subrangeLow` starts at 0, below its low bound (`LSRX C{};` with low 2): a silent wrong initial value. A library
     ARRAY alias of a subrange (`x : LARR; x[1] := v`) is not range-checked.
-    Fixed on `bugfix/s20-library-subrange-init` (stacked on item 80): such subranges start at their low bound, local
+    Fixed on `bugfix/s20-library-subrange-init`: such subranges start at their low bound, local
     ones too (they also started at 0); the library compiler records `subrangeLow` for them; library ARRAY alias stores
     are checked.
 88. **Typing through `ar[i]^` (found by item 86's work; predate it).** The checker's subscript step drops the
