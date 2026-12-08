@@ -402,7 +402,7 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     in-range constant store still gets a runtime check.
     Fixed on `bugfix/s20-library-subrange-fields`: ARRAY fields are stepped into; a subrange with no `subrangeLow`
     (bounds of literals only, or past 2^53; bounds naming constants were already recorded) is checked against the
-    `_MIN`/`_MAX` its header declares; an in-range constant skips the check.
+    `_MIN`/`_MAX` its header declares; an in-range constant skips the check. Merged (#410, `3f1a75f`).
 81. **Reference to a STRING or enumeration alias (item 70 left).** A `REFERENCE TO`/`REF_TO` a STRING or enumeration
     alias stays refused; numeric/bit/BOOL/time aliases bind since item 70.
     Fixed on `bugfix/s20-ref-string-enum-alias` (stacked on item 70): STRING/WSTRING aliases bind via `iec_var_at`
