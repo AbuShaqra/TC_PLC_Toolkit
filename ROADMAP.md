@@ -182,7 +182,7 @@ in PR #33. Templates: `scripts/build-project-templates.js` → `resources/templa
 
 ### R3.5 — Compile Project: compiler at release I, conditional pragmas, `.plcproj` compiler defines
 
-**Status:** merged 2026-11-11 23:55 UTC as [PR #35](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/35)
+**Status:** merged 2026-11-11 23:55 UTC as [PR #35](https://github.com/AbuShaqra/tc-toolkit/pull/35)
 (`791fc3a`), see Done.
 
 **What it does.** Re-vendors the bundled compiler at fork `eb52d2c` (release I plus #118 and #119, S11b) and turns on S11's `conditional_pragmas` in
@@ -211,7 +211,7 @@ name whose type differs per branch resolves to unknown; a conditional VAR header
 or the inheritance chain unknown. A unit with no directive keeps the old output byte for byte. Details:
 DEVELOPMENT.md "Conditional pragmas in the language server (R12)".
 
-**Status:** merged 2026-11-12 10:56 UTC as [PR #36](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/36)
+**Status:** merged 2026-11-12 10:56 UTC as [PR #36](https://github.com/AbuShaqra/tc-toolkit/pull/36)
 (`02f2b96`) after the user's Windows checks; new `src/lsp/conditionals.js` and `test/test_conditional_pragmas.js`.
 
 ### R11 — Publish to the VS Code Marketplace (user's ask 2026-11-09)
@@ -335,7 +335,7 @@ No estimates on purpose. Older reasons and numbers stay in [docs/handoff-finding
 "Deferred work".
 
 **Toolkit**
-- **R22 website on GitHub Pages** (user, 2026-12-07) — PR [#107](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/107) into `dev`: a landing page with a VS Code demo recorded in code-server (simulated PLC), and Docs rendered from the user guide on every deploy; `dev` merged into `main` without a release the same day (user) so it publishes
+- **R22 website on GitHub Pages** (user, 2026-12-07) — PR [#107](https://github.com/AbuShaqra/tc-toolkit/pull/107) into `dev`: a landing page with a VS Code demo recorded in code-server (simulated PLC), and Docs rendered from the user guide on every deploy; `dev` merged into `main` without a release the same day (user) so it publishes
 - **`__QUERYINTERFACE` / `__QUERYPOINTER` refusals not flagged (user's XAE probe, 2026-12-02):** the language
   checks report 0 findings where XAE refuses: a source interface not extending `__SYSTEM.IQueryInterface` (C0239) and
   a `__QUERYPOINTER` destination that is `PVOID` or not a pointer (C0241). The compile check gains them with fork S18 H;
@@ -382,7 +382,7 @@ No estimates on purpose. Older reasons and numbers stay in [docs/handoff-finding
 - **Regenerate the social preview** (`node scripts/make-social-preview.js` on Windows, needs Segoe UI) and upload it
   under the repo's Settings → Social preview.
 - **Showcase screenshots:** move the scripts from the user's `scratch/showcase/` to `scripts/showcase/` (~30 min).
-- **Reply on issue [#25](https://github.com/AbuShaqra/TC_PLC_Toolkit/issues/25):** v0.11.0 carries Add Get / Add Set
+- **Reply on issue [#25](https://github.com/AbuShaqra/tc-toolkit/issues/25):** v0.11.0 carries Add Get / Add Set
   Accessor (PR #27), so the reply is due.
 - **Simulation program** (moved from R14 by the user, 2026-11-12): the generated C++ built with g++ into a standalone
   program that runs the PLC code cyclically on the PC; it cannot run vendor-library blocks (only their signatures exist).
@@ -403,37 +403,37 @@ No estimates on purpose. Older reasons and numbers stay in [docs/handoff-finding
 
 ## Done
 
-Shipped work lives in git history and the [releases](https://github.com/AbuShaqra/TC_PLC_Toolkit/releases).
+Shipped work lives in git history and the [releases](https://github.com/AbuShaqra/tc-toolkit/releases).
 Newest first; details are in each PR.
 
 **Toolkit**
 - **Compiler pinned at fork `95fa9e7`** (user's report, 2026-12-06) — S20 item 56: a unit test may call a same-project FB's PRIVATE/PROTECTED methods and name a program's members as `MAIN.x` (one instance whose state carries across tests); also items 32, 37 and 38. Only the bundle changed (PR #104)
-- **R21 Test Explorer output and Source Control ST diffs** (user, 2026-12-06) — PR [#102](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/102) into `dev`: a test run records its lines, one per result and a summary, in the Test Results panel; a TwinCAT object's Source Control diff (Changes, Staged Changes, Timeline) opens as an ST diff of the same two versions (`tcToolkit.git.stDiffInSourceControl`), and an enabled filter is re-pointed at the running build
+- **R21 Test Explorer output and Source Control ST diffs** (user, 2026-12-06) — PR [#102](https://github.com/AbuShaqra/tc-toolkit/pull/102) into `dev`: a test run records its lines, one per result and a summary, in the Test Results panel; a TwinCAT object's Source Control diff (Changes, Staged Changes, Timeline) opens as an ST diff of the same two versions (`tcToolkit.git.stDiffInSourceControl`), and an enabled filter is re-pointed at the running build
 - **Compiler pinned at fork `22c26b0`** (user, 2026-12-06) — S20 items 1–22, 33, 34, 39 and 40 (fork #267–#306): the review follow-ups merged so far, among them C++17 generated code, `__XWORD` arithmetic and the shared-reference lock. Toolkit suite 159/159 FULL on Linux
-- **R20 R18/R19 review follow-ups** (user, 2026-12-05) — PRs [#79](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/79)–[#82](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/82) into `dev`: renamed objects diff against their old path; R18/R19 UI no longer names "TwinCAT"; one shared test run, `git()` and extension list; run-all/run-file commands and the start page's last counts; MCP `run_tests`/`list_tests` JSON (no confirmation, your call); an absent side's header line; export and ST caches; ST diffs configured in the untracked `.git/info/attributes` (your call)
-- **Compiler pinned at fork `8fccf71`** (user, 2026-12-05) — the test-codegen fixes (fork #265: a SETUP instance's FB_init runs, a member path through a file-level global resolves); was `e90c0d2` on a fork branch, now on `development`. [PR #75](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/75) into `dev` (`0b7a06e`), which also fixed two breaks from the direct `dev` pushes: the Objects-tree snapshot's untracked `.claude` rows, and R19's repository root against Windows 8.3 short paths
-- **R18 unit tests and R19 ST Git diffs** (user, 2026-12-04) — PRs [#71](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/71)–[#74](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/74) into `dev`: `*.test.st` sidecars in the Test Explorer run through the compiler's `--test --json`; ST-only Git diffs (compare, Source Control group, textconv); Start Page cards; MCP `write_test`, `list_tests`, `run_tests`, `list_st_changes`, `st_diff`; sample unit tests 18/18 (2026-12-05)
+- **R20 R18/R19 review follow-ups** (user, 2026-12-05) — PRs [#79](https://github.com/AbuShaqra/tc-toolkit/pull/79)–[#82](https://github.com/AbuShaqra/tc-toolkit/pull/82) into `dev`: renamed objects diff against their old path; R18/R19 UI no longer names "TwinCAT"; one shared test run, `git()` and extension list; run-all/run-file commands and the start page's last counts; MCP `run_tests`/`list_tests` JSON (no confirmation, your call); an absent side's header line; export and ST caches; ST diffs configured in the untracked `.git/info/attributes` (your call)
+- **Compiler pinned at fork `8fccf71`** (user, 2026-12-05) — the test-codegen fixes (fork #265: a SETUP instance's FB_init runs, a member path through a file-level global resolves); was `e90c0d2` on a fork branch, now on `development`. [PR #75](https://github.com/AbuShaqra/tc-toolkit/pull/75) into `dev` (`0b7a06e`), which also fixed two breaks from the direct `dev` pushes: the Objects-tree snapshot's untracked `.claude` rows, and R19's repository root against Windows 8.3 short paths
+- **R18 unit tests and R19 ST Git diffs** (user, 2026-12-04) — PRs [#71](https://github.com/AbuShaqra/tc-toolkit/pull/71)–[#74](https://github.com/AbuShaqra/tc-toolkit/pull/74) into `dev`: `*.test.st` sidecars in the Test Explorer run through the compiler's `--test --json`; ST-only Git diffs (compare, Source Control group, textconv); Start Page cards; MCP `write_test`, `list_tests`, `run_tests`, `list_st_changes`, `st_diff`; sample unit tests 18/18 (2026-12-05)
 - **Compiler pinned at fork `0ca7eec`** (user, 2026-12-02) — on `claude/focused-ptolemy-m6acaz`, for v0.12.0: release N
   (`d9b7c01`) → development `0ca7eec` (S13–S18 A/B); the `twincat3` profile gains S7's seven features plus
   `call_result_access`, `library_namespaces`, `inline_array_result`; both samples 0/0 and g++-clean; compiler messages now
   name variables as declared (one test adapted); `CHANGELOG.md` 0.12.0 with a Compiler part; package 0.12.0
-- **R17 XAE confirmation in the VS Code window** (user, 2026-12-02) — [PR #63](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/63) into `dev` (`45b49b2`, 12:22 UTC): an agent's `xae_build` asks in the VS Code window as a modal dialog; TC Toolkit starts in any folder holding a `.plcproj`; hand check owed
-- **R16 follow-ups** (user, 2026-12-02) — [PR #62](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/62) into `dev` (`1d24b5b`): Connect AI Agent entry points; the XAE build confirmation form (a "Build now" checkbox) and the `tcToolkit.mcp.confirmXaeBuild` opt-out
+- **R17 XAE confirmation in the VS Code window** (user, 2026-12-02) — [PR #63](https://github.com/AbuShaqra/tc-toolkit/pull/63) into `dev` (`45b49b2`, 12:22 UTC): an agent's `xae_build` asks in the VS Code window as a modal dialog; TC Toolkit starts in any folder holding a `.plcproj`; hand check owed
+- **R16 follow-ups** (user, 2026-12-02) — [PR #62](https://github.com/AbuShaqra/tc-toolkit/pull/62) into `dev` (`1d24b5b`): Connect AI Agent entry points; the XAE build confirmation form (a "Build now" checkbox) and the `tcToolkit.mcp.confirmXaeBuild` opt-out
 - **R16 MCP server** (user, 2026-12-01) — PRs #54–#61 into `dev` (phases 1b, 1, 2–6); not yet released; hand checks in a real VS Code owed
-- **Docs cleanup** (user, 2026-12-01) — [PR #50](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/50) into `dev`
-  (`013c3b6`), then [PR #51](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/51) to `main` (`a514d71`), 2026-12-01: finished
+- **Docs cleanup** (user, 2026-12-01) — [PR #50](https://github.com/AbuShaqra/tc-toolkit/pull/50) into `dev`
+  (`013c3b6`), then [PR #51](https://github.com/AbuShaqra/tc-toolkit/pull/51) to `main` (`a514d71`), 2026-12-01: finished
   plans deleted (deepening roadmap, R3.1 spike, S2 fork plan), the R15 decision record folded into DEVELOPMENT.md;
   docs only, no release.
-- **v0.11.0 released 2026-11-16 23:10 UTC** ([release](https://github.com/AbuShaqra/TC_PLC_Toolkit/releases/tag/v0.11.0);
+- **v0.11.0 released 2026-11-16 23:10 UTC** ([release](https://github.com/AbuShaqra/tc-toolkit/releases/tag/v0.11.0);
   dev → main PR #42, `ce688ea`; user: release it, 1.0.0 later) — everything since 0.10.1, with a `CHANGELOG.md`:
-  - **R15 ADS online monitoring** — [PR #41](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/41), squash `fbf2bdd`
+  - **R15 ADS online monitoring** — [PR #41](https://github.com/AbuShaqra/tc-toolkit/pull/41), squash `fbf2bdd`
     into `dev` 2026-11-16 21:09 UTC (started 2026-11-13 13:20 UTC). Go Online, inline values in both panes, a PLC Watch
     view, confirmed and logged writes (off by default); user decisions D1–D9 in
     DEVELOPMENT.md, "Online monitoring (roadmap R15)". When the local router refuses (4026 user-mode runtime), Go
     Online falls back to a PowerShell helper over Beckhoff's installed TwinCAT.Ads.dll. *Local runtime* targets the
     user-mode runtime's own NetId. Confirmed on the user's PC: Go Online through the helper, inline values, PLC Watch,
     writes, the user-mode NetId, Build and Activate on the first try, boot project with autostart, no helper left after closing.
-  - **Compiler at fork release N** — [PR #40](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/40) (`3c24371`); the
+  - **Compiler at fork release N** — [PR #40](https://github.com/AbuShaqra/tc-toolkit/pull/40) (`3c24371`); the
     `twincat3` profile gains `string_default_80`; fixes a library FUNCTION named LTIME read as a type.
   - **Activation (R14 follow-ups):** every activation installs the boot project with autostart; a user-mode NetId is
     trusted only for a running instance (`c95d52b`) or confirmed over ADS (`0978d5e`); a stale target offers
@@ -446,20 +446,20 @@ Newest first; details are in each PR.
   - **PLC Watch** in the bottom panel by default (`tcToolkit.online.watchLocation` = `sidebar` moves it); per-row
     redraws batched every 300 ms (`c5566b2`, `e17109a`).
   - **Show Problems** opens the Problems panel; the build time also comes from `_CompileInfo` (`f7eeb31`).
-- **Release M pinned** — [PR #39](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/39), 2026-11-14 (`c370b64`): compiler
+- **Release M pinned** — [PR #39](https://github.com/AbuShaqra/tc-toolkit/pull/39), 2026-11-14 (`c370b64`): compiler
   and runtime headers at `75a55de`, the TcToolkitSample g++ gap gone, profile gains the S10 features.
-- **R14 Build and Activate through XAE** — [PR #38](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/38), 2026-11-13 (`64ff7d9`).
-- **R13 C++ generation + g++ compile check** — [PR #37](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/37), 2026-11-13 (`02236c8`).
-- **R12 `{IF}`-aware language-server diagnostics** — [PR #36](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/36), 2026-11-12 (`02f2b96`).
-- **R3.5 compiler at `eb52d2c`, conditional pragmas, `.plcproj` compiler defines** — [PR #35](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/35), 2026-11-11 (`791fc3a`).
-- **Settings keys `tcToolkit.*`** — [PR #34](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/34), 2026-11-11 (`cd52afc`).
-- **R3.3, R3.4, R6–R9** (bundled compiler, library declarations, indexing, rename, comments/pragma hover, ESLint 10; the name TC Toolkit) — [PR #33](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/33), 2026-11-11 (`6424968`).
-- **R3.2 Compile Project** — [PR #32](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/32), 2026-11-10 (`28f24f1`).
-- **R2 sidebar, start page, Create New Project** — [PR #31](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/31), 2026-11-10 (`e5310ae`); licence to AGPL-3.0-or-later.
-- **R4 Objects-tree model** — [PR #30](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/30), 2026-11-09 (`d97cec3`).
-- **R3.1 STruC++ spike** (`docs/r3.1-strucpp-spike.md`, deleted; git history `c021eaa`) — [PR #29](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/29), 2026-11-09 (`1b82d08`).
-- **R5 and R1** (PROGRAMs stay PROGRAMs, XML parsing fixes, Add Get/Set Accessor; Generate ST rounded end) — [PR #27](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/27), 2026-11-09 (`0ea9fcd`).
-- **Roadmap set-up** (housekeeping) — [PR #26](https://github.com/AbuShaqra/TC_PLC_Toolkit/pull/26), 2026-11-09 (`caa686d`).
+- **R14 Build and Activate through XAE** — [PR #38](https://github.com/AbuShaqra/tc-toolkit/pull/38), 2026-11-13 (`64ff7d9`).
+- **R13 C++ generation + g++ compile check** — [PR #37](https://github.com/AbuShaqra/tc-toolkit/pull/37), 2026-11-13 (`02236c8`).
+- **R12 `{IF}`-aware language-server diagnostics** — [PR #36](https://github.com/AbuShaqra/tc-toolkit/pull/36), 2026-11-12 (`02f2b96`).
+- **R3.5 compiler at `eb52d2c`, conditional pragmas, `.plcproj` compiler defines** — [PR #35](https://github.com/AbuShaqra/tc-toolkit/pull/35), 2026-11-11 (`791fc3a`).
+- **Settings keys `tcToolkit.*`** — [PR #34](https://github.com/AbuShaqra/tc-toolkit/pull/34), 2026-11-11 (`cd52afc`).
+- **R3.3, R3.4, R6–R9** (bundled compiler, library declarations, indexing, rename, comments/pragma hover, ESLint 10; the name TC Toolkit) — [PR #33](https://github.com/AbuShaqra/tc-toolkit/pull/33), 2026-11-11 (`6424968`).
+- **R3.2 Compile Project** — [PR #32](https://github.com/AbuShaqra/tc-toolkit/pull/32), 2026-11-10 (`28f24f1`).
+- **R2 sidebar, start page, Create New Project** — [PR #31](https://github.com/AbuShaqra/tc-toolkit/pull/31), 2026-11-10 (`e5310ae`); licence to AGPL-3.0-or-later.
+- **R4 Objects-tree model** — [PR #30](https://github.com/AbuShaqra/tc-toolkit/pull/30), 2026-11-09 (`d97cec3`).
+- **R3.1 STruC++ spike** (`docs/r3.1-strucpp-spike.md`, deleted; git history `c021eaa`) — [PR #29](https://github.com/AbuShaqra/tc-toolkit/pull/29), 2026-11-09 (`1b82d08`).
+- **R5 and R1** (PROGRAMs stay PROGRAMs, XML parsing fixes, Add Get/Set Accessor; Generate ST rounded end) — [PR #27](https://github.com/AbuShaqra/tc-toolkit/pull/27), 2026-11-09 (`0ea9fcd`).
+- **Roadmap set-up** (housekeeping) — [PR #26](https://github.com/AbuShaqra/tc-toolkit/pull/26), 2026-11-09 (`caa686d`).
 
 **Fork** (`AbuShaqra/STruCpp`, branch `development`)
 - **R18 test-codegen fixes** — fork [#265](https://github.com/AbuShaqra/STruCpp/pull/265) (development `8fccf71`), 2026-12-05: a SETUP FB instance's FB_init runs in the test main; a member path through a file-level global resolves without symbol tables. Suite 9066 passed

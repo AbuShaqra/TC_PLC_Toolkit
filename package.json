@@ -12,13 +12,13 @@
   },
   "pricing": "Free",
   "qna": false,
-  "homepage": "https://github.com/AbuShaqra/TC_PLC_Toolkit#readme",
+  "homepage": "https://github.com/AbuShaqra/tc-toolkit#readme",
   "bugs": {
-    "url": "https://github.com/AbuShaqra/TC_PLC_Toolkit/issues"
+    "url": "https://github.com/AbuShaqra/tc-toolkit/issues"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/AbuShaqra/TC_PLC_Toolkit.git"
+    "url": "https://github.com/AbuShaqra/tc-toolkit.git"
   },
   "engines": {
     "vscode": "^1.67.0"
@@ -178,7 +178,7 @@
     "viewsWelcome": [
       {
         "view": "twincatStart",
-        "contents": "Create a TwinCAT 3 project, or open one.\n[Create New Project…](command:twincat.createProject)\n[Open Existing Project…](command:twincat.openProject)\n[Open Start Page](command:twincat.openStartPage)\n[Getting started](command:twincat.openGettingStarted) · [Roadmap](https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv) · [Release notes](https://github.com/AbuShaqra/TC_PLC_Toolkit/releases) · [Report an issue](https://github.com/AbuShaqra/TC_PLC_Toolkit/issues) · [Settings](command:twincat.openSettings)"
+        "contents": "Create a TwinCAT 3 project, or open one.\n[Create New Project…](command:twincat.createProject)\n[Open Existing Project…](command:twincat.openProject)\n[Open Start Page](command:twincat.openStartPage)\n[Getting started](command:twincat.openGettingStarted) · [Roadmap](https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv) · [Release notes](https://github.com/AbuShaqra/tc-toolkit/releases) · [Report an issue](https://github.com/AbuShaqra/tc-toolkit/issues) · [Settings](command:twincat.openSettings)"
       },
       {
         "view": "twincatExplorer",
