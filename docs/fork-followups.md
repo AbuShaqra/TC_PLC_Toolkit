@@ -366,7 +366,7 @@ fork side) and by the review of #265 (test codegen). Probed with the compiler at
 76. **Pointer and REF_TO operators item 26 left (found by its work; predate it).** `lw := p * 2` (a bare POINTER TO
     operand), `x := -r` and `b := r > r2` (REF_TO) pass the checker and fail g++. Fixed on `bugfix/s20-pointer-ref-operators` (stacked on item 26):
     `* / MOD **` and unary `- + NOT` on a POINTER TO, unary `- + NOT` on a REF_TO, and ordering a REF_TO against an
-    address are one error each; item 47's e2e wrongly expected `p * 2 = 0` to build and is corrected.
+    address are one error each; item 47's e2e wrongly expected `p * 2 = 0` to build and is corrected. Merged (#402, `556835e`).
 77. **Instance and reference operands item 28 left (found by its work; predate it).** An FB instance given to a
     REF_TO input (`t(rt := f)`) is accepted and fails g++ (`r := f` is refused); `rb = ADR(d)` (a base REF_TO
     against a derived address) fails g++; a METHOD call on a VAR_IN_OUT FB (`io.Add(1)`) fails g++. Fixed on
