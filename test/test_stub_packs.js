@@ -122,6 +122,11 @@ async function unit() {
             fetchImpl: fakeFetch(new Map([[INDEX_URL, Buffer.from(JSON.stringify(cyclic))], [`${base}LibA.stlib`, packA], [`${base}LibB.stlib`, packB]])) });
         assert(loop.used.length === 2, `a dependency cycle in the index (and a self-dependency) neither loops nor drops a pack (${loop.used})`);
 
+        const foreign = { ...index, platform: 'other' };
+        const other = await stubPackDirs(proj, { cacheDir: path.join(temp, 'c4'), indexUrl: INDEX_URL, now,
+            fetchImpl: fakeFetch(new Map([[INDEX_URL, Buffer.from(JSON.stringify(foreign))], [`${base}LibA.stlib`, packA], [`${base}LibB.stlib`, packB]])) });
+        assert(other.used.length === 0 && /not TwinCAT 3/.test(other.notes.join(' ')), `an index of another platform is not used (${other.notes})`);
+
         const none = await stubPackDirs(proj, { cacheDir: path.join(temp, 'c2'), indexUrl: INDEX_URL, fetchImpl: fakeFetch(new Map()), now });
         assert(none.dirs.length === 0 && /running without library stubs/.test(none.notes.join(' ')), 'no index and no cache: the run goes on without stubs, with a note');
     } finally {
