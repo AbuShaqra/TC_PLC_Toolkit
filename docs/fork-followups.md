@@ -541,7 +541,11 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     is accepted and writes a `const inline` global (undefined behaviour in C++). IEC wants the external declared
     CONSTANT too. Also `ADR(kc)` of a constant is allowed, so `p^ := …` writes it. **User calls (2026-12-09):** a
     non-CONSTANT VAR_EXTERNAL of a constant global is an error in every mode, even when only read; `ADR` of a constant
-    is an error in every mode. In progress.
+    is an error in every mode. **Merged as fork #444 (`eb30d9f`) after six reviews:** both rulings, plus every write
+    form (assignment, `=>`, FOR, MOVE, REF=, in-out, calls of a CONSTANT FB instance, a REF= rebinding a reference
+    held in a constant) through member, array, STRUCT, dereference, THIS^/SUPER^ and test-file paths; a library
+    constant is write-protected like a source one; a VAR_INPUT CONSTANT is constant only in its own instance or a
+    PROGRAM. Its follow-ups are items 115–120.
 97. **A library block's FB_init work never runs from a program (found by item 92's third review, predates it).** A
     program instance of a library FB skips that FB's FB_init: an FB_init setting `v := 7` gives 7 for a project FB and
     0 from a library, and a library `FB_Y` with a member `inst : FB_Q(s := 3)` gives 0 instead of 300. A silent wrong
@@ -626,6 +630,30 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
 114. **An operator keyword used as a name is never checked (found by item 95's reviews, predates it).** `NOT`, `AND`,
     `OR`, `XOR` and `MOD` are contextual keywords, so `y := -NOT;`, `k := AND OR 3;` and `k := MOD;` compile with no
     declaration and emit the bare name (`Y = -NOT;`), where an undeclared identifier is refused. Queued after item 113.
+115. **Constant writes item 96 does not see (found by item 96's reviews, predate it).** Silent, g++ passes: a library
+    FB's `VAR CONSTANT` is not a constant in a derived FB (`lk := 1`, `SUPER^.lk := 2`, `ADR(SUPER^.lk)`; the loader
+    drops the archive's read-only flag); a PROPERTY returning a pointer is not followed (`THIS^.PG^.kf := 3`); a
+    multi-level pointer is not followed to a constant member; `THIS^.gs[1].kc(i := 3)` parses as a call of `THIS.GS`
+    and drops `[1].kc`, so it is not checked. Queued after item 114.
+116. **Constant gaps g++ catches first (found by item 96's reviews, predate it).** `pr(ic := 11)` on a PROGRAM's
+    `VAR_INPUT CONSTANT`; `kh.rk REF= y` rebinding a constant instance's `VAR_INPUT CONSTANT` reference (in
+    `walkConstantPath` `visible` counts only "variable" members); `itf.kf := 1` and `ADR(itf.kf)` through an
+    interface (an interface member check, not a constant one). Queued after item 115.
+117. **Valid code refused around constants (found by item 96's reviews, predate it).** A write or REF= source through
+    a reference held in a constant (`kh.rc := 3`, `ks.rc.i := 5`, `r REF= kh.rc`) and `kp^ := 1` through a
+    constant pointer are refused by the root check, though they reach the target; a call through a VAR_IN_OUT FB
+    member of a constant (`kb.bio()`) is refused, and whether a VAR_IN_OUT counts like a REFERENCE TO is open; a
+    `VAR_EXTERNAL` of a library global is refused outright; in a METHOD a PROPERTY named like a global constant is
+    taken for it. Queued after item 116.
+118. **Calls that fail g++ or are not checked (found by item 96's reviews, predate it).** g++ fails on `THIS^.c(i :=
+    2)` and `cs[0](...)` in a METHOD, and on a test file's call reaching an FB's internal `c : C`; `kps^.fa[1]()`,
+    `kh.pc^()` and `SUPER^.cb[1].M()` are parse gaps. Queued after item 117.
+119. **A test file's own `VAR CONSTANT` is a plain variable (found by item 96's reviews, predates it).** The test
+    parser drops CONSTANT on a test-local `VAR CONSTANT` block, so `kn := 3` and `kh.rc REF= y` on it are accepted.
+    Queued after item 118.
+120. **Constant messages spell paths in mixed case (found by item 96's reviews).** FB members print upper-cased
+    (`'THIS^.KC'`, `'ks.C'`, `'PS^.FA[..].KC'`), a test file names the type, not the instance (`'G.kc'`). Queued
+    after item 119.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
