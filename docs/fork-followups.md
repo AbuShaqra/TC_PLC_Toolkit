@@ -529,8 +529,13 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     are refused; a TYPE named with the compiler's `__INLINE_ARRAY_` prefix shows as an array in messages.
 95. **ANY inputs on FUNCTION_BLOCKs and METHODs (user 2026-12-08, left by item 93).** Item 93 supports `ANY`/`ANY_*`
     only as a FUNCTION's VAR_INPUT; TwinCAT also allows it on FB and METHOD inputs, refused here because an FB keeps its
-    inputs between calls (the descriptor's pointer must stay valid). Needed by the library stub packs. Queued after
-    item 94.
+    inputs between calls (the descriptor's pointer must stay valid). Needed by the library stub packs. Merged (#442,
+    `d491b1f`) after seven reviewer passes and three on the CASE-label scan: an FB keeps the descriptor in the instance
+    (undefined once the caller's variable is gone, as in TwinCAT); FB, METHOD and INTERFACE METHOD inputs, library ones
+    too (`anyInput`, formatVersion 3); a shared global passed in warns as `ADR` does; a REFERENCE TO is passed at its
+    referent (also fixed for FUNCTIONs); `__SYSTEM.TYPE_CLASS` values are qualified-only; CASE label lists of any length
+    parse. **Left:** a test file cannot pass a value to a generic input yet (refused with one message); messages about a
+    library input spell the manifest's name; items 107–114 hold the older bugs the reviews found.
 96. **A non-CONSTANT `VAR_EXTERNAL` bound to a `VAR_GLOBAL CONSTANT` is writable (found by item 93's second review,
     predates it).** `VAR_GLOBAL CONSTANT gc : INT := 5` with `VAR_EXTERNAL gc : INT` (no CONSTANT) in an FB: `gc := 3`
     is accepted and writes a `const inline` global (undefined behaviour in C++). IEC wants the external declared
@@ -616,6 +621,9 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     thousand binary terms, in a statement or a CASE label (`y := k AND k AND …`, `1 - 1 - …`, `1 - -1 - -1 … :`),
     ends in "Semantic analysis failed: Maximum call stack size exceeded" (1500 `AND` terms: 3 s; 6000: 55 s).
     Queued after item 112.
+114. **An operator keyword used as a name is never checked (found by item 95's reviews, predates it).** `NOT`, `AND`,
+    `OR`, `XOR` and `MOD` are contextual keywords, so `y := -NOT;`, `k := AND OR 3;` and `k := MOD;` compile with no
+    declaration and emit the bare name (`Y = -NOT;`), where an undeclared identifier is refused. Queued after item 113.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
