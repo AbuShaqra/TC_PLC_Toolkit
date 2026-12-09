@@ -588,6 +588,33 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     ARRAY element: the flat initializer is refused and the nested one fails g++; `a[0].x` and `a[0](1)` on an array
     element are not checked; a VAR_EXTERNAL's outer bounds are never compared with its global's; a global
     `ARRAY OF POINTER TO INT` is accepted against an external `ARRAY OF INT`. Queued after item 105.
+107. **A CONFIGURATION `POINTER TO` global fails g++ (found by item 95's reviews, predates it).** Storing into a
+    `VAR_GLOBAL gp : POINTER TO DINT` declared in a CONFIGURATION, `gp := ADR(t)` included, generates
+    `GP->write(&(D))`, and g++ fails: "'IEC_Ptr<int>' has no member named 'set'" (`iec_global.hpp:108`). Queued after 106.
+108. **A bare library enum value fails g++ (found by item 95's reviews, predates it).** A library enum's value used
+    bare (`IF X1 = X1`, `e := LA`) when the program never names the enum type gives "'EA' has not been declared" /
+    "'LA' was not declared". Queued after item 107.
+109. **A REFERENCE TO a shared global gets no race warning (found by item 95's reviews, predates it).** With `rg REF= g`
+    (`g` a CONFIGURATION global read by two tasks), `ADR(rg)` and an ANY argument `FW(rg)` take the unlocked storage
+    with no warning, where `ADR(g)` and `FW(g)` warn. Queued after item 108.
+110. **Positional arguments bound to the wrong input (found by item 95's reviews, predate it).** Mixed named then
+    positional arguments are checked against a different input than codegen binds (`fa(c := TRUE, i, t)`: the message
+    names BOOL, codegen binds INT), in the sources too. A library FUNCTION whose VAR_OUTPUT comes before an ANY input:
+    a positional call is refused with a misleading "lands on its VAR_OUTPUT" message, though the same call to a source
+    FUNCTION builds; when the output takes the ANY input's slot (`LH(1, x)`) the C++ `IEC_ANY()` fails g++; and
+    positional calls of library FUNCTIONs with an ANY input are refused ("Cannot assign __SYSTEM_ANYTYPE to
+    parameter"). Queued after item 109.
+111. **Test-file calls that fail g++ (found by item 95's reviews, predate it).** In a `--test` file: a call of an FB
+    held in a STRUCT (positional `sa[1].p(4)`, nested `ns.inner.p(...)`, through `REFERENCE TO ST`); `Main.fbs[1](...)`
+    ("'MAIN' was not declared"); a test variable named like its FB type apart from case (`g : G`); and a plain value
+    passed to a library FUNCTION's explicit `__SYSTEM.AnyType` input, which the sources refuse. Queued after item 110.
+112. **Test-file declarations that fail g++ (found by item 95's reviews, predate it).** In a `--test` file: a member
+    store through a `REFERENCE TO` STRUCT (`r.a := 7`); a STRUCT field named `fb` holding an FB; `p : POINTER TO FBA;
+    p := ADR(f)`; a variable of a `REFERENCE TO FBA` alias type; a variable of an INTERFACE alias type ("abstract
+    type"). Queued after item 111.
+113. **A long AND/MOD chain overflows the stack (found by item 95's reviews, predates it).** An expression of 1500 or
+    more `AND` or `MOD` terms (`y := k AND k AND …`) ends in "Semantic analysis failed: Maximum call stack size
+    exceeded" (1500 terms: 3 s; 6000: 55 s). Queued after item 112.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
