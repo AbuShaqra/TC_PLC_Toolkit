@@ -522,7 +522,11 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     CODESYS accept it as an array of arrays, indexed `a[i][j]`. A named inner ARRAY type works today. Needs the parser's
     `arrayType`, the type model (`elementTypeName`, ~232 uses in `src/`), initializers and codegen; lowering to a
     synthesized named TYPE is one route (its naming in messages to be settled). Likely a dialect feature, refused
-    under `--dialect iec-3`. Not started; queued after item 93.
+    under `--dialect iec-3`. Merged (#440, `4881fb4`) after seven reviewer passes: each inline inner ARRAY becomes a
+    synthesized TYPE (all-literal ones shared; one naming a constant gets one per declaring POU, resolved in that POU's
+    scope like a plain declaration); VAR_EXTERNAL matches its global by resolved shape; messages show the type as
+    written; built-in `iec-3` refuses it. **Left:** an inner `ARRAY[*]` and an array of arrays in a test file's VAR
+    are refused; a TYPE named with the compiler's `__INLINE_ARRAY_` prefix shows as an array in messages.
 95. **ANY inputs on FUNCTION_BLOCKs and METHODs (user 2026-12-08, left by item 93).** Item 93 supports `ANY`/`ANY_*`
     only as a FUNCTION's VAR_INPUT; TwinCAT also allows it on FB and METHOD inputs, refused here because an FB keeps its
     inputs between calls (the descriptor's pointer must stay valid). Needed by the library stub packs. Queued after
@@ -548,7 +552,8 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     warning names that library. Today it takes the first silently. Merged (#438, `84da6f9`) after three reviewer passes:
     every body is walked (actions, GET/SET each with its own VARs, initial values, type positions), and a source
     declaration, local, member (inherited ones included, library bases too) or enum value hides the name. **Left:**
-    test-file warnings come only from the CLI; the walk is syntactic, so an unqualified library enum value is not seen.
+    test-file warnings come only from the CLI; the walk is syntactic, so an unqualified library enum value is not seen; an
+    ambiguous name as a STRING length or an outer ARRAY bound is not warned (found by item 94's review).
 99. **Library global emission order (found by item 97's second review; predate it, fail with fb_init off too).** A
     library global whose block type is declared later is emitted before its class ("incomplete type"); a program
     global initialised from a library global gives "'LG1' was not declared"; libraries passed in reverse dependency
@@ -570,6 +575,19 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
 103. **A named `ARRAY[*]` type as an array element fails g++ (found by item 94's work, predates it).** With
     `TYPE T : ARRAY[*] OF INT; END_TYPE`, an `ARRAY[0..1] OF T` lowers the element to `IEC_INT`. Item 94 refuses the
     inline form `ARRAY[..] OF ARRAY[*] OF …`. Not started; queued after item 102.
+104. **A library's named ARRAY TYPE is not known as an array (found by item 94's reviews, predates it).** With a
+    library global of a named ARRAY TYPE, `y := gl[0]` with the wrong type and `gl := b` with other bounds are not
+    flagged and fail g++; `REF(ss)` of an ARRAY OF a named ARRAY TYPE into a `REF_TO INT` likewise. Queued after 103.
+105. **Constants in plain ARRAY bounds resolved in the wrong scope (found by item 94's reviews, predate it).** Silent
+    wrong values: a METHOD's own `CONSTANT N` is ignored for its `ARRAY[0..N]` (the FB's N is used); a constant whose
+    value names another constant is read in the flat FB+METHOD scope; a library base FB's `VAR CONSTANT` is invisible
+    in a derived FB, so a same-named global is used; a `VAR_EXTERNAL p : ARRAY[0..N]` takes a shadowing local N. Also:
+    an INTERFACE/METHOD parameter whose shape differs by a local N is accepted, and `STRING(GM)` with
+    `GM := SIZEOF(INT)` fails g++. Queued after item 104.
+106. **ARRAY gaps g++ catches first (found by item 94's reviews, predate it).** A two-dimensional outer ARRAY of an
+    ARRAY element: the flat initializer is refused and the nested one fails g++; `a[0].x` and `a[0](1)` on an array
+    element are not checked; a VAR_EXTERNAL's outer bounds are never compared with its global's; a global
+    `ARRAY OF POINTER TO INT` is accepted against an external `ARRAY OF INT`. Queued after item 105.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
