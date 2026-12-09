@@ -133,7 +133,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   Disable removes a legacy `.gitattributes` block only when the old `originalEol` key is set. Older
   object-extension lists outside R19 (`codeIdentity`, `xaeErrorPlacement`, `customEditorProvider`) differ on
   purpose and stay.
-- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–66, 68–95, 97 and 98 merged as fork #267–#442 (`d491b1f`; 77, 90 and 91 fix the user's VAR_IN_OUT METHOD, library MOCK and library-clash reports; the toolkit re-pins once the queue empties, user 2026-12-08); 96 and 99–114 open; 96 next (100–114: pre-existing bugs the reviews found); 79–84 are the known gaps, scheduled by the user 2026-12-07):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
+- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–66, 68–95, 97 and 98 merged as fork #267–#442 (`d491b1f`; 77, 90 and 91 fix the user's VAR_IN_OUT METHOD, library MOCK and library-clash reports; the toolkit re-pins once the queue empties, user 2026-12-08); 96 and 99–114 open; 96 in progress (user calls 2026-12-09: a non-CONSTANT VAR_EXTERNAL of a constant global and ADR of a constant are errors in every mode) (100–114: pre-existing bugs the reviews found); 79–84 are the known gaps, scheduled by the user 2026-12-07):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
   Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". **Decided
   (user, 2026-12-05): new commands use `tcToolkit.*`**; existing `twincat.*` ids stay (CLAUDE.md). **Done
   (user, 2026-12-05): the `Co-Authored-By: Claude` trailers of #71–#74 removed** — `dev` rewritten from `c8ac6d7`

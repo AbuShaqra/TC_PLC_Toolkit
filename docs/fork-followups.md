@@ -539,7 +539,9 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
 96. **A non-CONSTANT `VAR_EXTERNAL` bound to a `VAR_GLOBAL CONSTANT` is writable (found by item 93's second review,
     predates it).** `VAR_GLOBAL CONSTANT gc : INT := 5` with `VAR_EXTERNAL gc : INT` (no CONSTANT) in an FB: `gc := 3`
     is accepted and writes a `const inline` global (undefined behaviour in C++). IEC wants the external declared
-    CONSTANT too. Also `ADR(kc)` of a constant is allowed, so `p^ := …` writes it. Not started; queued after item 95.
+    CONSTANT too. Also `ADR(kc)` of a constant is allowed, so `p^ := …` writes it. **User calls (2026-12-09):** a
+    non-CONSTANT VAR_EXTERNAL of a constant global is an error in every mode, even when only read; `ADR` of a constant
+    is an error in every mode. In progress.
 97. **A library block's FB_init work never runs from a program (found by item 92's third review, predates it).** A
     program instance of a library FB skips that FB's FB_init: an FB_init setting `v := 7` gives 7 for a project FB and
     0 from a library, and a library `FB_Y` with a member `inst : FB_Q(s := 3)` gives 0 instead of 300. A silent wrong
