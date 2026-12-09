@@ -612,9 +612,10 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     store through a `REFERENCE TO` STRUCT (`r.a := 7`); a STRUCT field named `fb` holding an FB; `p : POINTER TO FBA;
     p := ADR(f)`; a variable of a `REFERENCE TO FBA` alias type; a variable of an INTERFACE alias type ("abstract
     type"). Queued after item 111.
-113. **A long AND/MOD chain overflows the stack (found by item 95's reviews, predates it).** An expression of 1500 or
-    more `AND` or `MOD` terms (`y := k AND k AND …`) ends in "Semantic analysis failed: Maximum call stack size
-    exceeded" (1500 terms: 3 s; 6000: 55 s). Queued after item 112.
+113. **A long expression overflows the stack (found by item 95's reviews, predates it).** An expression of a few
+    thousand binary terms, in a statement or a CASE label (`y := k AND k AND …`, `1 - 1 - …`, `1 - -1 - -1 … :`),
+    ends in "Semantic analysis failed: Maximum call stack size exceeded" (1500 `AND` terms: 3 s; 6000: 55 s).
+    Queued after item 112.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
