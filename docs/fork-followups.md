@@ -14,7 +14,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 
 ## S20 — review follow-ups of S18, S19, R18 and the test codegen (user 2026-12-05)
 
-**Status (2026-12-10):** in progress, paused after item 99 at the user's request (2026-12-10): items 1–99 merged as fork #267–#446 (each item below names its PR); 100–121 open, 100 next. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+**Status (2026-12-10):** in progress, paused after item 100 at the user's request (2026-12-10): items 1–100 merged as fork #267–#448 (each item below names its PR); 101–121 open, 101 next. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -574,7 +574,14 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     rename).** lib_c and lib_d both declare a FUNCTION `G_S`; lib_d's `FB_Q_d` has `VAR_INPUT G_S`. A program calling
     the bare `G_S` and declaring a block `EXTENDS lib_d.FB_Q_d` is refused: "Library 'lib_d' has a member named 'G_S',
     like the 'G_S' of library 'lib_d' that is renamed beside another library's: not supported", though the program
-    never uses lib_d's `G_S`. A false refusal; fails on `93fca9cc` too. Not started; queued after item 99.
+    never uses lib_d's `G_S`. A false refusal; fails on `93fca9cc` too. **Merged as fork #448 (`58713fd`) after a
+    review and a recheck:** the cause was lib_d's chunk for `FB_Q_d` depending on its library's FUNCTION `G_S`
+    because its body reads its own input `G_S`. A chunk's dependencies now leave out a read of a variable or
+    property the code declares and a call through a declared block instance; a call by any other local's name, a
+    read of a METHOD name and a VAR_EXTERNAL stay (the reviews' blockers). Of the bundled archives only oscat-basic
+    changes (40 of 564 chunks lose dependencies on their own locals). **Left:** needing both libraries' `G_S` beside
+    lib_d's member `G_S` is still refused; names in an unlowered ACTION or a property's getter/setter VAR blocks are
+    not walked (pre-existing); archives built earlier keep the extra dependencies until rebuilt.
 101. **A library base found by load order (found by item 98's third review, predates it).** lib_n3 is built against
     lib_n1 and declares `FB_D3 EXTENDS FB_K` (lib_n1's, with input `F_S`); lib_n2, loaded earlier, also declares
     `FB_K`. A program block `EXTENDS FB_D3` is type-checked against lib_n2's `FB_K`: `u(F_S := 3)` fails "FB_U has no
