@@ -14,11 +14,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 
 ## S20 — review follow-ups of S18, S19, R18 and the test codegen (user 2026-12-05)
 
-**Status (2026-12-06):** in progress — item 1 merged as fork #267 (`ab459aa`: any typed pointer accepted; TRUE
-with `ADR(instance)` as XAE; a pointee the instance cannot be warns, an error under --strict); items 2 and 12
-merged as fork #268 (`94ba867`); item 3 merged as fork #269 (`8a151be`); item 4 merged as fork #270 (`048feee`); item 5 merged
-as fork #272 (`f301154`); item 6 merged as fork #274 (`cdcc651`); item 7 merged as fork #276 (`ec6dfd5`); items 8 and 9
-merged as fork #278 (`849d342`); item 10 merged as fork #280 (`8958ea1`); item 11 merged as fork #282 (`2dd400b`); item 13 merged as fork #284 (`a4d61a8`); item 14 merged as fork #286 (`5b815cb`); item 15 merged as fork #288 (`03efe2f`); item 16 merged as fork #290 (`a4243c0`); item 17 merged as fork #292 (`2037ddc`); item 18 merged as fork #294 (`9ad6eb5`); item 19 merged as fork #296 (`17730ec`); item 20 merged as fork #298 (`9d1d4aa`); item 21 merged as fork #300 (`a038eb9`); item 22 merged as fork #302 (`2cec099`); items 33 and 34 merged as fork #304 (`ab711a4`); items 39 and 40 merged as fork #306 (`e353954`); item 32 merged as fork #308 (`eb2b5fb`); item 37 merged as fork #310 (`de7f55a`); item 38 merged as fork #312 (`b552b7c`); item 56 merged as fork #314 (`95fa9e7`); item 20 merged as fork #298 (`9d1d4aa`); 23–32, 35–38 and 41–55 open. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+**Status (2026-12-10):** in progress, paused after item 99 at the user's request (2026-12-10): items 1–99 merged as fork #267–#446 (each item below names its PR); 100–121 open, 100 next. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -569,7 +565,11 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     library global whose block type is declared later is emitted before its class ("incomplete type"); a program
     global initialised from a library global gives "'LG1' was not declared"; libraries passed in reverse dependency
     order give "'FB_D' does not name a type". All fail g++, none is silent. The third case is fixed by item 97 (it emits libraries in
-    dependency order), and with fb_init on item 97 refuses the second when the library global has FB_init work. Queued after item 98.
+    dependency order), and with fb_init on item 97 refuses the second when the library global has FB_init work. **Merged as
+    fork #446 (`52e851c`) after a review and a recheck:** a same-library dependency on a later chunk is left in place
+    (the archive's order is the library's header order), except a FUNCTION a global's initial value calls (the
+    review's blocker); a program global reading a library global that is emitted late, or naming a library block
+    (`POINTER TO FB_Q`), is created after the library's chunks. Its follow-up is item 121.
 100. **A library block member named like a renamed name is refused (found by item 98's work, predates it; item 92's
     rename).** lib_c and lib_d both declare a FUNCTION `G_S`; lib_d's `FB_Q_d` has `VAR_INPUT G_S`. A program calling
     the bare `G_S` and declaring a block `EXTENDS lib_d.FB_Q_d` is refused: "Library 'lib_d' has a member named 'G_S',
@@ -654,6 +654,11 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
 120. **Constant messages spell paths in mixed case (found by item 96's reviews).** FB members print upper-cased
     (`'THIS^.KC'`, `'ks.C'`, `'PS^.FA[..].KC'`), a test file names the type, not the instance (`'G.kc'`). Queued
     after item 119.
+121. **A STRUCT field default reading a global through a member, or a library global, is accepted (found by item
+    99's work; predates it).** `TYPE S : STRUCT a : INT := lh.q; END_STRUCT END_TYPE` with `lh` a global FB instance,
+    or `a : INT := LG1` with `LG1` a non-constant library global, passes the check, where `a : INT := g0` (a plain
+    global) is refused "must be a constant expression". `lh.q` then fails g++ ("'LH' was not declared": the STRUCT is
+    emitted before the globals), all in the program and from a library. Queued after item 120.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
