@@ -91,6 +91,7 @@ const __metadataStats = { reads: 0, hits: 0 };
  * @property {'setting'|'auto'|'none'} source
  * @property {string[]} paths The folders used (one for a setting, every existing store for auto, none).
  * @property {string[]} tried The candidate paths tried (auto detection), or the search root marker.
+ * @property {boolean} [searchTruncated] The bounded auto-detection search stopped at its directory budget.
  */
 
 /**
@@ -197,9 +198,10 @@ async function detectManagedLibraries(options = {}) {
         seen.add(key);
         paths.push(resolved);
     };
-    if (platform !== 'win32') return { source: 'none', paths, tried };
+    if (platform !== 'win32') return { source: 'none', paths, tried, searchTruncated: false };
     const programData = env.ProgramData || env.PROGRAMDATA || 'C:\\ProgramData';
     const twinCat3Dir = env.TwinCAT3Dir || 'C:\\TwinCAT\\3.1';
+    let searchTruncated = false;
     const candidates = [
         // 4026 (XAE 64) — confirmed on a real machine 2026-12-11.
         path.join(programData, 'Beckhoff', 'TwinCAT', 'PlcEngineering', 'Managed Libraries'),
@@ -227,7 +229,7 @@ async function detectManagedLibraries(options = {}) {
             let visited = 0;
             while (queue.length > 0) {
                 const { dir, depth } = queue.shift();
-                if (++visited > DETECT_SEARCH_DIRS) break;
+                if (++visited > DETECT_SEARCH_DIRS) { searchTruncated = true; break; }
                 let entries;
                 try { entries = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { continue; }
                 for (const entry of entries) {
@@ -246,7 +248,7 @@ async function detectManagedLibraries(options = {}) {
     } catch {
         // no ProgramData tree to search
     }
-    return { source: paths.length > 0 ? 'auto' : 'none', paths, tried };
+    return { source: paths.length > 0 ? 'auto' : 'none', paths, tried, searchTruncated };
 }
 
 /**
@@ -475,19 +477,28 @@ function describeStore(discovery) {
     const detection = discovery.detection || { source: 'none', paths: [], tried: [] };
     const paths = detection.paths || [];
     if (detection.source === 'none') {
-        if ((detection.tried || []).length > 0) {
-            lines.push('XAE\'s installed-libraries folder could not be found; tried:');
-            for (const candidate of detection.tried) lines.push(`  - ${candidate}`);
+        if ((discovery.roots || []).length > 0) {
+            lines.push(`No XAE installed-libraries folder was found; using the configured repository folder(s): ${discovery.roots.join(', ')}.`);
         } else {
-            lines.push('No installed-libraries folder is configured for this platform.');
+            if ((detection.tried || []).length > 0) {
+                lines.push('XAE\'s installed-libraries folder could not be found; tried:');
+                for (const candidate of detection.tried) lines.push(`  - ${candidate}`);
+            } else {
+                lines.push('No installed-libraries folder is configured for this platform.');
+            }
+            lines.push('Set tcToolkit.libraries.managedLibrariesPath to the folder XAE uses.');
         }
-        lines.push('Set tcToolkit.libraries.managedLibrariesPath to the folder XAE uses.');
     } else if (detection.source === 'auto' && paths.length > 0) {
         lines.push(`XAE's installed-libraries folder(s): ${paths.join(', ')}.`);
-    } else if (detection.source === 'setting' && discovery.unknown && paths.length > 0) {
-        lines.push(`The installed-library folder(s) ${paths.join(', ')} could not be read.`);
+    } else if (detection.source === 'setting' && paths.length > 0) {
+        lines.push(discovery.unknown
+            ? `The installed-library folder(s) ${paths.join(', ')} could not be read.`
+            : `XAE's installed-libraries folder: ${paths.join(', ')}.`);
     }
-    if (discovery.partial) lines.push('The library store walk stopped at its budget; the installed list is partial.');
+    if (detection.searchTruncated) {
+        lines.push('The search for XAE\'s installed-libraries folder stopped at its budget; a store deeper under %ProgramData%\\Beckhoff\\TwinCAT may be missed.');
+    }
+    if (discovery.partial) lines.push('The installed list is incomplete (the walk stopped at a budget or a folder could not be read).');
     for (const note of discovery.notes || []) lines.push(note);
     if (!discovery.unknown && (discovery.libraries || []).length === 0 && (discovery.roots || []).length > 0) {
         lines.push(`No library archives were found in ${discovery.roots.join(', ')}.`);
@@ -606,7 +617,8 @@ function blockNames(block) {
 
 /**
  * Whether a `.plcproj` already references a library, by title or namespace (case-insensitive), across
- * any of the three spellings. XML comments are ignored.
+ * any of the three spellings. A text argument is masked for XML comments; parsed blocks must already
+ * come from masked text (parse `maskXmlComments(text)` once when checking many libraries).
  * @param {string|ReturnType<typeof parseLibraryReferences>} plcproj The project text, or its parsed blocks.
  * @param {{title?: string, namespace?: string}} reference
  * @returns {boolean}

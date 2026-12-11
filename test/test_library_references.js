@@ -194,6 +194,8 @@ async function archiveTests() {
         assert(!emptyDiscovery.unknown && emptyDiscovery.libraries.length === 0
             && describeStore(emptyDiscovery).some((line) => /No library archives were found/.test(line)),
             'an existing but empty store is known and says no archives were found');
+        assert(describeStore(setting).some((line) => /XAE's installed-libraries folder:/.test(line)),
+            'a configured store is named in the report');
 
         // Relative paths are refused/filtered, never resolved against the cwd.
         const relativeManaged = await discoverInstalledLibraries({ managedLibrariesPath: 'relative/store', repositoryFolders: [root], platform: 'linux' });
@@ -202,6 +204,13 @@ async function archiveTests() {
             && relativeManaged.libraries.length === 4,
             'a relative managed path is ignored with a note; repository folders still work');
         const relativeRepo = await discoverInstalledLibraries({ repositoryFolders: ['relative/folder', root], platform: 'linux' });
+        assert(describeStore(relativeRepo).some((line) => /using the configured repository folder/.test(line))
+            && !describeStore(relativeRepo).some((line) => /Set tcToolkit/.test(line)),
+            'repository folders alone are reported without a "set the folder" warning');
+        assert(describeStore({ libraries: [], roots: ['x'], unknown: false, partial: false, notes: [],
+            detection: { source: 'auto', paths: ['x'], tried: [], searchTruncated: true } })
+            .some((line) => /search .* stopped at its budget/.test(line)),
+            'a truncated auto-detection search is reported');
         assert(relativeRepo.notes.some((note) => /repositoryFolders.*relative/.test(note)) && relativeRepo.libraries.length === 4,
             'a relative repository folder is filtered with a note');
 
@@ -482,6 +491,10 @@ function uiHelpers() {
     assert(groups.length === 1 && groups[0].library.title === 'Acme Library'
         && JSON.stringify(groups[0].versions) === '["1.5.0","1.0.0"]',
         'the first pick groups installed versions and hides a referenced library');
+    const commentedOnly = plcproj(`    <!--\n${referenceXml('Acme Library', 'AcmeNS')}    -->\n`);
+    const commentedGroups = groupInstalledLibraries(libraries, commentedOnly);
+    assert(commentedGroups.some((group) => group.library.title === 'Acme Library'),
+        'a commented-out reference does not hide the library from the picker');
     const versions = versionChoices(groups[0].versions);
     assert(versions.length === 3 && versions[0].version === '*' && versions.map((v) => v.version).join(',') === '*,1.5.0,1.0.0',
         'the version pick offers * first, then the installed versions newest first');

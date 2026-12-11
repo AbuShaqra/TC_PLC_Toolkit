@@ -132,7 +132,7 @@ discovery should try that path first. The no-prompt flag and the exact install a
 - Where XAE keeps the user's repository folders (and their layout).
 - `tcpkg`'s no-prompt flag and install arguments (its path is confirmed: `C:\Program Files\Beckhoff\TcPkg\TcPkg.exe`).
 - That Beckhoff's `.compiled-library` archives carry `DefaultNamespace` like the CODESYS `.library` one
-  verified in the sample (a fallback to the title is in place either way).
+  verified in the sample (otherwise the UI asks for the namespace and the MCP requires it).
 
 ## Tests
 

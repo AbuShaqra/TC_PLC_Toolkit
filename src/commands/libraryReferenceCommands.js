@@ -19,7 +19,7 @@ const path = require('path');
 const vscode = require('vscode');
 const {
     discoverInstalledLibraries, describeStore, addReferenceToPlcProj, isReferenced, isValidNamespace,
-    xaeIsRunning, compareVersions
+    maskXmlComments, xaeIsRunning, compareVersions
 } = require('../core/libraryReferences');
 const { parseLibraryReferences } = require('../lsp/plcprojRefs');
 const { writeDocumentText } = require('../plcProjHelper');
@@ -57,7 +57,9 @@ function activeProject(map, activeFsPath) {
  * @returns {Array<{library: import('../core/libraryReferences').LibraryMetadata, versions: string[]}>}
  */
 function groupInstalledLibraries(libraries, plcprojText) {
-    const blocks = parseLibraryReferences(plcprojText);
+    // Commented-out references are inactive: mask them before parsing, or a library the user
+    // commented out would be hidden from the picker (and the MCP would happily add it).
+    const blocks = parseLibraryReferences(maskXmlComments(plcprojText));
     /** @type {Map<string, {library: any, versions: string[]}>} */
     const groups = new Map();
     for (const library of libraries) {
@@ -154,8 +156,8 @@ async function addLibraryReference(deps = {}) {
             || `No library archives were found${discovery.roots.length > 0 ? ` in ${discovery.roots.join(', ')}` : ''}.`);
         return;
     }
-    // The store walk is partial, or automatic detection found no folder but repository folders are in use.
-    if (discovery.partial || discovery.detection.source === 'none') {
+    // The store walk is partial, or no store was found or configured at all.
+    if (discovery.partial || (discovery.detection.source === 'none' && discovery.roots.length === 0)) {
         vscode.window.showWarningMessage(storeReport.join('\n'));
     }
     const map = deps.getProjectMap ? deps.getProjectMap() : null;
@@ -242,7 +244,7 @@ async function addLibraryReference(deps = {}) {
     if (await xaeIsRunning()) {
         vscode.window.showWarningMessage(`The reference was added to ${project.name}. TwinCAT XAE is running: reload the project there before editing it in XAE.`);
     }
-    const detected = discovery.detection.source === 'auto' && discovery.detection.paths.length > 0
+    const detected = discovery.detection.paths.length > 0
         ? ` XAE's installed-libraries folder(s): ${discovery.detection.paths.join(', ')}.`
         : '';
     vscode.window.showInformationMessage(`Added ${chosen.library.title}${version.version !== '*' ? ` ${version.version}` : ''} to ${project.name}.${detected}`);
