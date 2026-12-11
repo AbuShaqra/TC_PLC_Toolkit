@@ -118,10 +118,10 @@ function argumentTests() {
     for (const value of ['', '   ', 'a b', 'a"b', "a'b", 'a`b', 'a$b', 'a;b', 'a|b', 'a&b', 'a<b', 'a>b', 'a\u0001b']) {
         assert(refuses(() => validateCommandArg(value)), `${JSON.stringify(value)} is refused as a tcpkg argument`);
     }
-    assert(validateSearchTerm('Acme Library') === 'Acme Library' && validateSearchTerm('  Tc2_MC2  ') === 'Tc2_MC2'
-        && validateSearchTerm('a;b') === 'a;b',
-        'a search term may contain spaces and semicolons, and is trimmed');
-    for (const value of ['', '   ', '-y', '--as-json', 'a\u0001b', '\ttab']) {
+    assert(validateSearchTerm('Acme Library') === 'Acme Library' && validateSearchTerm('  Tc2_MC2  ') === 'Tc2_MC2',
+        'a search term may contain spaces, and is trimmed');
+    for (const value of ['', '   ', '-y', '--as-json', 'a\u0001b', '\ttab',
+        'a"b', "a'b", 'a`b', 'a$b', 'a;b', 'a|b', 'a&b', 'a<b', 'a>b']) {
         assert(refuses(() => validateSearchTerm(value)), `${JSON.stringify(value)} is refused as a tcpkg search term`);
     }
 }
@@ -178,8 +178,12 @@ function terminalTests() {
         'a single quote in the executable path is doubled for PowerShell');
     assert(script.script.includes("-ArgumentList @('install', 'TF6310.TcpIp.XAE') -Verb RunAs -Wait -PassThru"),
         `the arguments are quoted and the process is elevated and awaited (${script.script.split('\n')[2]})`);
-    assert(script.script.includes(`Set-Content -LiteralPath '${marker}'`) && script.script.includes("'exit=' + $p.ExitCode"),
-        'the outcome is written to the marker path');
+    assert(script.script.includes(`$marker = '${marker}'`)
+        && script.script.includes("$markerTmp = $marker + '.tmp'")
+        && script.script.includes('Set-Content -LiteralPath $markerTmp')
+        && script.script.includes('Move-Item -LiteralPath $markerTmp -Destination $marker -Force')
+        && script.script.includes("'exit=' + $p.ExitCode"),
+        'the outcome is written to a temporary marker and atomically renamed into place');
     assert(script.script.includes("$ErrorActionPreference = 'Stop'")
         && script.script.includes("Write-Host ('TcPkg exit code: ' + $p.ExitCode)")
         && script.script.includes("'error=' + $_.Exception.Message"),

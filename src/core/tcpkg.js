@@ -123,6 +123,11 @@ function validateSearchTerm(value) {
     if (/[\u0000-\u001f\u007f]/.test(raw)) {
         throw new CoreError('bad-argument', 'A tcpkg search term may not contain control characters.');
     }
+    // Spaces are allowed (a library title), but the copyable command line must never show a shell
+    // metacharacter, even though the term is passed to execFile as one argument and never to a shell.
+    if (/["'`$;|&<>]/.test(raw)) {
+        throw new CoreError('bad-argument', 'A tcpkg search term may not contain quotes, $, ;, |, &, < or >.');
+    }
     const text = raw.trim();
     if (!text) throw new CoreError('bad-argument', 'A tcpkg search term must not be empty.');
     if (text.startsWith('-')) {
@@ -254,15 +259,21 @@ function terminalScript(options = {}) {
     const argv = (Array.isArray(options.argv) ? options.argv : []).map(validateCommandArg);
     const markerFile = String(options.markerFile || '').trim();
     if (!markerFile) throw new CoreError('bad-argument', 'A marker file is required.');
+    // The marker is written to a sibling `.tmp` and renamed into place: the poll can then only
+    // ever read nothing (pending) or the complete outcome, never a half-written line.
     const script = [
         "$ErrorActionPreference = 'Stop'",
+        `$marker = ${psQuote(markerFile)}`,
+        "$markerTmp = $marker + '.tmp'",
         'try {',
         `  $p = Start-Process -FilePath ${psQuote(tcpkgPath)} -ArgumentList @(${argv.map(psQuote).join(', ')}) -Verb RunAs -Wait -PassThru`,
         "  Write-Host ('TcPkg exit code: ' + $p.ExitCode)",
-        `  Set-Content -LiteralPath ${psQuote(markerFile)} -Value ('exit=' + $p.ExitCode) -Encoding UTF8`,
+        "  Set-Content -LiteralPath $markerTmp -Value ('exit=' + $p.ExitCode) -Encoding UTF8",
+        '  Move-Item -LiteralPath $markerTmp -Destination $marker -Force',
         '} catch {',
         "  Write-Host ('TcPkg did not run: ' + $_.Exception.Message)",
-        `  Set-Content -LiteralPath ${psQuote(markerFile)} -Value ('error=' + $_.Exception.Message) -Encoding UTF8`,
+        "  Set-Content -LiteralPath $markerTmp -Value ('error=' + $_.Exception.Message) -Encoding UTF8",
+        '  Move-Item -LiteralPath $markerTmp -Destination $marker -Force',
         '}'
     ].join('\n');
     return {
