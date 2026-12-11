@@ -1,0 +1,175 @@
+/**
+ * @file test_mcp_library_reference.js
+ * @description R25 phase 1's MCP tool (`add_library_reference`) without VS Code or network: installed
+ * discovery over a temporary store of test-built ZIPs, an unpinned add, a pinned add, matching by
+ * namespace, version and unknown refusals, the opaque-v3 namespace requirement, several projects, the
+ * unsaved-edit guard, settings from config.json and the environment, and the BOM-preserving write.
+ */
+
+'use strict';
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { createLibraryReferenceTools } = require('../src/mcp/libraryReferenceTools');
+const { envName } = require('../src/mcp/settings');
+const { writeWindowState } = require('../src/core/unsavedEdits');
+const { makeLibraryZip } = require('./_libraryArchive');
+
+let errors = 0;
+function assert(cond, msg) {
+    if (cond) {
+        console.log(`[PASS] ${msg}`);
+        return;
+    }
+    console.error(`[FAIL] ${msg}`);
+    errors++;
+}
+
+const V3_MAGIC = Buffer.from([0x10, 0xa6, 0xd5, 0xa7]);
+
+function fields(version) {
+    return [
+        'Project Information', 'Company', 'Acme', 'DefaultNamespace', 'AcmeNS', 'Version', version,
+        'Placeholder', 'Acme Library', 'Description', 'A demo library.', 'Title', '{guid}', 'Library Manager'
+    ];
+}
+
+const PLC = `<?xml version="1.0" encoding="utf-8"?>\r\n<Project ToolsVersion="15.0">\r\n`
+    + `  <ItemGroup>\r\n    <Compile Include="MAIN.TcPOU" />\r\n  </ItemGroup>\r\n`
+    + `  <ProjectExtensions>\r\n    <PlcProjectOptions />\r\n  </ProjectExtensions>\r\n</Project>\r\n`;
+
+async function call(tools, args) {
+    const tool = tools.find((entry) => entry.name === 'add_library_reference');
+    return tool.run(args, { cancelled: () => false, onCancelled: () => undefined });
+}
+
+async function expectError(fn, pattern) {
+    try {
+        await fn();
+    } catch (error) {
+        return pattern.test(String(error && error.message));
+    }
+    return false;
+}
+
+async function main() {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-mcp-libref-'));
+    try {
+        const store = path.join(root, '.installed');
+        const acme = path.join(store, 'Acme', 'Acme Library');
+        fs.mkdirSync(path.join(acme, '1.4.2'), { recursive: true });
+        fs.mkdirSync(path.join(acme, '1.5.0'), { recursive: true });
+        fs.writeFileSync(path.join(acme, '1.4.2', 'acme.library'), makeLibraryZip(fields('1.4.2')));
+        fs.writeFileSync(path.join(acme, '1.5.0', 'acme.library'), makeLibraryZip(fields('1.5.0')));
+        const v3 = path.join(store, 'Gamma', 'Opaque Library', '3.1.0');
+        fs.mkdirSync(v3, { recursive: true });
+        fs.writeFileSync(path.join(v3, 'opaque.compiled-library-v3'), Buffer.concat([V3_MAGIC, Buffer.from('opaque')]));
+
+        const projectDir = path.join(root, 'Demo');
+        const otherDir = path.join(root, 'Other');
+        fs.mkdirSync(projectDir);
+        fs.mkdirSync(otherDir);
+        const demoProj = path.join(projectDir, 'Demo.plcproj');
+        const otherProj = path.join(otherDir, 'Other.plcproj');
+        fs.writeFileSync(demoProj, '\uFEFF' + PLC);
+        fs.writeFileSync(otherProj, PLC);
+        const discovery = {
+            projects: [
+                { name: 'Demo', dir: projectDir, plcprojPath: demoProj, objectFiles: [] },
+                { name: 'Other', dir: otherDir, plcprojPath: otherProj, objectFiles: [] }
+            ],
+            outsideProjects: 0
+        };
+        const unsavedDir = path.join(root, 'unsaved');
+        const makeTools = (settingsEnv, overrides = {}) => createLibraryReferenceTools({
+            root: async () => root,
+            projects: async () => discovery,
+            settingsEnv,
+            configDir: () => path.join(root, '.no-config'),
+            unsavedDir: () => unsavedDir,
+            platform: 'linux',
+            processEnv: {},
+            ...overrides
+        });
+        const tools = makeTools({ [envName('tcToolkit.libraries.managedLibrariesPath')]: store });
+
+        const noProject = await expectError(() => call(tools, { library: 'AcmeNS' }), /holds 2 PLC projects/);
+        assert(noProject, 'several projects without a project argument are refused');
+
+        const added = await call(tools, { library: 'AcmeNS', project: 'Demo' });
+        assert(/Added Acme Library in Demo\/Demo\.plcproj/.test(added) && /Namespace: AcmeNS/.test(added)
+            && /unpinned PlaceholderReference/.test(added) && /PlaceholderReference Include="Acme Library"/.test(added),
+            'an installed library is added unpinned by its namespace');
+        const demoText = fs.readFileSync(demoProj, 'utf8');
+        assert(demoText.startsWith('﻿') && demoText.includes('<PlaceholderReference Include="Acme Library">')
+            && demoText.includes('Acme Library, * (Acme)') && demoText.includes('<Namespace>AcmeNS</Namespace>'),
+            'the .plcproj gets the reference and keeps its BOM');
+
+        const duplicate = await expectError(() => call(tools, { library: 'Acme Library', project: 'Demo' }), /already references/);
+        assert(duplicate, 'an already-referenced library is refused');
+        const duplicateVersion = await expectError(() => call(tools, { library: 'Acme Library', version: '1.5.0', project: 'Demo' }), /already references/);
+        assert(duplicateVersion, 'a pinned duplicate is refused too');
+
+        const unknown = await expectError(() => call(tools, { library: 'Nope', project: 'Demo' }), /not installed on this machine/);
+        assert(unknown, 'an uninstalled library is refused');
+        const unknownVersion = await expectError(() => call(tools, { library: 'Acme Library', version: '9.9.9', project: 'Other' }), /is installed in: 1\.5\.0, 1\.4\.2, not 9\.9\.9/);
+        assert(unknownVersion, 'a version that is not installed is refused, naming the installed ones');
+
+        const opaque = await expectError(() => call(tools, { library: 'Opaque Library', project: 'Demo' }), /no readable namespace/);
+        assert(opaque, 'an opaque v3 library requires a namespace');
+        const opaqueAdded = await call(tools, { library: 'Opaque Library', namespace: 'OpaqueNS', project: 'Demo' });
+        assert(/Namespace: OpaqueNS/.test(opaqueAdded) && /Opaque Library/.test(opaqueAdded), 'an opaque v3 library is added with the given namespace');
+
+        // The unsaved-edit guard refuses before writing.
+        writeWindowState(unsavedDir, { pid: process.pid, heartbeat: Date.now(), window: 'test',
+            files: [{ path: otherProj, reason: 'dirty' }] });
+        const guarded = await expectError(() => call(tools, { library: 'Acme Library', version: '1.5.0', project: 'Other' }), /unsaved changes/);
+        assert(guarded && fs.readFileSync(otherProj, 'utf8') === PLC, 'a .plcproj with unsaved edits is refused and untouched');
+        fs.rmSync(unsavedDir, { recursive: true, force: true });
+
+        const pinned = await call(tools, { library: 'Acme Library', version: '1.4.2', project: 'Other' });
+        assert(/LibraryReference Include="Acme Library,1\.4\.2,Acme"/.test(pinned) && /pinned LibraryReference/.test(pinned),
+            'a named installed version writes a pinned LibraryReference');
+        assert(fs.readFileSync(otherProj, 'utf8').includes('<LibraryReference Include="Acme Library,1.4.2,Acme">'),
+            'the pinned reference is in the file');
+
+        // Settings: a config.json's repositoryFolders array is read too.
+        const configDir = path.join(root, 'mcp-config');
+        fs.mkdirSync(configDir);
+        fs.writeFileSync(path.join(configDir, 'config.json'), JSON.stringify({
+            version: 1, installPath: root, extensionVersion: '0.0.0', window: 'test', pid: process.pid,
+            written: new Date().toISOString(),
+            settings: { 'tcToolkit.libraries.repositoryFolders': [store] }
+        }));
+        const configured = makeTools({}, { configDir: () => configDir });
+        const fromConfig = await expectError(() => call(configured, { library: 'AcmeNS', project: 'Other' }), /already references/);
+        assert(fromConfig, 'the repositoryFolders setting is read from config.json (the library is found, then refused as a duplicate)');
+
+        // Settings: a `;`-separated environment list works as well.
+        const envTools = makeTools({ [envName('tcToolkit.libraries.repositoryFolders')]: `${store};${path.join(root, 'missing')}` });
+        const fromEnv = await expectError(() => call(envTools, { library: 'Unknown Thing', project: 'Demo' }), /not installed/);
+        assert(fromEnv, 'a ;-separated repositoryFolders environment list is read');
+
+        // No store: the tool says the installed state is unknown.
+        const none = makeTools({});
+        const unknownStore = await expectError(() => call(none, { library: 'Acme Library', project: 'Demo' }), /installed-library store cannot be read/);
+        assert(unknownStore, 'without a readable store the tool refuses with the settings to set');
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+}
+
+main().then(
+    () => {
+        if (errors) {
+            console.error(`\n${errors} assertion(s) failed`);
+            process.exit(1);
+        }
+        console.log('\nAll MCP library reference assertions passed.');
+    },
+    (error) => {
+        console.error(error);
+        process.exit(1);
+    }
+);

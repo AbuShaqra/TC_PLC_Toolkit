@@ -161,7 +161,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
     </div>
   </header>
 
-  <p>Cards run in work order. Open a card for its details. Each card shows the original estimate in one developer's working days and the session time it was re-measured at (Nov 9, checked Nov 11); your Windows checks, not the build, set the calendar. Dates are forecasts and only the order is binding; each card's bar shows where it falls on the timeline. The toolkit lane is merged through R24; R25 is next. The STruC++ fork lane runs in parallel. Source of truth: <code>ROADMAP.md</code>.</p>
+  <p>Cards run in work order. Open a card for its details. Each card shows the original estimate in one developer's working days and the session time it was re-measured at (Nov 9, checked Nov 11); your Windows checks, not the build, set the calendar. Dates are forecasts and only the order is binding; each card's bar shows where it falls on the timeline. The toolkit lane is merged through R24; R25 is in progress. The STruC++ fork lane runs in parallel. Source of truth: <code>ROADMAP.md</code>.</p>
 
   <section class="gantt" aria-labelledby="gantt-title">
     <div class="gantt-head">
@@ -925,15 +925,16 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
 
     <details class="card" id="r25">
       <summary>
-        <div class="card-top"><span>#28</span><span class="id">R25</span><span class="pill planned">Planned · after R24</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-top"><span>#28</span><span class="id">R25</span><span class="pill progress">In progress</span><span class="chev" aria-hidden="true">›</span></div>
         <div class="card-title">Add library references and install libraries</div>
-        <div class="card-foot"><span>~3–4.5 d (my sizing)</span><span>Dec 15 → Dec 18</span></div>
+        <div class="card-foot"><span>~3–4.5 d (my sizing)</span><span>Dec 11 → Dec 14</span></div>
       </summary>
       <div class="body">
         <div class="block wide"><h4>Why (your ask Dec 8)</h4><p>Add a library to a PLC project from VS Code, or let an AI agent do it, and have XAE still build the project. Offer only the libraries installed on this machine, and on 4026 install a missing one through Beckhoff's package manager.</p></div>
         <div class="block wide"><h4>Adding a reference</h4><p>"Add Library Reference…" in PLC Libraries lists the installed libraries the project does not reference yet, found under the Managed Libraries folders and your repository folders. It writes a <code>*</code> placeholder into the <code>.plcproj</code>, as XAE's own Add library does, leaving the rest of the file byte for byte; a version can be pinned. An MCP tool, <code>add_library_reference</code>, adds installed libraries only, and <code>suggest_libraries</code> (R24) marks each library referenced, installed or not installed. If XAE is running, the toolkit says to reload there before saving.</p></div>
         <div class="block wide"><h4>Installing with tcpkg (4026)</h4><p>A missing library's package comes from the stub pack's docs file or <code>tcpkg list</code>. The exact <code>tcpkg install</code> command is shown and confirmed, then runs as admin in a visible terminal, with XAE closed; the store is re-read and the reference offered. Agents only suggest the command; they never run it. Credentials stay in your <code>tcpkg</code> setup.</p></div>
-        <div class="block wide settled"><h4>Design approved Dec 8 (your call)</h4><p>Two phases: adding references (~2–3 d), then tcpkg (~1–1.5 d). The spec file the card used to cite (<code>docs/superpowers/specs/2026-12-08-r25-library-references-design.md</code>) is not in the repo; recover or rewrite it before starting.</p></div>
+        <div class="block wide settled"><h4>Design approved Dec 8 (your call)</h4><p>Two phases: adding references (~2–3 d), then tcpkg (~1–1.5 d). <a href="https://github.com/AbuShaqra/tc-toolkit/blob/dev/docs/superpowers/specs/2026-12-08-r25-library-references-design.md">Spec</a> (reconstructed 2026-12-11; the original file was missing).</p></div>
+        <div class="block wide"><h4>Status</h4><p>Phase 1 in progress since Dec 11: installed-library discovery, "Add Library Reference…", MCP <code>add_library_reference</code> and installed marking. Phase 2 (tcpkg) waits for the real-machine checks.</p></div>
         <div class="block wide"><h4>To confirm first, on a real machine</h4><p>Which Managed Libraries folder 4024 and 4026 each use; where XAE keeps your repository folders; tcpkg's install path and its no-prompt flag.</p></div>
       </div>
     </details>
@@ -1183,7 +1184,7 @@ var PLAN = [
   { lane: 'TC Toolkit',     num: 25, id: 'R22', card: 'r22', name: 'Website + docs', est: '~0.5 d (my sizing)', start: '2026-12-07', end: '2026-12-07', status: 'done', actualStart: '2026-12-07T09:24:34Z', actualEnd: '2026-12-07T10:09:00Z' },
   { lane: 'TC Toolkit',     num: 26, id: 'R23', card: 'r23', name: 'Library stub packs', est: '~1 d (my sizing)', start: '2026-12-08', end: '2026-12-08', status: 'done', actualStart: '2026-12-08T08:46:26Z', actualEnd: '2026-12-08T12:27:41Z' },
   { lane: 'TC Toolkit',     num: 27, id: 'R24', card: 'r24', name: 'Library tools for agents', est: '~3–4 d (my sizing)', start: '2026-12-11', end: '2026-12-11', status: 'done', actualStart: '2026-12-11T12:45:00Z', actualEnd: '2026-12-11T14:12:47Z' },
-  { lane: 'TC Toolkit',     num: 28, id: 'R25', card: 'r25', name: 'Library refs + tcpkg', est: '~3–4.5 d (my sizing)', start: '2026-12-15', end: '2026-12-18' },
+  { lane: 'TC Toolkit',     num: 28, id: 'R25', card: 'r25', name: 'Library refs + tcpkg', est: '~3–4.5 d (my sizing)', start: '2026-12-11', end: '2026-12-14', status: 'progress', actualStart: '2026-12-11T14:30:00Z' },
   { lane: 'STruC++ fork',   num: 1, id: 'S2',   card: 's2',   name: 'Fork compiler gaps',     est: '27.5 d → ~11.2 h', start: '2026-11-09', end: '2026-11-09', status: 'done', actualStart: '2026-11-09T12:04:17Z', actualEnd: '2026-11-09T23:16:55Z' },
   { lane: 'STruC++ fork',   num: 2, id: 'S3a',  card: 's3a',  name: 'False positives',        est: '3 d → ~1 h',  start: '2026-11-09', end: '2026-11-10', days: 0.3, status: 'done', actualStart: '2026-11-09T23:18:00Z', actualEnd: '2026-11-10T00:12:35Z' },
   { lane: 'STruC++ fork',   num: 3, id: 'S3b',  card: 's3b',  name: 'S2 follow-ups',          est: '7 d → ~3.5 h', start: '2026-11-10', end: '2026-11-12', days: 1.2, offset: 0.3, status: 'done', actualStart: '2026-11-10T00:14:00Z', actualEnd: '2026-11-12T00:20:00Z' },

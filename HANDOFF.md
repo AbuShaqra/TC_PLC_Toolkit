@@ -19,6 +19,12 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   artifact page was not republished:** this session's credential is a gateway, not a claude.ai login, so every
   Artifact call is refused; republish `docs/roadmap.html` to
   <https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv> next session.
+- **R25 library references (in progress, 2026-12-11):** phase 1 adds installed-library discovery (Managed
+  Libraries + `tcToolkit.libraries.repositoryFolders`), "Add Library Reference…" in PLC Libraries, MCP
+  `add_library_reference`, and installed marking in `suggest_libraries`. Metadata (DefaultNamespace,
+  Company, Version, Placeholder) comes from the archive's string table; the design was
+  [reconstructed](docs/superpowers/specs/2026-12-08-r25-library-references-design.md) because the original
+  spec file was never committed. Phase 2 (`tcpkg`, 4026) waits for the real-machine facts.
 - **R23 library stub packs in test runs (2026-12-08, user ask; merged into `dev` as PR #124):**
   new `src/core/stubPacks.js`; `runProjectTests` takes `libraryStubs` (omitted = none, so bare callers and the
   existing harnesses never fetch) and passes one `-L` folder per referenced pack; the Test Explorer and MCP
@@ -220,7 +226,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   names a private repository the user wants kept out of this repo; the final tree is clean. Delete the branch after.
 
 ## Start here (next session)
-- **Next: R25 (add library references), then S20 item 100 (still paused).**
+- **R25 phase 1 in progress** (add library reference); phase 2 (`tcpkg`) waits for the real-machine checks; S20 item 100 paused.
 - **MCP server, R16** (spec `docs/superpowers/specs/2026-12-01-mcp-server-design.md`). **Done 2026-12-01:** phases 1b, 1–6 merged (#54–#61; #61 = docs: CHANGELOG Unreleased, README, user guide "AI agents (MCP server)", spec Status). Not yet released. Follow-ups from the user's first test (2026-12-02), merged as #62: *Connect AI Agent…* on the Start Page ("AI agents" card) and a sparkle button in the PLC Objects title bar (the command was palette-only); `xae_build` asked with an empty elicitation form and Claude Code declined it without showing the user (cause likely, unproven) — now a one-field "Build now" form, refusals say what the client answered, and new user-scope setting `tcToolkit.mcp.confirmXaeBuild` (default on; env can only turn it on once config.json exists) skips the question. Hand check owed: an agent XAE build from Claude Code with the new form. Design, accepted races and limits live in DEVELOPMENT.md; user-facing behaviour in the guide.
   **Decisions taken by Claude, still to flag to the user:** `xae_build` unlisted off Windows but a call refused; no XAE Shell pre-check/substitution, a stall waits for the timeout; `compile`/`xae_build` name unsaved files, not refuse; clients = Claude Code user/project, Cursor, Windsurf, Claude Desktop (`--root`), Codex (line-based TOML merge); config.json holds only keys set in VS Code (gate from user scope only); entry command `node` ≥ 18 else VS Code's exe + `ELECTRON_RUN_AS_NODE`; no `onStartupFinished` (config.json written only when the extension activates); `create_project` may write into the cwd (not home / fs root). **Residual risk (documented in the guide):** an agent that can edit its client entry (`.mcp.json`) can change the launch command or set `TC_TOOLKIT_MCP_DIR` (another folder: no config.json, no unsaved-edit list, no XAE locks, gate from the env); `~/.tc-toolkit` is the user's to protect; a remote extension host's unsaved edits are invisible to a local server.
   **Hand checks owed (real VS Code / Windows):** OS trash, editor follows a drag, failed .plcproj save leaves the doc dirty, tree redraw, the prompts; VS Code reloads a clean custom-editor document on an external write; the conflict notification and diff; Connect writes each client and the client starts the server; Copilot lists "TC Toolkit" (VS Code ≥ 1.101); config.json rewritten on a setting change; one real `xae_build` run, and a VS Code XAE build refused while an agent's runs. **Found, not fixed (backlog):** `diagnostics` on a property GET accessor's declaration pane reports one line low and treats its VAR block as statements (`VAR / q : T_NOPE; / END_VAR` → `3:2 q is not declared`; compile says 2:6). Rename for agents is the first follow-up (spec non-goal). Launcher live-run checks skip on Node < 18 (CI's Node 16 leg).
@@ -451,8 +457,6 @@ environment traps".
   `git reset --hard` has been refused by the auto-mode classifier before — use revert + merge.
 
 ## Open / deferred (each with the reason it waits)
-- **R25's cited design spec is missing:** `docs/superpowers/specs/2026-12-08-r25-library-references-design.md` is not in
-  the repo although the roadmap card says the design was approved 2026-12-08; recover or rewrite it before starting.
 - Deepening roadmap: everything but P7 (now roadmap R4) is shipped or ruled (P9 no-go; rulings in the findings file).
 - **Manual residue on the user's machine:** Libraries-view scoping (TreeView description rendering, webview tab
   switches, startup seeding, `.plcproj`-watcher path end-to-end); library member expansion has never been visually

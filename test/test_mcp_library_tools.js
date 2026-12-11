@@ -14,6 +14,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { createLibraryTools, parseSymbolQuery } = require('../src/mcp/libraryTools');
 const { envName } = require('../src/mcp/settings');
+const { makeLibraryZip } = require('./_libraryArchive');
 
 let errors = 0;
 function assert(cond, msg) {
@@ -163,6 +164,12 @@ async function main() {
         ]);
         const fetchImpl = fakeFetch(files);
         const now = 3_000_000_000_000;
+        const installed = path.join(root, '.installed');
+        fs.mkdirSync(path.join(installed, 'Acme', 'LibThird', '1.0.0'), { recursive: true });
+        fs.writeFileSync(path.join(installed, 'Acme', 'LibThird', '1.0.0', 'libthird.library'), makeLibraryZip([
+            'Project Information', 'Company', 'Acme', 'DefaultNamespace', 'LibThird', 'Version', '1.0.0',
+            'Placeholder', 'LibThird', 'Description', 'An installed library.', 'Library Manager'
+        ]));
         const discovery = { projects: [{ name: 'Demo', dir: root, plcprojPath: plcproj, objectFiles: [] }], outsideProjects: 0 };
         const makeTools = (settingsEnv = {}, overrides = {}) => createLibraryTools({
             root: async () => root,
@@ -173,6 +180,8 @@ async function main() {
             indexUrl: INDEX_URL,
             fetchImpl,
             now,
+            platform: 'linux',
+            processEnv: {},
             ...overrides
         });
         const tools = makeTools();
@@ -264,14 +273,22 @@ async function main() {
         // ---- suggest_libraries ----
         const suggested = await tool(tools, 'suggest_libraries', { task: 'move an axis' });
         assert(/Libraries for "move an axis"/.test(suggested) && /LibDocs/.test(suggested), 'suggest_libraries ranks a library by its symbol names and summaries');
-        assert(/already referenced by a \.plcproj/.test(suggested), 'a library the .plcproj references is marked');
-        assert(/add it in XAE's Library Manager/.test(suggested), 'a library the project does not reference is marked as to add');
+        assert(/installed state unknown/.test(suggested) && /Installed state: unknown/.test(suggested),
+            'without a readable store the installed state is unknown');
         assert(/stub declarations/.test(suggested), 'suggest_libraries says the declarations are stubs');
-        const suggestedLimited = await tool(tools, 'suggest_libraries', { task: 'move an axis', limit: 1 });
+        const storeTools = makeTools({ [envName('tcToolkit.libraries.managedLibrariesPath')]: installed });
+        const withStore = await tool(storeTools, 'suggest_libraries', { task: 'motion axis system' });
+        const blocks = withStore.split(/\n(?=\d+\. )/);
+        const blockOf = (name) => blocks.find((block) => block.includes(` ${name} `)) || '';
+        assert(/already referenced by a \.plcproj/.test(blockOf('LibDocs')), 'a library the .plcproj references is marked');
+        assert(/installed, add it in XAE's Library Manager/.test(blockOf('LibThird')), 'an installed library is marked as installed');
+        assert(/\bnot installed\b/.test(blockOf('LibOld')), 'a library that is not installed is marked as such');
+        assert(/Installed state: read from .*\.installed/.test(withStore), 'the result names the installed-library store it read');
+        const suggestedLimited = await tool(storeTools, 'suggest_libraries', { task: 'move an axis', limit: 1 });
         assert(/more match/.test(suggestedLimited), 'suggest_libraries says how many more match');
         const noRoot = makeTools({}, { root: async () => { throw new Error('no root'); }, projects: async () => { throw new Error('no root'); } });
         const unknownState = await tool(noRoot, 'suggest_libraries', { task: 'move an axis' });
-        assert(/reference state unknown \(no project root\)/.test(unknownState), 'without a project root the reference state is unknown');
+        assert(/Reference state: unknown \(no project root\)/.test(unknownState), 'without a project root the reference state is unknown');
 
         // ---- off mode: no download at all ----
         fetchImpl.calls.length = 0;

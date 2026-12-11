@@ -51,7 +51,7 @@ const MIN_SERVER_NODE_MAJOR = 18;
  * @property {string} window The writing window's workspace folders, for messages.
  * @property {number} pid The writing extension host's process id.
  * @property {string} written ISO timestamp.
- * @property {Object<string, string|boolean|number>} settings `tcToolkit.*` key → value: the gate
+ * @property {Object<string, string|boolean|number|string[]>} settings `tcToolkit.*` key → value: the gate
  *   `tcToolkit.mcp.allowXaeBuild` and the confirmation `tcToolkit.mcp.confirmXaeBuild` always (from the
  *   user settings), every other key only when the user
  *   set it in VS Code (so a key left at its default does not hide the server's environment).
@@ -240,13 +240,13 @@ function installLauncher(dir) {
  *   (`src/mcp/settings.js` `USER_SCOPE_SETTINGS`); a single key name means that key, safe value `false`.
  * @param {(key: string) => ({globalValue?: unknown, workspaceValue?: unknown, workspaceFolderValue?: unknown}|undefined)} inspect
  * @param {(key: string) => unknown} get The effective value.
- * @returns {Object<string, string|boolean|number>}
+ * @returns {Object<string, string|boolean|number|string[]>}
  */
 function settingsForConfig(keys, userScope, inspect, get) {
     /** @type {Readonly<Record<string, boolean>>} */
     // A bare key (the old form) still keeps the XAE confirmation user-scope, on unless the user turns it off.
     const safe = typeof userScope === 'string' ? { [userScope]: false, 'tcToolkit.mcp.confirmXaeBuild': true } : userScope;
-    /** @type {Object<string, string|boolean|number>} */
+    /** @type {Object<string, string|boolean|number|string[]>} */
     const out = {};
     for (const key of keys) {
         const ins = inspect(key) || {};
@@ -256,7 +256,8 @@ function settingsForConfig(keys, userScope, inspect, get) {
         }
         if (ins.globalValue === undefined && ins.workspaceValue === undefined && ins.workspaceFolderValue === undefined) continue;
         const v = get(key);
-        if (typeof v === 'string' || typeof v === 'boolean' || typeof v === 'number') out[key] = v;
+        if (typeof v === 'string' || typeof v === 'boolean' || typeof v === 'number'
+            || (Array.isArray(v) && v.every((item) => typeof item === 'string'))) out[key] = v;
     }
     return out;
 }

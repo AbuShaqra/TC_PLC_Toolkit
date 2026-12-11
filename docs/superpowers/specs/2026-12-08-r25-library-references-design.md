@@ -1,0 +1,128 @@
+# R25 — Add library references and install libraries
+
+**Status:** approved 2026-12-08 (user, roadmap card); **reconstructed 2026-12-11** because the original
+spec file was never committed (the roadmap card cited it). The card's content and the code were the sources.
+
+Two phases. Phase 1 (adding references) ships first; phase 2 (`tcpkg` on 4026) waits for the real-machine
+checks below.
+
+## Goal
+
+Add a library to a PLC project from VS Code, or let an AI agent do it, and keep XAE able to build the
+project. Offer only the libraries installed on this machine. On 4026, a missing library can be installed
+through Beckhoff's package manager (`tcpkg`), but an agent only suggests that command.
+
+## Phase 1 — add a reference
+
+### Where libraries are found
+
+- **Managed Libraries:** `%ProgramData%\Beckhoff\TwinCAT\PlcEngineering\Managed Libraries`, the store the
+  browsercache reader already uses. Setting `tcToolkit.libraries.managedLibrariesPath` overrides it.
+- **Repository folders:** new setting `tcToolkit.libraries.repositoryFolders` (an array of paths), default
+  empty. XAE's repository folders are the user's own; nothing is guessed.
+
+Both roots are walked recursively (bounded) for archive files: `.library`, `.compiled-library`,
+`.compiled-library-ge33`. `.compiled-library-v3` is opaque (magic `10 a6 d5 a7`) and is listed only from its
+folder names, with no namespace.
+
+### Metadata
+
+An archive's `__shared_data_storage_string_table__.auxiliary` entry is a flat string sequence; the
+`Project Information` fields are adjacent name/value pairs. Read:
+
+- `DefaultNamespace` → the namespace the project must use;
+- `Company` → the distributor;
+- `Version` → the library version;
+- `Placeholder` → the `.plcproj` include/title (e.g. `TwinCat Dynamic Collections`);
+- `Description` → a one-line description for the picker.
+
+Fallbacks: title = containing folder name; company = its parent when that is not the root; version = the
+containing version folder; namespace = the title. A library whose namespace cannot be read is still listed;
+the UI asks for it, and the MCP tool requires a `namespace` argument.
+
+The reader is the existing dependency-free ZIP/string-table code in `src/lsp/libsymbols.js`
+(`readZipEntries`, `readZipEntryData`, `parseStringTable`). No new dependency.
+
+### The `.plcproj` edit
+
+References live in an `ItemGroup` as either kind:
+
+```xml
+<PlaceholderReference Include="Tc2_MC2">
+  <DefaultResolution>Tc2_MC2, * (Beckhoff Automation GmbH)</DefaultResolution>
+  <Namespace>Tc2_MC2</Namespace>
+</PlaceholderReference>
+
+<LibraryReference Include="Tc2_EtherCAT,3.5.1.0,Beckhoff Automation GmbH">
+  <Namespace>Tc2_EtherCAT</Namespace>
+</LibraryReference>
+```
+
+- **Unpinned (default):** a `PlaceholderReference` whose `DefaultResolution` is
+  `<Title>, * (<Company>)`.
+- **Pinned:** a `LibraryReference` whose `Include` is `<Title>,<Version>,<Company>`.
+- The block goes into the `ItemGroup` that already holds a `PlaceholderReference`/`LibraryReference`; when
+  none exists, a new `ItemGroup` is inserted before `<ProjectExtensions>` (or at the end of the project
+  body). Indentation and line endings match the file; **bytes outside the insertion are untouched**.
+- A library already referenced (by any of the `.plcproj`'s three spellings, case-insensitive) is refused,
+  never duplicated.
+
+### UI
+
+- Command `tcToolkit.addLibraryReference` ("Add Library Reference…") in the PLC Libraries view title menu
+  and the command palette.
+- Target project: the active file's `.plcproj`; else the only project; else a QuickPick.
+- QuickPick the installed libraries not already referenced, showing title, company, version and namespace;
+  then the version (`*` or an installed version); then the namespace (pre-filled, editable).
+- Write through the text-document layer (`writeDocumentText`) so an open `.plcproj` stays in step, then
+  refresh the Libraries view.
+- When TwinCAT XAE is running (`TcXaeShell.exe` or `devenv.exe` on Windows), tell the user to reload the
+  project in XAE before saving there. Do not block the edit.
+
+### MCP
+
+`add_library_reference({ project?, library, version?, namespace? })`:
+
+- installed libraries only; `library` matches the title or namespace, case-insensitively;
+- refuses an already-referenced library, an unknown/unreadable namespace without an explicit one, and a
+  project that is not served;
+- respects the write tools' rules: never writes a `.plcproj` with unsaved or pending edits;
+- returns the inserted block and the `.plcproj` path; never runs `tcpkg`.
+
+`list_libraries`/`suggest_libraries` gain the installed state: **already referenced by a `.plcproj`**,
+**installed, add it in XAE's Library Manager**, or **not installed**. Where the store cannot be read (not
+Windows, no roots), say the installed state is unknown. This is an enrichment; a failure never hides the
+pack catalogue.
+
+### Settings
+
+- `tcToolkit.libraries.managedLibrariesPath` (string, default `''` = the ProgramData path).
+- `tcToolkit.libraries.repositoryFolders` (string array, default `[]`).
+- The MCP server reads both from `config.json`/the environment; a string-list value is `;`-separated in the
+  environment.
+
+## Phase 2 — install with `tcpkg` (4026)
+
+On 4026 only, when a suggested library is not installed, the tool/UI may show the exact
+`tcpkg install` command from the stub pack's docs or `tcpkg list`. The user confirms it, then it runs as
+admin in a visible terminal with XAE closed; the store is re-read and the reference is offered. Agents only
+suggest the command; they never run it. Credentials stay in the user's `tcpkg` setup.
+
+Settings: `tcToolkit.libraries.tcpkgPath` (string, default `''` = discovery) and the install arguments.
+
+## To confirm on a real machine before phase 2
+
+- Which Managed Libraries folder 4024 and 4026 each use.
+- Where XAE keeps the user's repository folders (and their layout).
+- `tcpkg`'s install path and its no-prompt flag.
+- That Beckhoff's `.compiled-library` archives carry `DefaultNamespace` like the CODESYS `.library` one
+  verified in the sample (a fallback to the title is in place either way).
+
+## Tests
+
+- Pure metadata extraction from a string list; discovery over temporary roots with a synthetic archive
+  (a test-built ZIP with a string table); namespace/company/version/placeholder fallbacks.
+- `.plcproj` insertion: placeholder group, no group, pinned form, CRLF/BOM, indentation, duplicate refusal,
+  bytes outside the insertion unchanged.
+- MCP: installed discovery, add, refusals, unsaved-edit guard, tools/list.
+- UI: pure catalog/pick helpers; a dev-host hand check on Windows.

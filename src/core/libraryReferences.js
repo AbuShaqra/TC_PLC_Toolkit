@@ -1,0 +1,480 @@
+/**
+ * @file core/libraryReferences.js
+ * @description R25 phase 1: the libraries installed on this machine and the `.plcproj` reference
+ * block that makes one usable in a PLC project.
+ *
+ * Installed libraries are found in Beckhoff's Managed Libraries store
+ * (`%ProgramData%\Beckhoff\TwinCAT\PlcEngineering\Managed Libraries`, overridable with
+ * `tcToolkit.libraries.managedLibrariesPath`) and in the user's own repository folders
+ * (`tcToolkit.libraries.repositoryFolders`). Each archive's metadata comes from its CODESYS shared-data
+ * string table (`__shared_data_storage_string_table__.auxiliary`, read through the dependency-free ZIP
+ * primitives in `src/lsp/libsymbols.js`): the `Project Information` fields are adjacent name/value pairs.
+ * `.compiled-library-v3` is opaque (magic `10 a6 d5 a7`): it is listed from its folder names and has no
+ * readable namespace.
+ *
+ * The edit itself is a pure text insertion: an unpinned `PlaceholderReference` or a pinned
+ * `LibraryReference` goes into the `ItemGroup` that already holds library references, else a new
+ * `ItemGroup` before `<ProjectExtensions>` (or before `</Project>`). Nothing outside the insertion
+ * changes, including the file's line endings and BOM (the BOM is the caller's to preserve —
+ * `fsio.readTextFile` strips it and `editTextFile`/`writeTextKeepingBom` write it back).
+ *
+ * No `vscode`: the extension side is `src/commands/libraryReferenceCommands.js`, the agent side
+ * `src/mcp/libraryReferenceTools.js`.
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const { CoreError } = require('./errors');
+const { editTextFile } = require('./fsio');const { parseLibraryReferences } = require('../lsp/plcprojRefs');
+const { readZipEntries, readZipEntryData, parseStringTable } = require('../lsp/libsymbols');
+
+/** Extensions an installed library has. `.compiled-library-v3` is listed but not read. */
+const LIBRARY_EXTENSIONS = Object.freeze(['.library', '.compiled-library', '.compiled-library-ge33', '.compiled-library-v3']);
+/** The opaque v3 archive's magic. */
+const V3_MAGIC = Buffer.from([0x10, 0xa6, 0xd5, 0xa7]);
+/** Bounds on the store walk: a huge repository folder cannot stall the command. */
+const MAX_WALK_DEPTH = 8;
+const MAX_WALK_DIRS = 5000;
+const MAX_ARCHIVES = 2000;
+const WALK_SKIP_DIRS = new Set(['node_modules', '.git', '.svn', '.hg', '.vs', 'bin', 'obj']);
+
+/** `Project Information` field name → the metadata field it fills. */
+const PROJECT_FIELDS = Object.freeze({
+    DefaultNamespace: 'namespace',
+    Company: 'company',
+    Version: 'version',
+    Placeholder: 'title',
+    Description: 'description'
+});
+
+/**
+ * @typedef {Object} LibraryMetadata One installed archive.
+ * @property {string} file Absolute path.
+ * @property {string} title The `.plcproj` include (the `Placeholder`), or the folder fallback.
+ * @property {string} company The distributor; '' when unknown.
+ * @property {string} version The library version; '' when unknown.
+ * @property {string} namespace The namespace the project must use; '' when unreadable (v3).
+ * @property {string} description A one-line description; '' when absent.
+ * @property {boolean} opaque True for `.compiled-library-v3` (listed from folder names).
+ */
+
+/**
+ * @typedef {Object} LibraryReference What `addReferenceToPlcProj` writes.
+ * @property {string} title The `Include` / `DefaultResolution` title.
+ * @property {string} [company]
+ * @property {string} [version] `*` (or absent) for an unpinned reference, a version for a pinned one.
+ * @property {string} [namespace]
+ */
+
+/**
+ * The metadata fields from a library's shared-data string table. The `Project Information` block is a
+ * run of adjacent name/value pairs; `Title` is ignored because CODESYS writes a GUID there (the
+ * `.plcproj` title is `Placeholder`).
+ * @param {string[]} strings The decoded string table.
+ * @returns {{title: string, company: string, version: string, namespace: string, description: string}}
+ */
+function metadataFromStrings(strings) {
+    const list = Array.isArray(strings) ? strings.map((s) => String(s)) : [];
+    const out = { title: '', company: '', version: '', namespace: '', description: '' };
+    let from = list.indexOf('Project Information');
+    if (from < 0) from = 0;
+    let to = list.length;
+    if (from > 0) {
+        const end = list.indexOf('Library Manager', from + 1);
+        if (end > from) to = end;
+    }
+    for (let i = from; i + 1 < to; i++) {
+        const field = PROJECT_FIELDS[list[i]];
+        if (!field || out[field]) continue;
+        const value = list[i + 1].trim();
+        if (value) out[field] = value;
+    }
+    return out;
+}
+
+/** @param {unknown} value @returns {string[]} A settings string list, whichever form it came in. */
+function stringList(value) {
+    if (Array.isArray(value)) return value.map((v) => String(v || '').trim()).filter(Boolean);
+    if (typeof value === 'string') return value.split(';').map((v) => v.trim()).filter(Boolean);
+    return [];
+}
+
+/**
+ * The roots to search: the configured managed-libraries path (or Beckhoff's default on Windows) plus
+ * the configured repository folders. No root means the installed state cannot be known (non-Windows
+ * without a setting).
+ * @param {{managedLibrariesPath?: string, repositoryFolders?: string[]|string, platform?: string,
+ *   env?: Object<string, string|undefined>}} [options]
+ * @returns {string[]} Absolute, de-duplicated roots.
+ */
+function libraryRoots(options = {}) {
+    const platform = options.platform || process.platform;
+    const env = options.env || process.env;
+    const roots = [];
+    const managed = String(options.managedLibrariesPath || '').trim();
+    if (managed) roots.push(managed);
+    else if (platform === 'win32') {
+        const programData = env.ProgramData || env.PROGRAMDATA || 'C:\\ProgramData';
+        roots.push(path.join(programData, 'Beckhoff', 'TwinCAT', 'PlcEngineering', 'Managed Libraries'));
+    }
+    roots.push(...stringList(options.repositoryFolders));
+    return [...new Set(roots.map((root) => path.resolve(root)))];
+}
+
+/**
+ * A library's metadata from its folder names (a v3 archive, an unreadable archive, or an archive whose
+ * string table has no `Project Information`). The common store layout is
+ * `<root>/<Company>/<Title>/<Version>/<file>`, so the version is the file's folder, the title its
+ * parent, and the company the parent of that when it is not a root. A file directly in a root uses its
+ * name (without its extension) as the title.
+ * @param {string} file
+ * @param {string[]} roots
+ * @returns {{title: string, company: string, version: string}}
+ */
+function folderMetadata(file, roots) {
+    const rootSet = new Set((roots || []).map((root) => path.resolve(root).toLowerCase()));
+    const fileDir = path.dirname(path.resolve(file));
+    const base = path.basename(file);
+    const stem = base.replace(/\.(?:compiled-library-v3|compiled-library-ge33|compiled-library|library)$/i, '');
+    if (rootSet.has(fileDir.toLowerCase())) return { title: stem, company: '', version: '' };
+    const versionFolder = path.basename(fileDir);
+    const looksLikeVersion = /^\d+(?:\.\d+)+(?:[.-][0-9A-Za-z]+)*$/.test(versionFolder);
+    if (!looksLikeVersion) {
+        const parent = path.dirname(fileDir);
+        return {
+            title: versionFolder,
+            version: '',
+            company: rootSet.has(fileDir.toLowerCase()) || rootSet.has(parent.toLowerCase()) ? '' : path.basename(parent)
+        };
+    }
+    const titleDir = path.dirname(fileDir);
+    const companyDir = path.dirname(titleDir);
+    return {
+        title: path.basename(titleDir),
+        version: versionFolder,
+        company: rootSet.has(titleDir.toLowerCase()) || rootSet.has(companyDir.toLowerCase()) ? '' : path.basename(companyDir)
+    };
+}
+
+/**
+ * One archive's metadata: its string table when it can be read, else the folder fallbacks.
+ * @param {string} file
+ * @param {string[]} [roots]
+ * @returns {LibraryMetadata}
+ */
+function libraryMetadata(file, roots = []) {
+    const fallback = folderMetadata(file, roots);
+    let opaque = path.extname(file).toLowerCase() === '.compiled-library-v3';
+    const fields = { title: '', company: '', version: '', namespace: '', description: '' };
+    if (!opaque) {
+        try {
+            const buf = fs.readFileSync(file);
+            opaque = buf.length >= 4 && buf.subarray(0, 4).equals(V3_MAGIC);
+            if (!opaque) {
+                const entries = readZipEntries(buf);
+                const entry = entries.find((e) => /__shared_data_storage_string_table__.*\.auxiliary$/i.test(e.name))
+                    || entries.find((e) => /string_table.*\.auxiliary$/i.test(e.name));
+                if (entry) Object.assign(fields, metadataFromStrings(parseStringTable(readZipEntryData(buf, entry))));
+            }
+        } catch {
+            // unreadable archive: the folder names are all we have
+        }
+    }
+    return {
+        file: path.resolve(file),
+        title: fields.title || fallback.title,
+        company: fields.company || fallback.company,
+        version: fields.version || fallback.version,
+        namespace: opaque ? '' : (fields.namespace || fields.title || fallback.title),
+        description: fields.description || '',
+        opaque
+    };
+}
+
+/**
+ * Walks the roots for library archives, bounded. Unreadable roots/folders are skipped (and reported),
+ * never thrown: a discovery failure must not hide the pack catalogue or block an add.
+ * @param {{managedLibrariesPath?: string, repositoryFolders?: string[]|string, platform?: string,
+ *   env?: Object<string, string|undefined>, maxDepth?: number, maxDirs?: number}} [options]
+ * @returns {{libraries: LibraryMetadata[], roots: string[], unknown: boolean, notes: string[]}}
+ *   `unknown` is true when there are no roots at all, or none could be read (the installed state is
+ *   unknowable, not empty).
+ */
+function discoverInstalledLibraries(options = {}) {
+    const roots = libraryRoots(options);
+    const notes = [];
+    const maxDepth = Math.max(0, Number(options.maxDepth ?? MAX_WALK_DEPTH));
+    const maxDirs = Math.max(1, Number(options.maxDirs ?? MAX_WALK_DIRS));
+    const libraries = [];
+    let readAny = false;
+    let visited = 0;
+    const seen = new Set();
+    for (const root of roots) {
+        let entries;
+        try {
+            entries = fs.readdirSync(root, { withFileTypes: true });
+            readAny = true;
+        } catch (e) {
+            notes.push(`Library store ${root} cannot be read (${e instanceof Error ? e.message : String(e)}).`);
+            continue;
+        }
+        const queue = [{ dir: root, depth: 0, entries }];
+        while (queue.length > 0 && libraries.length < MAX_ARCHIVES) {
+            const { dir, depth, entries: dirents } = queue.shift();
+            if (++visited > maxDirs) break;
+            for (const dirent of dirents) {
+                const abs = path.join(dir, dirent.name);
+                if (dirent.isDirectory()) {
+                    if (depth < maxDepth && !WALK_SKIP_DIRS.has(dirent.name.toLowerCase()) && !dirent.name.startsWith('.')) {
+                        try {
+                            queue.push({ dir: abs, depth: depth + 1, entries: fs.readdirSync(abs, { withFileTypes: true }) });
+                        } catch (e) {
+                            notes.push(`Library folder ${abs} cannot be read (${e instanceof Error ? e.message : String(e)}).`);
+                        }
+                    }
+                    continue;
+                }
+                if (!dirent.isFile() || !LIBRARY_EXTENSIONS.includes(path.extname(dirent.name).toLowerCase())) continue;
+                const metadata = libraryMetadata(abs, roots);
+                const key = [metadata.title, metadata.version, metadata.company, metadata.namespace, metadata.opaque]
+                    .map((part) => String(part).toLowerCase()).join('|');
+                if (seen.has(key)) continue;
+                seen.add(key);
+                libraries.push(metadata);
+            }
+        }
+    }
+    libraries.sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' })
+        || a.version.localeCompare(b.version, undefined, { numeric: true, sensitivity: 'base' })
+        || a.company.localeCompare(b.company, undefined, { sensitivity: 'base' })
+        || a.file.localeCompare(b.file));
+    return { libraries, roots, unknown: roots.length === 0 || !readAny, notes };
+}
+
+/** XML-escapes an attribute or text value. */
+function xmlEscape(value) {
+    return String(value || '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/**
+ * Compares two dotted version strings, newest first. Numeric segments compare numerically; a
+ * non-numeric segment compares as text. A shorter version sorts older (`1.0` before `1.0.1`).
+ * @param {string} a
+ * @param {string} b
+ * @returns {number}
+ */
+function compareVersions(a, b) {
+    const parts = (value) => String(value || '').split(/[.\-]/)
+        .map((part) => (/^\d+$/.test(part) ? Number(part) : part.toLowerCase()));
+    const pa = parts(a);
+    const pb = parts(b);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        const x = pa[i] === undefined ? -1 : pa[i];
+        const y = pb[i] === undefined ? -1 : pb[i];
+        if (x === y) continue;
+        if (typeof x === 'number' && typeof y === 'number') return y - x;
+        return String(y).localeCompare(String(x));
+    }
+    return 0;
+}
+
+/**
+ * Normalizes and validates a reference; a pinned one has a concrete version, an unpinned one `*`.
+ * @param {LibraryReference} reference
+ * @returns {{title: string, company: string, version: string, namespace: string, pinned: boolean}}
+ * @throws {CoreError} `bad-argument`.
+ */
+function normalizeReference(reference) {
+    const title = String(reference && reference.title || '').trim();
+    const company = String(reference && reference.company || '').trim();
+    const version = String(reference && reference.version || '').trim();
+    const namespace = String(reference && reference.namespace || '').trim();
+    if (!title) throw new CoreError('bad-argument', 'A library reference needs the library title.');
+    if (!company) throw new CoreError('bad-argument', 'A library reference needs the library company; it is unknown for this archive, so pin an installed version instead.');
+    if (!namespace) throw new CoreError('bad-argument', 'A library reference needs a namespace.');
+    return { title, company, version, namespace, pinned: version !== '' && version !== '*' };
+}
+
+/**
+ * The reference block's lines, indented relative to the `<PlaceholderReference>`/`<LibraryReference>`
+ * start (children 2 spaces in). Unpinned is a `PlaceholderReference`; pinned a `LibraryReference`.
+ * @param {LibraryReference} reference
+ * @returns {{lines: string[], pinned: boolean}}
+ */
+function referenceBlock(reference) {
+    const { title, company, version, namespace, pinned } = normalizeReference(reference);
+    if (pinned) {
+        return {
+            pinned,
+            lines: [
+                `<LibraryReference Include="${xmlEscape(`${title},${version},${company}`)}">`,
+                `  <Namespace>${xmlEscape(namespace)}</Namespace>`,
+                '</LibraryReference>'
+            ]
+        };
+    }
+    return {
+        pinned,
+        lines: [
+            `<PlaceholderReference Include="${xmlEscape(title)}">`,
+            `  <DefaultResolution>${xmlEscape(`${title}, * (${company})`)}</DefaultResolution>`,
+            `  <Namespace>${xmlEscape(namespace)}</Namespace>`,
+            '</PlaceholderReference>'
+        ]
+    };
+}
+
+/** The Include/resolution-title/namespace spellings a `.plcproj` block answers to, upper-cased. */
+function blockNames(block) {
+    const names = new Set();
+    const add = (value) => { const s = String(value || '').trim(); if (s) names.add(s.toUpperCase()); };
+    add(String(block.include || '').split(',')[0]);
+    add(String(block.resolution || '').split(',')[0]);
+    for (const ns of block.namespaces || []) add(ns);
+    return names;
+}
+
+/**
+ * Whether a `.plcproj` already references a library, by title or namespace (case-insensitive), across
+ * any of the three spellings.
+ * @param {string|ReturnType<typeof parseLibraryReferences>} plcproj The project text, or its parsed blocks.
+ * @param {{title?: string, namespace?: string}} reference
+ * @returns {boolean}
+ */
+function isReferenced(plcproj, reference) {
+    const blocks = typeof plcproj === 'string' ? parseLibraryReferences(plcproj) : plcproj || [];
+    const wanted = [reference && reference.title, reference && reference.namespace]
+        .map((v) => String(v || '').trim().toUpperCase()).filter(Boolean);
+    if (wanted.length === 0) return false;
+    return blocks.some((block) => {
+        const names = blockNames(block);
+        return wanted.some((name) => names.has(name));
+    });
+}
+
+/** The leading whitespace of the line at `index`. */
+function lineIndentAt(text, index) {
+    const start = text.lastIndexOf('\n', Math.max(0, index - 1)) + 1;
+    return /^[ \t]*/.exec(text.slice(start, index))[0];
+}
+
+/**
+ * The first `ItemGroup` holding a library reference.
+ * @param {string} xml
+ * @returns {{index: number, end: number, text: string}|null}
+ */
+function referenceGroup(xml) {
+    const re = /<ItemGroup\b[^>]*>[\s\S]*?<\/ItemGroup>/g;
+    let match;
+    while ((match = re.exec(xml)) !== null) {
+        if (/<(?:PlaceholderReference|LibraryReference)\b/.test(match[0])) {
+            return { index: match.index, end: match.index + match[0].length, text: match[0] };
+        }
+    }
+    return null;
+}
+
+/**
+ * Adds a library reference to a `.plcproj`'s text. The file's bytes outside the insertion are
+ * unchanged; only the new block (and, when there is no library group, a new `ItemGroup`) is inserted.
+ * @param {string} xml The BOM-less `.plcproj` text.
+ * @param {LibraryReference} reference
+ * @returns {{text: string, block: string, pinned: boolean}}
+ * @throws {CoreError} `exists` when already referenced, `bad-argument`, `no-anchor`.
+ */
+function addReferenceToPlcProj(xml, reference) {
+    const text = String(xml || '');
+    const normalized = normalizeReference(reference);
+    if (isReferenced(text, { title: normalized.title, namespace: normalized.namespace })) {
+        throw new CoreError('exists', `The project already references "${normalized.title}" (or its namespace "${normalized.namespace}").`);
+    }
+    const { lines, pinned } = referenceBlock(normalized);
+    const eol = text.includes('\r\n') ? '\r\n' : '\n';
+    const group = referenceGroup(text);
+    let next;
+    let block;
+    if (group) {
+        const childIndent = lineIndentAt(group.text, group.text.search(/<(?:PlaceholderReference|LibraryReference)\b/));
+        const indented = lines.map((line) => childIndent + line);
+        block = indented.join(eol);
+        const close = group.index + group.text.lastIndexOf('</ItemGroup>');
+        const lineStart = text.lastIndexOf('\n', close - 1) + 1;
+        const before = text.slice(lineStart, close);
+        if (/^[ \t]*$/.test(before) && lineStart > group.index) {
+            next = `${text.slice(0, lineStart)}${block}${eol}${text.slice(lineStart)}`;
+        } else {
+            const groupIndent = lineIndentAt(text, group.index);
+            next = `${text.slice(0, close)}${eol}${block}${eol}${groupIndent}${text.slice(close)}`;
+        }
+    } else {
+        const anchor = /^[ \t]*<ProjectExtensions\b/m.exec(text) || /^[ \t]*<\/Project>/m.exec(text);
+        if (!anchor) throw new CoreError('no-anchor', 'The .plcproj has no <ProjectExtensions> or </Project> to insert before.');
+        const groupIndent = (/^[ \t]*<ItemGroup\b/m.exec(text) || [anchor[0]])[0].match(/^[ \t]*/)[0];
+        const childIndent = `${groupIndent}  `;
+        const indented = lines.map((line) => childIndent + line);
+        block = indented.join(eol);
+        const insert = `${groupIndent}<ItemGroup>${eol}${block}${eol}${groupIndent}</ItemGroup>${eol}`;
+        next = `${text.slice(0, anchor.index)}${insert}${text.slice(anchor.index)}`;
+    }
+    return { text: next, block, pinned };
+}
+
+/**
+ * Adds a reference to a `.plcproj` file, preserving its BOM and refusing a file that changed while it
+ * was being read. Thin wrapper over `fsio.editTextFile`.
+ * @param {string} file Absolute `.plcproj` path.
+ * @param {LibraryReference} reference
+ * @returns {{file: string, block: string, pinned: boolean, changed: boolean}}
+ */
+function addReferenceToFile(file, reference) {
+    let block = '';
+    let pinned = false;
+    const result = editTextFile(file, (text) => {
+        const inserted = addReferenceToPlcProj(text, reference);
+        block = inserted.block;
+        pinned = inserted.pinned;
+        return inserted.text;
+    });
+    return { file, block, pinned, changed: result.changed };
+}
+
+/**
+ * Whether TwinCAT XAE (or Visual Studio) is running. Windows only; a failure reads as "not running"
+ * (the caller shows a warning, never blocks).
+ * @param {{platform?: string, execFile?: Function, timeoutMs?: number}} [options] `execFile` is an
+ *   injectable probe (default `child_process.execFileSync`) taking `(command, args, options)`.
+ * @returns {boolean}
+ */
+function xaeIsRunning(options = {}) {
+    if ((options.platform || process.platform) !== 'win32') return false;
+    const execFile = options.execFile || require('child_process').execFileSync;
+    try {
+        const out = execFile('tasklist', ['/FO', 'CSV', '/NH'], {
+            encoding: 'utf8',
+            timeout: options.timeoutMs || 5000,
+            windowsHide: true,
+            stdio: ['ignore', 'pipe', 'ignore']
+        });
+        return /\b(?:TcXaeShell|devenv)\.exe\b/i.test(String(out || ''));
+    } catch {
+        return false;
+    }
+}
+
+module.exports = {
+    LIBRARY_EXTENSIONS,
+    metadataFromStrings,
+    libraryMetadata,
+    folderMetadata,
+    libraryRoots,
+    discoverInstalledLibraries,
+    referenceBlock,
+    addReferenceToPlcProj,
+    addReferenceToFile,
+    isReferenced,
+    xaeIsRunning,
+    compareVersions
+};

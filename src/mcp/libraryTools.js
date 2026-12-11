@@ -22,6 +22,7 @@ const { readServerSettings } = require('./settings');
 const { mcpDir, readMcpConfig } = require('../core/mcpConfig');
 const { defaultCacheDir, DEFAULT_INDEX_URL, referencedLibraries } = require('../core/stubPacks');
 const { loadCatalog, closeNames, tokensOf, FOLDERS } = require('../core/stubLibrary');
+const { discoverInstalledLibraries } = require('../core/libraryReferences');
 const { CoreError } = require('../core/errors');
 
 /** What every result says about the declarations' nature. */
@@ -30,7 +31,8 @@ const STUB_NOTE = 'Note: these are stub declarations: names, folders, kinds and 
 /**
  * The packs' options from the server's settings.
  * @param {Object} env
- * @returns {{options: import('../core/stubLibrary').LibraryOptions, notes: string[]}}
+ * @returns {{options: import('../core/stubLibrary').LibraryOptions, libraryOptions: {managedLibrariesPath: string,
+ *   repositoryFolders: string[]|string}, notes: string[]}}
  */
 function packOptions(env) {
     const configDir = env.configDir || (() => mcpDir());
@@ -49,6 +51,10 @@ function packOptions(env) {
             indexUrl: env.indexUrl || DEFAULT_INDEX_URL,
             fetchImpl: env.fetchImpl || globalThis.fetch,
             now: env.now
+        },
+        libraryOptions: {
+            managedLibrariesPath: String(settings.get('tcToolkit.libraries.managedLibrariesPath') || ''),
+            repositoryFolders: settings.get('tcToolkit.libraries.repositoryFolders')
         },
         notes
     };
@@ -267,7 +273,7 @@ function scoreLibrary(entry, tokens) {
  * The library tools.
  * @param {{root: () => Promise<string>, projects: () => Promise<import('./scope').Discovery>,
  *   settingsEnv?: Object, configDir?: () => string, cacheDir?: string, indexUrl?: string,
- *   fetchImpl?: typeof fetch, now?: number}} env
+ *   fetchImpl?: typeof fetch, now?: number, platform?: string, processEnv?: Object}} env
  * @returns {Array<{name: string, description: string, inputSchema: Object,
  *   run: (args: Object, ctx: import('./protocol').ToolContext) => Promise<string>}>}
  */
@@ -537,7 +543,7 @@ function createLibraryTools(env) {
                 if (ctx.cancelled()) return 'Cancelled.';
                 if (typeof args.task !== 'string' || args.task.trim() === '') throw new CoreError('bad-argument', '`task` is required.');
                 const limit = limitOf(args.limit, 10);
-                const { options, notes } = packOptions(env);
+                const { options, libraryOptions, notes } = packOptions(env);
                 const catalog = await loadCatalog(options);
                 notes.push(...catalog.notes);
                 /** @type {Set<string>|null} */
@@ -553,6 +559,29 @@ function createLibraryTools(env) {
                 } catch {
                     referenced = null;
                 }
+                /** @type {import('../core/libraryReferences').LibraryMetadata[]|null} */
+                let installed = null;
+                let installedUnknown = true;
+                let installedRoots = [];
+                try {
+                    const discovery = discoverInstalledLibraries({
+                        ...libraryOptions,
+                        platform: env.platform,
+                        env: env.processEnv || process.env
+                    });
+                    for (const note of discovery.notes) notes.push(`Library store: ${note}`);
+                    if (!discovery.unknown) {
+                        installed = discovery.libraries;
+                        installedUnknown = false;
+                        installedRoots = discovery.roots;
+                    }
+                } catch (e) {
+                    notes.push(`Library store: installed state unknown (${e instanceof Error ? e.message : String(e)}).`);
+                }
+                const installedNames = installed === null ? null : new Set(installed
+                    .flatMap((library) => [library.title, library.namespace])
+                    .map((name) => String(name || '').trim().toUpperCase())
+                    .filter(Boolean));
                 if (ctx.cancelled()) return 'Cancelled.';
                 const tokens = tokensOf(args.task);
                 const entries = await mapLimit(catalog.libraries, 6, async (lib) => {
@@ -574,9 +603,10 @@ function createLibraryTools(env) {
                     shown.forEach((entry, index) => {
                         const description = entry.docs && entry.docs.description ? `— ${entry.docs.description}` : '— no description (no docs in the pack)';
                         let state;
-                        if (referenced === null) state = 'reference state unknown (no project root)';
-                        else if (referenced.has(entry.lib.upper)) state = 'already referenced by a .plcproj in the root';
-                        else state = 'add it in XAE\'s Library Manager';
+                        if (referenced !== null && referenced.has(entry.lib.upper)) state = 'already referenced by a .plcproj in the root';
+                        else if (installedUnknown) state = 'installed state unknown';
+                        else if (installedNames && installedNames.has(entry.lib.upper)) state = 'installed, add it in XAE\'s Library Manager';
+                        else state = 'not installed';
                         lines.push(`${index + 1}. ${entry.lib.name} ${description}`);
                         lines.push(`    ${state}`);
                     });
@@ -585,6 +615,9 @@ function createLibraryTools(env) {
                 lines.push(referenced === null
                     ? 'Reference state: unknown (no project root); a library is added in XAE\'s Library Manager.'
                     : `Reference state: read from the .plcproj files under ${root}.`);
+                lines.push(installedUnknown
+                    ? 'Installed state: unknown (no readable library store on this machine).'
+                    : `Installed state: read from ${installedRoots.join(', ')}.`);
                 lines.push(STUB_NOTE);
                 return withNotes(lines, notes);
             }
