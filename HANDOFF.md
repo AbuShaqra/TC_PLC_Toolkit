@@ -30,7 +30,11 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   the CLI is confirmed on the user's laptop (TcPkg 2.6.37 — `install <packages>...` with
   `packageName=version`, `-y`/`--bypass`/`--bypass-confirmation`/`--no-prompt` to suppress its own
   confirmation, `list [<package>]` and `list -i` printing `Name Version` lines; default install args
-  `["-y"]`, the VS Code modal is the confirmation). Remaining: the Windows hand check (confirmation,
+  `["-y"]`, the VS Code modal is the confirmation). Gates on the branch (2026-12-11, Windows 11,
+  Node 26.14.0, g++ 16.2.0): lint 0, typecheck 0, `REQUIRE_FULL_SUITE=1 npm test` **168/168 FULL**;
+  with the two untracked sample sidecars present in this checkout it is 166/168
+  (`test_objects_tree_ids`, `test_test_run_panel`) and both pass with those files moved aside.
+  Independent review + recheck done; PR pending. Remaining: the Windows hand check (confirmation,
   elevation/UAC, marker + store re-read, the real `--as-json` output). The stub-pack
   `<Lib>.docs.json` `package` mappings are being added in the public packs repo by a parallel session
   (pack 0.4.0 ships docs but has no `package`; the toolkit's `parseDocs` already accepts the optional
@@ -180,7 +184,10 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   still mentions only the client's form, not the VS Code dialog.
 - **v0.12.0 released 2026-12-02** (GitHub release `v0.12.0` with its VSIX; dev → main #65, prep #64): R16, R17, compiler at
   fork `0ca7eec`. On the VS Code Marketplace 2026-12-02 13:08 UTC via *Publish* (the user added `VSCE_PAT`); *Release* now publishes there itself. Open VSX set aside (user 2026-12-02).
-- **Last verified:** 2026-12-11 (Linux container, Node 22, g++ 15.2, compiler `95fa9e7`) — lint and typecheck exit 0,
+- **Last verified:** 2026-12-11 (Windows 11, Node 26.14.0, g++ 16.2.0 WinLibs) — R25 phase 2 branch: lint 0,
+  typecheck 0, `REQUIRE_FULL_SUITE=1 npm test` **168/168 FULL** with the two untracked sample sidecars moved aside
+  (166/168 with them present; both failures pass without them). Earlier, 2026-12-11 (Linux container, Node 22,
+  g++ 15.2, compiler `95fa9e7`) — lint and typecheck exit 0,
   `REQUIRE_FULL_SUITE=1 npm test` 165/165 FULL (R24; compile-real, mcp-compile-real, cpp-real, gpp-real ran). Earlier,
   2026-12-06 (g++ 13.3): 162/162 FULL. On 2026-12-05,
   with compiler `8fccf71`, on Windows 11, Node 26, g++ 16.2.0 via WinLibs — `REQUIRE_FULL_SUITE=1 npm test` green
