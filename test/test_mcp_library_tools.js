@@ -1,0 +1,275 @@
+/**
+ * @file test_mcp_library_tools.js
+ * @description R24's MCP library tools (src/mcp/libraryTools.js) without VS Code or network: all five
+ * over a temporary pack cache and a fake fetch, with one library that has docs and one without, a
+ * `.plcproj` referencing one of them, category/keyword filters, limits, Library.Symbol, unknown names,
+ * `off` mode (no download at all), and the "stub declarations, no behaviour" wording.
+ */
+
+'use strict';
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const { createLibraryTools } = require('../src/mcp/libraryTools');
+const { envName } = require('../src/mcp/settings');
+
+let errors = 0;
+function assert(cond, msg) {
+    if (cond) {
+        console.log(`[PASS] ${msg}`);
+        return;
+    }
+    console.error(`[FAIL] ${msg}`);
+    errors++;
+}
+
+const sha = (data) => crypto.createHash('sha256').update(data).digest('hex');
+const INDEX_URL = 'https://example.invalid/stubs/releases/latest/download/index.json';
+const BASE = INDEX_URL.replace('index.json', '');
+
+function fakeFetch(files) {
+    const impl = async (url) => {
+        impl.calls.push(String(url));
+        if (impl.offline) throw new Error('getaddrinfo ENOTFOUND');
+        const data = files.get(String(url));
+        if (!data) return { ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) };
+        return { ok: true, status: 200, arrayBuffer: async () => data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) };
+    };
+    impl.calls = [];
+    impl.offline = false;
+    return impl;
+}
+
+/** A `.stlib` read by the old-pack fallback: FB_Demo with DoIt/Speed, a struct, an enum and globals. */
+function oldStlib(name) {
+    return {
+        formatVersion: 1,
+        manifest: {
+            name,
+            version: '0.3.0',
+            functions: [],
+            functionBlocks: [{ name: 'FB_DEMO', methods: [{ name: 'DOIT' }], properties: [{ name: 'SPEED' }] }],
+            interfaces: [],
+            types: [{ name: 'ST_Ref', kind: 'struct' }],
+            globals: [{ name: 'GFLAG', type: 'BOOL' }]
+        },
+        sources: [{
+            fileName: `${name}.st`,
+            source: `TYPE ST_Ref :
+STRUCT
+    nId : UDINT;
+END_STRUCT
+END_TYPE
+
+FUNCTION_BLOCK FB_Demo
+VAR_INPUT
+    bRun : BOOL;
+END_VAR
+METHOD DoIt : BOOL
+VAR_INPUT
+    nX : DINT;
+END_VAR
+DoIt := nX > 0;
+END_METHOD
+PROPERTY Speed : DINT
+GET
+Speed := 1;
+END_GET
+END_PROPERTY
+END_FUNCTION_BLOCK
+
+VAR_GLOBAL
+    gFlag : BOOL;
+END_VAR
+`
+        }]
+    };
+}
+
+function docsFor(library, description, docUrl, symbols) {
+    return {
+        formatVersion: 1,
+        library,
+        description,
+        docUrl,
+        symbols: symbols.map((symbol) => ({
+            folder: 'POU',
+            kind: 'FUNCTION_BLOCK',
+            ...symbol
+        }))
+    };
+}
+
+async function tool(tools, name, args) {
+    const found = tools.find((t) => t.name === name);
+    assert(found !== undefined, `${name} is offered`);
+    return found.run(args || {}, { cancelled: () => false, onCancelled: () => undefined });
+}
+
+async function main() {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-mcp-libs-'));
+    const cacheDir = path.join(root, '.cache');
+    try {
+        const plcproj = path.join(root, 'Demo.plcproj');
+        fs.writeFileSync(plcproj, `<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <ItemGroup>
+    <PlaceholderReference Include="LibDocs">
+      <DefaultResolution>LibDocs, * (Some Vendor)</DefaultResolution>
+      <Namespace>LibDocs</Namespace>
+    </PlaceholderReference>
+  </ItemGroup>
+</Project>
+`, 'utf8');
+
+        const docsPack = Buffer.from(JSON.stringify(oldStlib('LibDocs')));
+        const thirdPack = Buffer.from(JSON.stringify(oldStlib('LibThird')));
+        const oldPack = Buffer.from(JSON.stringify(oldStlib('LibOld')));
+        const docsJson = Buffer.from(JSON.stringify(docsFor('LibDocs', 'Documented motion library.', 'https://example.invalid/libdocs', [
+            { name: 'FB_Doc', summary: 'Documented block.', declaration: 'FUNCTION_BLOCK FB_Doc\nVAR_INPUT\n    bRun : BOOL;\nEND_VAR\nEND_FUNCTION_BLOCK' },
+            { name: 'MC_Move', summary: 'Moves an axis.', declaration: 'FUNCTION_BLOCK MC_Move\nVAR_INPUT\n    bExecute : BOOL;\nEND_VAR\nEND_FUNCTION_BLOCK' },
+            { name: 'Init', kind: 'METHOD', owner: 'FB_Doc', declaration: 'METHOD Init' }
+        ])));
+        const thirdJson = Buffer.from(JSON.stringify(docsFor('LibThird', 'Another motion library.', 'https://example.invalid/libthird', [
+            { name: 'MC_Move', summary: 'Moves an axis, too.', declaration: 'FUNCTION_BLOCK MC_Move\nVAR_INPUT\n    bGo : BOOL;\nEND_VAR\nEND_FUNCTION_BLOCK' },
+            { name: 'ST_Third', folder: 'DUT', kind: 'STRUCT', declaration: 'TYPE ST_Third :\nSTRUCT\n    n : INT;\nEND_STRUCT\nEND_TYPE' },
+            { name: 'GVL_Third', folder: 'GVL', kind: 'GLOBAL_VARIABLE', declaration: 'gThird : BOOL;' }
+        ])));
+        const index = {
+            formatVersion: 1,
+            packVersion: '0.4.0',
+            libraries: {
+                LibDocs: { file: 'LibDocs.stlib', sha256: sha(docsPack), dependencies: [], stlibFormatVersion: 1,
+                    category: 'motion-control', docs: { file: 'LibDocs.docs.json', sha256: sha(docsJson) } },
+                LibThird: { file: 'LibThird.stlib', sha256: sha(thirdPack), dependencies: [], stlibFormatVersion: 1,
+                    category: 'motion-control', docs: { file: 'LibThird.docs.json', sha256: sha(thirdJson) } },
+                LibOld: { file: 'LibOld.stlib', sha256: sha(oldPack), dependencies: ['LibDocs'], stlibFormatVersion: 1, category: 'system' }
+            }
+        };
+        const files = new Map([
+            [INDEX_URL, Buffer.from(JSON.stringify(index))],
+            [`${BASE}LibDocs.stlib`, docsPack],
+            [`${BASE}LibThird.stlib`, thirdPack],
+            [`${BASE}LibOld.stlib`, oldPack],
+            [`${BASE}LibDocs.docs.json`, docsJson],
+            [`${BASE}LibThird.docs.json`, thirdJson]
+        ]);
+        const fetchImpl = fakeFetch(files);
+        const now = 3_000_000_000_000;
+        const discovery = { projects: [{ name: 'Demo', dir: root, plcprojPath: plcproj, objectFiles: [] }], outsideProjects: 0 };
+        const makeTools = (settingsEnv = {}, overrides = {}) => createLibraryTools({
+            root: async () => root,
+            projects: async () => discovery,
+            settingsEnv,
+            configDir: () => path.join(root, '.no-config'),
+            cacheDir,
+            indexUrl: INDEX_URL,
+            fetchImpl,
+            now,
+            ...overrides
+        });
+        const tools = makeTools();
+
+        // ---- list_libraries ----
+        const listed = await tool(tools, 'list_libraries', {});
+        assert(/LibDocs/.test(listed) && /LibOld/.test(listed) && /LibThird/.test(listed), 'list_libraries lists the index libraries');
+        assert(/Documented motion library\./.test(listed) && /\[Motion control\]/.test(listed), 'a library with docs shows its description and category label');
+        assert(/Depends on|depends on: LibDocs/.test(listed), 'dependencies are shown');
+        assert(/stub declarations/.test(listed) && /no behaviour/.test(listed), 'list_libraries says the declarations are stubs');
+        const byCategory = await tool(tools, 'list_libraries', { category: 'MOTION-CONTROL' });
+        assert(/LibDocs/.test(byCategory) && /LibThird/.test(byCategory) && !/LibOld/.test(byCategory), 'category filtering matches an id or label, case-insensitively');
+        const byLabel = await tool(tools, 'list_libraries', { category: 'Motion control' });
+        assert(/LibDocs/.test(byLabel) && /LibThird/.test(byLabel) && !/LibOld/.test(byLabel), 'a category label matches too');
+        const byKeyword = await tool(tools, 'list_libraries', { keyword: 'another motion' });
+        assert(/LibThird/.test(byKeyword) && !/LibDocs/.test(byKeyword), 'keyword filtering matches the description');
+        const limited = await tool(tools, 'list_libraries', { limit: 1 });
+        assert(/2 more match/.test(limited), 'a limit says how many more match');
+
+        // ---- find_library_symbol ----
+        const found = await tool(tools, 'find_library_symbol', { name: 'FB_Doc' });
+        assert(/1 declaration\(s\) of "FB_Doc"/.test(found) && /LibDocs\s+POU\s+FUNCTION_BLOCK\s+FB_Doc/.test(found), 'find_library_symbol finds a docs symbol with its folder and kind');
+        const qualified = await tool(tools, 'find_library_symbol', { name: 'libdocs.fb_doc' });
+        assert(/LibDocs\s+POU\s+FUNCTION_BLOCK\s+FB_Doc/.test(qualified), 'Library.Symbol is accepted, case-insensitively');
+        const narrowed = await tool(tools, 'find_library_symbol', { name: 'FB_Demo', library: 'LibOld' });
+        assert(/LibOld\s+POU\s+FUNCTION_BLOCK\s+FB_Demo/.test(narrowed), 'a pack without docs is searched from its .stlib');
+        const member = await tool(tools, 'find_library_symbol', { name: 'DoIt', library: 'LibOld' });
+        assert(/owner: FB_Demo/.test(member), 'a member hit names its owner');
+        const ownerMember = await tool(tools, 'find_library_symbol', { name: 'FB_Demo.DoIt' });
+        assert(/LibOld\s+POU\s+METHOD\s+DoIt/.test(ownerMember), 'Owner.Member is found when the prefix is not a library name');
+        const many = await tool(tools, 'find_library_symbol', { name: 'MC_Move' });
+        assert(/2 declaration\(s\)/.test(many) && /LibDocs/.test(many) && /LibThird/.test(many), 'a symbol in several libraries lists every hit');
+        const manyLimited = await tool(tools, 'find_library_symbol', { name: 'MC_Move', limit: 1 });
+        assert(/1 more match/.test(manyLimited), 'find_library_symbol says how many more match');
+        const unknownSymbol = await tool(tools, 'find_library_symbol', { name: 'MC_Nope', library: 'LibDocs' });
+        assert(/No library declares "MC_Nope"/.test(unknownSymbol) && /Did you mean/.test(unknownSymbol), 'an unknown symbol offers close names');
+        const unknownLibrary = await tool(tools, 'find_library_symbol', { name: 'MC_Move', library: 'LibDcos' });
+        assert(/No library "LibDcos"/.test(unknownLibrary) && /Did you mean: LibDocs/.test(unknownLibrary), 'an unknown library offers close names');
+        assert(/stub declarations/.test(found), 'find_library_symbol says the declarations are stubs');
+
+        // ---- get_library ----
+        const details = await tool(tools, 'get_library', { library: 'LibDocs' });
+        assert(/Library LibDocs \(pack version 0\.4\.0\)/.test(details), 'get_library names the pack version');
+        assert(/Description: Documented motion library\./.test(details) && /Public page: https:\/\/example\.invalid\/libdocs/.test(details),
+            'get_library shows the docs description and public page');
+        assert(/POU \(3\):/.test(details) && /FB_Doc/.test(details) && /MC_Move/.test(details), 'get_library groups contents by folder with counts and names');
+        assert(/stub declarations/.test(details) && /no behaviour/.test(details), 'get_library says the declarations are stubs');
+        const oldDetails = await tool(tools, 'get_library', { library: 'LibOld' });
+        assert(/LibOld/.test(oldDetails) && /this pack has no docs/.test(oldDetails) && /FB_Demo/.test(oldDetails),
+            'get_library reads a pack without docs from its .stlib and says docs are missing');
+        assert(/DUT \(1\)/.test(oldDetails) && /GVL \(1\)/.test(oldDetails), 'the old pack lists its DUT and GVL symbols');
+        const noLibrary = await tool(tools, 'get_library', { library: 'LibDcos' });
+        assert(/No library "LibDcos"/.test(noLibrary) && /Did you mean: LibDocs/.test(noLibrary), 'get_library offers close names');
+
+        // ---- get_library_symbol ----
+        const symbol = await tool(tools, 'get_library_symbol', { name: 'FB_Doc', library: 'LibDocs' });
+        assert(/Library: LibDocs \(pack version 0\.4\.0\)/.test(symbol) && /Folder: POU/.test(symbol) && /Kind: FUNCTION_BLOCK/.test(symbol),
+            'get_library_symbol shows library, folder and kind');
+        assert(/Summary: Documented block\./.test(symbol) && /Public page: https:\/\/example\.invalid\/libdocs/.test(symbol), 'the docs summary and link are shown');
+        assert(/Declaration:\nFUNCTION_BLOCK FB_Doc\nVAR_INPUT\n {4}bRun : BOOL;/.test(symbol), 'the exact declaration is printed');
+        assert(/stub declaration \(no behaviour\)/.test(symbol), 'get_library_symbol says it is a stub with no behaviour');
+        const oldSymbol = await tool(tools, 'get_library_symbol', { name: 'DoIt', library: 'LibOld' });
+        assert(/Owner: FB_Demo/.test(oldSymbol) && /METHOD DoIt : BOOL/.test(oldSymbol) && /nX : DINT/.test(oldSymbol),
+            'a member of an old pack shows its owner and its source-extracted declaration');
+        const ambiguous = await tool(tools, 'get_library_symbol', { name: 'MC_Move' });
+        assert(/is declared 2 times/.test(ambiguous) && /pass library/.test(ambiguous), 'get_library_symbol lists an ambiguous symbol and asks for the library');
+
+        // ---- suggest_libraries ----
+        const suggested = await tool(tools, 'suggest_libraries', { task: 'move an axis' });
+        assert(/Libraries for "move an axis"/.test(suggested) && /LibDocs/.test(suggested), 'suggest_libraries ranks a library by its symbol names and summaries');
+        assert(/already referenced by a \.plcproj/.test(suggested), 'a library the .plcproj references is marked');
+        assert(/add it in XAE's Library Manager/.test(suggested), 'a library the project does not reference is marked as to add');
+        assert(/stub declarations/.test(suggested), 'suggest_libraries says the declarations are stubs');
+        const suggestedLimited = await tool(tools, 'suggest_libraries', { task: 'move an axis', limit: 1 });
+        assert(/more match/.test(suggestedLimited), 'suggest_libraries says how many more match');
+        const noRoot = makeTools({}, { root: async () => { throw new Error('no root'); }, projects: async () => { throw new Error('no root'); } });
+        const unknownState = await tool(noRoot, 'suggest_libraries', { task: 'move an axis' });
+        assert(/reference state unknown \(no project root\)/.test(unknownState), 'without a project root the reference state is unknown');
+
+        // ---- off mode: no download at all ----
+        fetchImpl.calls.length = 0;
+        const offTools = makeTools({ [envName('tcToolkit.tests.libraryStubs')]: 'off' });
+        const offListed = await tool(offTools, 'list_libraries', {});
+        assert(fetchImpl.calls.length === 0 && /Library stubs are off/.test(offListed), `off mode fetches nothing (${fetchImpl.calls})`);
+        assert(/LibDocs/.test(offListed) && /Documented motion library\./.test(offListed), 'off mode uses the cached index and cached docs');
+        const offSymbol = await tool(offTools, 'get_library_symbol', { name: 'FB_Demo', library: 'LibOld' });
+        assert(fetchImpl.calls.length === 0 && /stub declaration \(no behaviour\)/.test(offSymbol), 'off mode reads a cached pack without fetching');
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+}
+
+main().then(
+    () => {
+        if (errors) {
+            console.error(`\n${errors} assertion(s) failed`);
+            process.exit(1);
+        }
+        console.log('\nAll MCP library tool assertions passed.');
+    },
+    (error) => {
+        console.error(error);
+        process.exit(1);
+    }
+);

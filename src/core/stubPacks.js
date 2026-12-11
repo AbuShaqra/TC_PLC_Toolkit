@@ -33,6 +33,8 @@ const STLIB_FORMAT = 1;
 const INDEX_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 15000;
 const PACK_NAME = /^[A-Za-z0-9_]+$/;
+/** A pack file's name (`<Lib>.stlib`, `<Lib>.docs.json`): one path component, nothing exotic. */
+const PACK_FILE = /^[A-Za-z0-9._-]+$/;
 
 /** The default cache folder, shared by the extension, the MCP server and any later CLI. */
 function defaultCacheDir() {
@@ -121,13 +123,25 @@ async function loadIndex(cacheDir, indexUrl, fetchImpl, now) {
 }
 
 /**
+ * The folder one pack is cached in (`<cacheDir>/<packVersion>/<name>`), refusing a name or version
+ * that is not a plain path component.
+ * @param {any} index
+ * @param {string} name The index's spelling.
+ * @param {string} cacheDir
+ * @returns {string}
+ */
+function packFolder(index, name, cacheDir) {
+    const version = String(index.packVersion || '0');
+    if (!PACK_NAME.test(name) || !/^[A-Za-z0-9._-]+$/.test(version)) throw new Error(`unexpected pack name ${name} ${version}`);
+    return path.join(cacheDir, version, name);
+}
+
+/**
  * The cached pack file of `name`, downloaded and checked first when it is missing.
  * @returns {Promise<string>} The pack's folder.
  */
 async function ensurePack(index, name, entry, cacheDir, indexUrl, fetchImpl) {
-    const version = String(index.packVersion || '0');
-    if (!PACK_NAME.test(name) || !/^[A-Za-z0-9._-]+$/.test(version)) throw new Error(`unexpected pack name ${name} ${version}`);
-    const dir = path.join(cacheDir, version, name);
+    const dir = packFolder(index, name, cacheDir);
     const file = path.join(dir, `${name}.stlib`);
     const sha = String(entry.sha256 || '').toLowerCase();
     const digest = (data) => crypto.createHash('sha256').update(data).digest('hex');
@@ -137,6 +151,57 @@ async function ensurePack(index, name, entry, cacheDir, indexUrl, fetchImpl) {
     if (digest(data) !== sha) throw new Error(`${name}.stlib does not match the pack index (SHA-256)`);
     writeAtomic(file, data);
     return dir;
+}
+
+/**
+ * The cached docs file (`<Lib>.docs.json`, format 1) of one pack entry, downloaded and checked first
+ * when it is missing. Older packs have no `docs`, so this returns `''` and the callers work from the
+ * `.stlib` alone. The docs file lives in the pack's own folder; it is a separate, much smaller fetch,
+ * so the library tools can read descriptions without downloading every `.stlib`.
+ *
+ * A failure here is the caller's to turn into a note: docs are an enrichment, never a pack's validity.
+ * @param {any} index
+ * @param {string} name The index's spelling.
+ * @param {any} entry
+ * @param {string} cacheDir
+ * @param {string} indexUrl
+ * @param {typeof fetch} fetchImpl
+ * @returns {Promise<string>} The docs file's path, or `''` when the entry has none (or no digest).
+ */
+async function ensureDocs(index, name, entry, cacheDir, indexUrl, fetchImpl) {
+    if (!entry || !entry.docs || typeof entry.docs !== 'object') return '';
+    const file = path.basename(String(entry.docs.file || `${name}.docs.json`));
+    if (!PACK_FILE.test(file)) throw new Error(`unexpected docs file name ${file}`);
+    const sha = String(entry.docs.sha256 || '').toLowerCase();
+    if (!sha) return '';
+    const target = path.join(packFolder(index, name, cacheDir), file);
+    const digest = (data) => crypto.createHash('sha256').update(data).digest('hex');
+    if (fs.existsSync(target) && digest(fs.readFileSync(target)) === sha) return target;
+    const url = new URL(String(entry.docs.file || `${name}.docs.json`), indexUrl).toString();
+    const data = await fetchBytes(url, fetchImpl);
+    if (digest(data) !== sha) throw new Error(`${file} does not match the pack index (SHA-256)`);
+    writeAtomic(target, data);
+    return target;
+}
+
+/**
+ * The cached pack index, with no network access at all (the library tools' `off` mode: only what a
+ * previous run downloaded is used).
+ * @param {string} cacheDir
+ * @param {string} indexUrl
+ * @returns {{index: any, note: string}} `index` is undefined when no usable cached copy exists.
+ */
+function readCachedIndex(cacheDir, indexUrl) {
+    const file = path.join(cacheDir, 'index.json');
+    let cached;
+    try {
+        cached = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch {
+        cached = undefined;
+    }
+    if (cached && cached.indexUrl === indexUrl && cached.index) return { index: cached.index, note: '' };
+    const why = cached ? `the cached pack index is for ${cached.indexUrl}` : `no pack index is cached under ${cacheDir}`;
+    return { index: undefined, note: `Library stubs: ${why}; library stubs are off, so no index is fetched.` };
 }
 
 /**
@@ -215,4 +280,7 @@ async function stubPackDirs(plcprojPath, options = {}) {
     return { dirs, used, notes };
 }
 
-module.exports = { stubPackDirs, stubPacksFor, referencedLibraries, defaultCacheDir, DEFAULT_INDEX_URL, STLIB_FORMAT };
+module.exports = {
+    stubPackDirs, stubPacksFor, referencedLibraries, defaultCacheDir, DEFAULT_INDEX_URL, STLIB_FORMAT,
+    loadIndex, packFolder, ensurePack, ensureDocs, readCachedIndex
+};

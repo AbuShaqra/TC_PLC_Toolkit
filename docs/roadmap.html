@@ -147,10 +147,10 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       <div class="eyebrow">VS Code extension · twincat-plc-toolkit</div>
       <h1>TC Toolkit Roadmap</h1>
       <div class="meta">
-        <span>Updated <b>2026-12-10</b></span>
+        <span>Updated <b>2026-12-11</b></span>
         <span>Release <b>v0.13.0</b></span>
         <span>Re-measured <b>Nov 11</b></span>
-        <span>Next <b>S20 fork review follow-ups</b></span>
+        <span>Next <b>R24 library tools (in progress)</b></span>
         <span>Publish date <b>Nov 17</b></span>
         <span>Lanes <b>2</b> (toolkit · STruC++ fork)</span>
       </div>
@@ -161,7 +161,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
     </div>
   </header>
 
-  <p>Cards run in work order. Open a card for its details. Each card shows the original estimate in one developer's working days and the session time it was re-measured at (Nov 9, checked Nov 11); your Windows checks, not the build, set the calendar. Dates are forecasts and only the order is binding; the bar on each card shows where it falls between Nov 9 and Nov 20. The toolkit lane is done up to publishing (R11), whose start is your call. The STruC++ fork lane runs in parallel. Source of truth: <code>ROADMAP.md</code>.</p>
+  <p>Cards run in work order. Open a card for its details. Each card shows the original estimate in one developer's working days and the session time it was re-measured at (Nov 9, checked Nov 11); your Windows checks, not the build, set the calendar. Dates are forecasts and only the order is binding; each card's bar shows where it falls on the timeline. The toolkit lane is merged through R23, with R24 in progress. The STruC++ fork lane runs in parallel. Source of truth: <code>ROADMAP.md</code>.</p>
 
   <section class="gantt" aria-labelledby="gantt-title">
     <div class="gantt-head">
@@ -911,15 +911,15 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
 
     <details class="card" id="r24">
       <summary>
-        <div class="card-top"><span>#27</span><span class="id">R24</span><span class="pill planned">Planned · after the next stubs release</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-top"><span>#27</span><span class="id">R24</span><span class="pill progress">In progress</span><span class="chev" aria-hidden="true">›</span></div>
         <div class="card-title">Library tools for AI agents</div>
-        <div class="card-foot"><span>~3–4 d (my sizing)</span><span>Dec 9 → Dec 14</span></div>
+        <div class="card-foot"><span>~3–4 d (my sizing)</span><span>Dec 11 → Dec 11</span></div>
       </summary>
       <div class="body">
         <div class="block wide"><h4>Why (your ask Dec 8)</h4><p>An AI agent writing PLC code should find which library has the block it needs, see its exact declaration, and know whether the project already references that library. Offline, from the stub packs test runs already download (R23).</p></div>
         <div class="block wide"><h4>The tools</h4><p>A "PLC libraries" group in the MCP server: <code>list_libraries</code> (by category or keyword), <code>find_library_symbol</code> (library, folder DUT/GVL/ITF/POU, kind), <code>get_library</code> (description and contents by folder), <code>get_library_symbol</code> (full declaration: pins, types, defaults) and <code>suggest_libraries</code> (ranks libraries for a task; marks each as referenced by the <code>.plcproj</code> or to add in XAE's Library Manager). The names keep clear of the existing <code>find_symbol</code>, which searches the project's own code.</p></div>
         <div class="block wide settled"><h4>Data and rules</h4><p>Each pack gains a <code>&lt;Lib&gt;.docs.json</code> beside its <code>.stlib</code>, listed in the index with its SHA-256: a one-line library description in our own words, and per symbol its folder, declaration, one-line summary and a link to the public documentation, never its text. TwinCAT 3 packs only; every result is marked as a stub declaration. Free.</p></div>
-        <div class="block wide"><h4>Waits for</h4><p>The stubs release that adds the remaining libraries and the docs files.</p></div>
+        <div class="block wide"><h4>Status</h4><p>Stub pack release v0.4.0 ships the <code>&lt;Lib&gt;.docs.json</code> files. The five tools and their harnesses are implemented, gates green; PR pending.</p></div>
       </div>
     </details>
 
@@ -1181,7 +1181,7 @@ var PLAN = [
   { lane: 'TC Toolkit',     num: 24, id: 'R21', card: 'r21', name: 'Test output, SCM ST diffs', est: '~0.5 d (my sizing)', start: '2026-12-06', end: '2026-12-06', status: 'done', actualStart: '2026-12-06T12:00:00Z', actualEnd: '2026-12-06T13:21:40Z' },
   { lane: 'TC Toolkit',     num: 25, id: 'R22', card: 'r22', name: 'Website + docs', est: '~0.5 d (my sizing)', start: '2026-12-07', end: '2026-12-07', status: 'done', actualStart: '2026-12-07T09:24:34Z', actualEnd: '2026-12-07T10:09:00Z' },
   { lane: 'TC Toolkit',     num: 26, id: 'R23', card: 'r23', name: 'Library stub packs', est: '~1 d (my sizing)', start: '2026-12-08', end: '2026-12-08', status: 'done', actualStart: '2026-12-08T08:46:26Z', actualEnd: '2026-12-08T12:27:41Z' },
-  { lane: 'TC Toolkit',     num: 27, id: 'R24', card: 'r24', name: 'Library tools for agents', est: '~3–4 d (my sizing)', start: '2026-12-09', end: '2026-12-14' },
+  { lane: 'TC Toolkit',     num: 27, id: 'R24', card: 'r24', name: 'Library tools for agents', est: '~3–4 d (my sizing)', start: '2026-12-11', end: '2026-12-11', status: 'progress', actualStart: '2026-12-11T12:45:00Z' },
   { lane: 'TC Toolkit',     num: 28, id: 'R25', card: 'r25', name: 'Library refs + tcpkg', est: '~3–4.5 d (my sizing)', start: '2026-12-15', end: '2026-12-18' },
   { lane: 'STruC++ fork',   num: 1, id: 'S2',   card: 's2',   name: 'Fork compiler gaps',     est: '27.5 d → ~11.2 h', start: '2026-11-09', end: '2026-11-09', status: 'done', actualStart: '2026-11-09T12:04:17Z', actualEnd: '2026-11-09T23:16:55Z' },
   { lane: 'STruC++ fork',   num: 2, id: 'S3a',  card: 's3a',  name: 'False positives',        est: '3 d → ~1 h',  start: '2026-11-09', end: '2026-11-10', days: 0.3, status: 'done', actualStart: '2026-11-09T23:18:00Z', actualEnd: '2026-11-10T00:12:35Z' },

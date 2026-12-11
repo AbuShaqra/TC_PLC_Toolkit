@@ -706,8 +706,16 @@ file. Each write says what it changed, and `write_object` returns the file's lan
 
 ### Library tools
 
-The server has a set of tools that read the same cached [library stub packs](#library-stubs) the unit tests use,
-so an agent can look up a vendor library while it writes PLC code. They work offline, like the rest of the server.
+The server has five tools that read the public [library stub packs](#library-stubs) the unit tests also use, so an
+agent can look up a vendor library while it writes PLC code. None of them needs a project open: `suggest_libraries`
+only reads one, when there is one, to mark which libraries your `.plcproj` already references.
+
+The packs are downloaded on demand into the same cache (`~/.tc-toolkit/library-stubs`) and checked against the
+index's SHA-256. A pack's `<Lib>.docs.json` supplies the one-line library description, the public page and each
+symbol's folder, kind, owner, summary and link; only that small file is fetched to search, so a lookup does not
+download every `.stlib`. Packs published before the docs existed still work: names, folders, kinds and declarations
+then come from the `.stlib`'s manifest and shipped Structured Text, and the answer says descriptions and links are
+not available.
 
 | Tool | What it answers |
 |------|-----------------|
@@ -718,6 +726,10 @@ so an agent can look up a vendor library while it writes PLC code. They work off
 | `suggest_libraries` | Libraries ranked for a task such as "read a drive parameter over SoE", each marked as already referenced by your `.plcproj` or still to be added in XAE's Library Manager. |
 
 Every answer says it comes from a stub: the declaration only, with no behaviour.
+
+The tools follow the same settings as unit tests: `tcToolkit.tests.libraryStubs` (`download` by default; `off` uses
+only what is already cached) and `tcToolkit.tests.libraryStubsFolder` (a folder of `.stlib` files). They are
+read-only, and the only file they write is the pack cache. Offline, the cached index and packs are used with a note.
 
 ### Safety
 

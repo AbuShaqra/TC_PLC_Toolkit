@@ -9,6 +9,17 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 - **Repository renamed `TC_PLC_Toolkit` → `AbuShaqra/tc-toolkit` (user, 2026-12-08; PR #125).** Every link in the repo now names
   `tc-toolkit` (GitHub redirects the old one); `docs/handoff-findings.md` history and the `C:\work\TC_PLC_Toolkit` paths in
   `test/fixtures/xae/` are left as recorded. A local clone's folder may still be called `TC_PLC_Toolkit`.
+- **R24 library tools (in progress, 2026-12-11):** stub pack release **v0.4.0** adds `<Lib>.docs.json` beside each
+  pack (index entry `docs: {file, sha256}`): the library description, and each declared symbol's folder, kind,
+  owner, one-line summary, public link and exact declaration. The toolkit adds `src/core/stubLibrary.js` and
+  `src/mcp/libraryTools.js` with `list_libraries`, `find_library_symbol`, `get_library`, `get_library_symbol` and
+  `suggest_libraries` — read-only and ungated; docs are fetched first and only the small docs files are fetched for
+  a search; older packs fall back to the `.stlib` manifest + shipped ST; `off` and a custom folder follow the R23
+  settings. Gates: lint, typecheck, `test_stub_library`, `test_mcp_library_tools`, `test_mcp_server`,
+  `test_stub_packs`, `REQUIRE_FULL_SUITE=1 npm test` **165/165, Coverage: FULL**. **Uncommitted, PR pending.**
+  `ROADMAP.md` + `docs/roadmap.html` say In progress. **The artifact page could not be republished:** this
+  session's credential is a gateway, not a claude.ai login, so every Artifact call is refused; republish
+  `docs/roadmap.html` to <https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv> next session.
 - **R23 library stub packs in test runs (2026-12-08, user ask; merged into `dev` as PR #124):**
   new `src/core/stubPacks.js`; `runProjectTests` takes `libraryStubs` (omitted = none, so bare callers and the
   existing harnesses never fetch) and passes one `-L` folder per referenced pack; the Test Explorer and MCP
