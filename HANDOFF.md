@@ -19,7 +19,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   artifact page was not republished:** this session's credential is a gateway, not a claude.ai login, so every
   Artifact call is refused; republish `docs/roadmap.html` to
   <https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv> next session.
-- **R25 library references: phase 1 done 2026-12-11 (PR #140, merged `2b8df7d`); phase 2 open.** Adds
+- **R25 library references: phase 1 done 2026-12-11 (PR #140, `2b8df7d`); phase 2 merged 2026-12-11 (PR #143, `15d0ee5`).** Adds
   installed-library discovery in both confirmed XAE stores (4026 ProgramData, 4024
   `C:\TwinCAT\3.1\Components\Plc\Managed Libraries`; auto-detected, both walked) plus
   `repositoryFolders`, "Add Library Reference…" (unpinned/pinned, byte-preserving `.plcproj`), MCP
@@ -34,7 +34,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   Node 26.14.0, g++ 16.2.0): lint 0, typecheck 0, `REQUIRE_FULL_SUITE=1 npm test` **168/168 FULL**;
   with the two untracked sample sidecars present in this checkout it is 166/168
   (`test_objects_tree_ids`, `test_test_run_panel`) and both pass with those files moved aside.
-  Independent review + recheck done; **PR #143 open (not merged)**. Remaining: the Windows hand check (confirmation,
+  Independent review + recheck done; **merged 2026-12-11 as PR #143 (`15d0ee5`)**. Remaining: the Windows hand check (confirmation,
   elevation/UAC, marker + store re-read, the real `--as-json` output). The stub-pack
   `<Lib>.docs.json` `package` mappings are being added in the public packs repo by a parallel session
   (pack 0.4.0 ships docs but has no `package`; the toolkit's `parseDocs` already accepts the optional
@@ -165,10 +165,6 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `git fetch && git reset --hard origin/dev`. The old commits survive on the merged branches `docs/mcp-write-test`,
   `feature/mcp-test-guide`, `feature/start-page-tests-diffs` until they are deleted. Older trailers (#30 `d97cec3`,
   August commits) are also on `main` and were not touched.
-- **Released:** **v0.11.1** on GitHub (2026-11-17 16:32 UTC, Release run 44126083730, VSIX attached; notes from CHANGELOG).
-  The run's publish jobs **skipped** both marketplaces (no `VSCE_PAT`/`OVSX_PAT` secrets). VS Code Marketplace has **0.11.0**
-  (uploaded by hand 2026-11-17 15:25 UTC); Open VSX has nothing yet. To finish R11: add the secrets (Open VSX: create the
-  `a-abushaqra` namespace first), then run *Publish* with tag `v0.11.1` (no new version needed).
 - **Fork follow-ups (S13) DONE 2026-11-24:** fork #190–#213 (development `56a51c3`). User decisions and the open
   "Found in #…" follow-ups (unscheduled, user's call) are in [docs/fork-followups.md](docs/fork-followups.md); manual test
   owed by the user; From-tab row 49 summarises batches 1–4. S14 DONE 2026-11-25 (fork #214, row 35 closed).
@@ -236,9 +232,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   names a private repository the user wants kept out of this repo; the final tree is clean. Delete the branch after.
 
 ## Start here (next session)
-- **R25 phase 1 done (PR #140); phase 2 (`tcpkg`) is implemented on `r25-tcpkg-install`, PR #143 open**
-  (review + recheck done, 168/168 FULL; the Windows hand check remains, and the stub-pack `package`
-  mappings are in progress in the packs repo); **S20 item 100 paused.**
+- **R25 done (PRs #140, #143; `dev` at `15d0ee5`)** — review + recheck done, 168/168 FULL. Remaining
+  for R25: the Windows hand check, and the stub-pack `package` mappings (in progress in the packs repo).
+  **S20 item 100 paused.**
 - **MCP server, R16** (spec `docs/superpowers/specs/2026-12-01-mcp-server-design.md`). **Done 2026-12-01:** phases 1b, 1–6 merged (#54–#61; #61 = docs: CHANGELOG Unreleased, README, user guide "AI agents (MCP server)", spec Status). Not yet released. Follow-ups from the user's first test (2026-12-02), merged as #62: *Connect AI Agent…* on the Start Page ("AI agents" card) and a sparkle button in the PLC Objects title bar (the command was palette-only); `xae_build` asked with an empty elicitation form and Claude Code declined it without showing the user (cause likely, unproven) — now a one-field "Build now" form, refusals say what the client answered, and new user-scope setting `tcToolkit.mcp.confirmXaeBuild` (default on; env can only turn it on once config.json exists) skips the question. Hand check owed: an agent XAE build from Claude Code with the new form. Design, accepted races and limits live in DEVELOPMENT.md; user-facing behaviour in the guide.
   **Decisions taken by Claude, still to flag to the user:** `xae_build` unlisted off Windows but a call refused; no XAE Shell pre-check/substitution, a stall waits for the timeout; `compile`/`xae_build` name unsaved files, not refuse; clients = Claude Code user/project, Cursor, Windsurf, Claude Desktop (`--root`), Codex (line-based TOML merge); config.json holds only keys set in VS Code (gate from user scope only); entry command `node` ≥ 18 else VS Code's exe + `ELECTRON_RUN_AS_NODE`; no `onStartupFinished` (config.json written only when the extension activates); `create_project` may write into the cwd (not home / fs root). **Residual risk (documented in the guide):** an agent that can edit its client entry (`.mcp.json`) can change the launch command or set `TC_TOOLKIT_MCP_DIR` (another folder: no config.json, no unsaved-edit list, no XAE locks, gate from the env); `~/.tc-toolkit` is the user's to protect; a remote extension host's unsaved edits are invisible to a local server.
   **Hand checks owed (real VS Code / Windows):** OS trash, editor follows a drag, failed .plcproj save leaves the doc dirty, tree redraw, the prompts; VS Code reloads a clean custom-editor document on an external write; the conflict notification and diff; Connect writes each client and the client starts the server; Copilot lists "TC Toolkit" (VS Code ≥ 1.101); config.json rewritten on a setting change; one real `xae_build` run, and a VS Code XAE build refused while an agent's runs. **Found, not fixed (backlog):** `diagnostics` on a property GET accessor's declaration pane reports one line low and treats its VAR block as statements (`VAR / q : T_NOPE; / END_VAR` → `3:2 q is not declared`; compile says 2:6). Rename for agents is the first follow-up (spec non-goal). Launcher live-run checks skip on Node < 18 (CI's Node 16 leg).
@@ -346,32 +342,10 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `projectMap.js`; `test_objects_tree_ids.js` pins 396 ids / 301 reveal chains (a required gate); suite 84/84 FULL.
   Intended fix: grouped-mode reveal chains now show the tree's own project label (86 mismatches gone). **MERGED** — PR #30 squash `d97cec3`
   into `dev` 2026-11-09 after the dev-host gate passed on Windows; the session branch was restarted from `dev`. and R3.2 full scope (7 d). Next roadmap item: R4.
-- **R2 phase 1 BUILT 2026-11-09** on `claude/focused-ptolemy-m6acaz` (pushed; no PR yet — squash-merge rule above
-  applies). What exists: Activity Bar container `twincat` (`media/twincat-activitybar.svg`) holding `twincatStart` →
-  `twincatExplorer` → `twincatLibraries` (ids unchanged, moved out of `explorer`); start page
-  (`src/startPage.js`, `src/startPageHtml.js`, `media/startPage.{js,css}`, shared name rule `media/projectName.js`);
-  commands `twincat.openStartPage/createProject/openProject/generateSt/openSettings/openGettingStarted/openRoadmap/
-  openReleaseNotes/reportIssue` (`src/commands/startCommands.js`; `generateSt` is NEW — Generate ST was webview-only);
-  recents in globalState `twincat.recentSolutions` (`src/recentProjects.js`). Create = `src/projectTemplate.js`
-  over `resources/templates/tc3.1.40{24,26}/`, GENERATED by `scripts/build-project-templates.js` (`--check` runs in
-  `test_project_template.js`); GUID inventory + derivation calls (approved by the planner 2026-11-09) in DEVELOPMENT.md
-  "Project templates". Defect found+fixed: `solutionMap.js` skipped `.tspproj` (a 4024 solution never grouped).
-  New harnesses: `test_project_template`, `test_template_diagnostics` (created projects: 0 diagnostics),
-  `test_start_contributions`, `test_start_commands`, `test_recent_projects`, `test/browser/run_start_page.js`, and a
-  start-page phase in `test/devhost/` (NOT run — Windows only).
-  **Remaining:** (1) user, Windows: create one project per version through the command, prove it opens and builds in
-  XAE 3.1.4024 / 3.1.4026 — the `.xtv` `TmcHash` is kept stale on purpose (XAE recomputes it) and is the first thing
-  to suspect if 4026 complains; (2) `node test/devhost/run.js`; (3) eyeball sidebar, welcome buttons and the start
-  page in light + dark themes; (4) phase 2 (XAE automation, decision 1) — not started, TODO in ROADMAP.md R2.
+- **R2 sidebar/start page + project creation:** shipped (PR #31, 2026-11-10); the XAE-automation phase 2 is still
+  TODO in ROADMAP R2. The `.xtv` `TmcHash` is kept stale on purpose (XAE recomputes it).
 - **Licence AGPL-3.0-or-later** since v0.11.0 (user's call 2026-11-09; ≤ 0.10.1 stay MIT): `LICENSE` is the verbatim
   gnu.org text (sha256 `0d96a4ff…abcb0`), shipped in the VSIX. Monaco keeps its MIT notice. Optional, not done: SPDX headers.
-- **R11 Marketplace publishing: our part PREPARED (2026-11-17, `claude/focused-ptolemy-m6acaz`), version 0.11.1.**
-  Gallery fields in `package.json`; `release.yml` → new `publish.yml` (per-marketplace jobs, pinned vsce 4.1.1 /
-  ovsx 1.4.0, `--skip-duplicate`, secret unset → notice; retry: "Re-run failed jobs" or *Publish* by tag —
-  DEVELOPMENT.md "Publish to the VS Code Marketplace and Open VSX"). **User's steps:** (1) repo secrets `VSCE_PAT`
-  (Azure DevOps PAT, *Marketplace → Manage*, all organisations) and `OVSX_PAT` (open-vsx.org token); (2) once:
-  `npx ovsx create-namespace a-abushaqra -p <token>` and request its ownership on open-vsx.org; (3) merge to `main`,
-  run *Release* there (not as draft/pre-release, which skip publishing).
 - **Compiler name in the UI (user ruling 2026-11-09):** the extension's UI and user-facing README name no compiler
   ("Build project", not "Check with STruC++"); `test_start_contributions.js` pins that the start page never says
   STruC++. Developer docs, ROADMAP.md and the published roadmap page may keep the name.
@@ -383,6 +357,12 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **`gh` is not installed on the user's laptop (2026-12-11):** PRs are opened and merged through the GitHub
+  REST API with the token from `git credential fill` (GCM, non-interactive), piped into `curl` and never
+  printed; the PR body is built in a temp file and its read-back checked for AI attribution.
+- **Untracked sample sidecars break two local gates (2026-12-11):** `sample/.../Tests/FB_Station_Cycle.test.st`
+  and `Programs.test.st` add two Objects-tree rows and 15 TESTs, failing `test_objects_tree_ids` and
+  `test_test_run_panel` (166/168). Move them aside for a clean run and restore; CI never sees them.
 - **S20 items merged with no reviewer pass (found 2026-12-08):** the fork's rule (user 2026-12-03, fork HANDOFF "How
   work is done here") wants an independent reviewer agent per finished task; no S20 PR from #300 to #430 records one.
   The first reviewer run (item 92) found three bugs the gate missed, one a silent wrong value. Your call 2026-12-08:
