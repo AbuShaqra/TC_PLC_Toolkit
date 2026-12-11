@@ -142,9 +142,10 @@ function matchesKeyword(lib, docs, keyword) {
 
 /**
  * Parses a `name` argument against the catalog: `Library.Symbol`, `Library.Owner.Member`,
- * `Owner.Member` or `Symbol`. Only a prefix that is itself a library is treated as the library part;
- * with an explicit `library`, a prefix that names that same library is stripped, and any other prefix
- * stays part of the symbol (so `FB_A.Init` is an owner-qualified member, not a library).
+ * `Owner.Member` or `Symbol`. The longest library name that prefixes the argument (followed by a dot)
+ * is the library part, so a folder-mode pack with a dot in its name also works; with an explicit
+ * `library`, that same prefix is stripped, and any other prefix stays part of the symbol (so
+ * `FB_A.Init` is an owner-qualified member, not a library).
  * @param {import('../core/stubLibrary').LibraryCatalog} catalog
  * @param {unknown} name
  * @param {unknown} library
@@ -153,16 +154,19 @@ function matchesKeyword(lib, docs, keyword) {
 function parseSymbolQuery(catalog, name, library) {
     const raw = String(name || '').trim();
     const explicit = String(library || '').trim();
-    const dot = raw.indexOf('.');
-    if (dot > 0) {
-        const prefix = raw.slice(0, dot);
-        if (explicit) {
-            if (prefix.toLowerCase() === explicit.toLowerCase()) return { library: explicit, symbol: raw.slice(dot + 1) };
-        } else if (catalog.find(prefix)) {
-            return { library: prefix, symbol: raw.slice(dot + 1) };
-        }
+    if (explicit) {
+        const head = `${explicit}.`;
+        if (raw.slice(0, head.length).toLowerCase() === head.toLowerCase()) return { library: explicit, symbol: raw.slice(head.length) };
+        return { library: explicit, symbol: raw };
     }
-    return { library: explicit, symbol: raw };
+    const lower = raw.toLowerCase();
+    /** @type {import('../core/stubLibrary').Library|null} */
+    let best = null;
+    for (const candidate of catalog.libraries) {
+        const head = `${candidate.name}.`;
+        if (lower.startsWith(head.toLowerCase()) && (!best || candidate.name.length > best.name.length)) best = candidate;
+    }
+    return best ? { library: best.name, symbol: raw.slice(best.name.length + 1) } : { library: '', symbol: raw };
 }
 
 /**

@@ -12,7 +12,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { createLibraryTools } = require('../src/mcp/libraryTools');
+const { createLibraryTools, parseSymbolQuery } = require('../src/mcp/libraryTools');
 const { envName } = require('../src/mcp/settings');
 
 let errors = 0;
@@ -293,6 +293,15 @@ async function main() {
         ]) {
             assert(await tool(tools, name, args, cancelled) === 'Cancelled.', `${name} honours cancellation`);
         }
+
+        // A dotted folder-mode pack name: the longest library prefix wins.
+        const dotted = /** @type {any} */ ({ libraries: [{ name: 'Foo.Bar', upper: 'FOO.BAR' }, { name: 'Foo', upper: 'FOO' }] });
+        assert(JSON.stringify(parseSymbolQuery(dotted, 'Foo.Bar.Init', '')) === JSON.stringify({ library: 'Foo.Bar', symbol: 'Init' }),
+            'a dotted pack name is matched as the longest library prefix');
+        assert(JSON.stringify(parseSymbolQuery(dotted, 'Foo.Bar.Init', 'Foo.Bar')) === JSON.stringify({ library: 'Foo.Bar', symbol: 'Init' }),
+            'an explicit dotted library prefix is stripped');
+        assert(JSON.stringify(parseSymbolQuery(dotted, 'FB_A.Init', '')) === JSON.stringify({ library: '', symbol: 'FB_A.Init' }),
+            'a prefix that names no library stays part of the symbol');
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
     }
