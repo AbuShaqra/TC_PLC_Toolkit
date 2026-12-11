@@ -9,6 +9,18 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 - **Repository renamed `TC_PLC_Toolkit` → `AbuShaqra/tc-toolkit` (user, 2026-12-08; PR #125).** Every link in the repo now names
   `tc-toolkit` (GitHub redirects the old one); `docs/handoff-findings.md` history and the `C:\work\TC_PLC_Toolkit` paths in
   `test/fixtures/xae/` are left as recorded. A local clone's folder may still be called `TC_PLC_Toolkit`.
+- **R24 library tools (in progress, 2026-12-11):** stub pack release **v0.4.0** adds `<Lib>.docs.json` beside each
+  pack (index entry `docs: {file, sha256}`): the library description, and each declared symbol's folder, kind,
+  owner, one-line summary, public link and exact declaration. The toolkit adds `src/core/stubLibrary.js` and
+  `src/mcp/libraryTools.js` with `list_libraries`, `find_library_symbol`, `get_library`, `get_library_symbol` and
+  `suggest_libraries` — read-only and ungated; docs are fetched first and only the small docs files are fetched for
+  a search; older packs fall back to the `.stlib` manifest + shipped ST; `off` and a custom folder follow the R23
+  settings. Gates: lint, typecheck, `test_stub_library`, `test_mcp_library_tools`, `test_mcp_server`,
+  `test_stub_packs`, `REQUIRE_FULL_SUITE=1 npm test` **165/165, Coverage: FULL**. Committed on
+  `r24-library-tools`; **PR #138 to `dev`**, CI running, independent review before merge. `ROADMAP.md` +
+  `docs/roadmap.html` say In progress. **The artifact page could not be republished:** this
+  session's credential is a gateway, not a claude.ai login, so every Artifact call is refused; republish
+  `docs/roadmap.html` to <https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv> next session.
 - **R23 library stub packs in test runs (2026-12-08, user ask; merged into `dev` as PR #124):**
   new `src/core/stubPacks.js`; `runProjectTests` takes `libraryStubs` (omitted = none, so bare callers and the
   existing harnesses never fetch) and passes one `-L` folder per referenced pack; the Test Explorer and MCP
@@ -469,7 +481,9 @@ environment traps".
 
 ## Working agreement
 Implementation is delegated to the **`implementer`** agent; the main conversation owns architecture/planning/review/
-commits. **Verify every agent claim** (several haven't survived checking); agents run in parallel only with strictly
+commits. **Every finished task gets an independent reviewer agent before its gate and PR** (user ruling 2026-12-11;
+CLAUDE.md "Independent review"), with the result in the PR's **Review** section. **Verify every agent claim**
+(several haven't survived checking); agents run in parallel only with strictly
 disjoint file ownership, and never run `git stash`/`checkout`/`reset` while another agent has uncommitted work
 in the tree (2026-11-09: one stashed to count old-code failures; harmless only because the other's work was
 already committed); `package.json`/`HANDOFF.md` stay centrally owned. **Verify your own claims too** — three

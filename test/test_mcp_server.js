@@ -7,7 +7,7 @@
  *   - the handshake: `initialize` echoes a supported protocol version and offers the newest for an
  *     unknown one, names the server `tc-toolkit`, sends the instructions; `notifications/initialized`;
  *     `ping`; every stdout line is a JSON-RPC message (logs go to stderr); bad JSON is a -32700;
- *   - `tools/list` is exactly the read, write and compile surface (`xae_build` on Windows only);
+ *   - `tools/list` is exactly the read, write, compile and library surface (`xae_build` on Windows only);
  *   - the compile and build tools (phase 4): `compile` with ZERO findings on the sample (the bundled
  *     compiler, where a Node >= 22 runs it: the optional gate `mcp-compile-real`), progress, the settings
  *     and their source named, a compiler path from the environment, out-of-root refused, a cancel and
@@ -955,9 +955,11 @@ const initParams = (version, capabilities = {}) => ({ protocolVersion: version, 
     // ---- tools/list ----
     const tl = await c.send('tools/list');
     const names = (tl.result.tools || []).map(t => t.name).sort();
-    assert(JSON.stringify(names) === JSON.stringify(['compile', 'create_folder', 'create_member', 'create_object', 'create_project', 'delete', 'diagnostics', 'find_symbol', 'hover',
-        'install_agent_guide', 'install_build_script', 'list_objects', 'list_projects', 'list_st_changes', 'list_tests',
-        'read_object', 'references', 'run_tests', 'st_diff', 'write_object', 'write_test', ...(process.platform === 'win32' ? ['xae_build'] : [])]),
+    assert(JSON.stringify(names) === JSON.stringify(['compile', 'create_folder', 'create_member', 'create_object', 'create_project', 'delete', 'diagnostics', 'find_library_symbol',
+        'find_symbol', 'get_library', 'get_library_symbol', 'hover',
+        'install_agent_guide', 'install_build_script', 'list_libraries', 'list_objects', 'list_projects', 'list_st_changes', 'list_tests',
+        'read_object', 'references', 'run_tests', 'st_diff', 'suggest_libraries', 'write_object', 'write_test',
+        ...(process.platform === 'win32' ? ['xae_build'] : [])]),
         `tools/list is the read, write, compile and setup surface, xae_build on Windows only (${names.join(', ')})`);
     assert(tl.result.tools.every(t => t.description && t.inputSchema && t.inputSchema.type === 'object'), 'every tool has a description and an object input schema');
 

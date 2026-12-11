@@ -52,6 +52,7 @@ const { createBuildTools, xaeBuildListed } = require('./buildTools');
 const { createTestTools } = require('./testTools');
 const { createDiffTools } = require('./diffTools');
 const { createSetupTools } = require('./setupTools');
+const { createLibraryTools } = require('./libraryTools');
 const { mcpDir, readMcpConfig } = require('../core/mcpConfig');
 const { readServerSettings } = require('./settings');
 const resources = require('./resources');
@@ -298,7 +299,8 @@ function main(options) {
     });
     const tools = [
         ...createTools(toolEnv), ...createWriteTools(toolEnv), ...createBuildTools(toolEnv),
-        ...createTestTools(toolEnv), ...createDiffTools(toolEnv), ...createSetupTools(setupEnv)
+        ...createTestTools(toolEnv), ...createDiffTools(toolEnv), ...createSetupTools(setupEnv),
+        ...createLibraryTools(toolEnv)
     ];
     const toolByName = new Map(tools.map(t => [t.name, t]));
     const listed = tools.filter(t => t.name !== 'xae_build' || xaeBuildListed());

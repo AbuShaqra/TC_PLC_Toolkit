@@ -37,7 +37,7 @@ const INSTRUCTIONS = [
     '- write_object requires expected_version: pass the version read_object printed. A write refused because the file changed: read it again and redo the change on the current text.',
     '- A write refused because the user has unsaved edits in the editor: ask the user to save or discard them. Never write the file another way.',
     '- delete is permanent (no trash): be sure, and say what you deleted.',
-    '- A name the checks cannot resolve is usually a library symbol, not a bug.',
+    '- A name the checks cannot resolve is usually a library symbol, not a bug. list_libraries, find_library_symbol, get_library, get_library_symbol and suggest_libraries read the public library stub packs: declarations only, with no behaviour.',
     '- Rename is not available here. A rename is never a find-and-replace: it reaches visualizations, task configs and other projects.',
     '- Run diagnostics after a change. Its findings are advisory: the compiler check decides.',
     '- Run compile (the bundled compiler\'s language check; no C++, nothing built) before you say a change is done, and fix the errors it reports.',
