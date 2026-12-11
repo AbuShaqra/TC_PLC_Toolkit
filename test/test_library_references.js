@@ -1,10 +1,12 @@
 /**
  * @file test_library_references.js
  * @description R25 phase 1, the VS Code-free half (src/core/libraryReferences.js): library metadata
- * from a shared-data string table, discovery over temporary roots with test-built ZIPs (never a vendor
- * archive), the folder/title/company/version/namespace fallbacks, the opaque v3 archive, de-duplication,
- * and the `.plcproj` insertion — placeholder group, a new group, pinned, CRLF, indentation, duplicate
- * refusal, XML escaping, byte-exact surroundings and a preserved BOM. No network, no Windows.
+ * from a shared-data string table (cached by path/size/mtime, bounded, async), discovery over temporary
+ * roots with test-built ZIPs (never a vendor archive), the folder/title/company/version fallbacks with
+ * no guessed namespace, the opaque v3 archive, auto-detection of XAE's folder and its `tried` report,
+ * relative-path refusal, per-root walk budgets and partial stores, de-duplication, and the `.plcproj`
+ * insertion — placeholder group, a new group, pinned, CRLF, indentation, XML comments, namespace
+ * validation, duplicate refusal, XML escaping, byte-exact surroundings and a preserved BOM. No network.
  */
 
 'use strict';
@@ -13,18 +15,23 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {
-    metadataFromStrings, libraryMetadata, folderMetadata, discoverInstalledLibraries,
-    referenceBlock, addReferenceToPlcProj, addReferenceToFile, isReferenced, xaeIsRunning
+    metadataFromStrings, libraryMetadata, folderMetadata, detectManagedLibraries,
+    discoverInstalledLibraries, describeStore, isValidNamespace, maskXmlComments, compareVersions,
+    referenceBlock, addReferenceToPlcProj, addReferenceToFile, isReferenced, xaeIsRunning,
+    clearMetadataCache, __metadataStats, MAX_ARCHIVE_BYTES
 } = require('../src/core/libraryReferences');
 const { makeLibraryZip } = require('./_libraryArchive');
-// The command's pure pick helpers live beside its vscode glue; load them under a stub.
+// The command's pure pick helpers live beside its vscode glue; load them under a stub we can configure.
 const Module = require('module');
 const realLoad = Module._load;
+const vscodeStub = {};
 Module._load = function (request) {
-    if (request === 'vscode') return {};
+    if (request === 'vscode') return vscodeStub;
     return realLoad.apply(this, arguments);
 };
-const { groupInstalledLibraries, versionChoices, activeProject, projectList } = require('../src/commands/libraryReferenceCommands');
+const {
+    groupInstalledLibraries, versionChoices, activeProject, projectList, rootsFromSettings
+} = require('../src/commands/libraryReferenceCommands');
 
 let errors = 0;
 function assert(cond, msg) {
@@ -35,6 +42,8 @@ function assert(cond, msg) {
     console.error(`[FAIL] ${msg}`);
     errors++;
 }
+
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const FIELDS = [
     'Project Information', 'Company', 'Acme', 'DefaultNamespace', 'AcmeNS', 'Version', '1.4.2',
@@ -84,37 +93,46 @@ function metadataTests() {
         'an empty or partial table yields empty fields, never a guess');
     assert(/^Acme Library$/.test(metadataFromStrings(['Project Information', 'Placeholder', 'Acme Library', 'Title', 'x']).title),
         'Title (a GUID in CODESYS files) is not used as the title');
+    assert(isValidNamespace('Acme'), 'a plain namespace is a dotted IEC identifier');
+    assert(isValidNamespace('Tc2_MC2') && isValidNamespace('A.B_C.D1'), 'underscores and dots are allowed');
+    assert(!isValidNamespace('Acme Library') && !isValidNamespace('1Acme') && !isValidNamespace('A..B') && !isValidNamespace('A-B'),
+        'spaces, a leading digit, an empty part and a dash are not namespaces');
+    assert(compareVersions('1.0.0', '1.0.0-beta') < 0 && compareVersions('1.0.0-beta', '1.0.0') > 0,
+        'a release sorts after its pre-release');
+    assert(compareVersions('1.0.1', '1.0.0') < 0 && compareVersions('1.0', '1.0.1') > 0,
+        'numeric segments sort newest first, a shorter version older');
 }
 
-function archiveTests() {
+async function archiveTests() {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-librefs-'));
     try {
+        clearMetadataCache();
         const root = path.join(temp, 'store');
         const dir = path.join(root, 'Acme', 'Acme Library', '1.4.2');
         fs.mkdirSync(dir, { recursive: true });
         const file = path.join(dir, 'acme.library');
         fs.writeFileSync(file, makeLibraryZip(FIELDS));
-        const meta = libraryMetadata(file, [root]);
+        const meta = await libraryMetadata(file, [root]);
         assert(meta.title === 'Acme Library' && meta.company === 'Acme' && meta.version === '1.4.2'
             && meta.namespace === 'AcmeNS' && meta.description === 'A demo library.' && meta.opaque === false,
             `a synthetic library archive gives its metadata (${JSON.stringify(meta)})`);
 
-        // No string table: the folder names are the fallback, and the namespace falls back to the title.
+        // No string table: the folder names are the fallback; the namespace is NOT guessed from the title.
         const fallbackDir = path.join(root, 'Beta', 'Beta Library', '2.0.0');
         fs.mkdirSync(fallbackDir, { recursive: true });
         const fallbackFile = path.join(fallbackDir, 'beta.compiled-library');
         fs.writeFileSync(fallbackFile, makeLibraryZip([]));
-        const fallback = libraryMetadata(fallbackFile, [root]);
+        const fallback = await libraryMetadata(fallbackFile, [root]);
         assert(fallback.title === 'Beta Library' && fallback.company === 'Beta' && fallback.version === '2.0.0'
-            && fallback.namespace === 'Beta Library' && fallback.description === '',
-            `an archive without metadata falls back to its folders (${JSON.stringify(fallback)})`);
+            && fallback.namespace === '' && fallback.description === '',
+            `an archive without metadata has no namespace (${JSON.stringify(fallback)})`);
 
         // Opaque v3: folder names only, no namespace.
         const v3Dir = path.join(root, 'Gamma', 'Opaque Library', '3.1.0');
         fs.mkdirSync(v3Dir, { recursive: true });
         const v3File = path.join(v3Dir, 'opaque.compiled-library-v3');
         fs.writeFileSync(v3File, Buffer.concat([V3_MAGIC, Buffer.from('not a zip')]));
-        const opaque = libraryMetadata(v3File, [root]);
+        const opaque = await libraryMetadata(v3File, [root]);
         assert(opaque.opaque === true && opaque.title === 'Opaque Library' && opaque.company === 'Gamma'
             && opaque.version === '3.1.0' && opaque.namespace === '',
             `an opaque v3 archive is listed from its folders with no namespace (${JSON.stringify(opaque)})`);
@@ -122,7 +140,7 @@ function archiveTests() {
         // A file directly in a root: the file name is the title.
         const flat = path.join(root, 'Flat.library');
         fs.writeFileSync(flat, makeLibraryZip(['Project Information', 'DefaultNamespace', 'FlatNS']));
-        const flatMeta = libraryMetadata(flat, [root]);
+        const flatMeta = await libraryMetadata(flat, [root]);
         assert(flatMeta.title === 'Flat' && flatMeta.company === '' && flatMeta.version === '' && flatMeta.namespace === 'FlatNS',
             `a file directly in a root uses its name (${JSON.stringify(flatMeta)})`);
 
@@ -130,8 +148,11 @@ function archiveTests() {
         assert(folder.title === 'Acme Library' && folder.company === 'Acme' && folder.version === '1.4.2',
             'the folder fallback reads company/title/version from the store layout');
 
-        const discovered = discoverInstalledLibraries({ repositoryFolders: [root], platform: 'linux' });
-        assert(!discovered.unknown && discovered.libraries.length === 4, `discovery walks a repository folder (${discovered.libraries.length})`);
+        const discovered = await discoverInstalledLibraries({ repositoryFolders: [root], platform: 'linux' });
+        assert(!discovered.unknown && !discovered.partial && discovered.libraries.length === 4,
+            `discovery walks a repository folder (${discovered.libraries.length}; ${discovered.notes})`);
+        assert(discovered.detection.source === 'none' && discovered.detection.tried.length === 0,
+            'a non-Windows platform with a repository folder has no managed-folder detection');
         assert(discovered.libraries.some((lib) => lib.title === 'Acme Library')
             && discovered.libraries.some((lib) => lib.title === 'Opaque Library' && lib.opaque === true),
             'discovery keeps both readable and opaque archives');
@@ -140,19 +161,203 @@ function archiveTests() {
         const root2 = path.join(temp, 'store2');
         fs.mkdirSync(path.join(root2, 'Acme', 'Acme Library', '1.4.2'), { recursive: true });
         fs.writeFileSync(path.join(root2, 'Acme', 'Acme Library', '1.4.2', 'acme.library'), makeLibraryZip(FIELDS));
-        const deduped = discoverInstalledLibraries({ repositoryFolders: [root, root2], platform: 'linux' });
+        const deduped = await discoverInstalledLibraries({ repositoryFolders: [root, root2], platform: 'linux' });
         assert(deduped.libraries.filter((lib) => lib.title === 'Acme Library' && lib.version === '1.4.2').length === 1,
             'the same library found under two roots is listed once');
 
-        const none = discoverInstalledLibraries({ platform: 'linux' });
-        assert(none.unknown === true && none.roots.length === 0 && none.libraries.length === 0,
+        const none = await discoverInstalledLibraries({ platform: 'linux' });
+        assert(none.unknown === true && none.roots.length === 0 && none.libraries.length === 0
+            && none.detection.source === 'none' && none.detection.tried.length === 0,
             'no roots (not Windows, no settings) means the installed state is unknown');
 
-        const missing = discoverInstalledLibraries({ managedLibrariesPath: path.join(temp, 'missing'), platform: 'linux' });
-        assert(missing.unknown === true && missing.notes.length === 1, 'an unreadable root is unknown, with a note, not a throw');
+        const missing = await discoverInstalledLibraries({ managedLibrariesPath: path.join(temp, 'missing'), platform: 'linux' });
+        assert(missing.unknown === true && missing.partial === true && missing.detection.source === 'setting'
+            && missing.notes.some((note) => note.includes('missing')),
+            'an unreadable configured root is unknown and partial, with a note naming it');
+
+        // The explicit setting wins; no auto-detection is attempted.
+        const setting = await discoverInstalledLibraries({
+            managedLibrariesPath: root,
+            platform: 'win32',
+            env: { ProgramData: path.join(temp, 'no-program-data') },
+            isDirectory: () => { throw new Error('auto-detection must not run with a setting'); }
+        });
+        assert(setting.detection.source === 'setting' && setting.detection.paths.length === 1
+            && setting.detection.paths[0] === root && setting.detection.tried.length === 0,
+            'a configured managed-libraries path is used and no detection runs');
+        assert(setting.libraries.length === 4 && !setting.unknown, 'the configured store is read');
+
+        // An existing but empty folder: known and empty, with the no-archives report.
+        const empty = path.join(temp, 'empty-store');
+        fs.mkdirSync(empty);
+        const emptyDiscovery = await discoverInstalledLibraries({ managedLibrariesPath: empty, platform: 'linux' });
+        assert(!emptyDiscovery.unknown && emptyDiscovery.libraries.length === 0
+            && describeStore(emptyDiscovery).some((line) => /No library archives were found/.test(line)),
+            'an existing but empty store is known and says no archives were found');
+
+        // Relative paths are refused/filtered, never resolved against the cwd.
+        const relativeManaged = await discoverInstalledLibraries({ managedLibrariesPath: 'relative/store', repositoryFolders: [root], platform: 'linux' });
+        assert(relativeManaged.detection.source === 'setting'
+            && relativeManaged.notes.some((note) => /managedLibrariesPath.*relative/.test(note))
+            && relativeManaged.libraries.length === 4,
+            'a relative managed path is ignored with a note; repository folders still work');
+        const relativeRepo = await discoverInstalledLibraries({ repositoryFolders: ['relative/folder', root], platform: 'linux' });
+        assert(relativeRepo.notes.some((note) => /repositoryFolders.*relative/.test(note)) && relativeRepo.libraries.length === 4,
+            'a relative repository folder is filtered with a note');
+
+        // The walk budget is per root: exhausting the first does not hide the second.
+        const budgetA = path.join(temp, 'budget-a');
+        const budgetB = path.join(temp, 'budget-b');
+        for (const [budgetRoot, title] of [[budgetA, 'Budget A'], [budgetB, 'Budget B']]) {
+            fs.mkdirSync(budgetRoot, { recursive: true });
+            fs.writeFileSync(path.join(budgetRoot, `${title.replace(' ', '')}.library`), makeLibraryZip([
+                'Project Information', 'Company', 'Acme', 'DefaultNamespace', title.replace(' ', ''), 'Version', '1.0.0',
+                'Placeholder', title, 'Library Manager'
+            ]));
+        }
+        const budgeted = await discoverInstalledLibraries({ repositoryFolders: [budgetA, budgetB], platform: 'linux', maxDirs: 1 });
+        assert(budgeted.libraries.some((lib) => lib.title === 'Budget A')
+            && budgeted.libraries.some((lib) => lib.title === 'Budget B'),
+            `the directory budget is per root (${budgeted.libraries.map((lib) => lib.title)})`);
+
+        // A truncated walk is partial, and says so.
+        const partialRoot = path.join(temp, 'partial');
+        const partialNested = path.join(partialRoot, 'Acme', 'Nested', '1.0.0');
+        fs.mkdirSync(partialNested, { recursive: true });
+        fs.writeFileSync(path.join(partialNested, 'nested.library'), makeLibraryZip([]));
+        const partial = await discoverInstalledLibraries({ repositoryFolders: [partialRoot], platform: 'linux', maxDirs: 1 });
+        assert(partial.partial === true && partial.notes.some((note) => /partial/.test(note)),
+            'a walk stopped at its budget is partial, with a note');
     } finally {
         fs.rmSync(temp, { recursive: true, force: true });
     }
+}
+
+async function cacheAndBoundsTests() {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-librefs-cache-'));
+    try {
+        clearMetadataCache();
+        const root = path.join(temp, 'store');
+        const file = path.join(root, 'Cache', 'Cache Library', '1.0.0', 'cache.library');
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, makeLibraryZip(FIELDS));
+        const first = await libraryMetadata(file, [root]);
+        const second = await libraryMetadata(file, [root]);
+        assert(first.version === '1.4.2' && second.version === '1.4.2' && __metadataStats.hits === 1,
+            `a second read of an unchanged archive is a cache hit (${JSON.stringify(__metadataStats)})`);
+        await delay(15);
+        fs.writeFileSync(file, makeLibraryZip([
+            'Project Information', 'Company', 'Acme', 'DefaultNamespace', 'AcmeNS', 'Version', '2.0.0',
+            'Placeholder', 'Acme Library', 'Library Manager'
+        ]));
+        const third = await libraryMetadata(file, [root]);
+        assert(third.version === '2.0.0' && __metadataStats.reads >= 2, 'a changed archive is read again, not served from the cache');
+
+        const bigRoot = path.join(temp, 'big-store');
+        const big = path.join(bigRoot, 'Big', 'Big Library', '1.0.0', 'big.library');
+        fs.mkdirSync(path.dirname(big), { recursive: true });
+        fs.writeFileSync(big, '');
+        fs.truncateSync(big, MAX_ARCHIVE_BYTES + 1);
+        const bigMeta = await libraryMetadata(big, [bigRoot]);
+        assert(/larger than 256 MiB/.test(bigMeta.note || '') && bigMeta.title === 'Big Library' && bigMeta.namespace === '',
+            `an archive over the size cap is not read and says so (${bigMeta.note})`);
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+}
+
+async function detectionTests() {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-librefs-detect-'));
+    try {
+        const programData = path.join(temp, 'ProgramData');
+        const twinCat3 = path.join(temp, 'Tc3');
+        const first = path.join(programData, 'Beckhoff', 'TwinCAT', 'PlcEngineering', 'Managed Libraries');
+        const second = path.join(programData, 'Beckhoff', 'TwinCAT', '3.1', 'PlcEngineering', 'Managed Libraries');
+        const third = path.join(twinCat3, 'Components', 'Plc', 'Managed Libraries');
+        const env = { ProgramData: programData, TwinCAT3Dir: twinCat3 };
+        const resolve = (value) => path.resolve(value);
+
+        // Both confirmed stores (4026's ProgramData default and 4024's TwinCAT3Dir) are collected.
+        let detection = await detectManagedLibraries({
+            platform: 'win32', env,
+            isDirectory: (candidate) => candidate === first || candidate === third
+        });
+        assert(detection.source === 'auto'
+            && JSON.stringify(detection.paths) === JSON.stringify([resolve(first), resolve(third)]),
+            `every existing store is collected, not just the first (${JSON.stringify(detection.paths)})`);
+        assert(detection.tried[0] === first && detection.tried[2] === third,
+            'the tried list names the confirmed 4026 and 4024 candidates');
+
+        detection = await detectManagedLibraries({ platform: 'win32', env, isDirectory: (candidate) => candidate === second });
+        assert(JSON.stringify(detection.paths) === JSON.stringify([resolve(second)]), 'the ProgramData 3.1 variant alone is found');
+        detection = await detectManagedLibraries({ platform: 'win32', env, isDirectory: (candidate) => candidate === third });
+        assert(JSON.stringify(detection.paths) === JSON.stringify([resolve(third)]), 'the 4024 %TwinCAT3Dir% store alone is found');
+
+        detection = await detectManagedLibraries({ platform: 'win32', env, isDirectory: () => false });
+        assert(detection.source === 'none' && detection.paths.length === 0 && detection.tried.length === 5
+            && /searched to depth 4/.test(detection.tried[4]),
+            `no candidate: tried lists the four paths and the search root (${JSON.stringify(detection.tried)})`);
+
+        // A candidate also found by the search is de-duplicated.
+        fs.mkdirSync(first, { recursive: true });
+        detection = await detectManagedLibraries({ platform: 'win32', env, isDirectory: (candidate) => candidate === first });
+        assert(detection.paths.length === 1 && detection.paths[0] === resolve(first),
+            `a path found by both a candidate and the search is de-duplicated (${JSON.stringify(detection.paths)})`);
+
+        // The bounded search collects every case-insensitive "managed libraries" under ProgramData\Beckhoff\TwinCAT.
+        const foundA = path.join(programData, 'Beckhoff', 'TwinCAT', 'A', 'B', 'managed libraries');
+        const foundB = path.join(programData, 'Beckhoff', 'TwinCAT', 'C', 'Managed Libraries');
+        fs.mkdirSync(foundA, { recursive: true });
+        fs.mkdirSync(foundB, { recursive: true });
+        detection = await detectManagedLibraries({ platform: 'win32', env, isDirectory: () => false });
+        assert(detection.source === 'auto' && detection.paths.includes(resolve(foundA)) && detection.paths.includes(resolve(foundB)),
+            `the bounded search finds every nested managed-libraries folder (${JSON.stringify(detection.paths)})`);
+
+        // Discovery walks every detected store, not just one.
+        const firstDir = path.join(first, 'Acme', 'First Library', '1.0.0');
+        const thirdDir = path.join(third, 'Acme', 'Second Library', '2.0.0');
+        fs.mkdirSync(firstDir, { recursive: true });
+        fs.mkdirSync(thirdDir, { recursive: true });
+        fs.writeFileSync(path.join(firstDir, 'first.library'), makeLibraryZip([
+            'Project Information', 'Company', 'Acme', 'DefaultNamespace', 'FirstNS', 'Version', '1.0.0',
+            'Placeholder', 'First Library', 'Library Manager'
+        ]));
+        fs.writeFileSync(path.join(thirdDir, 'second.library'), makeLibraryZip([
+            'Project Information', 'Company', 'Acme', 'DefaultNamespace', 'SecondNS', 'Version', '2.0.0',
+            'Placeholder', 'Second Library', 'Library Manager'
+        ]));
+        const both = await discoverInstalledLibraries({ platform: 'win32', env });
+        assert(both.detection.source === 'auto' && both.detection.paths.length >= 2
+            && both.detection.paths.includes(resolve(first)) && both.detection.paths.includes(resolve(third))
+            && both.roots.includes(resolve(first)) && both.roots.includes(resolve(third)),
+            `discovery walks every detected store (${JSON.stringify(both.roots)})`);
+        assert(both.libraries.some((library) => library.title === 'First Library')
+            && both.libraries.some((library) => library.title === 'Second Library'),
+            'libraries from both stores are listed');
+
+        detection = await detectManagedLibraries({ platform: 'linux', env: { ProgramData: programData } });
+        assert(detection.source === 'none' && detection.paths.length === 0 && detection.tried.length === 0,
+            'non-Windows: detection is none, with nothing tried');
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+}
+
+function commentTests() {
+    const commented = '<?xml version="1.0"?>\r\n<Project>\r\n'
+        + '  <!-- <ItemGroup>\r\n    <PlaceholderReference Include="Hidden">\r\n      <Namespace>Hidden</Namespace>\r\n    </PlaceholderReference>\r\n  </ItemGroup> -->\r\n'
+        + '  <ProjectExtensions />\r\n</Project>\r\n';
+    assert(!isReferenced(commented, { title: 'Hidden' }), 'a commented-out reference does not count as referenced');
+    const added = addReferenceToPlcProj(commented, { title: 'AcmeLib', company: 'Acme', version: '*', namespace: 'AcmeLib' });
+    assert(added.text.includes('<!-- <ItemGroup>') && added.text.includes('-->')
+        && added.text.indexOf('<PlaceholderReference Include="AcmeLib">') > added.text.indexOf('-->'),
+        'a commented-out group is never written into; a real group is added outside it');
+    const newGroup = `  <ItemGroup>\r\n${added.block}\r\n  </ItemGroup>\r\n`;
+    assert(added.text === commented.replace('  <ProjectExtensions />', `${newGroup}  <ProjectExtensions />`),
+        'the comment and every byte outside the insertion are unchanged');
+    assert(maskXmlComments(commented).length === commented.length && !maskXmlComments(commented).includes('Hidden'),
+        'comment masking keeps the length and removes the comment text');
+    assert(!maskXmlComments(commented).includes('<ItemGroup>'), 'a commented ItemGroup is not seen as a group');
 }
 
 function insertionTests() {
@@ -209,18 +414,24 @@ function insertionTests() {
         && !isReferenced(duplicateText, { title: 'Other', namespace: 'Other' }),
         'isReferenced matches a placeholder title, a pinned include title or a namespace, case-insensitively');
 
-    const escaped = referenceBlock({ title: 'A & B', company: 'C <D>', version: '*', namespace: 'N"Q' });
-    assert(escaped.lines[0].includes('A &amp; B') && escaped.lines[1].includes('C &lt;D&gt;') && escaped.lines[2].includes('N&quot;Q'),
+    const escaped = referenceBlock({ title: 'A & B', company: 'C <D>', version: '*', namespace: 'NQ' });
+    assert(escaped.lines[0].includes('A &amp; B') && escaped.lines[1].includes('C &lt;D&gt;') && escaped.lines[2].includes('NQ'),
         'XML special characters are escaped');
 
-    for (const bad of [{ title: '', company: 'Acme', namespace: 'N' }, { title: 'T', company: '', namespace: 'N' }, { title: 'T', company: 'C', namespace: '' }]) {
+    for (const bad of [
+        { title: '', company: 'Acme', namespace: 'N' },
+        { title: 'T', company: '', namespace: 'N' },
+        { title: 'T', company: 'C', namespace: '' },
+        { title: 'T', company: 'C', namespace: 'Bad Namespace' },
+        { title: 'T', company: 'C', namespace: 'A..B' }
+    ]) {
         let refused = false;
         try {
             referenceBlock(bad);
         } catch (error) {
-            refused = /title|company|namespace/.test(String(error && error.message));
+            refused = /title|company|namespace|dotted IEC identifier/.test(String(error && error.message));
         }
-        assert(refused, `a reference without a title, company or namespace is refused (${JSON.stringify(bad)})`);
+        assert(refused, `a reference with an invalid title, company or namespace is refused (${JSON.stringify(bad)})`);
     }
 }
 
@@ -229,10 +440,10 @@ function bomTests() {
     try {
         const file = path.join(temp, 'Demo.plcproj');
         const original = plcproj(referenceXml(), '\r\n');
-        fs.writeFileSync(file, '\uFEFF' + original);
+        fs.writeFileSync(file, '﻿' + original);
         const result = addReferenceToFile(file, { title: 'AcmeLib', company: 'Acme', version: '*', namespace: 'AcmeLib' });
         const raw = fs.readFileSync(file, 'utf8');
-        assert(raw.startsWith('\uFEFF') && result.changed === true, 'the BOM is preserved across the write');
+        assert(raw.startsWith('﻿') && result.changed === true, 'the BOM is preserved across the write');
         assert(raw.slice(1).replace(`${result.block}\r\n`, '') === original,
             'the BOM-less text is the original plus the inserted block');
         let duplicate = false;
@@ -247,17 +458,18 @@ function bomTests() {
     }
 }
 
-function xaeTests() {
+async function xaeTests() {
     const calls = [];
-    const execFile = (command, args, options) => {
+    const execFile = (command, args, options, callback) => {
         calls.push([command, args, options]);
-        return '"TcXaeShell.exe","1234","Console","1","1,234 K"\r\n';
+        callback(null, '"TcXaeShell.exe","1234","Console","1","1,234 K"\r\n');
     };
-    assert(xaeIsRunning({ platform: 'linux', execFile }) === false && calls.length === 0, 'non-Windows never probes for XAE');
-    assert(xaeIsRunning({ platform: 'win32', execFile }) === true && calls[0][0] === 'tasklist', 'a running TcXaeShell is found on Windows');
-    assert(xaeIsRunning({ platform: 'win32', execFile: () => '"devenv.exe","9","Console","1","1 K"' }) === true, 'devenv is found too');
-    assert(xaeIsRunning({ platform: 'win32', execFile: () => '"Code.exe","9","Console","1","1 K"' }) === false, 'another process is not XAE');
-    assert(xaeIsRunning({ platform: 'win32', execFile: () => { throw new Error('no tasklist'); } }) === false, 'a failed probe reads as not running');
+    assert(await xaeIsRunning({ platform: 'linux', execFile }) === false && calls.length === 0, 'non-Windows never probes for XAE');
+    assert(await xaeIsRunning({ platform: 'win32', execFile }) === true && calls[0][0] === 'tasklist', 'a running TcXaeShell is found on Windows');
+    assert(await xaeIsRunning({ platform: 'win32', execFile: (c, a, o, callback) => callback(null, '"devenv.exe","9","Console","1","1 K"') }) === true, 'devenv is found too');
+    assert(await xaeIsRunning({ platform: 'win32', execFile: (c, a, o, callback) => callback(null, '"Code.exe","9","Console","1","1 K"') }) === false, 'another process is not XAE');
+    assert(await xaeIsRunning({ platform: 'win32', execFile: (c, a, o, callback) => callback(new Error('no tasklist'), '') }) === false, 'a failed probe reads as not running');
+    assert(await xaeIsRunning({ platform: 'win32', execFile: () => { throw new Error('no tasklist'); } }) === false, 'a throw reads as not running');
 }
 
 function uiHelpers() {
@@ -282,18 +494,43 @@ function uiHelpers() {
     assert(projectList(map).length === 1 && activeProject(map, '/x/Demo/FB.TcPOU') === project
         && activeProject(map, '/y/other/FB.TcPOU') === null && projectList(null).length === 0,
         'the target project is the active file\'s, else none');
+
+    const configure = (values) => {
+        vscodeStub.workspace = {
+            getConfiguration: () => ({ get: (key, fallback) => (key in values ? values[key] : fallback) })
+        };
+    };
+    configure({ managedLibrariesPath: 'relative/store', repositoryFolders: ['/abs/folder', 'relative/folder'] });
+    const relative = rootsFromSettings();
+    assert(relative.managedInvalid && relative.managedLibrariesPath === 'relative/store'
+        && relative.repositoryFolders.length === 1 && relative.repositoryFolders[0] === '/abs/folder',
+        'the command keeps a relative managed path (so no auto-detection runs) and filters relative repository folders');
+    assert(/managedLibrariesPath must be an absolute path/.test(relative.problem)
+        && /repositoryFolders: relative folder/.test(relative.problem),
+        'the command reports both relative-path problems');
+    configure({ managedLibrariesPath: '/abs/store', repositoryFolders: ['/abs/folder'] });
+    const absolute = rootsFromSettings();
+    assert(!absolute.managedInvalid && absolute.problem === ''
+        && absolute.managedLibrariesPath === '/abs/store' && absolute.repositoryFolders[0] === '/abs/folder',
+        'absolute paths are kept as they are');
 }
 
-(() => {
+(async () => {
     metadataTests();
-    archiveTests();
+    await archiveTests();
+    await cacheAndBoundsTests();
+    await detectionTests();
+    commentTests();
     insertionTests();
     bomTests();
-    xaeTests();
+    await xaeTests();
     uiHelpers();
     if (errors > 0) {
         console.error(`\n${errors} failure(s)`);
         process.exit(1);
     }
     console.log('\nAll library reference checks passed.');
-})();
+})().catch((error) => {
+    console.error(error);
+    process.exit(1);
+});

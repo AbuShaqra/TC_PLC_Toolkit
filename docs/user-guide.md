@@ -248,13 +248,17 @@ or a `LibraryReference` pinned to one exact version. The picker offers the title
 versions and namespace; then the version (`*` or an installed one); then the namespace, pre-filled from
 the archive and editable. Libraries the project already references are not offered.
 
-Installed libraries come from Beckhoff's Managed Libraries store
-(`%ProgramData%\Beckhoff\TwinCAT\PlcEngineering\Managed Libraries`), overridable with
-`tcToolkit.libraries.managedLibrariesPath`, plus every folder in
-`tcToolkit.libraries.repositoryFolders`. `.compiled-library-v3` archives are opaque: they are listed
-from their folder names and you type the namespace. On a machine where the store cannot be read the
-command says so and changes nothing. If TwinCAT XAE is open, reload the project there to see the new
-reference. Adding a reference never installs a library.
+Installed libraries come from XAE's installed-libraries (Managed Libraries) folder, plus every folder in
+`tcToolkit.libraries.repositoryFolders`. When `tcToolkit.libraries.managedLibrariesPath` is empty on
+Windows, every existing folder among the ProgramData default, its 3.1 variant,
+`%TwinCAT3Dir%\Components\Plc\Managed Libraries`, the `Lib` repository folder and a bounded search under
+`%ProgramData%\Beckhoff\TwinCAT` is used (a machine with 4024 and 4026 has both stores, and a project may
+use libraries from either). If none exists — or the configured folder cannot be read — the command says
+XAE's installed-libraries folder could not be found, lists the paths it used or tried, and points at
+`tcToolkit.libraries.managedLibrariesPath`. On other platforms the store must be configured. A configured
+folder that holds no archives says so. `.compiled-library-v3` archives are opaque: they are listed from
+their folder names and you type the namespace. If TwinCAT XAE is open, reload the project there to see the
+new reference. Adding a reference never installs a library.
 
 The same operation is available to an AI agent as `add_library_reference` (see
 [Library tools](#library-tools)).
@@ -1064,7 +1068,7 @@ old entry is removed from your `settings.json`.
 | `tcToolkit.tests.gppPath` | *(empty)* | Full path to the `g++` that runs the tests. Empty = `tcToolkit.compiler.gppPath`, else `g++` on `PATH`. Per machine. |
 | `tcToolkit.tests.libraryStubs` | `download` | `download` loads a stub pack for each library the project references (downloaded once into `~/.tc-toolkit/library-stubs`); `off` loads none. See [Library stubs](#library-stubs). |
 | `tcToolkit.tests.libraryStubsFolder` | *(empty)* | A folder of your own `.stlib` files to use in test runs instead of the downloaded packs. Every `.stlib` in it is compiled into each test run. Per machine. |
-| `tcToolkit.libraries.managedLibrariesPath` | *(empty)* | Beckhoff's Managed Libraries store, read by **Add Library Reference…**. Empty = `%ProgramData%\Beckhoff\TwinCAT\PlcEngineering\Managed Libraries` on Windows; elsewhere set it to list installed libraries. Per machine. |
+| `tcToolkit.libraries.managedLibrariesPath` | *(detected)* | XAE's installed-libraries (Managed Libraries) folder, read by **Add Library Reference…**. Empty = every existing folder auto-detected on Windows (the ProgramData default and its 3.1 variant, `%TwinCAT3Dir%\Components\Plc\Managed Libraries`, the `Lib` repository folder, then a bounded search); elsewhere set it. Per machine. |
 | `tcToolkit.libraries.repositoryFolders` | `[]` | Extra folders of installed `.library` / `.compiled-library` archives, read by **Add Library Reference…** in addition to the managed store. Per machine. |
 | `tcToolkit.git.stDiff` | `manual` | `on`/`off` enable or remove the ST filter from plain `git diff` in every repository in the workspace; `manual` leaves it to the **Enable/Disable ST diffs in Git** commands. The filter writes the untracked `.git/info/attributes` and local `diff.tcst.*` Git config. |
 | `tcToolkit.xaeBuild.showWindow` | `false` | **Show the XAE window**: show the XAE Shell window for the whole *Build through XAE* instead of building headless. The window is always shown during activation, so a licence or download dialog can be answered, and it stays visible after an XAE version switch. Also in the editor's Actions menu. |

@@ -65,6 +65,11 @@ async function main() {
         const v3 = path.join(store, 'Gamma', 'Opaque Library', '3.1.0');
         fs.mkdirSync(v3, { recursive: true });
         fs.writeFileSync(path.join(v3, 'opaque.compiled-library-v3'), Buffer.concat([V3_MAGIC, Buffer.from('opaque')]));
+        const noNs = path.join(store, 'Delta', 'NoNs Library', '1.0.0');
+        fs.mkdirSync(noNs, { recursive: true });
+        fs.writeFileSync(path.join(noNs, 'nons.library'), makeLibraryZip([
+            'Project Information', 'Company', 'Delta', 'Version', '1.0.0', 'Placeholder', 'NoNs Library', 'Library Manager'
+        ]));
 
         const projectDir = path.join(root, 'Demo');
         const otherDir = path.join(root, 'Other');
@@ -120,6 +125,44 @@ async function main() {
         assert(opaque, 'an opaque v3 library requires a namespace');
         const opaqueAdded = await call(tools, { library: 'Opaque Library', namespace: 'OpaqueNS', project: 'Demo' });
         assert(/Namespace: OpaqueNS/.test(opaqueAdded) && /Opaque Library/.test(opaqueAdded), 'an opaque v3 library is added with the given namespace');
+
+        const noNamespace = await expectError(() => call(tools, { library: 'NoNs Library', project: 'Demo' }), /no readable namespace/);
+        assert(noNamespace, 'a readable archive without DefaultNamespace has no namespace (it is not guessed from the title)');
+        const noNamespaceAdded = await call(tools, { library: 'NoNs Library', namespace: 'NoNsNS', project: 'Demo' });
+        assert(/Namespace: NoNsNS/.test(noNamespaceAdded), 'the namespace given for an archive without one is written');
+        const badNamespace = await expectError(() => call(tools, { library: 'Acme Library', namespace: 'Bad Namespace', project: 'Demo' }), /not a dotted IEC identifier/);
+        assert(badNamespace, 'an invalid namespace is refused by name');
+
+        const relativePath = path.join(root, 'relative-store');
+        const relativeTools = makeTools({ [envName('tcToolkit.libraries.managedLibrariesPath')]: relativePath.replace(root, '.') });
+        const relative = await expectError(() => call(relativeTools, { library: 'Acme Library', project: 'Demo' }), /must be an absolute path/);
+        assert(relative, 'a relative managed-libraries path is refused with the settings problem');
+
+        const emptyStore = path.join(root, '.empty-store');
+        fs.mkdirSync(emptyStore);
+        const emptyTools = makeTools({ [envName('tcToolkit.libraries.managedLibrariesPath')]: emptyStore });
+        const empty = await expectError(() => call(emptyTools, { library: 'Acme Library', project: 'Demo' }), /No library archives were found/);
+        assert(empty, 'an existing but empty store says no archives were found');
+
+        const missingTools = makeTools({ [envName('tcToolkit.libraries.managedLibrariesPath')]: path.join(root, '.missing-store') });
+        const missing = await expectError(() => call(missingTools, { library: 'Acme Library', project: 'Demo' }), /cannot be read/);
+        assert(missing, 'a configured folder that cannot be read is named');
+
+        // Auto-detection on Windows: the ProgramData default is found when the setting is empty.
+        const programData = path.join(root, '.program-data');
+        const autoStore = path.join(programData, 'Beckhoff', 'TwinCAT', 'PlcEngineering', 'Managed Libraries');
+        const autoDir = path.join(autoStore, 'Acme', 'Auto Library', '2.0.0');
+        fs.mkdirSync(autoDir, { recursive: true });
+        fs.writeFileSync(path.join(autoDir, 'auto.library'), makeLibraryZip([
+            'Project Information', 'Company', 'Acme', 'DefaultNamespace', 'AutoNS', 'Version', '2.0.0',
+            'Placeholder', 'Auto Library', 'Library Manager'
+        ]));
+        const autoTools = makeTools({}, { platform: 'win32', processEnv: { ProgramData: programData } });
+        const autoAdded = await call(autoTools, { library: 'AutoNS', project: 'Demo' });
+        assert(/Added Auto Library/.test(autoAdded) && /Namespace: AutoNS/.test(autoAdded),
+            'an empty managed-libraries setting auto-detects the ProgramData folder on Windows');
+        assert(autoAdded.includes(`XAE's installed-libraries folder(s): ${autoStore}`),
+            'the result names every auto-detected store it used');
 
         // The unsaved-edit guard refuses before writing.
         writeWindowState(unsavedDir, { pid: process.pid, heartbeat: Date.now(), window: 'test',

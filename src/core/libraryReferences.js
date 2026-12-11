@@ -3,20 +3,23 @@
  * @description R25 phase 1: the libraries installed on this machine and the `.plcproj` reference
  * block that makes one usable in a PLC project.
  *
- * Installed libraries are found in Beckhoff's Managed Libraries store
- * (`%ProgramData%\Beckhoff\TwinCAT\PlcEngineering\Managed Libraries`, overridable with
- * `tcToolkit.libraries.managedLibrariesPath`) and in the user's own repository folders
- * (`tcToolkit.libraries.repositoryFolders`). Each archive's metadata comes from its CODESYS shared-data
- * string table (`__shared_data_storage_string_table__.auxiliary`, read through the dependency-free ZIP
- * primitives in `src/lsp/libsymbols.js`): the `Project Information` fields are adjacent name/value pairs.
- * `.compiled-library-v3` is opaque (magic `10 a6 d5 a7`): it is listed from its folder names and has no
- * readable namespace.
+ * Installed libraries are found in XAE's installed-libraries (Managed Libraries) folder — detected
+ * automatically on Windows when `tcToolkit.libraries.managedLibrariesPath` is empty — and in the user's
+ * own repository folders (`tcToolkit.libraries.repositoryFolders`). Each archive's metadata comes from
+ * its CODESYS shared-data string table (`__shared_data_storage_string_table__.auxiliary`, read through
+ * the dependency-free ZIP primitives in `src/lsp/libsymbols.js`): the `Project Information` fields are
+ * adjacent name/value pairs. `.compiled-library-v3` is opaque (magic `10 a6 d5 a7`): it is listed from
+ * its folder names and has no readable namespace.
+ *
+ * Archive reads are bounded (256 MiB), cached by `(path, size, mtime)` across calls, and asynchronous, so
+ * the extension host's window never freezes on a large store. The walk budget is per root and a
+ * truncated walk is reported as partial, never as complete.
  *
  * The edit itself is a pure text insertion: an unpinned `PlaceholderReference` or a pinned
- * `LibraryReference` goes into the `ItemGroup` that already holds library references, else a new
- * `ItemGroup` before `<ProjectExtensions>` (or before `</Project>`). Nothing outside the insertion
- * changes, including the file's line endings and BOM (the BOM is the caller's to preserve —
- * `fsio.readTextFile` strips it and `editTextFile`/`writeTextKeepingBom` write it back).
+ * `LibraryReference` goes into the `ItemGroup` that already holds library references (XML comments are
+ * ignored), else a new `ItemGroup` before `<ProjectExtensions>` (or before `</Project>`). Nothing
+ * outside the insertion changes, including the file's line endings and BOM (the BOM is the caller's to
+ * preserve — `fsio.readTextFile` strips it and `editTextFile`/`writeTextKeepingBom` write it back).
  *
  * No `vscode`: the extension side is `src/commands/libraryReferenceCommands.js`, the agent side
  * `src/mcp/libraryReferenceTools.js`.
@@ -26,19 +29,28 @@
 
 const fs = require('fs');
 const path = require('path');
+const childProcess = require('child_process');
 const { CoreError } = require('./errors');
-const { editTextFile } = require('./fsio');const { parseLibraryReferences } = require('../lsp/plcprojRefs');
+const { editTextFile } = require('./fsio');
+const { parseLibraryReferences } = require('../lsp/plcprojRefs');
 const { readZipEntries, readZipEntryData, parseStringTable } = require('../lsp/libsymbols');
 
 /** Extensions an installed library has. `.compiled-library-v3` is listed but not read. */
 const LIBRARY_EXTENSIONS = Object.freeze(['.library', '.compiled-library', '.compiled-library-ge33', '.compiled-library-v3']);
 /** The opaque v3 archive's magic. */
 const V3_MAGIC = Buffer.from([0x10, 0xa6, 0xd5, 0xa7]);
+/** The largest archive whose metadata is read (mirrors libsymbols' MAX_ARCHIVE_BYTES). */
+const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024;
 /** Bounds on the store walk: a huge repository folder cannot stall the command. */
 const MAX_WALK_DEPTH = 8;
 const MAX_WALK_DIRS = 5000;
 const MAX_ARCHIVES = 2000;
+/** Bounds on the auto-detection search under %ProgramData%\Beckhoff\TwinCAT. */
+const DETECT_SEARCH_DEPTH = 4;
+const DETECT_SEARCH_DIRS = 500;
 const WALK_SKIP_DIRS = new Set(['node_modules', '.git', '.svn', '.hg', '.vs', 'bin', 'obj']);
+/** A namespace is a dotted IEC identifier (no spaces, dashes or a title). */
+const NAMESPACE_RE = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/;
 
 /** `Project Information` field name → the metadata field it fills. */
 const PROJECT_FIELDS = Object.freeze({
@@ -49,15 +61,21 @@ const PROJECT_FIELDS = Object.freeze({
     Description: 'description'
 });
 
+/** Metadata cache: absolute path → `{size, mtimeMs, rootsKey, value}`. */
+const metadataCache = new Map();
+/** Observation counters for the harnesses; the extension never reads them. */
+const __metadataStats = { reads: 0, hits: 0 };
+
 /**
  * @typedef {Object} LibraryMetadata One installed archive.
  * @property {string} file Absolute path.
  * @property {string} title The `.plcproj` include (the `Placeholder`), or the folder fallback.
  * @property {string} company The distributor; '' when unknown.
  * @property {string} version The library version; '' when unknown.
- * @property {string} namespace The namespace the project must use; '' when unreadable (v3).
+ * @property {string} namespace The namespace the project must use; '' when absent or unreadable (v3).
  * @property {string} description A one-line description; '' when absent.
  * @property {boolean} opaque True for `.compiled-library-v3` (listed from folder names).
+ * @property {string} [note] Why the archive's metadata was not read (too large), when it was not.
  */
 
 /**
@@ -66,6 +84,23 @@ const PROJECT_FIELDS = Object.freeze({
  * @property {string} [company]
  * @property {string} [version] `*` (or absent) for an unpinned reference, a version for a pinned one.
  * @property {string} [namespace]
+ */
+
+/**
+ * @typedef {Object} LibraryDetection Where the managed-libraries folder(s) came from.
+ * @property {'setting'|'auto'|'none'} source
+ * @property {string[]} paths The folders used (one for a setting, every existing store for auto, none).
+ * @property {string[]} tried The candidate paths tried (auto detection), or the search root marker.
+ */
+
+/**
+ * @typedef {Object} LibraryDiscovery
+ * @property {LibraryMetadata[]} libraries
+ * @property {string[]} roots
+ * @property {boolean} unknown No root at all, or none could be read.
+ * @property {boolean} partial A walk stopped at a budget; the list is not complete.
+ * @property {string[]} notes
+ * @property {LibraryDetection} detection
  */
 
 /**
@@ -102,25 +137,116 @@ function stringList(value) {
 }
 
 /**
- * The roots to search: the configured managed-libraries path (or Beckhoff's default on Windows) plus
- * the configured repository folders. No root means the installed state cannot be known (non-Windows
- * without a setting).
- * @param {{managedLibrariesPath?: string, repositoryFolders?: string[]|string, platform?: string,
- *   env?: Object<string, string|undefined>}} [options]
- * @returns {string[]} Absolute, de-duplicated roots.
+ * Whether a namespace is a dotted IEC identifier.
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isValidNamespace(value) {
+    return NAMESPACE_RE.test(String(value || '').trim());
+}
+
+/**
+ * The configured roots only: the managed path when it is absolute, plus absolute repository folders.
+ * Auto-detection happens in {@link discoverInstalledLibraries}; a relative value is never guessed at.
+ * @param {{managedLibrariesPath?: string, repositoryFolders?: string[]|string,
+ *   isAbsolute?: (p: string) => boolean}} [options]
+ * @returns {{roots: string[], notes: string[]}}
  */
 function libraryRoots(options = {}) {
+    const isAbsolute = options.isAbsolute || path.isAbsolute;
+    const roots = [];
+    const notes = [];
+    const managed = String(options.managedLibrariesPath || '').trim();
+    if (managed) {
+        if (isAbsolute(managed)) roots.push(managed);
+        else notes.push(`tcToolkit.libraries.managedLibrariesPath must be an absolute path; "${managed}" is relative and was not used.`);
+    }
+    for (const folder of stringList(options.repositoryFolders)) {
+        if (isAbsolute(folder)) roots.push(folder);
+        else notes.push(`tcToolkit.libraries.repositoryFolders: "${folder}" is relative and was ignored.`);
+    }
+    return { roots: [...new Set(roots.map((root) => path.resolve(root)))], notes };
+}
+
+/**
+ * Finds every installed-libraries (Managed Libraries) folder on Windows. A machine with 4024 and 4026
+ * installed has both stores, and a project may use either, so **every** existing candidate is collected
+ * (the confirmed 4026 ProgramData default, the ProgramData 3.1 variant, the confirmed 4024
+ * `%TwinCAT3Dir%\Components\Plc\Managed Libraries`, the `Lib` repository folder, and every
+ * `Managed Libraries` directory found by a bounded search), de-duplicated. When none exists, `tried`
+ * lists the candidates and the search root for the report.
+ * @param {{platform?: string, env?: Object<string, string|undefined>,
+ *   isDirectory?: (p: string) => boolean|Promise<boolean>}} [options]
+ * @returns {Promise<LibraryDetection>}
+ */
+async function detectManagedLibraries(options = {}) {
     const platform = options.platform || process.platform;
     const env = options.env || process.env;
-    const roots = [];
-    const managed = String(options.managedLibrariesPath || '').trim();
-    if (managed) roots.push(managed);
-    else if (platform === 'win32') {
-        const programData = env.ProgramData || env.PROGRAMDATA || 'C:\\ProgramData';
-        roots.push(path.join(programData, 'Beckhoff', 'TwinCAT', 'PlcEngineering', 'Managed Libraries'));
+    const isDirectory = options.isDirectory || (async (candidate) => {
+        try { return (await fs.promises.stat(candidate)).isDirectory(); } catch { return false; }
+    });
+    const tried = [];
+    /** @type {string[]} */
+    const paths = [];
+    const seen = new Set();
+    const add = (candidate) => {
+        const resolved = path.resolve(candidate);
+        // Windows paths are case-insensitive; a Linux test path is still de-duplicated this way.
+        const key = resolved.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        paths.push(resolved);
+    };
+    if (platform !== 'win32') return { source: 'none', paths, tried };
+    const programData = env.ProgramData || env.PROGRAMDATA || 'C:\\ProgramData';
+    const twinCat3Dir = env.TwinCAT3Dir || 'C:\\TwinCAT\\3.1';
+    const candidates = [
+        // 4026 (XAE 64) — confirmed on a real machine 2026-12-11.
+        path.join(programData, 'Beckhoff', 'TwinCAT', 'PlcEngineering', 'Managed Libraries'),
+        // A 3.1 layout under the ProgramData tree.
+        path.join(programData, 'Beckhoff', 'TwinCAT', '3.1', 'PlcEngineering', 'Managed Libraries'),
+        // 4024 — confirmed on a real machine 2026-12-11.
+        path.join(twinCat3Dir, 'Components', 'Plc', 'Managed Libraries'),
+        path.join(twinCat3Dir, 'Components', 'Plc', 'Lib')
+    ];
+    for (const candidate of candidates) {
+        tried.push(candidate);
+        try {
+            if (await isDirectory(candidate)) add(candidate);
+        } catch {
+            // an unreadable candidate is simply not a store
+        }
     }
-    roots.push(...stringList(options.repositoryFolders));
-    return [...new Set(roots.map((root) => path.resolve(root)))];
+    // A bounded search for every "Managed Libraries" directory under the XAE ProgramData tree.
+    const searchRoot = path.join(programData, 'Beckhoff', 'TwinCAT');
+    tried.push(`${searchRoot} (searched to depth ${DETECT_SEARCH_DEPTH})`);
+    try {
+        const rootStat = await fs.promises.stat(searchRoot);
+        if (rootStat.isDirectory()) {
+            const queue = [{ dir: searchRoot, depth: 0 }];
+            let visited = 0;
+            while (queue.length > 0) {
+                const { dir, depth } = queue.shift();
+                if (++visited > DETECT_SEARCH_DIRS) break;
+                let entries;
+                try { entries = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { continue; }
+                for (const entry of entries) {
+                    if (!entry.isDirectory() || depth >= DETECT_SEARCH_DEPTH) continue;
+                    const abs = path.join(dir, entry.name);
+                    if (entry.name.toLowerCase() === 'managed libraries') {
+                        add(abs);
+                        continue; // do not descend into a store
+                    }
+                    if (!WALK_SKIP_DIRS.has(entry.name.toLowerCase()) && !entry.name.startsWith('.')) {
+                        queue.push({ dir: abs, depth: depth + 1 });
+                    }
+                }
+            }
+        }
+    } catch {
+        // no ProgramData tree to search
+    }
+    return { source: paths.length > 0 ? 'auto' : 'none', paths, tried };
 }
 
 /**
@@ -159,18 +285,34 @@ function folderMetadata(file, roots) {
 }
 
 /**
- * One archive's metadata: its string table when it can be read, else the folder fallbacks.
+ * One archive's metadata: its string table when it can be read (cached by path/size/mtime), else the
+ * folder fallbacks. An archive over {@link MAX_ARCHIVE_BYTES} is not read, and says so in `note`.
  * @param {string} file
  * @param {string[]} [roots]
- * @returns {LibraryMetadata}
+ * @returns {Promise<LibraryMetadata>}
  */
-function libraryMetadata(file, roots = []) {
-    const fallback = folderMetadata(file, roots);
-    let opaque = path.extname(file).toLowerCase() === '.compiled-library-v3';
+async function libraryMetadata(file, roots = []) {
+    const abs = path.resolve(file);
+    const rootsKey = (roots || []).map((root) => path.resolve(root).toLowerCase()).sort().join('|');
+    let stat = null;
+    try { stat = await fs.promises.stat(abs); } catch { /* unreadable: folder fallback */ }
+    if (stat) {
+        const cached = metadataCache.get(abs);
+        if (cached && cached.size === stat.size && cached.mtimeMs === stat.mtimeMs && cached.rootsKey === rootsKey) {
+            __metadataStats.hits++;
+            return { ...cached.value };
+        }
+    }
+    const fallback = folderMetadata(abs, roots);
+    let opaque = path.extname(abs).toLowerCase() === '.compiled-library-v3';
+    let note = '';
     const fields = { title: '', company: '', version: '', namespace: '', description: '' };
-    if (!opaque) {
+    if (!opaque && stat && stat.size > MAX_ARCHIVE_BYTES) {
+        note = `${abs} is larger than 256 MiB; its metadata was not read.`;
+    } else if (!opaque) {
         try {
-            const buf = fs.readFileSync(file);
+            const buf = await fs.promises.readFile(abs);
+            __metadataStats.reads++;
             opaque = buf.length >= 4 && buf.subarray(0, 4).equals(V3_MAGIC);
             if (!opaque) {
                 const entries = readZipEntries(buf);
@@ -182,75 +324,175 @@ function libraryMetadata(file, roots = []) {
             // unreadable archive: the folder names are all we have
         }
     }
-    return {
-        file: path.resolve(file),
+    /** @type {LibraryMetadata} */
+    const value = {
+        file: abs,
         title: fields.title || fallback.title,
         company: fields.company || fallback.company,
         version: fields.version || fallback.version,
-        namespace: opaque ? '' : (fields.namespace || fields.title || fallback.title),
+        // The namespace is never guessed from the title (a title is not a valid namespace).
+        namespace: opaque ? '' : (fields.namespace || ''),
         description: fields.description || '',
-        opaque
+        opaque,
+        ...(note ? { note } : {})
     };
+    if (stat) metadataCache.set(abs, { size: stat.size, mtimeMs: stat.mtimeMs, rootsKey, value });
+    return { ...value };
 }
 
 /**
- * Walks the roots for library archives, bounded. Unreadable roots/folders are skipped (and reported),
- * never thrown: a discovery failure must not hide the pack catalogue or block an add.
- * @param {{managedLibrariesPath?: string, repositoryFolders?: string[]|string, platform?: string,
- *   env?: Object<string, string|undefined>, maxDepth?: number, maxDirs?: number}} [options]
- * @returns {{libraries: LibraryMetadata[], roots: string[], unknown: boolean, notes: string[]}}
- *   `unknown` is true when there are no roots at all, or none could be read (the installed state is
- *   unknowable, not empty).
+ * Empties the metadata cache (for the harnesses; the identity guard invalidates on its own).
+ * @returns {void}
  */
-function discoverInstalledLibraries(options = {}) {
-    const roots = libraryRoots(options);
+function clearMetadataCache() {
+    metadataCache.clear();
+    __metadataStats.reads = 0;
+    __metadataStats.hits = 0;
+}
+
+/**
+ * Walks the roots for library archives, bounded and asynchronous. Unreadable roots/folders are skipped
+ * (and reported), never thrown: a discovery failure must not hide the pack catalogue or block an add.
+ * @param {{managedLibrariesPath?: string, repositoryFolders?: string[]|string, platform?: string,
+ *   env?: Object<string, string|undefined>, maxDepth?: number, maxDirs?: number,
+ *   isAbsolute?: (p: string) => boolean, isDirectory?: (p: string) => boolean|Promise<boolean>}} [options]
+ * @returns {Promise<LibraryDiscovery>}
+ */
+async function discoverInstalledLibraries(options = {}) {
+    const platform = options.platform || process.platform;
+    const env = options.env || process.env;
+    const isAbsolute = options.isAbsolute || path.isAbsolute;
     const notes = [];
+    const configured = String(options.managedLibrariesPath || '').trim();
+    /** @type {LibraryDetection} */
+    let detection;
+    if (configured) {
+        const absolute = isAbsolute(configured);
+        detection = {
+            source: 'setting',
+            paths: absolute ? [path.resolve(configured)] : [],
+            tried: []
+        };
+    } else {
+        detection = await detectManagedLibraries({ platform, env, isDirectory: options.isDirectory });
+    }
+    const configuredRoots = libraryRoots({
+        managedLibrariesPath: configured,
+        repositoryFolders: options.repositoryFolders,
+        isAbsolute
+    });
+    notes.push(...configuredRoots.notes);
+    /** @type {string[]} */
+    const roots = [];
+    for (const detected of detection.paths) {
+        const resolved = path.resolve(detected);
+        if (!roots.includes(resolved)) roots.push(resolved);
+    }
+    for (const configuredRoot of configuredRoots.roots) {
+        if (!roots.includes(configuredRoot)) roots.push(configuredRoot);
+    }
     const maxDepth = Math.max(0, Number(options.maxDepth ?? MAX_WALK_DEPTH));
     const maxDirs = Math.max(1, Number(options.maxDirs ?? MAX_WALK_DIRS));
+    /** @type {LibraryMetadata[]} */
     const libraries = [];
     let readAny = false;
-    let visited = 0;
+    let partial = false;
     const seen = new Set();
     for (const root of roots) {
         let entries;
         try {
-            entries = fs.readdirSync(root, { withFileTypes: true });
+            entries = await fs.promises.readdir(root, { withFileTypes: true });
             readAny = true;
         } catch (e) {
             notes.push(`Library store ${root} cannot be read (${e instanceof Error ? e.message : String(e)}).`);
+            partial = true;
             continue;
         }
         const queue = [{ dir: root, depth: 0, entries }];
-        while (queue.length > 0 && libraries.length < MAX_ARCHIVES) {
+        let visited = 0;
+        while (queue.length > 0) {
             const { dir, depth, entries: dirents } = queue.shift();
-            if (++visited > maxDirs) break;
+            if (++visited > maxDirs) {
+                partial = true;
+                notes.push(`Library store ${root}: the walk stopped at its ${maxDirs}-directory budget; the installed list is partial.`);
+                break;
+            }
             for (const dirent of dirents) {
+                if (libraries.length >= MAX_ARCHIVES) {
+                    partial = true;
+                    notes.push(`Library store: the walk stopped at its ${MAX_ARCHIVES}-archive budget; the installed list is partial.`);
+                    break;
+                }
                 const abs = path.join(dir, dirent.name);
                 if (dirent.isDirectory()) {
                     if (depth < maxDepth && !WALK_SKIP_DIRS.has(dirent.name.toLowerCase()) && !dirent.name.startsWith('.')) {
                         try {
-                            queue.push({ dir: abs, depth: depth + 1, entries: fs.readdirSync(abs, { withFileTypes: true }) });
+                            queue.push({ dir: abs, depth: depth + 1, entries: await fs.promises.readdir(abs, { withFileTypes: true }) });
                         } catch (e) {
                             notes.push(`Library folder ${abs} cannot be read (${e instanceof Error ? e.message : String(e)}).`);
+                            partial = true;
                         }
+                    } else if (depth >= maxDepth) {
+                        partial = true;
                     }
                     continue;
                 }
                 if (!dirent.isFile() || !LIBRARY_EXTENSIONS.includes(path.extname(dirent.name).toLowerCase())) continue;
-                const metadata = libraryMetadata(abs, roots);
+                const metadata = await libraryMetadata(abs, roots);
+                if (metadata.note) notes.push(metadata.note);
                 const key = [metadata.title, metadata.version, metadata.company, metadata.namespace, metadata.opaque]
                     .map((part) => String(part).toLowerCase()).join('|');
                 if (seen.has(key)) continue;
                 seen.add(key);
                 libraries.push(metadata);
             }
+            if (libraries.length >= MAX_ARCHIVES) break;
         }
     }
     libraries.sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' })
         || a.version.localeCompare(b.version, undefined, { numeric: true, sensitivity: 'base' })
         || a.company.localeCompare(b.company, undefined, { sensitivity: 'base' })
         || a.file.localeCompare(b.file));
-    return { libraries, roots, unknown: roots.length === 0 || !readAny, notes };
+    return {
+        libraries,
+        roots,
+        unknown: roots.length === 0 || !readAny,
+        partial,
+        notes,
+        detection
+    };
+}
+
+/**
+ * The human-readable reason a store is unknown, partial or empty; the command, the MCP tool and
+ * `suggest_libraries` show it. Empty when the store is readable and complete.
+ * @param {LibraryDiscovery|null} discovery
+ * @returns {string[]}
+ */
+function describeStore(discovery) {
+    if (!discovery) return [];
+    const lines = [];
+    const detection = discovery.detection || { source: 'none', paths: [], tried: [] };
+    const paths = detection.paths || [];
+    if (detection.source === 'none') {
+        if ((detection.tried || []).length > 0) {
+            lines.push('XAE\'s installed-libraries folder could not be found; tried:');
+            for (const candidate of detection.tried) lines.push(`  - ${candidate}`);
+        } else {
+            lines.push('No installed-libraries folder is configured for this platform.');
+        }
+        lines.push('Set tcToolkit.libraries.managedLibrariesPath to the folder XAE uses.');
+    } else if (detection.source === 'auto' && paths.length > 0) {
+        lines.push(`XAE's installed-libraries folder(s): ${paths.join(', ')}.`);
+    } else if (detection.source === 'setting' && discovery.unknown && paths.length > 0) {
+        lines.push(`The installed-library folder(s) ${paths.join(', ')} could not be read.`);
+    }
+    if (discovery.partial) lines.push('The library store walk stopped at its budget; the installed list is partial.');
+    for (const note of discovery.notes || []) lines.push(note);
+    if (!discovery.unknown && (discovery.libraries || []).length === 0 && (discovery.roots || []).length > 0) {
+        lines.push(`No library archives were found in ${discovery.roots.join(', ')}.`);
+    }
+    return lines;
 }
 
 /** XML-escapes an attribute or text value. */
@@ -260,8 +502,19 @@ function xmlEscape(value) {
 }
 
 /**
- * Compares two dotted version strings, newest first. Numeric segments compare numerically; a
- * non-numeric segment compares as text. A shorter version sorts older (`1.0` before `1.0.1`).
+ * Masks XML comments with spaces, preserving the text's length and every newline (so indices still
+ * line up with the original text). An unterminated comment masks to the end.
+ * @param {string} xml
+ * @returns {string}
+ */
+function maskXmlComments(xml) {
+    return String(xml || '').replace(/<!--[\s\S]*?(?:-->|$)/g, (comment) => comment.replace(/[^\r\n]/g, ' '));
+}
+
+/**
+ * Compares two dotted version strings, newest first. Numeric segments compare numerically; a release
+ * sorts after its pre-release (`1.0.0` after `1.0.0-beta`). A shorter version sorts older
+ * (`1.0` before `1.0.1`).
  * @param {string} a
  * @param {string} b
  * @returns {number}
@@ -272,17 +525,28 @@ function compareVersions(a, b) {
     const pa = parts(a);
     const pb = parts(b);
     for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-        const x = pa[i] === undefined ? -1 : pa[i];
-        const y = pb[i] === undefined ? -1 : pb[i];
-        if (x === y) continue;
-        if (typeof x === 'number' && typeof y === 'number') return y - x;
-        return String(y).localeCompare(String(x));
+        const x = pa[i];
+        const y = pb[i];
+        if (x === undefined && y === undefined) return 0;
+        // A missing segment after the same prefix is a release; it is newer than a pre-release word.
+        if (x === undefined) return typeof y === 'string' ? -1 : 1;
+        if (y === undefined) return typeof x === 'string' ? 1 : -1;
+        if (typeof x === 'number' && typeof y === 'number') {
+            if (x !== y) return y - x;
+        } else if (typeof x === 'string' && typeof y === 'string') {
+            const order = y.localeCompare(x);
+            if (order !== 0) return order;
+        } else {
+            // A numeric release segment is newer than a pre-release word.
+            return typeof x === 'number' ? -1 : 1;
+        }
     }
     return 0;
 }
 
 /**
  * Normalizes and validates a reference; a pinned one has a concrete version, an unpinned one `*`.
+ * The namespace must be a dotted IEC identifier.
  * @param {LibraryReference} reference
  * @returns {{title: string, company: string, version: string, namespace: string, pinned: boolean}}
  * @throws {CoreError} `bad-argument`.
@@ -295,6 +559,9 @@ function normalizeReference(reference) {
     if (!title) throw new CoreError('bad-argument', 'A library reference needs the library title.');
     if (!company) throw new CoreError('bad-argument', 'A library reference needs the library company; it is unknown for this archive, so pin an installed version instead.');
     if (!namespace) throw new CoreError('bad-argument', 'A library reference needs a namespace.');
+    if (!isValidNamespace(namespace)) {
+        throw new CoreError('bad-argument', `The namespace "${namespace}" is not a dotted IEC identifier (letters, digits and underscores, parts separated by dots).`);
+    }
     return { title, company, version, namespace, pinned: version !== '' && version !== '*' };
 }
 
@@ -339,13 +606,13 @@ function blockNames(block) {
 
 /**
  * Whether a `.plcproj` already references a library, by title or namespace (case-insensitive), across
- * any of the three spellings.
+ * any of the three spellings. XML comments are ignored.
  * @param {string|ReturnType<typeof parseLibraryReferences>} plcproj The project text, or its parsed blocks.
  * @param {{title?: string, namespace?: string}} reference
  * @returns {boolean}
  */
 function isReferenced(plcproj, reference) {
-    const blocks = typeof plcproj === 'string' ? parseLibraryReferences(plcproj) : plcproj || [];
+    const blocks = typeof plcproj === 'string' ? parseLibraryReferences(maskXmlComments(plcproj)) : plcproj || [];
     const wanted = [reference && reference.title, reference && reference.namespace]
         .map((v) => String(v || '').trim().toUpperCase()).filter(Boolean);
     if (wanted.length === 0) return false;
@@ -362,16 +629,22 @@ function lineIndentAt(text, index) {
 }
 
 /**
- * The first `ItemGroup` holding a library reference.
+ * The first `ItemGroup` holding a real (not commented-out) library reference.
  * @param {string} xml
- * @returns {{index: number, end: number, text: string}|null}
+ * @returns {{index: number, end: number, text: string, masked: string}|null}
  */
 function referenceGroup(xml) {
+    const maskedAll = maskXmlComments(xml);
     const re = /<ItemGroup\b[^>]*>[\s\S]*?<\/ItemGroup>/g;
     let match;
-    while ((match = re.exec(xml)) !== null) {
+    while ((match = re.exec(maskedAll)) !== null) {
         if (/<(?:PlaceholderReference|LibraryReference)\b/.test(match[0])) {
-            return { index: match.index, end: match.index + match[0].length, text: match[0] };
+            return {
+                index: match.index,
+                end: match.index + match[0].length,
+                text: xml.slice(match.index, match.index + match[0].length),
+                masked: match[0]
+            };
         }
     }
     return null;
@@ -380,6 +653,7 @@ function referenceGroup(xml) {
 /**
  * Adds a library reference to a `.plcproj`'s text. The file's bytes outside the insertion are
  * unchanged; only the new block (and, when there is no library group, a new `ItemGroup`) is inserted.
+ * XML comments are never written into and never satisfy the duplicate check.
  * @param {string} xml The BOM-less `.plcproj` text.
  * @param {LibraryReference} reference
  * @returns {{text: string, block: string, pinned: boolean}}
@@ -388,6 +662,7 @@ function referenceGroup(xml) {
 function addReferenceToPlcProj(xml, reference) {
     const text = String(xml || '');
     const normalized = normalizeReference(reference);
+    const masked = maskXmlComments(text);
     if (isReferenced(text, { title: normalized.title, namespace: normalized.namespace })) {
         throw new CoreError('exists', `The project already references "${normalized.title}" (or its namespace "${normalized.namespace}").`);
     }
@@ -397,10 +672,10 @@ function addReferenceToPlcProj(xml, reference) {
     let next;
     let block;
     if (group) {
-        const childIndent = lineIndentAt(group.text, group.text.search(/<(?:PlaceholderReference|LibraryReference)\b/));
+        const childIndent = lineIndentAt(group.text, group.masked.search(/<(?:PlaceholderReference|LibraryReference)\b/));
         const indented = lines.map((line) => childIndent + line);
         block = indented.join(eol);
-        const close = group.index + group.text.lastIndexOf('</ItemGroup>');
+        const close = group.index + group.masked.lastIndexOf('</ItemGroup>');
         const lineStart = text.lastIndexOf('\n', close - 1) + 1;
         const before = text.slice(lineStart, close);
         if (/^[ \t]*$/.test(before) && lineStart > group.index) {
@@ -410,9 +685,9 @@ function addReferenceToPlcProj(xml, reference) {
             next = `${text.slice(0, close)}${eol}${block}${eol}${groupIndent}${text.slice(close)}`;
         }
     } else {
-        const anchor = /^[ \t]*<ProjectExtensions\b/m.exec(text) || /^[ \t]*<\/Project>/m.exec(text);
+        const anchor = /^[ \t]*<ProjectExtensions\b/m.exec(masked) || /^[ \t]*<\/Project>/m.exec(masked);
         if (!anchor) throw new CoreError('no-anchor', 'The .plcproj has no <ProjectExtensions> or </Project> to insert before.');
-        const groupIndent = (/^[ \t]*<ItemGroup\b/m.exec(text) || [anchor[0]])[0].match(/^[ \t]*/)[0];
+        const groupIndent = (/^[ \t]*<ItemGroup\b/m.exec(masked) || [anchor[0]])[0].match(/^[ \t]*/)[0];
         const childIndent = `${groupIndent}  `;
         const indented = lines.map((line) => childIndent + line);
         block = indented.join(eol);
@@ -442,39 +717,52 @@ function addReferenceToFile(file, reference) {
 }
 
 /**
- * Whether TwinCAT XAE (or Visual Studio) is running. Windows only; a failure reads as "not running"
- * (the caller shows a warning, never blocks).
+ * Whether TwinCAT XAE (or Visual Studio) is running. Windows only and asynchronous; a failure reads as
+ * "not running" (the caller shows a warning, never blocks).
  * @param {{platform?: string, execFile?: Function, timeoutMs?: number}} [options] `execFile` is an
- *   injectable probe (default `child_process.execFileSync`) taking `(command, args, options)`.
- * @returns {boolean}
+ *   injectable probe with `child_process.execFile`'s `(command, args, options, callback)` signature.
+ * @returns {Promise<boolean>}
  */
-function xaeIsRunning(options = {}) {
+async function xaeIsRunning(options = {}) {
     if ((options.platform || process.platform) !== 'win32') return false;
-    const execFile = options.execFile || require('child_process').execFileSync;
-    try {
-        const out = execFile('tasklist', ['/FO', 'CSV', '/NH'], {
-            encoding: 'utf8',
-            timeout: options.timeoutMs || 5000,
-            windowsHide: true,
-            stdio: ['ignore', 'pipe', 'ignore']
-        });
-        return /\b(?:TcXaeShell|devenv)\.exe\b/i.test(String(out || ''));
-    } catch {
-        return false;
-    }
+    const execFile = options.execFile || childProcess.execFile;
+    return new Promise((resolve) => {
+        let settled = false;
+        const done = (value) => {
+            if (settled) return;
+            settled = true;
+            resolve(value);
+        };
+        try {
+            execFile('tasklist', ['/FO', 'CSV', '/NH'], {
+                encoding: 'utf8',
+                timeout: options.timeoutMs || 5000,
+                windowsHide: true
+            }, (error, stdout) => done(!error && /\b(?:TcXaeShell|devenv)\.exe\b/i.test(String(stdout || ''))));
+        } catch {
+            done(false);
+        }
+    });
 }
 
 module.exports = {
     LIBRARY_EXTENSIONS,
+    MAX_ARCHIVE_BYTES,
     metadataFromStrings,
     libraryMetadata,
     folderMetadata,
     libraryRoots,
+    detectManagedLibraries,
     discoverInstalledLibraries,
+    describeStore,
+    isValidNamespace,
+    maskXmlComments,
     referenceBlock,
     addReferenceToPlcProj,
     addReferenceToFile,
     isReferenced,
     xaeIsRunning,
-    compareVersions
+    compareVersions,
+    clearMetadataCache,
+    __metadataStats
 };

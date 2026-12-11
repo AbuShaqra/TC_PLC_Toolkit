@@ -19,10 +19,10 @@ const { CoreError } = require('../core/errors');
 const { editTextFile } = require('../core/fsio');
 const { readServerSettings } = require('./settings');
 const { mcpDir, readMcpConfig } = require('../core/mcpConfig');
-const { discoverInstalledLibraries, addReferenceToPlcProj, compareVersions } = require('../core/libraryReferences');
+const { discoverInstalledLibraries, describeStore, addReferenceToPlcProj, isValidNamespace, compareVersions } = require('../core/libraryReferences');
 const { selectProjects, displayPath } = require('./scope');
 const { stateDir } = require('../core/unsavedEdits');
-const { refuseUnsaved } = require('./writeTools');
+const { refuseUnsaved, refuseLinks } = require('./writeTools');
 
 /**
  * The settings the tool reads, from config.json, the environment, else the defaults.
@@ -36,11 +36,15 @@ function settingsOf(env) {
 }
 
 /**
- * The installed-library store this machine can read.
+ * The installed-library store this machine can read. A relative managed path is refused (the settings
+ * problem names it) rather than resolved against the server's working directory.
  * @param {ReturnType<typeof readServerSettings>} settings
  * @param {Object} env
+ * @returns {Promise<import('../core/libraryReferences').LibraryDiscovery>}
  */
-function installedLibraries(settings, env) {
+async function installedLibraries(settings, env) {
+    const problems = settings.problems(['tcToolkit.libraries.managedLibrariesPath']);
+    if (problems.length > 0) throw new CoreError('bad-setting', problems.join(' '));
     return discoverInstalledLibraries({
         managedLibrariesPath: String(settings.get('tcToolkit.libraries.managedLibrariesPath') || ''),
         repositoryFolders: settings.get('tcToolkit.libraries.repositoryFolders'),
@@ -88,10 +92,13 @@ function createLibraryReferenceTools(env) {
                 if (ctx.cancelled()) return 'Cancelled.';
                 if (typeof args.library !== 'string' || args.library.trim() === '') throw new CoreError('bad-argument', '`library` is required.');
                 const settings = settingsOf(env);
-                const discovery = installedLibraries(settings, env);
+                const discovery = await installedLibraries(settings, env);
+                const storeReport = describeStore(discovery);
                 if (discovery.unknown) {
-                    throw new CoreError('installed-unknown', 'The installed-library store cannot be read on this machine. '
-                        + 'Set tcToolkit.libraries.managedLibrariesPath or tcToolkit.libraries.repositoryFolders to a folder of library archives.');
+                    throw new CoreError('installed-unknown', ['The installed-library store cannot be read on this machine.', ...storeReport].join('\n'));
+                }
+                if (discovery.libraries.length === 0) {
+                    throw new CoreError('no-libraries', storeReport.join('\n') || `No library archives were found in ${discovery.roots.join(', ')}.`);
                 }
                 const wanted = args.library.trim().toLowerCase();
                 const matches = discovery.libraries.filter((library) => libraryNames(library).includes(wanted));
@@ -99,9 +106,11 @@ function createLibraryReferenceTools(env) {
                     const close = [...new Set(discovery.libraries.map((library) => library.title))]
                         .filter((title) => title.toLowerCase().includes(wanted) || wanted.includes(title.toLowerCase()))
                         .slice(0, 5);
-                    throw new CoreError('unknown-library', `"${args.library}" is not installed on this machine.`
-                        + (close.length > 0 ? ` Did you mean: ${close.join(', ')}?` : ' See the installed libraries with the Add Library Reference… command.')
-                        + ` Searched: ${discovery.roots.join(', ')}.`);
+                    throw new CoreError('unknown-library', [`"${args.library}" is not installed on this machine.`,
+                        ...(close.length > 0 ? [`Did you mean: ${close.join(', ')}?`] : ['See the installed libraries with the Add Library Reference… command.']),
+                        ...(discovery.partial ? ['The library store walk was partial, so the library may exist outside the part that was read.'] : []),
+                        `Searched: ${discovery.roots.join(', ')}.`,
+                        ...storeReport].join('\n'));
                 }
                 const versionArg = String(args.version || '').trim();
                 const pinned = versionArg !== '' && versionArg !== '*';
@@ -117,7 +126,10 @@ function createLibraryReferenceTools(env) {
                 }
                 const namespace = String(args.namespace || '').trim() || chosen.namespace;
                 if (!namespace) {
-                    throw new CoreError('namespace-required', `"${chosen.title}" has no readable namespace (an opaque .compiled-library-v3 archive); pass namespace.`);
+                    throw new CoreError('namespace-required', `"${chosen.title}" has no readable namespace (an opaque .compiled-library-v3 archive or an archive without DefaultNamespace); pass namespace.`);
+                }
+                if (!isValidNamespace(namespace)) {
+                    throw new CoreError('bad-argument', `The namespace "${namespace}" is not a dotted IEC identifier (letters, digits and underscores, parts separated by dots).`);
                 }
                 if (!chosen.company) {
                     throw new CoreError('bad-reference', `"${chosen.title}" has no readable company, so a reference cannot be written; set tcToolkit.libraries.managedLibrariesPath to the full store or pin it from XAE.`);
@@ -129,6 +141,7 @@ function createLibraryReferenceTools(env) {
                     throw new CoreError('no-project', `The root holds ${selected.length} PLC projects; pass project (${selected.map((project) => project.name).join(', ')}).`);
                 }
                 const project = selected[0];
+                refuseLinks(root, project.plcprojPath);
                 const unsavedDir = env.unsavedDir ? env.unsavedDir() : stateDir();
                 refuseUnsaved(root, unsavedDir, [{ path: project.plcprojPath }]);
                 if (ctx.cancelled()) return 'Cancelled.';
@@ -158,7 +171,8 @@ function createLibraryReferenceTools(env) {
                     '',
                     block,
                     '',
-                    'Reload the project in XAE if it is open. tcpkg was not run; this tool only writes the reference.'
+                    'Reload the project in XAE if it is open. tcpkg was not run; this tool only writes the reference.',
+                    ...(storeReport.length > 0 ? ['', ...storeReport] : [])
                 ];
                 return lines.join('\n');
             }

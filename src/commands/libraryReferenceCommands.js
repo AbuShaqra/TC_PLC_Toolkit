@@ -18,8 +18,10 @@
 const path = require('path');
 const vscode = require('vscode');
 const {
-    discoverInstalledLibraries, addReferenceToPlcProj, isReferenced, xaeIsRunning, compareVersions
+    discoverInstalledLibraries, describeStore, addReferenceToPlcProj, isReferenced, isValidNamespace,
+    xaeIsRunning, compareVersions
 } = require('../core/libraryReferences');
+const { parseLibraryReferences } = require('../lsp/plcprojRefs');
 const { writeDocumentText } = require('../plcProjHelper');
 
 /** The settings group this command reads. */
@@ -55,10 +57,11 @@ function activeProject(map, activeFsPath) {
  * @returns {Array<{library: import('../core/libraryReferences').LibraryMetadata, versions: string[]}>}
  */
 function groupInstalledLibraries(libraries, plcprojText) {
+    const blocks = parseLibraryReferences(plcprojText);
     /** @type {Map<string, {library: any, versions: string[]}>} */
     const groups = new Map();
     for (const library of libraries) {
-        if (isReferenced(plcprojText, library)) continue;
+        if (isReferenced(blocks, library)) continue;
         const key = [library.title, library.company, library.namespace, library.opaque]
             .map((part) => String(part || '').toLowerCase()).join('|');
         const group = groups.get(key);
@@ -88,12 +91,31 @@ function versionChoices(versions) {
     return rows;
 }
 
-/** The settings' library roots. */
+/**
+ * The settings' library roots, with relative paths refused (the managed path) or filtered (repository
+ * folders) rather than guessed at. `problem` is shown when it is not empty.
+ */
 function rootsFromSettings() {
     const config = vscode.workspace.getConfiguration(SETTINGS);
+    const managed = String(config.get('managedLibrariesPath', '') || '').trim();
+    const managedInvalid = managed !== '' && !path.isAbsolute(managed);
+    const raw = config.get('repositoryFolders', []);
+    const folders = (Array.isArray(raw) ? raw : []).map((folder) => String(folder || '').trim()).filter(Boolean);
+    const relative = folders.filter((folder) => !path.isAbsolute(folder));
     return {
-        managedLibrariesPath: String(config.get('managedLibrariesPath', '') || ''),
-        repositoryFolders: config.get('repositoryFolders', [])
+        // Kept (never cleared) so discovery does not fall back to auto-detection: a relative setting is
+        // warned about and ignored, not guessed at.
+        managedLibrariesPath: managed,
+        repositoryFolders: folders.filter((folder) => path.isAbsolute(folder)),
+        managedInvalid,
+        problem: [
+            ...(managedInvalid
+                ? [`tcToolkit.libraries.managedLibrariesPath must be an absolute path; "${managed}" is relative and is ignored.`]
+                : []),
+            ...(relative.length > 0
+                ? [`tcToolkit.libraries.repositoryFolders: relative folder(s) ignored: ${relative.join(', ')}.`]
+                : [])
+        ].join(' ')
     };
 }
 
@@ -109,21 +131,32 @@ function projectLabel(project) {
  * @returns {Promise<void>}
  */
 async function addLibraryReference(deps = {}) {
+    const roots = rootsFromSettings();
+    if (roots.problem && roots.managedInvalid && roots.repositoryFolders.length === 0) {
+        vscode.window.showWarningMessage(roots.problem);
+        return;
+    }
+    if (roots.problem) vscode.window.showWarningMessage(roots.problem);
     let discovery;
     try {
-        discovery = discoverInstalledLibraries(rootsFromSettings());
+        discovery = await discoverInstalledLibraries(roots);
     } catch (e) {
         vscode.window.showWarningMessage(`Installed libraries could not be read: ${e instanceof Error ? e.message : String(e)}`);
         return;
     }
+    const storeReport = describeStore(discovery);
     if (discovery.unknown) {
-        vscode.window.showInformationMessage('Installed libraries cannot be listed on this machine. '
-            + 'Set tcToolkit.libraries.managedLibrariesPath or tcToolkit.libraries.repositoryFolders to a folder of library archives.');
+        vscode.window.showWarningMessage(storeReport.join('\n') || 'Installed libraries cannot be listed on this machine.');
         return;
     }
     if (discovery.libraries.length === 0) {
-        vscode.window.showInformationMessage(`No installed libraries were found${discovery.roots.length > 0 ? ` in ${discovery.roots.join(', ')}` : ''}.`);
+        vscode.window.showInformationMessage(storeReport.join('\n')
+            || `No library archives were found${discovery.roots.length > 0 ? ` in ${discovery.roots.join(', ')}` : ''}.`);
         return;
+    }
+    // The store walk is partial, or automatic detection found no folder but repository folders are in use.
+    if (discovery.partial || discovery.detection.source === 'none') {
+        vscode.window.showWarningMessage(storeReport.join('\n'));
     }
     const map = deps.getProjectMap ? deps.getProjectMap() : null;
     const projects = projectList(map);
@@ -173,10 +206,16 @@ async function addLibraryReference(deps = {}) {
     const version = await vscode.window.showQuickPick(versionChoices(chosen.versions), { placeHolder: `Version of ${chosen.library.title} to reference` });
     if (!version) return;
     const namespace = await vscode.window.showInputBox({
-        value: chosen.library.namespace || chosen.library.title,
+        // Never guessed from the title: a readable archive without DefaultNamespace has none.
+        value: chosen.library.namespace || '',
         prompt: `Namespace for ${chosen.library.title}`,
         placeHolder: 'The namespace the project uses, as XAE\'s Library Manager shows it',
-        validateInput: (value) => (String(value || '').trim() ? '' : 'Enter the library namespace.')
+        validateInput: (value) => {
+            const text = String(value || '').trim();
+            if (!text) return 'Enter the library namespace.';
+            if (!isValidNamespace(text)) return 'A namespace is a dotted IEC identifier: letters, digits and underscores, parts separated by dots.';
+            return '';
+        }
     });
     if (namespace === undefined) return;
     // Re-read: the user may have saved edits while the pickers were open.
@@ -200,10 +239,13 @@ async function addLibraryReference(deps = {}) {
         return;
     }
     if (deps.libraryProvider && typeof deps.libraryProvider.refresh === 'function') deps.libraryProvider.refresh();
-    if (xaeIsRunning()) {
+    if (await xaeIsRunning()) {
         vscode.window.showWarningMessage(`The reference was added to ${project.name}. TwinCAT XAE is running: reload the project there before editing it in XAE.`);
     }
-    vscode.window.showInformationMessage(`Added ${chosen.library.title}${version.version !== '*' ? ` ${version.version}` : ''} to ${project.name}.`);
+    const detected = discovery.detection.source === 'auto' && discovery.detection.paths.length > 0
+        ? ` XAE's installed-libraries folder(s): ${discovery.detection.paths.join(', ')}.`
+        : '';
+    vscode.window.showInformationMessage(`Added ${chosen.library.title}${version.version !== '*' ? ` ${version.version}` : ''} to ${project.name}.${detected}`);
 }
 
 /**
@@ -221,6 +263,7 @@ module.exports = {
     addLibraryReference,
     groupInstalledLibraries,
     versionChoices,
+    rootsFromSettings,
     activeProject,
     projectList
 };

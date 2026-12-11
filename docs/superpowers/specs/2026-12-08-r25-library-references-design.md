@@ -16,10 +16,19 @@ through Beckhoff's package manager (`tcpkg`), but an agent only suggests that co
 
 ### Where libraries are found
 
-- **Managed Libraries:** `%ProgramData%\Beckhoff\TwinCAT\PlcEngineering\Managed Libraries`, the store the
-  browsercache reader already uses. Setting `tcToolkit.libraries.managedLibrariesPath` overrides it.
-- **Repository folders:** new setting `tcToolkit.libraries.repositoryFolders` (an array of paths), default
-  empty. XAE's repository folders are the user's own; nothing is guessed.
+- **Managed Libraries:** the installed-library stores, **both confirmed on the user's laptop (2026-12-11)**:
+  - **TwinCAT 3.1.4026 (XAE 64):** `C:\ProgramData\Beckhoff\TwinCAT\PlcEngineering\Managed Libraries`
+    (the ProgramData default the browsercache reader already uses);
+  - **TwinCAT 3.1.4024:** `C:\TwinCAT\3.1\Components\Plc\Managed Libraries`.
+  Setting `tcToolkit.libraries.managedLibrariesPath` overrides auto-detection (one folder).
+  **When that setting is empty, the folders are auto-detected** on Windows: the two confirmed stores above,
+  the 3.1 variant under ProgramData, `%TwinCAT3Dir%\Components\Plc\Managed Libraries` and the `Lib`
+  repository folder, plus a bounded search under `%ProgramData%\Beckhoff\TwinCAT` for a `Managed Libraries`
+  directory. **Every existing known store is used** — 4024 and 4026 may coexist and a project can reference
+  libraries from either — with duplicates removed. When none exists, the command, the MCP tool and
+  `suggest_libraries` say the folder could not be found and list the paths tried; the setting is the fix.
+- **Repository folders:** new setting `tcToolkit.libraries.repositoryFolders` (an array of absolute paths),
+  default empty. XAE's repository folders are the user's own; nothing is guessed.
 
 Both roots are walked recursively (bounded) for archive files: `.library`, `.compiled-library`,
 `.compiled-library-ge33`. `.compiled-library-v3` is opaque (magic `10 a6 d5 a7`) and is listed only from its
@@ -37,11 +46,16 @@ An archive's `__shared_data_storage_string_table__.auxiliary` entry is a flat st
 - `Description` → a one-line description for the picker.
 
 Fallbacks: title = containing folder name; company = its parent when that is not the root; version = the
-containing version folder; namespace = the title. A library whose namespace cannot be read is still listed;
-the UI asks for it, and the MCP tool requires a `namespace` argument.
+containing version folder. **The namespace is never guessed from the title** (a title such as `TwinCat
+Dynamic Collections` is not a valid namespace): when `DefaultNamespace` is absent it stays unknown, the UI
+pre-fills an empty field, and the MCP tool requires a `namespace` argument. Every namespace is validated as
+a dotted IEC identifier before it is written.
 
 The reader is the existing dependency-free ZIP/string-table code in `src/lsp/libsymbols.js`
-(`readZipEntries`, `readZipEntryData`, `parseStringTable`). No new dependency.
+(`readZipEntries`, `readZipEntryData`, `parseStringTable`). No new dependency. Archive reads are bounded
+(a size cap), cached by `(path, size, mtime)` across calls, and the walk is asynchronous in the extension
+host so the window does not freeze; the walk budget is per root and a truncated walk is reported as a
+partial/unknown store, never as complete.
 
 ### The `.plcproj` edit
 
@@ -65,7 +79,8 @@ References live in an `ItemGroup` as either kind:
   none exists, a new `ItemGroup` is inserted before `<ProjectExtensions>` (or at the end of the project
   body). Indentation and line endings match the file; **bytes outside the insertion are untouched**.
 - A library already referenced (by any of the `.plcproj`'s three spellings, case-insensitive) is refused,
-  never duplicated.
+  never duplicated. **XML comments are ignored** for both the duplicate check and the insertion target: a
+  commented-out `<ItemGroup>` is never written into.
 
 ### UI
 
@@ -109,12 +124,13 @@ admin in a visible terminal with XAE closed; the store is re-read and the refere
 suggest the command; they never run it. Credentials stay in the user's `tcpkg` setup.
 
 Settings: `tcToolkit.libraries.tcpkgPath` (string, default `''` = discovery) and the install arguments.
+**Confirmed on the user's laptop (2026-12-11):** `tcpkg` is `C:\Program Files\Beckhoff\TcPkg\TcPkg.exe`;
+discovery should try that path first. The no-prompt flag and the exact install arguments are still open.
 
 ## To confirm on a real machine before phase 2
 
-- Which Managed Libraries folder 4024 and 4026 each use.
 - Where XAE keeps the user's repository folders (and their layout).
-- `tcpkg`'s install path and its no-prompt flag.
+- `tcpkg`'s no-prompt flag and install arguments (its path is confirmed: `C:\Program Files\Beckhoff\TcPkg\TcPkg.exe`).
 - That Beckhoff's `.compiled-library` archives carry `DefaultNamespace` like the CODESYS `.library` one
   verified in the sample (a fallback to the title is in place either way).
 

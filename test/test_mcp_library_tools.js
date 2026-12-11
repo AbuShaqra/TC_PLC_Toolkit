@@ -275,6 +275,8 @@ async function main() {
         assert(/Libraries for "move an axis"/.test(suggested) && /LibDocs/.test(suggested), 'suggest_libraries ranks a library by its symbol names and summaries');
         assert(/installed state unknown/.test(suggested) && /Installed state: unknown/.test(suggested),
             'without a readable store the installed state is unknown');
+        assert(/No installed-libraries folder is configured for this platform/.test(suggested),
+            'without detection the store report says the folder must be configured');
         assert(/stub declarations/.test(suggested), 'suggest_libraries says the declarations are stubs');
         const storeTools = makeTools({ [envName('tcToolkit.libraries.managedLibrariesPath')]: installed });
         const withStore = await tool(storeTools, 'suggest_libraries', { task: 'motion axis system' });

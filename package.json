@@ -1093,7 +1093,7 @@
             "type": "string",
             "default": "",
             "scope": "machine",
-            "markdownDescription": "**Folder of installed libraries.** Beckhoff's managed library store, read by *Add Library Reference…* for the libraries installed on this machine. Empty = `%ProgramData%\\Beckhoff\\TwinCAT\\PlcEngineering\\Managed Libraries` on Windows; elsewhere set this (or `#tcToolkit.libraries.repositoryFolders#`) to list installed libraries. The folder is searched recursively for `.library`, `.compiled-library`, `.compiled-library-ge33` and `.compiled-library-v3` archives."
+            "markdownDescription": "**Folder of installed libraries.** XAE's installed-libraries (Managed Libraries) folder, read by *Add Library Reference…* for the libraries installed on this machine. Empty = detect it automatically on Windows: every existing folder among `%ProgramData%\\Beckhoff\\TwinCAT\\PlcEngineering\\Managed Libraries`, its 3.1 variant, `%TwinCAT3Dir%\\Components\\Plc\\Managed Libraries`, the `Lib` repository folder and a bounded search under `%ProgramData%\\Beckhoff\\TwinCAT` is used (a machine with 4024 and 4026 has two). Elsewhere (or when detection fails) set it (or `#tcToolkit.libraries.repositoryFolders#`) to list installed libraries; the command reports the paths it used or tried. The folder is searched recursively for `.library`, `.compiled-library`, `.compiled-library-ge33` and `.compiled-library-v3` archives."
           },
           "tcToolkit.libraries.repositoryFolders": {
             "type": "array",
