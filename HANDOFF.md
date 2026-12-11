@@ -6,6 +6,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 [docs/handoff-findings.md](docs/handoff-findings.md)** — read the section covering what you are about to touch.
 
 ## Status
+- **Website copy (2026-12-11, `site/index.html`, `main`):** the unit-test/ST-diff and library-stub sections carry a
+  *Coming soon* pill; new "Add the TwinCAT libraries your project needs" section (R25: Add Library Reference…,
+  `tcpkg` install), also marked *Coming soon*. Pages deploys from the push to `main`; `dev` is unchanged.
 - **Repository renamed `TC_PLC_Toolkit` → `AbuShaqra/tc-toolkit` (user, 2026-12-08; PR #125).** Every link in the repo now names
   `tc-toolkit` (GitHub redirects the old one); `docs/handoff-findings.md` history and the `C:\work\TC_PLC_Toolkit` paths in
   `test/fixtures/xae/` are left as recorded. A local clone's folder may still be called `TC_PLC_Toolkit`.

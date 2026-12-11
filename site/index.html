@@ -128,7 +128,7 @@
 
 <section id="quality">
   <div class="wrap">
-    <h2>Test and review PLC code like any other software</h2>
+    <h2>Test and review PLC code like any other software <span class="tag">Coming soon</span></h2>
     <p class="section-lead">Write unit tests in Structured Text and run them from VS Code's Test Explorer. Review changes as ST, not as XML.</p>
     <div class="duo">
       <div class="panel">
@@ -197,7 +197,7 @@
 <section class="alt" id="stubs">
   <div class="wrap split">
     <div>
-      <h2>Test code that calls Beckhoff libraries, without TwinCAT</h2>
+      <h2>Test code that calls Beckhoff libraries, without TwinCAT <span class="tag">Coming soon</span></h2>
       <p class="section-lead" style="margin-bottom:24px">A function block that uses <code>MC_Power</code>, <code>AXIS_REF</code> or <code>F_GetSystemTime</code> won't compile on a PC without those libraries. Free stub packs fill the gap, so your unit tests build and run anyway.</p>
       <ul>
         <li><strong>One pack per library:</strong> its types, function blocks, functions and interfaces, with empty bodies. A stub block does nothing and keeps its outputs at their initial values, so you test your own logic around the library calls.</li>
@@ -232,6 +232,37 @@
         </div>
       </div>
       <p class="caption">Stub packs are original work, not made by or affiliated with Beckhoff, and are for tests on a PC only. Build Project keeps using the libraries installed on your machine.</p>
+    </div>
+  </div>
+</section>
+
+<section id="library-refs">
+  <div class="wrap">
+    <h2>Add the TwinCAT libraries your project needs <span class="tag">Coming soon</span></h2>
+    <p class="section-lead">Add a library reference from VS Code, and on TwinCAT 3.1.4026 install a missing library through Beckhoff's package manager, without opening XAE.</p>
+    <div class="duo">
+      <div class="panel">
+        <div class="body">
+          <h3>Add Library Reference&hellip;</h3>
+          <p><strong>PLC Libraries</strong> lists the libraries installed on this machine that the project does not reference yet, from the Managed Libraries and repository folders. Choosing one writes the reference as XAE's own <em>Add library</em> does and leaves the rest of the <code>.plcproj</code> byte for byte; pin a version when the project needs one.</p>
+          <ul>
+            <li><strong>Already referenced?</strong> The list leaves it out, so the same library is never added twice.</li>
+            <li><strong>XAE open?</strong> The toolkit says to reload there before saving.</li>
+            <li><strong>AI agents</strong> add installed libraries with the <code>add_library_reference</code> tool; <code>suggest_libraries</code> says whether a library is referenced, installed, or neither.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="body">
+          <h3>Install a missing library with tcpkg</h3>
+          <p>On TwinCAT 3.1.4026 a library that is not installed can be added from the same view. The toolkit works out the library's package, shows the exact <code>tcpkg install</code> command and asks before running it.</p>
+          <ul>
+            <li><strong>You see the command first.</strong> It runs as administrator in a visible terminal, with XAE closed.</li>
+            <li><strong>Afterwards</strong> the library store is re-read and the new reference offered.</li>
+            <li><strong>Agents only suggest it.</strong> They never run the installer, and your <code>tcpkg</code> credentials stay in your own setup.</li>
+          </ul>
+        </div>
+      </div>
     </div>
   </div>
 </section>
