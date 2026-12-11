@@ -711,11 +711,12 @@ agent can look up a vendor library while it writes PLC code. None of them needs 
 only reads one, when there is one, to mark which libraries your `.plcproj` already references.
 
 The packs are downloaded on demand into the same cache (`~/.tc-toolkit/library-stubs`) and checked against the
-index's SHA-256. A pack's `<Lib>.docs.json` supplies the one-line library description, the public page and each
-symbol's folder, kind, owner, summary and link; only that small file is fetched to search, so a lookup does not
-download every `.stlib`. Packs published before the docs existed still work: names, folders, kinds and declarations
-then come from the `.stlib`'s manifest and shipped Structured Text, and the answer says descriptions and links are
-not available.
+index's SHA-256 when they are downloaded. A pack's `<Lib>.docs.json` supplies the one-line library description, the
+public page and each symbol's folder, kind, owner, summary and link. For a pack that has docs, only that small file
+is fetched to search, so a lookup does not download every `.stlib`; a pack without docs (an older pack, or a cache
+from before the docs existed) has its `.stlib` downloaded when it is searched instead. Packs published before the
+docs existed still work: names, folders, kinds and declarations then come from the `.stlib`'s manifest and shipped
+Structured Text, and the answer says descriptions and links are not available.
 
 | Tool | What it answers |
 |------|-----------------|

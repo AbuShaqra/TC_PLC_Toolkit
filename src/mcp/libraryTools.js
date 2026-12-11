@@ -69,18 +69,20 @@ function limitOf(value, fallback, cap = 500) {
 }
 
 /**
- * Runs `fn` over `items` with at most `limit` in flight.
+ * Runs `fn` over `items` with at most `limit` in flight, stopping early when `shouldStop` says so.
  * @template T, R
  * @param {T[]} items
  * @param {number} limit
  * @param {(item: T, index: number) => Promise<R>} fn
+ * @param {() => boolean} [shouldStop]
  * @returns {Promise<R[]>}
  */
-async function mapLimit(items, limit, fn) {
+async function mapLimit(items, limit, fn, shouldStop = () => false) {
     const results = new Array(items.length);
     let next = 0;
     const workers = Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => {
         while (next < items.length) {
+            if (shouldStop()) break;
             const index = next++;
             results[index] = await fn(items[index], index);
         }
@@ -89,19 +91,25 @@ async function mapLimit(items, limit, fn) {
     return results;
 }
 
-/** A category's id form (`Motion control` and `motion-control` compare equal). */
+/** A category's id form (`{id: 'motion'}` → `motion`; `Motion control` → `motion-control`). */
 function categoryId(value) {
-    return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const text = value && typeof value === 'object'
+        ? String(/** @type {any} */ (value).id || /** @type {any} */ (value).label || '')
+        : String(value || '');
+    return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-/** A category's display label (`motion-control` → `Motion control`). */
+/** A category's display label (`{label: 'Motion control'}` → `Motion control`). */
 function categoryLabel(value) {
-    const text = String(value || '').replace(/[-_]+/g, ' ').trim();
-    return text.charAt(0).toUpperCase() + text.slice(1);
+    const text = value && typeof value === 'object'
+        ? String(/** @type {any} */ (value).label || /** @type {any} */ (value).id || '')
+        : String(value || '');
+    const cleaned = text.replace(/[-_]+/g, ' ').trim();
+    return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }
 
 /**
- * Whether a library's category matches a filter, by id or by label, case-insensitively.
+ * Whether a library's category matches a filter, by its id or its label, case-insensitively.
  * @param {import('../core/stubLibrary').Library} lib
  * @param {unknown} wanted
  * @returns {boolean}
@@ -110,9 +118,11 @@ function matchesCategory(lib, wanted) {
     const query = String(wanted || '').trim().toLowerCase();
     if (!query) return true;
     if (!lib.category) return false;
-    return lib.category.toLowerCase() === query
-        || categoryLabel(lib.category).toLowerCase() === query
-        || categoryId(lib.category) === categoryId(query);
+    const id = String(lib.category.id || '').toLowerCase();
+    const label = String(lib.category.label || '').toLowerCase();
+    const slug = categoryId(query);
+    return id === query || label === query
+        || (slug !== '' && (categoryId(id) === slug || categoryId(label) === slug));
 }
 
 /**
@@ -125,25 +135,34 @@ function matchesCategory(lib, wanted) {
 function matchesKeyword(lib, docs, keyword) {
     const query = String(keyword || '').trim().toLowerCase();
     if (!query) return true;
-    const haystack = [lib.name, lib.category || '', (docs && docs.description) || ''].join(' ').toLowerCase();
+    const category = lib.category ? `${lib.category.id} ${lib.category.label}` : '';
+    const haystack = [lib.name, category, (docs && docs.description) || ''].join(' ').toLowerCase();
     return haystack.includes(query);
 }
 
 /**
- * Splits a `name` argument into the library part and the symbol part (`Library.Symbol`); an explicit
- * `library` argument wins for the library. A prefix no library matches is left to the caller, which
- * searches the whole `name` as a symbol (so `Owner.Member` still works).
+ * Parses a `name` argument against the catalog: `Library.Symbol`, `Library.Owner.Member`,
+ * `Owner.Member` or `Symbol`. Only a prefix that is itself a library is treated as the library part;
+ * with an explicit `library`, a prefix that names that same library is stripped, and any other prefix
+ * stays part of the symbol (so `FB_A.Init` is an owner-qualified member, not a library).
+ * @param {import('../core/stubLibrary').LibraryCatalog} catalog
  * @param {unknown} name
  * @param {unknown} library
- * @returns {{library: string, symbol: string, prefix: string, explicitLibrary: boolean}}
+ * @returns {{library: string, symbol: string}}
  */
-function splitQuery(name, library) {
+function parseSymbolQuery(catalog, name, library) {
     const raw = String(name || '').trim();
-    const dot = raw.lastIndexOf('.');
-    const prefix = dot > 0 ? raw.slice(0, dot) : '';
-    const symbol = dot > 0 ? raw.slice(dot + 1) : raw;
     const explicit = String(library || '').trim();
-    return { library: explicit || prefix, symbol, prefix, explicitLibrary: explicit !== '' };
+    const dot = raw.indexOf('.');
+    if (dot > 0) {
+        const prefix = raw.slice(0, dot);
+        if (explicit) {
+            if (prefix.toLowerCase() === explicit.toLowerCase()) return { library: explicit, symbol: raw.slice(dot + 1) };
+        } else if (catalog.find(prefix)) {
+            return { library: prefix, symbol: raw.slice(dot + 1) };
+        }
+    }
+    return { library: explicit, symbol: raw };
 }
 
 /**
@@ -218,7 +237,8 @@ function withNotes(lines, notes) {
  */
 function scoreLibrary(entry, tokens) {
     const nameTokens = new Set(tokensOf(entry.lib.name));
-    const categoryTokens = new Set(tokensOf(entry.lib.category || ''));
+    const category = entry.lib.category ? `${entry.lib.category.id} ${entry.lib.category.label}` : '';
+    const categoryTokens = new Set(tokensOf(category));
     const description = String((entry.docs && entry.docs.description) || '').toLowerCase();
     const symbolTokens = new Set();
     const summaries = [];
@@ -262,7 +282,8 @@ function createLibraryTools(env) {
                 },
                 additionalProperties: false
             },
-            run: async (args) => {
+            run: async (args, ctx) => {
+                if (ctx.cancelled()) return 'Cancelled.';
                 const limit = limitOf(args.limit, 30);
                 const { options, notes } = packOptions(env);
                 const catalog = await loadCatalog(options);
@@ -272,12 +293,13 @@ function createLibraryTools(env) {
                     const result = await catalog.docsOf(lib);
                     docs.set(lib.upper, result.docs);
                     if (result.note) notes.push(result.note);
-                });
+                }, () => ctx.cancelled());
+                if (ctx.cancelled()) return 'Cancelled.';
                 const matching = catalog.libraries.filter((lib) => matchesCategory(lib, args.category)
                     && matchesKeyword(lib, docs.get(lib.upper) || null, args.keyword));
                 if (catalog.libraries.length === 0) return withNotes(['No library stub packs are available.'], notes);
                 if (matching.length === 0) {
-                    return withNotes([`No library matches${args.category ? ` category "${args.category}"` : ''}${args.keyword ? ` keyword "${args.keyword}"` : ''}.`, ...notes], []);
+                    return withNotes([`No library matches${args.category ? ` category "${args.category}"` : ''}${args.keyword ? ` keyword "${args.keyword}"` : ''}.`], notes);
                 }
                 const shown = matching.slice(0, limit);
                 const lines = [`Library stubs: ${matching.length} of ${catalog.libraries.length} librar${catalog.libraries.length === 1 ? 'y' : 'ies'} match`
@@ -315,18 +337,15 @@ function createLibraryTools(env) {
                 required: ['name'],
                 additionalProperties: false
             },
-            run: async (args) => {
+            run: async (args, ctx) => {
+                if (ctx.cancelled()) return 'Cancelled.';
                 if (typeof args.name !== 'string' || args.name.trim() === '') throw new CoreError('bad-argument', '`name` is required.');
                 const limit = limitOf(args.limit, 20);
                 const { options, notes } = packOptions(env);
                 const catalog = await loadCatalog(options);
                 notes.push(...catalog.notes);
-                let query = splitQuery(args.name, args.library);
+                const query = parseSymbolQuery(catalog, args.name, args.library);
                 if (!query.symbol) throw new CoreError('bad-argument', '`name` must hold a symbol name.');
-                if (query.library && !query.explicitLibrary && !catalog.find(query.library)) {
-                    // Not a library name: search the whole argument as a symbol (Owner.Member).
-                    query = { library: '', symbol: String(args.name).trim(), prefix: query.prefix, explicitLibrary: false };
-                }
                 let libraries = catalog.libraries;
                 if (query.library) {
                     const found = catalog.find(query.library);
@@ -347,14 +366,18 @@ function createLibraryTools(env) {
                             hits.push({ ...symbol, library: lib.name });
                         }
                     }
-                });
+                }, () => ctx.cancelled());
+                if (ctx.cancelled()) return 'Cancelled.';
                 if (hits.length === 0) {
+                    names.sort();
                     const close = closeNames(names, query.symbol);
                     const lines = [`No library declares "${query.symbol}" in the stub packs.`];
                     if (close.length > 0) lines.push(`Did you mean: ${close.join(', ')}?`);
                     lines.push(STUB_NOTE);
                     return withNotes(lines, notes);
                 }
+                hits.sort((a, b) => a.library.localeCompare(b.library)
+                    || (a.owner || '').localeCompare(b.owner || '') || a.name.localeCompare(b.name));
                 const shown = hits.slice(0, limit);
                 const lines = [`${hits.length} declaration(s) of "${query.symbol}" in library stubs:`];
                 for (const hit of shown) lines.push(hitLine(hit));
@@ -373,7 +396,8 @@ function createLibraryTools(env) {
                 required: ['library'],
                 additionalProperties: false
             },
-            run: async (args) => {
+            run: async (args, ctx) => {
+                if (ctx.cancelled()) return 'Cancelled.';
                 if (typeof args.library !== 'string' || args.library.trim() === '') throw new CoreError('bad-argument', '`library` is required.');
                 const { options, notes } = packOptions(env);
                 const catalog = await loadCatalog(options);
@@ -384,6 +408,7 @@ function createLibraryTools(env) {
                 if (docsResult.note) notes.push(docsResult.note);
                 const symbolsResult = await catalog.symbolsOf(found);
                 if (symbolsResult.note) notes.push(symbolsResult.note);
+                if (ctx.cancelled()) return 'Cancelled.';
                 const version = await catalog.versionOf(found);
                 const docs = docsResult.docs;
                 const lines = [`Library ${found.name}${version ? ` (pack version ${version})` : ''}`];
@@ -420,17 +445,14 @@ function createLibraryTools(env) {
                 required: ['name'],
                 additionalProperties: false
             },
-            run: async (args) => {
+            run: async (args, ctx) => {
+                if (ctx.cancelled()) return 'Cancelled.';
                 if (typeof args.name !== 'string' || args.name.trim() === '') throw new CoreError('bad-argument', '`name` is required.');
                 const { options, notes } = packOptions(env);
                 const catalog = await loadCatalog(options);
                 notes.push(...catalog.notes);
-                let query = splitQuery(args.name, args.library);
+                const query = parseSymbolQuery(catalog, args.name, args.library);
                 if (!query.symbol) throw new CoreError('bad-argument', '`name` must hold a symbol name.');
-                if (query.library && !query.explicitLibrary && !catalog.find(query.library)) {
-                    // Not a library name: search the whole argument as a symbol (Owner.Member).
-                    query = { library: '', symbol: String(args.name).trim(), prefix: query.prefix, explicitLibrary: false };
-                }
                 let libraries = catalog.libraries;
                 if (query.library) {
                     const found = catalog.find(query.library);
@@ -451,16 +473,22 @@ function createLibraryTools(env) {
                             hits.push({ ...symbol, library: lib.name });
                         }
                     }
-                });
+                }, () => ctx.cancelled());
+                if (ctx.cancelled()) return 'Cancelled.';
                 if (hits.length === 0) {
+                    names.sort();
                     const close = closeNames(names, query.symbol);
                     const lines = [`No library declares "${query.symbol}" in the stub packs.`];
                     if (close.length > 0) lines.push(`Did you mean: ${close.join(', ')}?`);
+                    lines.push(STUB_NOTE);
                     return withNotes(lines, notes);
                 }
                 if (hits.length > 1) {
-                    const lines = [`"${query.symbol}" is declared ${hits.length} times; pass library (or Library.Symbol) to choose:`];
+                    hits.sort((a, b) => a.library.localeCompare(b.library)
+                        || (a.owner || '').localeCompare(b.owner || '') || a.name.localeCompare(b.name));
+                    const lines = [`"${query.symbol}" is declared ${hits.length} times; pass library, or name it Owner.Member (or Library.Owner.Member), to choose:`];
                     for (const hit of hits) lines.push(hitLine(hit));
+                    lines.push(STUB_NOTE);
                     return withNotes(lines, notes);
                 }
                 const hit = hits[0];
@@ -501,7 +529,8 @@ function createLibraryTools(env) {
                 required: ['task'],
                 additionalProperties: false
             },
-            run: async (args) => {
+            run: async (args, ctx) => {
+                if (ctx.cancelled()) return 'Cancelled.';
                 if (typeof args.task !== 'string' || args.task.trim() === '') throw new CoreError('bad-argument', '`task` is required.');
                 const limit = limitOf(args.limit, 10);
                 const { options, notes } = packOptions(env);
@@ -520,12 +549,14 @@ function createLibraryTools(env) {
                 } catch {
                     referenced = null;
                 }
+                if (ctx.cancelled()) return 'Cancelled.';
                 const tokens = tokensOf(args.task);
                 const entries = await mapLimit(catalog.libraries, 6, async (lib) => {
                     const result = await catalog.docsOf(lib);
                     if (result.note) notes.push(result.note);
                     return { lib, docs: result.docs };
-                });
+                }, () => ctx.cancelled());
+                if (ctx.cancelled()) return 'Cancelled.';
                 const ranked = entries
                     .map((entry) => ({ ...entry, ...scoreLibrary(entry, tokens) }))
                     .filter((entry) => entry.score > 0)
@@ -559,5 +590,5 @@ function createLibraryTools(env) {
 
 module.exports = {
     createLibraryTools, packOptions, limitOf, mapLimit, matchesCategory, matchesKeyword,
-    splitQuery, scoreLibrary, STUB_NOTE
+    parseSymbolQuery, scoreLibrary, STUB_NOTE
 };

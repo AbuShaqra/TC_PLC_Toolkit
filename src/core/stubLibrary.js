@@ -59,8 +59,9 @@ const FOLDER_SET = new Set(FOLDERS);
  * @property {string} name The index's (or file's) spelling.
  * @property {string} upper Upper-cased, for case-insensitive matching.
  * @property {string[]} dependencies
- * @property {string} [category]
- * @property {string} docsFile The cached docs file ('' when none is cached or the pack has none).
+ * @property {LibraryCategory} [category]
+ * @property {string} docsFile A folder-mode docs file, or the cached docs path once docsOf has verified
+ *   it; '' otherwise.
  * @property {string} stlibFile The cached `.stlib` ('' in download mode until it is fetched).
  * @property {any} entry The pack index entry, or null in folder mode.
  */
@@ -178,11 +179,13 @@ function maskComments(text) {
         }
         if (c === '(' && n === '*') { depth = 1; out += '  '; i += 2; continue; }
         if (c === '\'' || c === '"') {
-            // A string literal: a `//` or `(*` inside it is not a comment (a doubled quote escapes one).
+            // A string literal: a `//` or `(*` inside it is not a comment (a doubled quote escapes one,
+            // and `$` escapes the next character).
             out += c;
             i++;
             while (i < text.length) {
                 out += text[i];
+                if (text[i] === '$' && i + 1 < text.length) { out += text[i + 1]; i += 2; continue; }
                 if (text[i] === c) {
                     if (text[i + 1] === c) { out += text[i + 1]; i += 2; continue; }
                     i++;
@@ -353,6 +356,7 @@ function splitStatements(text) {
         const c = text[i];
         if (quote) {
             current += c;
+            if (c === '$' && i + 1 < text.length) { current += text[i + 1]; i++; continue; }
             if (c === quote) {
                 if (text[i + 1] === quote) { current += text[i + 1]; i++; }
                 else quote = '';
@@ -615,6 +619,49 @@ function tokensOf(text) {
 // ---------------------------------------------------------------------------------------------------
 
 /**
+ * A category as the tools show it. The published index uses `{id, label, phase}`; a plain string
+ * (older indexes) is accepted and normalized the same way.
+ * @typedef {Object} LibraryCategory
+ * @property {string} id
+ * @property {string} label
+ * @property {number|string} [phase]
+ */
+
+/** `Motion control` → `motion-control`. */
+function slugOf(value) {
+    return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+/** `motion-control` → `Motion control`. */
+function labelOf(value) {
+    const text = String(value || '').replace(/[-_]+/g, ' ').trim();
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
+ * Normalizes an index entry's category (an `{id, label, phase}` object, or a plain string).
+ * @param {unknown} raw
+ * @returns {LibraryCategory|undefined}
+ */
+function normalizeCategory(raw) {
+    if (typeof raw === 'string') {
+        const id = raw.trim();
+        if (!id) return undefined;
+        return { id, label: labelOf(id) };
+    }
+    if (!raw || typeof raw !== 'object') return undefined;
+    const entry = /** @type {any} */ (raw);
+    const id = typeof entry.id === 'string' ? entry.id.trim() : '';
+    const label = typeof entry.label === 'string' ? entry.label.trim() : '';
+    if (!id && !label) return undefined;
+    return {
+        id: id || slugOf(label),
+        label: label || labelOf(id),
+        ...(typeof entry.phase === 'number' || typeof entry.phase === 'string' ? { phase: entry.phase } : {})
+    };
+}
+
+/**
  * The docs file a `.stlib` of the folder mode has beside it: `<Lib>.docs.json`, else the one docs
  * file in the folder whose `library` names this pack.
  * @param {string} folder
@@ -709,17 +756,15 @@ async function loadCatalog(options = {}) {
                 }
                 const entry = index.libraries[name];
                 if (!entry || (entry.stlibFormatVersion ?? STLIB_FORMAT) !== STLIB_FORMAT) continue;
-                const docsName = entry.docs && typeof entry.docs === 'object'
-                    ? path.basename(String(entry.docs.file || `${name}.docs.json`))
-                    : '';
-                const docsFile = docsName && fs.existsSync(path.join(dir, docsName)) ? path.join(dir, docsName) : '';
                 const stlibFile = fs.existsSync(path.join(dir, `${name}.stlib`)) ? path.join(dir, `${name}.stlib`) : '';
+                const category = normalizeCategory(entry.category);
                 libraries.push({
                     name,
                     upper: name.toUpperCase(),
                     dependencies: Array.isArray(entry.dependencies) ? entry.dependencies.map(String) : [],
-                    ...(typeof entry.category === 'string' && entry.category ? { category: entry.category } : {}),
-                    docsFile,
+                    ...(category ? { category } : {}),
+                    // Not trusted until docsOf has verified its SHA-256 through ensureDocs.
+                    docsFile: '',
                     stlibFile,
                     entry
                 });
@@ -736,8 +781,9 @@ async function loadCatalog(options = {}) {
     const symbolsCache = new Map();
 
     /**
-     * The library's docs, downloading only the docs file when it is not cached. A failure is a note;
-     * callers fall back to the `.stlib`.
+     * The library's docs. A docs file is trusted only when its SHA-256 matches the index: a cached
+     * file is hashed here (`ensureDocs`), and fetched when it is missing or stale unless the mode or a
+     * failed fetch forbids the network. A failure is a note; callers fall back to the `.stlib`.
      * @param {Library} lib
      */
     const docsOf = async (lib) => {
@@ -745,16 +791,23 @@ async function loadCatalog(options = {}) {
         if (cached) return cached;
         /** @type {{docs: LibraryDocs|null, note: string}} */
         let result;
-        if (lib.docsFile && fs.existsSync(lib.docsFile)) {
-            const read = readDocsFile(lib.docsFile);
-            result = read.docs
-                ? { docs: read.docs, note: '' }
-                : { docs: null, note: `Library stubs: ${lib.name}'s docs were ignored (${read.problem}).` };
-        } else if (!lib.entry) {
-            result = { docs: null, note: '' };
+        const read = (file) => {
+            const parsed = readDocsFile(file);
+            return parsed.docs
+                ? { docs: parsed.docs, note: '' }
+                : { docs: null, note: `Library stubs: ${lib.name}'s docs were ignored (${parsed.problem}).` };
+        };
+        if (!lib.entry) {
+            // Folder mode: a docs file beside the `.stlib`; there is no index digest to verify.
+            result = lib.docsFile && fs.existsSync(lib.docsFile) ? read(lib.docsFile) : { docs: null, note: '' };
         } else if (source === 'off' || networkDown) {
-            // The caller's one note explains; a per-library line would repeat it.
-            result = { docs: null, note: '' };
+            // No network: verify a cached copy locally, or use none.
+            try {
+                const file = await ensureDocs(index, lib.name, lib.entry, cacheDir, indexUrl, fetchImpl, { allowFetch: false });
+                result = file ? read(file) : { docs: null, note: '' };
+            } catch (e) {
+                result = { docs: null, note: `Library stubs: ${lib.name}'s docs were ignored (${e instanceof Error ? e.message : String(e)}).` };
+            }
         } else {
             try {
                 const file = await ensureDocs(index, lib.name, lib.entry, cacheDir, indexUrl, fetchImpl);
@@ -762,10 +815,7 @@ async function loadCatalog(options = {}) {
                     result = { docs: null, note: '' };
                 } else {
                     lib.docsFile = file;
-                    const read = readDocsFile(file);
-                    result = read.docs
-                        ? { docs: read.docs, note: '' }
-                        : { docs: null, note: `Library stubs: ${lib.name}'s docs were ignored (${read.problem}).` };
+                    result = read(file);
                 }
             } catch (e) {
                 const why = e instanceof Error ? e.message : String(e);

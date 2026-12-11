@@ -14,6 +14,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { loadCatalog, parseDocs, readDocsFile, stlibSymbols, maskComments, tokensOf, closeNames } = require('../src/core/stubLibrary');
+const { packFolder, ensureDocs } = require('../src/core/stubPacks');
 
 let errors = 0;
 function assert(cond, msg) {
@@ -103,6 +104,7 @@ VAR_GLOBAL
     gCounter : UDINT;
     gFlag : BOOL;
     gText : STRING(20) := 'a;b';
+    gEscaped : STRING(40) := 'It$'s;a';
 END_VAR
 `;
 
@@ -177,6 +179,8 @@ function scanSource() {
     assert(names.get('gCounter')?.folder === 'GVL' && names.get('gCounter')?.kind === 'GLOBAL_VARIABLE'
         && names.get('gFlag')?.declaration === 'gFlag : BOOL;', 'globals are GVL GLOBAL_VARIABLEs from VAR_GLOBAL');
     assert(names.get('gText')?.declaration === "gText : STRING(20) := 'a;b';", 'a semicolon inside a string does not split a global');
+    assert(names.get('gEscaped')?.declaration === "gEscaped : STRING(40) := 'It$'s;a';",
+        'a `$`-escaped quote inside a string does not end it early');
     assert(!names.get('InComment') && !names.get('Nope'), 'a block keyword or name inside a comment is not a declaration');
     const fb = names.get('FB_Demo').declaration;
     assert(fb.includes('VAR_INPUT') && fb.includes('VAR_OUTPUT') && !fb.includes('DoIt := nX > 0'), 'a block declaration holds its pins, not its body');
@@ -234,8 +238,10 @@ async function downloadMode() {
             packVersion: '0.4.0',
             libraries: {
                 LibDocs: { file: 'LibDocs.stlib', sha256: sha(docsPack), dependencies: [], stlibFormatVersion: 1,
-                    category: 'motion-control', docs: { file: 'LibDocs.docs.json', sha256: sha(docsJson) } },
-                LibOld: { file: 'LibOld.stlib', sha256: sha(oldPack), dependencies: ['LibDocs'], stlibFormatVersion: 1 }
+                    category: { id: 'motion', label: 'Motion control', phase: 2 },
+                    docs: { file: 'LibDocs.docs.json', sha256: sha(docsJson) } },
+                LibOld: { file: 'LibOld.stlib', sha256: sha(oldPack), dependencies: ['LibDocs'], stlibFormatVersion: 1,
+                    category: 'system' }
             }
         };
         const files = new Map([
@@ -254,8 +260,11 @@ async function downloadMode() {
         assert(catalog.packVersion === '0.4.0' && catalog.libraries.length === 2, 'the catalog has both index libraries and the pack version');
         const docsLib = catalog.find('LibDocs');
         const oldLib = catalog.find('LibOld');
-        assert(docsLib.category === 'motion-control' && docsLib.dependencies.length === 0 && oldLib.dependencies[0] === 'LibDocs',
-            'categories and dependencies come from the index');
+        assert(docsLib.category && docsLib.category.id === 'motion' && docsLib.category.label === 'Motion control'
+            && docsLib.category.phase === 2 && docsLib.dependencies.length === 0 && oldLib.dependencies[0] === 'LibDocs',
+            `the index category object is kept and a plain string is normalized (${JSON.stringify(docsLib.category)})`);
+        assert(oldLib.category && oldLib.category.id === 'system' && oldLib.category.label === 'System',
+            'a plain-string category is normalized to {id, label}');
 
         fetchImpl.calls.length = 0;
         const docs = await catalog.docsOf(docsLib);
@@ -315,6 +324,51 @@ async function downloadMode() {
         const flakyOld = await flaky.symbolsOf(flaky.find('LibOld'));
         assert(flakyOld.symbols.length === 0 && !flakyFetch.calls.some((url) => url.endsWith('LibOld.stlib')),
             `after a network failure the catalog stops fetching (${flakyFetch.calls})`);
+
+        // Cached docs are verified against the index, never trusted merely because they exist.
+        const tamperCache = path.join(temp, 'tamper-cache');
+        const tamperFetch = fakeFetch(files);
+        const first = await loadCatalog({ cacheDir: tamperCache, indexUrl: INDEX_URL, fetchImpl: tamperFetch, now });
+        await first.docsOf(first.find('LibDocs'));
+        const cachedDocs = path.join(tamperCache, '0.4.0', 'LibDocs', 'LibDocs.docs.json');
+        assert(fs.existsSync(cachedDocs), 'the docs file is cached in the pack folder');
+        fs.writeFileSync(cachedDocs, '{"formatVersion":1,"library":"Tampered","symbols":[]}');
+        const offCatalog = await loadCatalog({ ...options, cacheDir: tamperCache, mode: 'off' });
+        const callsBefore = tamperFetch.calls.length;
+        const tampered = await offCatalog.docsOf(offCatalog.find('LibDocs'));
+        assert(!tampered.docs && tamperFetch.calls.length === callsBefore,
+            'off mode does not use a cached docs file that no longer matches the index, and fetches nothing');
+        const downloadAgain = await loadCatalog({ cacheDir: tamperCache, indexUrl: INDEX_URL, fetchImpl: tamperFetch, now });
+        const restored = await downloadAgain.docsOf(downloadAgain.find('LibDocs'));
+        assert(restored.docs && restored.docs.library === 'LibDocs' && tamperFetch.calls.includes(`${BASE}LibDocs.docs.json`),
+            'a tampered cached docs file is downloaded and checked again');
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+}
+
+async function pathComponents() {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-stublib-path-'));
+    try {
+        for (const version of ['.', '..']) {
+            let threw = false;
+            try {
+                packFolder({ packVersion: version }, 'Lib', temp);
+            } catch {
+                threw = true;
+            }
+            assert(threw, `a pack version of "${version}" is refused`);
+        }
+        for (const file of ['.', '..']) {
+            let threw = false;
+            try {
+                await ensureDocs({ packVersion: '1' }, 'Lib', { docs: { file, sha256: '0'.repeat(64) } }, temp, INDEX_URL, fakeFetch(new Map()));
+            } catch (e) {
+                threw = /unexpected docs file name/.test(String(e && e.message));
+            }
+            assert(threw, `a docs file named "${file}" is refused`);
+        }
+        assert(fs.readdirSync(temp).length === 0, 'a refused path component writes nothing');
     } finally {
         fs.rmSync(temp, { recursive: true, force: true });
     }
@@ -331,6 +385,7 @@ function helpers() {
     helpers();
     await folderMode();
     await downloadMode();
+    await pathComponents();
     if (errors > 0) {
         console.error(`\n${errors} failure(s)`);
         process.exit(1);

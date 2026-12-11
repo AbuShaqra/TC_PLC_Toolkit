@@ -1085,8 +1085,10 @@ src/
                         source; FB/function/program/interface/method/property/action/enum/struct/
                         union/alias/globals; comments masked). loadCatalog opens the index (cached,
                         refreshed at most daily, offline fallback), a folder or `off` (cache only);
-                        docsOf downloads only the small docs file, symbolsOf the pack only when it has
-                        no docs. No cache of its own; read-only
+                        docsOf downloads only the small docs file (verifying a cached copy's SHA-256
+                        first), symbolsOf the pack only when it has no docs — so a search is docs-only
+                        for packs that have docs, and an old pack's `.stlib` is downloaded when it is
+                        searched. No cache of its own; read-only
     compile             The compile check of one project (R3.2's orchestration): checkCompileSetup,
                         runProjectCheck (object files read through the caller's readText — the
                         extension folds unsaved and pending edits in —, check units, library
@@ -3010,9 +3012,10 @@ a launcher message changes.
 - **Library tools** (R24, `libraryTools.js` + `core/stubLibrary.js`) read the public stub packs: the cached
   index (refreshed at most daily, the cached copy kept offline), a folder, or `off` (only what is cached), from
   `tcToolkit.tests.libraryStubs` / `tcToolkit.tests.libraryStubsFolder`. `docsOf` fetches only the small
-  `<Lib>.docs.json` (SHA-256 from the index); `symbolsOf` reads the docs, or the `.stlib` manifest + shipped
-  source for older packs, where it downloads the pack only then. A docs failure is a note, never a pack
-  failure. Every answer says the declarations are stubs with no behaviour.
+  `<Lib>.docs.json` (SHA-256 from the index, rechecked for a cached copy); `symbolsOf` reads the docs, or the
+  `.stlib` manifest + shipped source for older packs, where it downloads the pack only then. A search fetches
+  docs only for packs that have them; an old pack's `.stlib` is downloaded when it is searched. A docs failure
+  is a note, never a pack failure. Every answer says the declarations are stubs with no behaviour.
 - **Writes** (`writeTools.js`) go through `core/objects` with the Node io: one staged edit per tool, the
   `.plcproj` changed in the same edit, deletes permanent (the tool says so). Before writing, a tool reads
   the unsaved-edit state (`core/unsavedEdits`: one file per VS Code window, written by

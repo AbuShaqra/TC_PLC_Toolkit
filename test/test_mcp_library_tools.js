@@ -102,10 +102,10 @@ function docsFor(library, description, docUrl, symbols) {
     };
 }
 
-async function tool(tools, name, args) {
+async function tool(tools, name, args, ctx = { cancelled: () => false, onCancelled: () => undefined }) {
     const found = tools.find((t) => t.name === name);
     assert(found !== undefined, `${name} is offered`);
-    return found.run(args || {}, { cancelled: () => false, onCancelled: () => undefined });
+    return found.run(args || {}, ctx);
 }
 
 async function main() {
@@ -130,7 +130,9 @@ async function main() {
         const docsJson = Buffer.from(JSON.stringify(docsFor('LibDocs', 'Documented motion library.', 'https://example.invalid/libdocs', [
             { name: 'FB_Doc', summary: 'Documented block.', declaration: 'FUNCTION_BLOCK FB_Doc\nVAR_INPUT\n    bRun : BOOL;\nEND_VAR\nEND_FUNCTION_BLOCK' },
             { name: 'MC_Move', summary: 'Moves an axis.', declaration: 'FUNCTION_BLOCK MC_Move\nVAR_INPUT\n    bExecute : BOOL;\nEND_VAR\nEND_FUNCTION_BLOCK' },
-            { name: 'Init', kind: 'METHOD', owner: 'FB_Doc', declaration: 'METHOD Init' }
+            { name: 'FB_B', summary: 'A second block.', declaration: 'FUNCTION_BLOCK FB_B\nEND_FUNCTION_BLOCK' },
+            { name: 'Init', kind: 'METHOD', owner: 'FB_Doc', declaration: 'METHOD Init' },
+            { name: 'Init', kind: 'METHOD', owner: 'FB_B', declaration: 'METHOD Init' }
         ])));
         const thirdJson = Buffer.from(JSON.stringify(docsFor('LibThird', 'Another motion library.', 'https://example.invalid/libthird', [
             { name: 'MC_Move', summary: 'Moves an axis, too.', declaration: 'FUNCTION_BLOCK MC_Move\nVAR_INPUT\n    bGo : BOOL;\nEND_VAR\nEND_FUNCTION_BLOCK' },
@@ -142,10 +144,13 @@ async function main() {
             packVersion: '0.4.0',
             libraries: {
                 LibDocs: { file: 'LibDocs.stlib', sha256: sha(docsPack), dependencies: [], stlibFormatVersion: 1,
-                    category: 'motion-control', docs: { file: 'LibDocs.docs.json', sha256: sha(docsJson) } },
+                    category: { id: 'motion', label: 'Motion control', phase: 2 },
+                    docs: { file: 'LibDocs.docs.json', sha256: sha(docsJson) } },
                 LibThird: { file: 'LibThird.stlib', sha256: sha(thirdPack), dependencies: [], stlibFormatVersion: 1,
-                    category: 'motion-control', docs: { file: 'LibThird.docs.json', sha256: sha(thirdJson) } },
-                LibOld: { file: 'LibOld.stlib', sha256: sha(oldPack), dependencies: ['LibDocs'], stlibFormatVersion: 1, category: 'system' }
+                    category: { id: 'motion', label: 'Motion control', phase: 2 },
+                    docs: { file: 'LibThird.docs.json', sha256: sha(thirdJson) } },
+                LibOld: { file: 'LibOld.stlib', sha256: sha(oldPack), dependencies: ['LibDocs'], stlibFormatVersion: 1,
+                    category: { id: 'system', label: 'System', phase: 1 } }
             }
         };
         const files = new Map([
@@ -180,6 +185,8 @@ async function main() {
         assert(/stub declarations/.test(listed) && /no behaviour/.test(listed), 'list_libraries says the declarations are stubs');
         const byCategory = await tool(tools, 'list_libraries', { category: 'MOTION-CONTROL' });
         assert(/LibDocs/.test(byCategory) && /LibThird/.test(byCategory) && !/LibOld/.test(byCategory), 'category filtering matches an id or label, case-insensitively');
+        const byId = await tool(tools, 'list_libraries', { category: 'motion' });
+        assert(/LibDocs/.test(byId) && /LibThird/.test(byId) && !/LibOld/.test(byId), 'the category id matches');
         const byLabel = await tool(tools, 'list_libraries', { category: 'Motion control' });
         assert(/LibDocs/.test(byLabel) && /LibThird/.test(byLabel) && !/LibOld/.test(byLabel), 'a category label matches too');
         const byKeyword = await tool(tools, 'list_libraries', { keyword: 'another motion' });
@@ -198,6 +205,9 @@ async function main() {
         assert(/owner: FB_Demo/.test(member), 'a member hit names its owner');
         const ownerMember = await tool(tools, 'find_library_symbol', { name: 'FB_Demo.DoIt' });
         assert(/LibOld\s+POU\s+METHOD\s+DoIt/.test(ownerMember), 'Owner.Member is found when the prefix is not a library name');
+        const initHits = await tool(tools, 'find_library_symbol', { name: 'Init', library: 'LibDocs' });
+        assert(/2 declaration\(s\)/.test(initHits) && initHits.indexOf('owner: FB_B') < initHits.indexOf('owner: FB_Doc'),
+            'member hits are sorted by owner for a stable result');
         const many = await tool(tools, 'find_library_symbol', { name: 'MC_Move' });
         assert(/2 declaration\(s\)/.test(many) && /LibDocs/.test(many) && /LibThird/.test(many), 'a symbol in several libraries lists every hit');
         const manyLimited = await tool(tools, 'find_library_symbol', { name: 'MC_Move', limit: 1 });
@@ -213,7 +223,7 @@ async function main() {
         assert(/Library LibDocs \(pack version 0\.4\.0\)/.test(details), 'get_library names the pack version');
         assert(/Description: Documented motion library\./.test(details) && /Public page: https:\/\/example\.invalid\/libdocs/.test(details),
             'get_library shows the docs description and public page');
-        assert(/POU \(3\):/.test(details) && /FB_Doc/.test(details) && /MC_Move/.test(details), 'get_library groups contents by folder with counts and names');
+        assert(/POU \(5\):/.test(details) && /FB_Doc/.test(details) && /MC_Move/.test(details), 'get_library groups contents by folder with counts and names');
         assert(/stub declarations/.test(details) && /no behaviour/.test(details), 'get_library says the declarations are stubs');
         const oldDetails = await tool(tools, 'get_library', { library: 'LibOld' });
         assert(/LibOld/.test(oldDetails) && /this pack has no docs/.test(oldDetails) && /FB_Demo/.test(oldDetails),
@@ -233,7 +243,23 @@ async function main() {
         assert(/Owner: FB_Demo/.test(oldSymbol) && /METHOD DoIt : BOOL/.test(oldSymbol) && /nX : DINT/.test(oldSymbol),
             'a member of an old pack shows its owner and its source-extracted declaration');
         const ambiguous = await tool(tools, 'get_library_symbol', { name: 'MC_Move' });
-        assert(/is declared 2 times/.test(ambiguous) && /pass library/.test(ambiguous), 'get_library_symbol lists an ambiguous symbol and asks for the library');
+        assert(/is declared 2 times/.test(ambiguous) && /Owner\.Member/.test(ambiguous), 'get_library_symbol lists an ambiguous symbol and says how to disambiguate');
+        assert(/stub declarations/.test(ambiguous), 'the ambiguous result says the declarations are stubs');
+        const twoInits = await tool(tools, 'get_library_symbol', { name: 'Init', library: 'LibDocs' });
+        assert(/is declared 2 times/.test(twoInits) && /owner: FB_B/.test(twoInits) && /owner: FB_Doc/.test(twoInits),
+            'two FBs declaring Init are both listed under an explicit library');
+        assert(twoInits.indexOf('owner: FB_B') < twoInits.indexOf('owner: FB_Doc'), 'ambiguous hits are sorted by owner');
+        const ownerInit = await tool(tools, 'get_library_symbol', { name: 'FB_Doc.Init', library: 'LibDocs' });
+        assert(/Symbol: Init/.test(ownerInit) && /Owner: FB_Doc/.test(ownerInit) && !/is declared/.test(ownerInit),
+            'Owner.Member under an explicit library selects one member');
+        const ownerInitNoLibrary = await tool(tools, 'get_library_symbol', { name: 'FB_B.Init' });
+        assert(/Owner: FB_B/.test(ownerInitNoLibrary) && !/is declared/.test(ownerInitNoLibrary),
+            'Owner.Member without a library selects one member');
+        const fullyQualified = await tool(tools, 'get_library_symbol', { name: 'LibDocs.FB_B.Init' });
+        assert(/Library: LibDocs/.test(fullyQualified) && /Owner: FB_B/.test(fullyQualified),
+            'Library.Owner.Member selects one member');
+        const noSymbol = await tool(tools, 'get_library_symbol', { name: 'MC_Nope', library: 'LibDocs' });
+        assert(/No library declares "MC_Nope"/.test(noSymbol) && /stub declarations/.test(noSymbol), 'a no-hit result says the declarations are stubs');
 
         // ---- suggest_libraries ----
         const suggested = await tool(tools, 'suggest_libraries', { task: 'move an axis' });
@@ -255,6 +281,18 @@ async function main() {
         assert(/LibDocs/.test(offListed) && /Documented motion library\./.test(offListed), 'off mode uses the cached index and cached docs');
         const offSymbol = await tool(offTools, 'get_library_symbol', { name: 'FB_Demo', library: 'LibOld' });
         assert(fetchImpl.calls.length === 0 && /stub declaration \(no behaviour\)/.test(offSymbol), 'off mode reads a cached pack without fetching');
+
+        // A cancelled request stops before any work, like the other tools.
+        const cancelled = { cancelled: () => true, onCancelled: () => undefined };
+        for (const [name, args] of [
+            ['list_libraries', {}],
+            ['find_library_symbol', { name: 'MC_Move' }],
+            ['get_library', { library: 'LibDocs' }],
+            ['get_library_symbol', { name: 'MC_Move' }],
+            ['suggest_libraries', { task: 'move an axis' }]
+        ]) {
+            assert(await tool(tools, name, args, cancelled) === 'Cancelled.', `${name} honours cancellation`);
+        }
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
     }

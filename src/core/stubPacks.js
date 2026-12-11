@@ -33,8 +33,17 @@ const STLIB_FORMAT = 1;
 const INDEX_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 15000;
 const PACK_NAME = /^[A-Za-z0-9_]+$/;
-/** A pack file's name (`<Lib>.stlib`, `<Lib>.docs.json`): one path component, nothing exotic. */
-const PACK_FILE = /^[A-Za-z0-9._-]+$/;
+/** A pack file's name (`<Lib>.stlib`, `<Lib>.docs.json`): one path component, never `.` or `..`. */
+const PACK_FILE = /^(?!\.\.?$)[A-Za-z0-9._-]+$/;
+
+/**
+ * Whether `value` is one safe path component: the allowed characters, and not `.` or `..`.
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function safeComponent(value) {
+    return PACK_FILE.test(String(value || ''));
+}
 
 /** The default cache folder, shared by the extension, the MCP server and any later CLI. */
 function defaultCacheDir() {
@@ -132,7 +141,7 @@ async function loadIndex(cacheDir, indexUrl, fetchImpl, now) {
  */
 function packFolder(index, name, cacheDir) {
     const version = String(index.packVersion || '0');
-    if (!PACK_NAME.test(name) || !/^[A-Za-z0-9._-]+$/.test(version)) throw new Error(`unexpected pack name ${name} ${version}`);
+    if (!PACK_NAME.test(name) || !safeComponent(version)) throw new Error(`unexpected pack name ${String(name)} or version ${version}`);
     return path.join(cacheDir, version, name);
 }
 
@@ -166,17 +175,21 @@ async function ensurePack(index, name, entry, cacheDir, indexUrl, fetchImpl) {
  * @param {string} cacheDir
  * @param {string} indexUrl
  * @param {typeof fetch} fetchImpl
- * @returns {Promise<string>} The docs file's path, or `''` when the entry has none (or no digest).
+ * @param {{allowFetch?: boolean}} [options] `allowFetch` false verifies a cached file without any
+ *   network access (the library tools' `off` mode); a missing or mismatching file then yields ''.
+ * @returns {Promise<string>} The docs file's path, or `''` when the entry has none (or no digest, or no
+ *   cached file while fetching is disallowed).
  */
-async function ensureDocs(index, name, entry, cacheDir, indexUrl, fetchImpl) {
+async function ensureDocs(index, name, entry, cacheDir, indexUrl, fetchImpl, options = {}) {
     if (!entry || !entry.docs || typeof entry.docs !== 'object') return '';
     const file = path.basename(String(entry.docs.file || `${name}.docs.json`));
-    if (!PACK_FILE.test(file)) throw new Error(`unexpected docs file name ${file}`);
+    if (!safeComponent(file)) throw new Error(`unexpected docs file name ${file}`);
     const sha = String(entry.docs.sha256 || '').toLowerCase();
     if (!sha) return '';
     const target = path.join(packFolder(index, name, cacheDir), file);
     const digest = (data) => crypto.createHash('sha256').update(data).digest('hex');
     if (fs.existsSync(target) && digest(fs.readFileSync(target)) === sha) return target;
+    if (options.allowFetch === false) return '';
     const url = new URL(String(entry.docs.file || `${name}.docs.json`), indexUrl).toString();
     const data = await fetchBytes(url, fetchImpl);
     if (digest(data) !== sha) throw new Error(`${file} does not match the pack index (SHA-256)`);
