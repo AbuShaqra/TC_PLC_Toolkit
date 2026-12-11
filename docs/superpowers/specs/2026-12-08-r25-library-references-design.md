@@ -74,7 +74,9 @@ References live in an `ItemGroup` as either kind:
 
 - **Unpinned (default):** a `PlaceholderReference` whose `DefaultResolution` is
   `<Title>, * (<Company>)`.
-- **Pinned:** a `LibraryReference` whose `Include` is `<Title>,<Version>,<Company>`.
+- **Pinned:** a `LibraryReference` whose `Include` is `<Title>,<Version>,<Company>`. Pinning writes this
+  form, as XAE's own pinned references and the sample's `Tc2_EtherCAT` reference do (the earlier design
+  note saying the form is "never written" was wrong; the card allows a version to be pinned).
 - The block goes into the `ItemGroup` that already holds a `PlaceholderReference`/`LibraryReference`; when
   none exists, a new `ItemGroup` is inserted before `<ProjectExtensions>` (or at the end of the project
   body). Indentation and line endings match the file; **bytes outside the insertion are untouched**.
@@ -84,7 +86,7 @@ References live in an `ItemGroup` as either kind:
 
 ### UI
 
-- Command `tcToolkit.addLibraryReference` ("Add Library Reference…") in the PLC Libraries view title menu
+- Command `tcToolkit.libraries.addReference` ("Add Library Reference…") in the PLC Libraries view title menu
   and the command palette.
 - Target project: the active file's `.plcproj`; else the only project; else a QuickPick.
 - QuickPick the installed libraries not already referenced, showing title, company, version and namespace;
@@ -123,7 +125,21 @@ On 4026 only, when a suggested library is not installed, the tool/UI may show th
 admin in a visible terminal with XAE closed; the store is re-read and the reference is offered. Agents only
 suggest the command; they never run it. Credentials stay in the user's `tcpkg` setup.
 
+- **Package mapping:** `tcpkg` installs products, not single libraries (Tc2_TcpIp comes in
+  `TF6310.TcpIp.XAE`). Each `<Lib>.docs.json` (R24) may carry an optional `package` field naming the
+  package; without one, the toolkit shows `tcpkg list <term>` and the user picks.
+- **Running it:** the exact command is shown first with a modal confirmation; it runs elevated in a visible
+  VS Code terminal (the Windows admin prompt and the output are visible), with XAE checked and the user
+  asked to close it. The toolkit never stores or asks for credentials; feeds and sign-in stay in the user's
+  `tcpkg` setup, and a missing feed is reported with `tcpkg`'s own message.
+- **After it exits:** re-read the store; if the library is now there, offer the reference. Engineering
+  installs work without a licence; running the product on a target may need one, and the picker says so for
+  TF packages. `tcpkg list -i` is a cross-check where present; the folders remain the source of truth.
+
 Settings: `tcToolkit.libraries.tcpkgPath` (string, default `''` = discovery) and the install arguments.
+The original design proposed reading the TwinCAT install dir from the registry for the 4024 path; the
+current detection uses the confirmed default/`%TwinCAT3Dir%`, and registry discovery is a follow-up if a
+non-default install turns up.
 **Confirmed on the user's laptop (2026-12-11):** `tcpkg` is `C:\Program Files\Beckhoff\TcPkg\TcPkg.exe`;
 discovery should try that path first. The no-prompt flag and the exact install arguments are still open.
 
