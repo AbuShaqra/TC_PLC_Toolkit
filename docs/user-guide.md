@@ -274,12 +274,14 @@ with the read-only, non-elevated `tcpkg list <library> --as-json` and offers the
 search finds nothing does it show that command and ask for the package name.
 
 It checks that TwinCAT XAE is closed first (and keeps asking with **Retry** / **Cancel** while it is
-open), then shows a modal with the exact command: nothing runs without **Run**. `tcpkg` runs elevated in a
-visible terminal — accept the Windows admin prompt — so its output and outcome stay in front of you. Your
-credentials and package feeds are never asked for or stored: `tcpkg` uses your own setup, and a missing
-feed is reported with `tcpkg`'s own message. `-y` is passed by default (it suppresses `tcpkg`'s own
-confirmation, because the modal already asked); change it in `tcToolkit.libraries.tcpkgInstallArgs` if
-your `tcpkg` version needs something else.
+open), then shows a modal with the exact command: nothing runs without **Run**. The terminal runs a
+non-elevated PowerShell that starts `tcpkg` elevated in its own visible console — accept the Windows admin
+prompt — so its output and outcome stay in front of you. Your credentials and package feeds are never asked
+for or stored: `tcpkg` uses your own setup, and a missing feed is reported with `tcpkg`'s own message. `-y`
+is passed by default (it suppresses `tcpkg`'s own confirmation, because the modal already asked); change it
+in `tcToolkit.libraries.tcpkgInstallArgs` if your `tcpkg` version needs something else. For a TF product
+package the picker row and the confirmation say engineering installs need no licence, while running the
+product on a target may need one.
 
 When `tcpkg` exits, the installed-library store is read again. If the library is now there, a notification
 offers **Add Reference…** (the command above). If it is not, the exit code is shown and you can try
@@ -773,19 +775,22 @@ Structured Text, and the answer says descriptions and links are not available.
 | `find_library_symbol` | Which library declares a block, type, interface or global, and in which folder (DUT, GVL, ITF or POU). |
 | `get_library` | A library's description and its contents, grouped by folder. |
 | `get_library_symbol` | One symbol's full declaration (inputs, outputs, types and defaults) and a link to the vendor's public documentation. |
-| `suggest_libraries` | Libraries ranked for a task such as "read a drive parameter over SoE", each marked as already referenced by your `.plcproj`, installed and still to add in XAE's Library Manager, or not installed (the installed state is unknown where the store cannot be read). A not-installed library's line also carries the exact `tcpkg install` command (or the `tcpkg list` term when its package is unknown). |
+| `suggest_libraries` | Libraries ranked for a task such as "read a drive parameter over SoE", each marked as already referenced by your `.plcproj`, installed and still to add in XAE's Library Manager, or not installed (the installed state is unknown where the store cannot be read). A not-installed library's line also carries the `tcpkg install` command (or the `tcpkg list` term when its package is unknown) when `tcpkg` is located; otherwise a note says to set `tcToolkit.libraries.tcpkgPath`. |
 | `add_library_reference` | Adds an installed library to a project's `.plcproj` — an unpinned reference, or one pinned to an installed version — with the namespace. Installed libraries only; it never installs anything and never runs `tcpkg`. |
 
 Every answer about a library's contents says it comes from a stub: the declaration only, with no behaviour.
 
-When `suggest_libraries` names a library that is not installed, it prints the exact `tcpkg` command that
-would install it; an agent must show you that command and never run it — only **Install Library…** runs
-`tcpkg`, after your confirmation.
+When `suggest_libraries` names a library that is not installed, it prints the `tcpkg` command that would
+install it when `tcpkg` is located (otherwise a note says to set `tcToolkit.libraries.tcpkgPath`); an agent
+must show you that command and never run it — only **Install Library…** runs `tcpkg`, after your
+confirmation.
 
 The stub-pack tools follow the same settings as unit tests: `tcToolkit.tests.libraryStubs` (`download` by default;
 `off` uses only what is already cached) and `tcToolkit.tests.libraryStubsFolder` (a folder of `.stlib` files).
 `add_library_reference` and `suggest_libraries` read the installed-library settings instead:
-`tcToolkit.libraries.managedLibrariesPath` and `tcToolkit.libraries.repositoryFolders`. The stub-pack tools are
+`tcToolkit.libraries.managedLibrariesPath` and `tcToolkit.libraries.repositoryFolders`.
+`suggest_libraries` also reads `tcToolkit.libraries.tcpkgPath` and `tcToolkit.libraries.tcpkgInstallArgs`
+for the install command it prints (it never runs it). The stub-pack tools are
 read-only, and the only file they write is the pack cache; `add_library_reference` writes the `.plcproj` reference
 and refuses while that file has unsaved edits in the editor. Offline, the cached index and packs are used with a note.
 
@@ -1098,7 +1103,7 @@ old entry is removed from your `settings.json`.
 | `tcToolkit.tests.libraryStubsFolder` | *(empty)* | A folder of your own `.stlib` files to use in test runs instead of the downloaded packs. Every `.stlib` in it is compiled into each test run. Per machine. |
 | `tcToolkit.libraries.managedLibrariesPath` | *(detected)* | XAE's installed-libraries (Managed Libraries) folder, read by **Add Library Reference…**. Empty = every existing folder auto-detected on Windows (the ProgramData default and its 3.1 variant, `%TwinCAT3Dir%\Components\Plc\Managed Libraries`, the `Lib` repository folder, then a bounded search); elsewhere set it. Per machine. |
 | `tcToolkit.libraries.repositoryFolders` | `[]` | Extra folders of installed `.library` / `.compiled-library` archives, read by **Add Library Reference…** in addition to the managed store. Per machine. |
-| `tcToolkit.libraries.tcpkgPath` | *(detected)* | Path of Beckhoff's package manager (`tcpkg`), read by **Install Library…**. Empty = the confirmed `C:\Program Files\Beckhoff\TcPkg\TcPkg.exe`, then `TcPkg.exe` on `PATH`. Per machine. |
+| `tcToolkit.libraries.tcpkgPath` | *(detected)* | Path of Beckhoff's package manager (`tcpkg`), read by **Install Library…**. Empty = the confirmed `C:\Program Files\Beckhoff\TcPkg\TcPkg.exe`, then `TcPkg.exe` / `tcpkg.exe` on `PATH`. Per machine. |
 | `tcToolkit.libraries.tcpkgInstallArgs` | `["-y"]` | Extra arguments for `tcpkg install`; `-y` suppresses `tcpkg`'s own confirmation because the command already asked you. Add the flags your `tcpkg` version needs. Per machine. |
 | `tcToolkit.git.stDiff` | `manual` | `on`/`off` enable or remove the ST filter from plain `git diff` in every repository in the workspace; `manual` leaves it to the **Enable/Disable ST diffs in Git** commands. The filter writes the untracked `.git/info/attributes` and local `diff.tcst.*` Git config. |
 | `tcToolkit.xaeBuild.showWindow` | `false` | **Show the XAE window**: show the XAE Shell window for the whole *Build through XAE* instead of building headless. The window is always shown during activation, so a licence or download dialog can be answered, and it stays visible after an XAE version switch. Also in the editor's Actions menu. |

@@ -16,8 +16,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {
-    DEFAULT_TCPKG_PATH, locateTcpkg, validateCommandArg, suggestCommand, terminalScript, markerPath,
-    readMarker, installedAfter, parseTcpkgList, runTcpkgList, packageChoices
+    DEFAULT_TCPKG_PATH, TF_LICENCE_NOTE, locateTcpkg, validateCommandArg, validateSearchTerm,
+    suggestCommand, terminalScript, markerPath, readMarker, installedAfter, parseTcpkgList,
+    runTcpkgList, packageChoices, isTfPackage, licenceNote
 } = require('../src/core/tcpkg');
 const { CoreError } = require('../src/core/errors');
 
@@ -76,6 +77,15 @@ async function locateTests() {
         && missing.tried.length === 1 && missing.tried[0] === 'D:\\Nope\\TcPkg.exe',
         'a configured path that does not exist is a problem naming it, with no fallback');
 
+    const quotedPath = 'C:\\Tools\\TcPkg.exe';
+    const quotedSetting = await locateTcpkg({
+        configuredPath: `"${quotedPath}"`,
+        platform: 'win32',
+        isFile: (candidate) => candidate === quotedPath
+    });
+    assert(quotedSetting.source === 'setting' && quotedSetting.path === quotedPath,
+        `a configured path copied with surrounding quotes works (${JSON.stringify(quotedSetting)})`);
+
     const relative = await locateTcpkg({ configuredPath: 'tools\\TcPkg.exe', platform: 'win32', isFile: () => true });
     assert(relative.source === 'none' && /absolute Windows path/.test(relative.problem || ''),
         'a relative configured path is refused, never resolved');
@@ -108,6 +118,12 @@ function argumentTests() {
     for (const value of ['', '   ', 'a b', 'a"b', "a'b", 'a`b', 'a$b', 'a;b', 'a|b', 'a&b', 'a<b', 'a>b', 'a\u0001b']) {
         assert(refuses(() => validateCommandArg(value)), `${JSON.stringify(value)} is refused as a tcpkg argument`);
     }
+    assert(validateSearchTerm('Acme Library') === 'Acme Library' && validateSearchTerm('  Tc2_MC2  ') === 'Tc2_MC2'
+        && validateSearchTerm('a;b') === 'a;b',
+        'a search term may contain spaces and semicolons, and is trimmed');
+    for (const value of ['', '   ', '-y', '--as-json', 'a\u0001b', '\ttab']) {
+        assert(refuses(() => validateSearchTerm(value)), `${JSON.stringify(value)} is refused as a tcpkg search term`);
+    }
 }
 
 function commandTests() {
@@ -129,6 +145,17 @@ function commandTests() {
 
     const quoted = suggestCommand({ tcpkgPath: 'C:\\A B\\TcPkg.exe', libraryName: 'X' });
     assert(quoted.text.startsWith('"C:\\A B\\TcPkg.exe" list X'), 'a path with a space is quoted in the text');
+
+    const spaced = suggestCommand({ tcpkgPath: 'C:\\TcPkg.exe', libraryName: 'Acme Library' });
+    assert(spaced.kind === 'list'
+        && JSON.stringify(spaced.argv) === JSON.stringify(['C:\\TcPkg.exe', 'list', 'Acme Library'])
+        && spaced.text === 'C:\\TcPkg.exe list "Acme Library"',
+        `a search term with spaces stays one argument and is quoted in the text (${spaced.text})`);
+
+    assert(refuses(() => suggestCommand({ tcpkgPath: 'C:\\TcPkg.exe', packageName: '-y' })),
+        'a package name that looks like a tcpkg option is refused');
+    assert(refuses(() => suggestCommand({ tcpkgPath: 'C:\\TcPkg.exe', libraryName: '-y' })),
+        'a search term that looks like a tcpkg option is refused');
 
     assert(refuses(() => suggestCommand({ tcpkgPath: '', packageName: 'P' })), 'a command without tcpkg is refused');
     assert(refuses(() => suggestCommand({ tcpkgPath: 'C:\\TcPkg.exe' })), 'a command without a package or library is refused');
@@ -179,6 +206,17 @@ async function markerTests() {
         assert(exit.status === 'exit' && exit.exitCode === 0 && !fs.existsSync(file),
             'an exit marker gives its code and is deleted');
 
+        fs.writeFileSync(file, 'exit=-3', 'ascii');
+        const negative = await readMarker(file);
+        assert(negative.status === 'exit' && negative.exitCode === -3, 'a negative exit code is read');
+
+        for (const partial of ['exit=', 'exit=12abc', 'exit=3 4']) {
+            fs.writeFileSync(file, partial, 'ascii');
+            const broken = await readMarker(file);
+            assert(broken.status === 'error' && (broken.message || '').includes(`marker held "${partial}"`) && !fs.existsSync(file),
+                `a partial or garbled marker ${JSON.stringify(partial)} is an error, never exit 0`);
+        }
+
         fs.writeFileSync(file, '\uFEFFexit=3', 'utf8');
         const bom = await readMarker(file);
         assert(bom.status === 'exit' && bom.exitCode === 3, 'a UTF-8 BOM before the marker is tolerated');
@@ -196,6 +234,10 @@ async function markerTests() {
     }
 }
 
+// Captured from the real tool on the user's laptop (TcPkg 2.6.37, 2026-12-11):
+//   "C:\Program Files\Beckhoff\TcPkg\TcPkg.exe" list Tc2_TcpIp --as-json
+// returned this element (the JSON option after the positional term works). Only fields the test does
+// not assert are left out here.
 const LIST_JSON = JSON.stringify([{
     Id: 'TwinCAT.XAE.PLC.Lib.Tc2_TcpIp',
     Version: '3.4.6',
@@ -293,7 +335,7 @@ async function listRunTests() {
     assert(!linuxCalled && linux.packages.length === 0 && /Windows tool/.test(linux.note),
         'a non-Windows platform runs nothing and says tcpkg is a Windows tool');
 
-    for (const term of ['', '   ', 'a b', 'a;b']) {
+    for (const term of ['', '   ', '-y', '--as-json', 'a\u0001b']) {
         let refused = false;
         try {
             await runTcpkgList({ tcpkgPath: 'C:\\TcPkg.exe', term, execFile: success, platform: 'win32' });
@@ -302,6 +344,18 @@ async function listRunTests() {
         }
         assert(refused, `an invalid search term ${JSON.stringify(term)} is refused`);
     }
+
+    let spacedArgs = null;
+    const spaced = await runTcpkgList({
+        tcpkgPath: 'C:\\TcPkg.exe', term: 'Tc2 TcpIp', platform: 'win32',
+        execFile: (command, args, options, callback) => {
+            spacedArgs = args;
+            callback(null, '[]', '');
+        }
+    });
+    assert(JSON.stringify(spacedArgs) === JSON.stringify(['list', 'Tc2 TcpIp', '--as-json'])
+        && spaced.packages.length === 0 && spaced.note === '',
+        'a search term with spaces reaches tcpkg as one argument');
 }
 
 function packageChoiceTests() {
@@ -318,6 +372,15 @@ function packageChoiceTests() {
         'preview is marked, and the description is the detail when there is no title');
     const bare = packageChoices([{ id: 'P', version: '', source: '', preview: false, title: '', description: '' }]);
     assert(bare[0].description === '', 'an entry with nothing else has an empty description');
+
+    assert(isTfPackage('TF6310.TcpIp.XAE') && isTfPackage('tf1234') && !isTfPackage('Tc2_MC2') && !isTfPackage(''),
+        'a Beckhoff TF product id is recognized, case-insensitively');
+    assert(licenceNote('TF6310.TcpIp.XAE') === TF_LICENCE_NOTE && licenceNote('Tc2_MC2') === '',
+        'only a TF package gets the licence sentence');
+    const tfRow = packageChoices([{
+        id: 'TF6310.TcpIp.XAE', version: '1.0', source: 'Feed', preview: false, title: 'TcpIp', description: ''
+    }]);
+    assert(tfRow[0].detail.includes(TF_LICENCE_NOTE), 'a TF package row carries the licence sentence in its detail');
 }
 
 function installedTests() {    const store = { libraries: [{ title: 'Tc2_MC2', namespace: 'Tc2_MC2' }, { title: 'Other', namespace: 'Other.NS' }] };

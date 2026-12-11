@@ -545,7 +545,7 @@ function createLibraryTools(env) {
             name: 'suggest_libraries',
             description: 'Ranks vendor libraries for a task by its words against each library\'s name, category, description and symbol names/summaries, and marks each as already referenced '
                 + 'by a .plcproj in the root, installed (add it in XAE\'s Library Manager), not installed, or installed state unknown when no store can be read. '
-                + 'For a library that is not installed, the answer also prints the exact tcpkg command that would install it (or the `tcpkg list` term when its package is unknown). '
+                + 'For a library that is not installed, when tcpkg is located the answer also prints the tcpkg command that would install it (or the `tcpkg list` term when its package is unknown); otherwise a note says to set tcToolkit.libraries.tcpkgPath. '
                 + 'Read-only and it never runs tcpkg: show that command to the user, never run it yourself. Declarations only, no behaviour.',
             inputSchema: {
                 type: 'object',

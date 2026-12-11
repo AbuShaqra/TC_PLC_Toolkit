@@ -31,8 +31,10 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `packageName=version`, `-y`/`--bypass`/`--bypass-confirmation`/`--no-prompt` to suppress its own
   confirmation, `list [<package>]` and `list -i` printing `Name Version` lines; default install args
   `["-y"]`, the VS Code modal is the confirmation). Remaining: the Windows hand check (confirmation,
-  elevation/UAC, marker + store re-read) and the stub-pack `<Lib>.docs.json` `package` mappings, which
-  are not derivable from an archive.
+  elevation/UAC, marker + store re-read, the real `--as-json` output). The stub-pack
+  `<Lib>.docs.json` `package` mappings are being added in the public packs repo by a parallel session
+  (pack 0.4.0 ships docs but has no `package`; the toolkit's `parseDocs` already accepts the optional
+  field, so no toolkit change is needed when the packs publish).
 - **R23 library stub packs in test runs (2026-12-08, PR #124):** `runProjectTests` takes `libraryStubs` and
   passes one `-L` folder per referenced pack; Test Explorer and MCP `run_tests` use
   `tcToolkit.tests.libraryStubs` (`download`/`off`) and `libraryStubsFolder`. Index
@@ -228,7 +230,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 
 ## Start here (next session)
 - **R25 phase 1 done (PR #140); phase 2 (`tcpkg`) is being built on `r25-tcpkg-install`** (CLI confirmed;
-  the Windows hand check and the stub-pack `package` mappings remain); **S20 item 100 paused.**
+  the Windows hand check remains, and the stub-pack `package` mappings are in progress in the packs repo);
+  **S20 item 100 paused.**
 - **MCP server, R16** (spec `docs/superpowers/specs/2026-12-01-mcp-server-design.md`). **Done 2026-12-01:** phases 1b, 1–6 merged (#54–#61; #61 = docs: CHANGELOG Unreleased, README, user guide "AI agents (MCP server)", spec Status). Not yet released. Follow-ups from the user's first test (2026-12-02), merged as #62: *Connect AI Agent…* on the Start Page ("AI agents" card) and a sparkle button in the PLC Objects title bar (the command was palette-only); `xae_build` asked with an empty elicitation form and Claude Code declined it without showing the user (cause likely, unproven) — now a one-field "Build now" form, refusals say what the client answered, and new user-scope setting `tcToolkit.mcp.confirmXaeBuild` (default on; env can only turn it on once config.json exists) skips the question. Hand check owed: an agent XAE build from Claude Code with the new form. Design, accepted races and limits live in DEVELOPMENT.md; user-facing behaviour in the guide.
   **Decisions taken by Claude, still to flag to the user:** `xae_build` unlisted off Windows but a call refused; no XAE Shell pre-check/substitution, a stall waits for the timeout; `compile`/`xae_build` name unsaved files, not refuse; clients = Claude Code user/project, Cursor, Windsurf, Claude Desktop (`--root`), Codex (line-based TOML merge); config.json holds only keys set in VS Code (gate from user scope only); entry command `node` ≥ 18 else VS Code's exe + `ELECTRON_RUN_AS_NODE`; no `onStartupFinished` (config.json written only when the extension activates); `create_project` may write into the cwd (not home / fs root). **Residual risk (documented in the guide):** an agent that can edit its client entry (`.mcp.json`) can change the launch command or set `TC_TOOLKIT_MCP_DIR` (another folder: no config.json, no unsaved-edit list, no XAE locks, gate from the env); `~/.tc-toolkit` is the user's to protect; a remote extension host's unsaved edits are invisible to a local server.
   **Hand checks owed (real VS Code / Windows):** OS trash, editor follows a drag, failed .plcproj save leaves the doc dirty, tree redraw, the prompts; VS Code reloads a clean custom-editor document on an external write; the conflict notification and diff; Connect writes each client and the client starts the server; Copilot lists "TC Toolkit" (VS Code ≥ 1.101); config.json rewritten on a setting change; one real `xae_build` run, and a VS Code XAE build refused while an agent's runs. **Found, not fixed (backlog):** `diagnostics` on a property GET accessor's declaration pane reports one line low and treats its VAR block as statements (`VAR / q : T_NOPE; / END_VAR` → `3:2 q is not declared`; compile says 2:6). Rename for agents is the first follow-up (spec non-goal). Launcher live-run checks skip on Node < 18 (CI's Node 16 leg).

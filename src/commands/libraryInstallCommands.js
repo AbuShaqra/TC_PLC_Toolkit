@@ -6,8 +6,9 @@
  *
  * The command is deliberately cautious. It first shows the exact command; only an explicit modal
  * confirmation runs it. TwinCAT XAE must be closed first (it is checked, and the user is asked to
- * close it). `tcpkg` runs elevated in a visible VS Code terminal — the Windows admin prompt and its
- * output are the user's to see and accept. Credentials and package feeds stay in the user's own
+ * close it). The VS Code terminal runs a NON-elevated PowerShell that starts `tcpkg` elevated through
+ * `Start-Process -Verb RunAs`, in its own visible console — the Windows admin prompt and the output are
+ * the user's to see and accept. Credentials and package feeds stay in the user's own
  * `tcpkg` setup: the toolkit never asks for or stores them.
  *
  * Agents never reach this command: the MCP server only prints the `tcpkg` command in
@@ -24,7 +25,7 @@ const fs = require('fs');
 const vscode = require('vscode');
 const {
     locateTcpkg, validateCommandArg, suggestCommand, terminalScript, markerPath, readMarker,
-    installedAfter, runTcpkgList, packageChoices, INSTALL_TIMEOUT_MS
+    installedAfter, runTcpkgList, packageChoices, licenceNote, INSTALL_TIMEOUT_MS
 } = require('../core/tcpkg');
 const { discoverInstalledLibraries, describeStore, xaeIsRunning } = require('../core/libraryReferences');
 const { loadCatalog } = require('../core/stubLibrary');
@@ -324,6 +325,7 @@ async function installLibrary() {
                 plan.text,
                 '',
                 'It runs elevated: accept the Windows prompt to let it install.',
+                ...(licenceNote(packageName) ? [licenceNote(packageName)] : []),
                 'Your credentials and package feeds stay in your own tcpkg setup.'
             ].join('\n')
         },

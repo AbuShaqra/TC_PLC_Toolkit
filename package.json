@@ -1119,7 +1119,7 @@
             "type": "string",
             "default": "",
             "scope": "machine",
-            "markdownDescription": "**Path of Beckhoff's package manager (`tcpkg`).** Read by *Install Library…* to install a library that is not installed on this machine yet. Empty = detect it, trying `C:\\Program Files\\Beckhoff\\TcPkg\\TcPkg.exe` first and then `TcPkg.exe` on `PATH`. The tool runs only after you confirm the exact command, elevated in a terminal; your credentials and feeds stay in your own `tcpkg` setup."
+            "markdownDescription": "**Path of Beckhoff's package manager (`tcpkg`).** Read by *Install Library…* to install a library that is not installed on this machine yet. Empty = detect it, trying `C:\\Program Files\\Beckhoff\\TcPkg\\TcPkg.exe` first and then `TcPkg.exe` / `tcpkg.exe` on `PATH`. The tool runs only after you confirm the exact command, elevated in a terminal; your credentials and feeds stay in your own `tcpkg` setup."
           },
           "tcToolkit.libraries.tcpkgInstallArgs": {
             "type": "array",

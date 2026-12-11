@@ -110,6 +110,28 @@ function validateCommandArg(value) {
 }
 
 /**
+ * Validates a search term for `tcpkg list`. Unlike an install argument, a term may contain spaces
+ * (a library title); it must not be empty, hold a control character, or start with `-` (a term is not
+ * a flag, and a catalog/docs value must never be read as one). The trimmed term is returned.
+ * @param {unknown} value
+ * @returns {string}
+ * @throws {CoreError} `bad-argument`.
+ */
+function validateSearchTerm(value) {
+    const raw = typeof value === 'string' ? value : String(value ?? '');
+    // eslint-disable-next-line no-control-regex
+    if (/[\u0000-\u001f\u007f]/.test(raw)) {
+        throw new CoreError('bad-argument', 'A tcpkg search term may not contain control characters.');
+    }
+    const text = raw.trim();
+    if (!text) throw new CoreError('bad-argument', 'A tcpkg search term must not be empty.');
+    if (text.startsWith('-')) {
+        throw new CoreError('bad-argument', `"${text}" looks like a tcpkg option; a search term may not start with "-".`);
+    }
+    return text;
+}
+
+/**
  * Whether a path exists and is a file. The injectable form lets a test answer without the disk.
  * @param {string} candidate
  * @returns {Promise<boolean>}
@@ -135,7 +157,8 @@ async function locateTcpkg(options = {}) {
     const env = options.env || process.env;
     const isFile = options.isFile || isExistingFile;
     const tried = [];
-    const configured = String(options.configuredPath || '').trim();
+    // Explorer's "Copy as path" wraps the path in quotes; strip them before the checks.
+    const configured = String(options.configuredPath || '').trim().replace(/^"(.*)"$/, '$1').trim();
     if (platform !== 'win32') {
         return { path: '', source: 'none', tried, problem: 'tcpkg is a Windows tool; it cannot be run on this platform.' };
     }
@@ -196,13 +219,15 @@ function suggestCommand(options = {}) {
     /** @type {TcpkgCommand} */
     let command;
     if (packageName) {
+        // A package is not a flag: `installArgs` carries the flags, never the package name.
+        if (packageName.startsWith('-')) {
+            throw new CoreError('bad-argument', `"${packageName}" looks like a tcpkg option; a package name may not start with "-".`);
+        }
         validateCommandArg(packageName);
         const args = (Array.isArray(options.installArgs) ? options.installArgs : []).map(validateCommandArg);
         command = { kind: 'install', argv: [tcpkgPath, 'install', packageName, ...args], text: '' };
     } else {
-        const libraryName = typeof options.libraryName === 'string' ? options.libraryName.trim() : '';
-        if (!libraryName) throw new CoreError('bad-argument', 'A package name or a library name is needed.');
-        validateCommandArg(libraryName);
+        const libraryName = validateSearchTerm(options.libraryName);
         command = { kind: 'list', argv: [tcpkgPath, 'list', libraryName], text: '' };
     }
     command.text = command.argv.map(displayToken).join(' ');
@@ -234,10 +259,10 @@ function terminalScript(options = {}) {
         'try {',
         `  $p = Start-Process -FilePath ${psQuote(tcpkgPath)} -ArgumentList @(${argv.map(psQuote).join(', ')}) -Verb RunAs -Wait -PassThru`,
         "  Write-Host ('TcPkg exit code: ' + $p.ExitCode)",
-        `  Set-Content -LiteralPath ${psQuote(markerFile)} -Value ('exit=' + $p.ExitCode) -Encoding ASCII`,
+        `  Set-Content -LiteralPath ${psQuote(markerFile)} -Value ('exit=' + $p.ExitCode) -Encoding UTF8`,
         '} catch {',
         "  Write-Host ('TcPkg did not run: ' + $_.Exception.Message)",
-        `  Set-Content -LiteralPath ${psQuote(markerFile)} -Value ('error=' + $_.Exception.Message) -Encoding ASCII`,
+        `  Set-Content -LiteralPath ${psQuote(markerFile)} -Value ('error=' + $_.Exception.Message) -Encoding UTF8`,
         '}'
     ].join('\n');
     return {
@@ -272,21 +297,21 @@ async function readMarker(file) {
     }
     const clean = String(text).replace(/^\uFEFF/, '').trim();
     /** @type {MarkerState} */
-    let state = { status: 'pending' };
-    if (clean.startsWith('exit=')) {
-        const exitCode = Number(clean.slice('exit='.length).trim());
-        state = Number.isFinite(exitCode)
-            ? { status: 'exit', exitCode }
-            : { status: 'error', message: `the marker held "${clean}"` };
+    let state;
+    if (clean === '') {
+        return { status: 'pending' };
+    } else if (/^exit=-?\d+$/.test(clean)) {
+        state = { status: 'exit', exitCode: Number(clean.slice('exit='.length)) };
     } else if (clean.startsWith('error=')) {
-        state = { status: 'error', message: clean.slice('error='.length).trim() };
+        state = { status: 'error', message: clean.slice('error='.length) };
+    } else {
+        // A partial or garbled marker is an error, never the exit code 0.
+        state = { status: 'error', message: `the marker held "${clean}"` };
     }
-    if (state.status !== 'pending') {
-        try {
-            await fs.promises.unlink(file);
-        } catch {
-            // the marker is already gone, or the temp folder is not writable: the outcome is known
-        }
+    try {
+        await fs.promises.unlink(file);
+    } catch {
+        // the marker is already gone, or the temp folder is not writable: the outcome is known
     }
     return state;
 }
@@ -345,9 +370,7 @@ function parseTcpkgList(stdout) {
  */
 async function runTcpkgList(options = {}) {
     const tcpkgPath = String(options.tcpkgPath || '').trim();
-    const term = typeof options.term === 'string' && options.term.trim() !== '' ? options.term.trim() : '';
-    if (!term) throw new CoreError('bad-argument', 'A package search term is required.');
-    validateCommandArg(term);
+    const term = validateSearchTerm(options.term);
     const platform = options.platform || process.platform;
     if (platform !== 'win32') {
         return { packages: [], note: 'tcpkg is a Windows tool; it cannot be run on this platform.' };
@@ -404,8 +427,33 @@ async function runTcpkgList(options = {}) {
 }
 
 /**
+ * The licence sentence for a TF product package: engineering installs are licence-free, but running
+ * the product on a target may need one.
+ */
+const TF_LICENCE_NOTE = 'Engineering installs work without a licence; running the product on a target may need one.';
+
+/**
+ * Whether a package id is a Beckhoff TF product (`TF6310.TcpIp.XAE`).
+ * @param {unknown} packageId
+ * @returns {boolean}
+ */
+function isTfPackage(packageId) {
+    return /^TF\d/i.test(String(packageId || '').trim());
+}
+
+/**
+ * The licence sentence for a package id ('' when it is not a TF product).
+ * @param {unknown} packageId
+ * @returns {string}
+ */
+function licenceNote(packageId) {
+    return isTfPackage(packageId) ? TF_LICENCE_NOTE : '';
+}
+
+/**
  * QuickPick rows for a lookup: the id, the version/source/preview line, and the title (or
- * description) as the detail. Pure, so the harness can drive it.
+ * description) as the detail. A TF package's detail also carries the licence sentence. Pure, so the
+ * harness can drive it.
  * @param {TcpkgPackage[]} packages
  * @returns {Array<{label: string, description: string, detail: string, id: string}>}
  */
@@ -414,10 +462,12 @@ function packageChoices(packages) {
         let description = pkg.version || '';
         if (pkg.source) description += `${description ? ' — ' : '— '}${pkg.source}`;
         if (pkg.preview) description += ' (preview)';
+        const detail = pkg.title || pkg.description || '';
+        const note = licenceNote(pkg.id);
         return {
             label: pkg.id,
             description: description.trim(),
-            detail: pkg.title || pkg.description || '',
+            detail: note ? `${detail ? `${detail} · ` : ''}${note}` : detail,
             id: pkg.id
         };
     });
@@ -442,8 +492,10 @@ function installedAfter(discovery, wanted = {}) {
 module.exports = {
     DEFAULT_TCPKG_PATH,
     INSTALL_TIMEOUT_MS,
+    TF_LICENCE_NOTE,
     locateTcpkg,
     validateCommandArg,
+    validateSearchTerm,
     suggestCommand,
     terminalScript,
     markerPath,
@@ -451,5 +503,7 @@ module.exports = {
     parseTcpkgList,
     runTcpkgList,
     packageChoices,
+    isTfPackage,
+    licenceNote,
     installedAfter
 };

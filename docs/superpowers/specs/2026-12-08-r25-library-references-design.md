@@ -136,8 +136,10 @@ suggest the command; they never run it. Credentials stay in the user's `tcpkg` s
   asked to close it. The toolkit never stores or asks for credentials; feeds and sign-in stay in the user's
   `tcpkg` setup, and a missing feed is reported with `tcpkg`'s own message.
 - **After it exits:** re-read the store; if the library is now there, offer the reference. Engineering
-  installs work without a licence; running the product on a target may need one, and the picker says so for
-  TF packages. `tcpkg list -i` is a cross-check where present; the folders remain the source of truth.
+  installs work without a licence; running the product on a target may need one, and the package picker
+  row and the confirmation modal say so for a TF product package (`/^TF\d/i`).
+  `tcpkg list -i` as a cross-check is intentionally deferred (user decision, 2026-12-11): the folders
+  remain the source of truth.
 
 Settings: `tcToolkit.libraries.tcpkgPath` (string, default `''` = discovery) and
 `tcToolkit.libraries.tcpkgInstallArgs` (string array; default `["-y"]` — `-y` suppresses `tcpkg`'s own
@@ -152,6 +154,11 @@ turns up.
   (it implies `-y`).
 - `tcpkg list [<package>]` searches; `-i, --installed` lists installed packages (`Name Version` lines,
   ending `N package(s) found.`), useful as a cross-check where the folders disagree.
+
+Captured 2026-12-11 (TcPkg 2.6.37): `"C:\Program Files\Beckhoff\TcPkg\TcPkg.exe" list Tc2_TcpIp --as-json`
+returned
+`[{"Id":"TwinCAT.XAE.PLC.Lib.Tc2_TcpIp","Version":"3.4.6","Source":"Beckhoff Stable Feed","IsPreview":false,"Workload":false,"Variant":null,"Category":null,"Title":"Beckhoff TwinCAT XAE PLC Library Tc2_TcpIp","Description":"Content: PLC library Tc2_TcpIp v3.4.6.0",...}]`
+— the JSON option after the positional term works, and that shape is what `parseTcpkgList` reads.
 
 ## Still to confirm on a real machine
 
