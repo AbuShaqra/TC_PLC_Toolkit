@@ -625,7 +625,7 @@ src/
                         WorkspaceEdit with the .plcproj entry and the file move, so one undo restores
                         it all) + TC Toolkit: Undo Last Rename (runs `undo` from a text editor)
     libraryCommands     "PLC Libraries" commands (refresh, insert, copy, Update Library Definitions)
-    libraryReferenceCommands  R25 phase 1 *Add Library Reference…* (`tcToolkit.addLibraryReference`):
+    libraryReferenceCommands  R25 phase 1 *Add Library Reference…* (`tcToolkit.libraries.addReference`):
                         installed libraries from core/libraryReferences, the active file's project (else
                         the only one, else a QuickPick), a library/version/namespace pick, the
                         .plcproj block through writeDocumentText (open documents stay in step), the

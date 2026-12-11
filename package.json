@@ -97,7 +97,7 @@
     "onCommand:tcToolkit.tests.runFile",
     "onCommand:tcToolkit.tests.refresh",
     "onCommand:tcToolkit.tests.open",
-    "onCommand:tcToolkit.addLibraryReference"
+    "onCommand:tcToolkit.libraries.addReference"
   ],
   "contributes": {
     "customEditors": [
@@ -571,7 +571,7 @@
         "category": "TC Toolkit"
       },
       {
-        "command": "tcToolkit.addLibraryReference",
+        "command": "tcToolkit.libraries.addReference",
         "title": "Add Library Reference…",
         "category": "TC Toolkit"
       }
@@ -648,7 +648,7 @@
           "group": "navigation@2"
         },
         {
-          "command": "tcToolkit.addLibraryReference",
+          "command": "tcToolkit.libraries.addReference",
           "when": "view == twincatLibraries",
           "group": "navigation@3"
         },

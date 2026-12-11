@@ -1,6 +1,6 @@
 /**
  * @file commands/libraryReferenceCommands.js
- * @description R25 phase 1's *Add Library Reference…* command (`tcToolkit.addLibraryReference`): pick an
+ * @description R25 phase 1's *Add Library Reference…* command (`tcToolkit.libraries.addReference`): pick an
  * installed vendor library, an optional installed version and its namespace, then write the reference
  * into a PLC project's `.plcproj` through the text-document layer so the file on disk and any open
  * editor stay in step.
@@ -27,7 +27,7 @@ const { writeDocumentText } = require('../plcProjHelper');
 /** The settings group this command reads. */
 const SETTINGS = 'tcToolkit.libraries';
 /** The command id. */
-const COMMAND = 'tcToolkit.addLibraryReference';
+const COMMAND = 'tcToolkit.libraries.addReference';
 
 /** @param {Object|null} map @returns {Array<Object>} */
 function projectList(map) {
