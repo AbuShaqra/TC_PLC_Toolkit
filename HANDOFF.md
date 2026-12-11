@@ -19,28 +19,24 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   artifact page was not republished:** this session's credential is a gateway, not a claude.ai login, so every
   Artifact call is refused; republish `docs/roadmap.html` to
   <https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv> next session.
-- **R25 library references (in progress, 2026-12-11):** phase 1 adds installed-library discovery (Managed
-  Libraries + `tcToolkit.libraries.repositoryFolders`), "Add Library Reference…" in PLC Libraries, MCP
-  `add_library_reference`, and installed marking in `suggest_libraries`. Metadata (DefaultNamespace,
-  Company, Version, Placeholder) comes from the archive's string table; the design was
-  [reconstructed](docs/superpowers/specs/2026-12-08-r25-library-references-design.md) because the original
-  spec file was never committed. Phase 2 (`tcpkg`, 4026) waits for the real-machine facts.
-- **R23 library stub packs in test runs (2026-12-08, user ask; merged into `dev` as PR #124):**
-  new `src/core/stubPacks.js`; `runProjectTests` takes `libraryStubs` (omitted = none, so bare callers and the
-  existing harnesses never fetch) and passes one `-L` folder per referenced pack; the Test Explorer and MCP
-  `run_tests` pass `tcToolkit.tests.libraryStubs` (`download` default / `off`) and `tcToolkit.tests.libraryStubsFolder`.
-  Index URL `https://github.com/AbuShaqra/tc-toolkit-stubs/releases/latest/download/index.json` (format 1:
-  `{formatVersion, packVersion, libraries: {Name: {file, sha256, dependencies, stlibFormatVersion}}}`). The PLC Libraries view fills a library that has no local types from its pack
-  (`src/core/stubCatalog.js`, marked "stub"; same setting). First release v0.1.0 (12 packs) published 2026-12-08 from the pack CI to the public `AbuShaqra/tc-toolkit-stubs`; a real download of Tc2_MC2 (+ Tc2_System) through `stubPackDirs` was checked. Offline with no cache, a run notes "could not fetch the pack index" and runs without stubs. An index whose `platform` is not `twincat3` is refused (the packs are TwinCAT 3 only; user rule 2026-12-08). Harness `test/test_stub_packs.js` (fake fetch;
-  the end-to-end part builds a demo `.stlib` with the bundled compiler and needs g++). **Build is deliberately not
-  wired:** a stub leaves out a pin whose type it lacks, so in Compile Project correct code using that pin would be
-  flagged (the zero-false-positive rule); Build keeps R3.4's exact local declarations. **Security note:** a pack is
-  compiled into C++ that the test run executes; the index's SHA-256 only guards transport, so signing the index is
-  the next step if packs ever come from anywhere but the user's own release.
-  **Compiler gaps found while building packs (not yet in docs/fork-followups.md, user to decide):** a METHOD call on
-  a `VAR_IN_OUT` FB fails g++ (also in plain project code; workaround `REFERENCE TO` + `REF=`); `MOCK` of a library FB
-  instance fails g++ (`__mock_state_`); a library cannot export a STRUCT with BIT members; an enum value named like a
-  C macro (`SEEK_SET`) breaks the generated C++; an enum value initialised with `TO_DINT(…)` is refused.
+- **R25 library references: phase 1 done 2026-12-11 (PR #140, merged `2b8df7d`); phase 2 open.** Adds
+  installed-library discovery in both confirmed XAE stores (4026 ProgramData, 4024
+  `C:\TwinCAT\3.1\Components\Plc\Managed Libraries`; auto-detected, both walked) plus
+  `repositoryFolders`, "Add Library Reference…" (unpinned/pinned, byte-preserving `.plcproj`), MCP
+  `add_library_reference`, and installed marking in `suggest_libraries`. Metadata
+  (DefaultNamespace/Company/Version/Placeholder) comes from the archive string table; the
+  [spec](docs/superpowers/specs/2026-12-08-r25-library-references-design.md) was reconstructed. Gates
+  167/167 FULL; independent review + recheck. Phase 2 (`tcpkg`, 4026) waits for the no-prompt flag/install
+  args and the Windows hand checks.
+- **R23 library stub packs in test runs (2026-12-08, PR #124):** `runProjectTests` takes `libraryStubs` and
+  passes one `-L` folder per referenced pack; Test Explorer and MCP `run_tests` use
+  `tcToolkit.tests.libraryStubs` (`download`/`off`) and `libraryStubsFolder`. Index
+  `https://github.com/AbuShaqra/tc-toolkit-stubs/releases/latest/download/index.json` (format 1); the PLC
+  Libraries view fills missing types from a pack (`stubCatalog.js`, "stub"); a non-`twincat3` index is refused.
+  `test_stub_packs.js` (fake fetch; g++ end to end). **Build is deliberately not wired** (a stub may omit a pin →
+  false positive); **the index SHA-256 guards transport only** (signing is next if packs leave the user's own
+  release). Compiler gaps found while building packs (still to schedule): a METHOD call on a VAR_IN_OUT FB,
+  MOCK of a library FB, a STRUCT with BIT members, a macro-named enum value, `TO_DINT(enum)`.
 - **R22 website (GitHub Pages) merged into `dev` (2026-12-07, PR #107, `9207c37`):** `site/` (landing page + `assets/` CSS, IDE demo video, `ide.png`),
   `scripts/landing-page/build-site.js` (docs pages from `docs/user-guide.md`, README Install, CHANGELOG into `_site/`;
   fails when a new `##` guide section is in no `GROUPS` entry), `scripts/landing-page/record-demo.js` (re-records the
@@ -226,7 +222,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   names a private repository the user wants kept out of this repo; the final tree is clean. Delete the branch after.
 
 ## Start here (next session)
-- **R25 phase 1 in progress** (add library reference); phase 2 (`tcpkg`) waits for the real-machine checks; S20 item 100 paused.
+- **R25 phase 1 done (PR #140); phase 2 (`tcpkg`) waits for the real-machine checks; S20 item 100 paused.**
 - **MCP server, R16** (spec `docs/superpowers/specs/2026-12-01-mcp-server-design.md`). **Done 2026-12-01:** phases 1b, 1–6 merged (#54–#61; #61 = docs: CHANGELOG Unreleased, README, user guide "AI agents (MCP server)", spec Status). Not yet released. Follow-ups from the user's first test (2026-12-02), merged as #62: *Connect AI Agent…* on the Start Page ("AI agents" card) and a sparkle button in the PLC Objects title bar (the command was palette-only); `xae_build` asked with an empty elicitation form and Claude Code declined it without showing the user (cause likely, unproven) — now a one-field "Build now" form, refusals say what the client answered, and new user-scope setting `tcToolkit.mcp.confirmXaeBuild` (default on; env can only turn it on once config.json exists) skips the question. Hand check owed: an agent XAE build from Claude Code with the new form. Design, accepted races and limits live in DEVELOPMENT.md; user-facing behaviour in the guide.
   **Decisions taken by Claude, still to flag to the user:** `xae_build` unlisted off Windows but a call refused; no XAE Shell pre-check/substitution, a stall waits for the timeout; `compile`/`xae_build` name unsaved files, not refuse; clients = Claude Code user/project, Cursor, Windsurf, Claude Desktop (`--root`), Codex (line-based TOML merge); config.json holds only keys set in VS Code (gate from user scope only); entry command `node` ≥ 18 else VS Code's exe + `ELECTRON_RUN_AS_NODE`; no `onStartupFinished` (config.json written only when the extension activates); `create_project` may write into the cwd (not home / fs root). **Residual risk (documented in the guide):** an agent that can edit its client entry (`.mcp.json`) can change the launch command or set `TC_TOOLKIT_MCP_DIR` (another folder: no config.json, no unsaved-edit list, no XAE locks, gate from the env); `~/.tc-toolkit` is the user's to protect; a remote extension host's unsaved edits are invisible to a local server.
   **Hand checks owed (real VS Code / Windows):** OS trash, editor follows a drag, failed .plcproj save leaves the doc dirty, tree redraw, the prompts; VS Code reloads a clean custom-editor document on an external write; the conflict notification and diff; Connect writes each client and the client starts the server; Copilot lists "TC Toolkit" (VS Code ≥ 1.101); config.json rewritten on a setting change; one real `xae_build` run, and a VS Code XAE build refused while an agent's runs. **Found, not fixed (backlog):** `diagnostics` on a property GET accessor's declaration pane reports one line low and treats its VAR block as statements (`VAR / q : T_NOPE; / END_VAR` → `3:2 q is not declared`; compile says 2:6). Rename for agents is the first follow-up (spec non-goal). Launcher live-run checks skip on Node < 18 (CI's Node 16 leg).
