@@ -16,8 +16,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `suggest_libraries` — read-only and ungated; docs are fetched first and only the small docs files are fetched for
   a search; older packs fall back to the `.stlib` manifest + shipped ST; `off` and a custom folder follow the R23
   settings. Gates: lint, typecheck, `test_stub_library`, `test_mcp_library_tools`, `test_mcp_server`,
-  `test_stub_packs`, `REQUIRE_FULL_SUITE=1 npm test` **165/165, Coverage: FULL**. **Uncommitted, PR pending.**
-  `ROADMAP.md` + `docs/roadmap.html` say In progress. **The artifact page could not be republished:** this
+  `test_stub_packs`, `REQUIRE_FULL_SUITE=1 npm test` **165/165, Coverage: FULL**. Committed on
+  `r24-library-tools`; **PR #138 to `dev`**, CI running, independent review before merge. `ROADMAP.md` +
+  `docs/roadmap.html` say In progress. **The artifact page could not be republished:** this
   session's credential is a gateway, not a claude.ai login, so every Artifact call is refused; republish
   `docs/roadmap.html` to <https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv> next session.
 - **R23 library stub packs in test runs (2026-12-08, user ask; merged into `dev` as PR #124):**
@@ -480,7 +481,9 @@ environment traps".
 
 ## Working agreement
 Implementation is delegated to the **`implementer`** agent; the main conversation owns architecture/planning/review/
-commits. **Verify every agent claim** (several haven't survived checking); agents run in parallel only with strictly
+commits. **Every finished task gets an independent reviewer agent before its gate and PR** (user ruling 2026-12-11;
+CLAUDE.md "Independent review"), with the result in the PR's **Review** section. **Verify every agent claim**
+(several haven't survived checking); agents run in parallel only with strictly
 disjoint file ownership, and never run `git stash`/`checkout`/`reset` while another agent has uncommitted work
 in the tree (2026-11-09: one stashed to count old-code failures; harmless only because the other's work was
 already committed); `package.json`/`HANDOFF.md` stay centrally owned. **Verify your own claims too** — three

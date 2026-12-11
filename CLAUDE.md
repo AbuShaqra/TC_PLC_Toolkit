@@ -33,6 +33,14 @@ time. Before adding, prune: delete what is finished and move detail into a linke
 finding outranks the limit — when it cannot be shortened without losing what someone needs to act, keep it whole and
 run over.
 
+## Independent review — every finished task (user ruling 2026-12-11)
+
+Every finished implementation task gets an **independent reviewer agent** before its gate and its PR: a separate
+agent that did not write the change, given the diff and the task's spec, reports concrete findings. The implementer
+fixes the confirmed ones (or the PR says why not), and the review result goes in the PR's **Review** section. One
+review plus one recheck, then merge; gaps the review finds in older work go to the follow-up list, not into the
+branch (`.claude/memory/review-loops-hold-the-scope-line.md`). This mirrors the STruC++ fork's rule.
+
 ## Shared memory — read it, and write to it
 
 `.claude/memory/` holds the lessons this project has already paid for, **version-controlled in the
