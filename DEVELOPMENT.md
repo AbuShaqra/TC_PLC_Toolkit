@@ -191,6 +191,7 @@ node test/test_stub_packs.js  # R23: library stub packs (index cache, SHA-256, d
 node test/test_stub_library.js # R24: a pack's declarations from docs, or the .stlib manifest + source; folder/cache/off modes; docs-only fetch
 node test/test_mcp_library_tools.js # R24: the five MCP library tools over a temporary cache and a fake fetch
 node test/test_library_references.js # R25: installed-library discovery, metadata, .plcproj insertion, BOM, pick helpers
+node test/test_tcpkg.js # R25 phase 2: locate tcpkg, validate arguments, build/quote the command, marker, list lookup, helpers
 node test/test_mcp_library_reference.js # R25: MCP add_library_reference over a temporary store (no Windows)
 node test/test_test_run_output.js     # R21: the text a run records for the Test Results panel (CRLF, per-test lines, summary)
 node test/test_test_run_panel.js      # R21: the real run handler under a stubbed vscode records the sample's run (needs g++)
@@ -293,6 +294,7 @@ per-suite without aborting on the first failure. The main ones:
 | `test/test_library_catalog.js` | The data path behind the PLC Libraries view: catalog built from the `.plcproj`, namespaces, `.tmc` types and their members. |
 | `test/test_library_scope.js` | The Libraries view's active-project scoping, both halves. Server side: `selectLibraryCatalog` (workspaceScan.js) over REAL routing on a two-`.plcproj` fixture — a file's project answers with its own catalog **even when empty** (an explicit scope never widens to the union; that widening was the old behavior and is pinned OUT), union only for no-fileUri/loose. Host side: `scopeProjectKey`/`scopeDescription`/`readLibraryResponse` plus the provider under the vscode stub — refetch only on owning-project change, description only in 2+-project workspaces (real spelling, never the identity key), bare-array responses degrade to the union, a failed request never throws. |
 | `test/test_library_references.js` | R25 phase 1, VS Code-free: the Project Information pairs from a string table (Title's GUID ignored); a test-built ZIP archive's metadata, cached by path/size/mtime, re-read after a change, and not read over 256 MiB; the folder fallbacks for title/company/version with **no** guessed namespace; the opaque v3 archive (magic, folder names, no namespace); a file directly in a root; discovery over temporary roots (async, bounded per root, unreadable roots noted, a truncated walk partial, no roots = unknown), relative paths refused/filtered with notes, an existing-but-empty store, de-duplication; auto-detection candidate precedence, the bounded ProgramData search, an explicit setting winning with no detection, no candidate with the full `tried` list, and non-Windows; XML comments ignored for the insertion target and the duplicate check; `.plcproj` insertion (PlaceholderReference group, a new ItemGroup before ProjectExtensions or `</Project>`, pinned LibraryReference, CRLF and indentation, namespace validation, duplicate refusal by title/resolution/namespace, XML escaping, every byte outside the insertion unchanged, a preserved BOM); the async XAE tasklist probe; `compareVersions` (a release after its pre-release); and the command's pure pick helpers. |
+| `test/test_tcpkg.js` | R25 phase 2, VS Code-free and hermetic (no real tcpkg, no elevation, no Windows): the confirmed host-independent default path; `locateTcpkg` (a configured path wins — quoted or not —, a missing or relative one is a `problem` with no fallback, the default, PATH with `Path` casing and `path.win32.delimiter`, `tcpkg.exe`, an async probe, non-Windows); `validateCommandArg` (package names and flags pass; whitespace, quotes, `$`, `;`, `|`, `&`, `<`, `>`, control characters and empty are refused) and `validateSearchTerm` (spaces allowed; empty, control characters, shell metacharacters and a leading `-` refused); `suggestCommand` (install appends the package and arguments, list without one, a package that looks like a flag refused, a spaced search term kept as one argument and quoted in the text); `terminalScript` (PowerShell quoting of a `'` in a path, the `-ArgumentList` contents, `-Verb RunAs -Wait -PassThru`, the atomic UTF-8 marker write through a `.tmp` and `Move-Item`, unsafe arguments refused); `markerPath`; `readMarker` (missing and empty are pending, a strict `exit=-?\d+`, a bare/garbled `exit=` is an error, error text, BOM, consumed); `parseTcpkgList`/`runTcpkgList`/`packageChoices` (the captured real element, unsafe or missing `Id` skipped, invalid JSON/non-array, a fake `execFile` for success, non-zero exit with stderr, a killed timeout, a synchronous spawn failure, a non-Windows platform, invalid terms, spaced terms); `isTfPackage`/`licenceNote` and the TF picker note; `installedAfter` (title or namespace, case-insensitive); and the command's pure helpers. |
 | `test/test_dnd_rules.js` | The Objects-tree drag & drop and copy/paste compatibility matrices: what is draggable/copyable (not virtual folders, not Get/Set accessors; directories move but do not copy), components move only within their own file yet paste cross-file (POU↔interface gated), directory-cycle and no-op rejections, duplicate-in-place file paste. |
 | `test/test_xml_rename.js` | Structural rename primitives in `xmlParser`: `renameComponentInXml` (tag Name attr + declaration header + LineIds, Ids kept), `renameVirtualFolderInXml` (folder tag + member FolderPath prefix rewrite), and the no-op-safety composition the rename command relies on (header already renamed by the reference pass → attr/LineIds still fixed, no corruption). |
 | `test/test_xml_member_order.js` | WHERE a new member lands, for both `insertComponentIntoXml` (create) and `insertComponentBlockIntoXml` (paste), via the shared `insertMemberIntoXml`. TwinCAT's loader is order-sensitive inside `<POU>`/`<Itf>`: the canonical child order is Declaration, Implementation, `Folder*`, member*, `LineIds*`, so a member must land *before* the LineIds group — appending past it is the same class of defect as the root-`<Folder>` incident that made XAE drop an FB's members from compile. Also pins the seam's 4-space indent, the root close tag keeping its own indent, CRLF preservation (including an LF block pasted into a CRLF document), a `<LineIds` literal inside CDATA not being mistaken for the anchor, and the `.TcIO` fallback (interfaces carry no LineIds at all). |
@@ -630,6 +632,14 @@ src/
                         the only one, else a QuickPick), a library/version/namespace pick, the
                         .plcproj block through writeDocumentText (open documents stay in step), the
                         Libraries view refresh, and a warning (never a block) when XAE is running
+    libraryInstallCommands  R25 phase 2 *Install Library…* (`tcToolkit.libraries.installLibrary`):
+                        a not-installed pack from the R24 catalogue → its docs `package` (else the
+                        read-only `tcpkg list` lookup and its match picker, falling back to the term and
+                        a typed name), the XAE-closed check, a modal confirmation of the exact command,
+                        then a NON-elevated PowerShell in a visible terminal whose script starts tcpkg
+                        elevated (`Start-Process -Verb RunAs`) in its own console (core/tcpkg's
+                        terminalScript) and its marker polled to completion; the store is re-read and
+                        *Add Reference…* is offered
     lspBridgeCommands   openComponent navigation + the twincat.lsp.query* Monaco↔LSP bridges
     startCommands       The TwinCAT sidebar's Start view (an empty tree, so its viewsWelcome buttons show)
                         and the start commands: Open Start Page, Create New Project (version → name →
@@ -1123,6 +1133,19 @@ src/
                         duplicates by title, resolution title or namespace; addReferenceToFile goes through
                         fsio.editTextFile (BOM and line endings kept); xaeIsRunning is an async injectable
                         tasklist probe (Windows only)
+    tcpkg               R25 phase 2, vscode-free; the only spawn is the read-only, non-elevated
+                        `tcpkg list <term> --as-json`. DEFAULT_TCPKG_PATH (the confirmed
+                        C:\Program Files\Beckhoff\TcPkg\TcPkg.exe), locateTcpkg (the absolute configured
+                        path wins and a bad one is a problem, never a fallback; else the default; else
+                        TcPkg.exe/tcpkg.exe on PATH; Windows only), validateCommandArg (no whitespace,
+                        quotes, $, ;, |, &, <, > or control characters), suggestCommand (install
+                        <package> plus the setting's arguments, or list <library>, with a copyable text
+                        that quotes only a token with whitespace), terminalScript (a PowerShell program
+                        that single-quote-escapes, Start-Process -Verb RunAs -Wait -PassThru, and writes
+                        exit=N / error=… to a marker), markerPath/readMarker (pending/exit/error, BOM
+                        tolerated, consumed), parseTcpkgList/runTcpkgList (the read-only, non-elevated
+                        `tcpkg list <term> --as-json`: safe Ids only; a failed lookup is a note, never a
+                        throw) and packageChoices/installedAfter
     compile             The compile check of one project (R3.2's orchestration): checkCompileSetup,
                         runProjectCheck (object files read through the caller's readText — the
                         extension folds unsaved and pending edits in —, check units, library
@@ -3073,6 +3096,29 @@ a launcher message changes.
   (BOM, line endings, changed-on-disk). A relative managed path is refused with the settings problem; it
   reads the store asynchronously, cached and bounded, and when XAE's folder cannot be found it reports the
   paths tried. It never installs anything and never runs `tcpkg`.
+- **Install a missing library** (R25 phase 2, `libraryInstallCommands.js` + `core/tcpkg.js`) is the one
+  place `tcpkg` runs, and only from VS Code. *Install Library…* (Libraries view / palette) locates `tcpkg`
+  — `tcToolkit.libraries.tcpkgPath`, else the confirmed
+  `C:\Program Files\Beckhoff\TcPkg\TcPkg.exe`, else `PATH`; Windows only — loads the R24 catalogue,
+  hides the libraries the installed store already has, and on a pick uses the docs' `package`; without
+  one it runs the read-only `tcpkg list <lib> --as-json` (`core/tcpkg.runTcpkgList`) and offers the
+  matches, falling back to the `tcpkg list <lib>` term and a typed name only when nothing is found. It checks TwinCAT XAE is closed, shows a modal
+  confirmation with the exact command, then starts a NON-elevated `powershell.exe` in a visible VS Code
+  terminal whose script starts `tcpkg` elevated in its own visible console:
+  `core/tcpkg.terminalScript` single-quote-escapes the literals and runs
+  `Start-Process -Verb RunAs -Wait -PassThru`, writing `exit=N` or `error=…` to a marker the command
+  polls (1 s, 30 min). The base command is `tcpkg install <package>`; the confirmed `-y` (suppress tcpkg's
+  own prompt, since our modal already asked) and any other flags come only from
+  `tcToolkit.libraries.tcpkgInstallArgs`. A TF product package's picker row and the confirmation carry the
+  licence sentence (engineering installs are licence-free; running the product on a target may not be).
+  After an exit the store is re-read and *Add Reference…* is offered from the result. The MCP never runs
+  `tcpkg`: `suggest_libraries` only prints the install command when tcpkg is located (otherwise a note to
+  set `tcToolkit.libraries.tcpkgPath`), and an agent must show it to the user. Credentials and feeds stay
+  in the user's own `tcpkg` setup.
+  **Captured from the real tool (TcPkg 2.6.37, 2026-12-11):**
+  `"C:\Program Files\Beckhoff\TcPkg\TcPkg.exe" list Tc2_TcpIp --as-json` returned
+  `[{"Id":"TwinCAT.XAE.PLC.Lib.Tc2_TcpIp","Version":"3.4.6","Source":"Beckhoff Stable Feed","IsPreview":false,…,"Title":"Beckhoff TwinCAT XAE PLC Library Tc2_TcpIp","Description":"Content: PLC library Tc2_TcpIp v3.4.6.0",…}]`
+  — the JSON option after the positional term works; `parseTcpkgList` reads that shape.
 - **Writes** (`writeTools.js`) go through `core/objects` with the Node io: one staged edit per tool, the
   `.plcproj` changed in the same edit, deletes permanent (the tool says so). Before writing, a tool reads
   the unsaved-edit state (`core/unsavedEdits`: one file per VS Code window, written by

@@ -10,6 +10,10 @@
  * spelling and the declaration text. The source is read with comments masked, so a block keyword or a
  * name in a comment is never taken for a declaration.
  *
+ * For R25 phase 2, a docs file may also carry an optional `package`: the `tcpkg` product that installs
+ * the library (`TF6310.TcpIp.XAE`). It is display-only here — *Install Library…* uses it to build the
+ * command, and `suggest_libraries` prints it; nothing reads or installs it from this module.
+ *
  * Read-only, and it keeps no cache of its own: the pack cache under `~/.tc-toolkit/library-stubs` is
  * the only one. `loadCatalog` never downloads a pack; `docsOf` downloads only a docs file (much smaller
  * than an `.stlib`), and `symbolsOf` downloads the pack itself only when a pack has no docs.
@@ -47,6 +51,7 @@ const FOLDER_SET = new Set(FOLDERS);
  * @property {string} library
  * @property {string} description
  * @property {string} [docUrl]
+ * @property {string} [package] The `tcpkg` package that installs the library (R25 phase 2; display-only).
  * @property {DocsSymbol[]} symbols
  */
 
@@ -130,6 +135,8 @@ function parseDocs(data) {
             library: raw.library.trim(),
             description: typeof raw.description === 'string' ? raw.description.trim() : '',
             ...(typeof raw.docUrl === 'string' && raw.docUrl.trim() ? { docUrl: raw.docUrl.trim() } : {}),
+            // R25 phase 2: the tcpkg package, display-only. Any other type is ignored.
+            ...(typeof raw.package === 'string' && raw.package.trim() ? { package: raw.package.trim() } : {}),
             symbols
         }
     };

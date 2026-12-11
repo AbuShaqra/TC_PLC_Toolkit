@@ -97,7 +97,8 @@
     "onCommand:tcToolkit.tests.runFile",
     "onCommand:tcToolkit.tests.refresh",
     "onCommand:tcToolkit.tests.open",
-    "onCommand:tcToolkit.libraries.addReference"
+    "onCommand:tcToolkit.libraries.addReference",
+    "onCommand:tcToolkit.libraries.installLibrary"
   ],
   "contributes": {
     "customEditors": [
@@ -574,6 +575,11 @@
         "command": "tcToolkit.libraries.addReference",
         "title": "Add Library Reference…",
         "category": "TC Toolkit"
+      },
+      {
+        "command": "tcToolkit.libraries.installLibrary",
+        "title": "Install Library…",
+        "category": "TC Toolkit"
       }
     ],
     "keybindings": [
@@ -651,6 +657,11 @@
           "command": "tcToolkit.libraries.addReference",
           "when": "view == twincatLibraries",
           "group": "navigation@3"
+        },
+        {
+          "command": "tcToolkit.libraries.installLibrary",
+          "when": "view == twincatLibraries",
+          "group": "navigation@4"
         },
         {
           "command": "twincat.goOnline",
@@ -1103,6 +1114,23 @@
             "default": [],
             "scope": "machine",
             "markdownDescription": "Extra folders holding installed `.library` / `.compiled-library` archives, read by *Add Library Reference…* in addition to `#tcToolkit.libraries.managedLibrariesPath#`. Empty = none."
+          },
+          "tcToolkit.libraries.tcpkgPath": {
+            "type": "string",
+            "default": "",
+            "scope": "machine",
+            "markdownDescription": "**Path of Beckhoff's package manager (`tcpkg`).** Read by *Install Library…* to install a library that is not installed on this machine yet. Empty = detect it, trying `C:\\Program Files\\Beckhoff\\TcPkg\\TcPkg.exe` first and then `TcPkg.exe` / `tcpkg.exe` on `PATH`. The tool runs only after you confirm the exact command, elevated in a terminal; your credentials and feeds stay in your own `tcpkg` setup."
+          },
+          "tcToolkit.libraries.tcpkgInstallArgs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [
+              "-y"
+            ],
+            "scope": "machine",
+            "markdownDescription": "**Extra arguments for `tcpkg install`.** *Install Library…* runs `tcpkg install <package>` plus these arguments. `-y` suppresses `tcpkg`'s own confirmation, since the command already asked you in a modal; remove or change it as your `tcpkg` version needs."
           }
         }
       },

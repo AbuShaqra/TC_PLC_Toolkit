@@ -74,6 +74,8 @@ const SETTINGS = Object.freeze({
     'tcToolkit.tests.libraryStubsFolder': { type: 'path', default: '' },
     'tcToolkit.libraries.managedLibrariesPath': { type: 'path', default: '' },
     'tcToolkit.libraries.repositoryFolders': { type: 'stringList', default: [] },
+    'tcToolkit.libraries.tcpkgPath': { type: 'path', default: '' },
+    'tcToolkit.libraries.tcpkgInstallArgs': { type: 'stringList', default: ['-y'] },
     'tcToolkit.xaeBuild.showWindow': { type: 'boolean', default: XAE_BUILD_DEFAULTS.showWindow },
     'tcToolkit.xaeBuild.configuration': { type: 'string', default: XAE_BUILD_DEFAULTS.configuration },
     'tcToolkit.xaeBuild.platform': { type: 'string', default: XAE_BUILD_DEFAULTS.platform },

@@ -127,26 +127,42 @@ suggest the command; they never run it. Credentials stay in the user's `tcpkg` s
 
 - **Package mapping:** `tcpkg` installs products, not single libraries (Tc2_TcpIp comes in
   `TF6310.TcpIp.XAE`). Each `<Lib>.docs.json` (R24) may carry an optional `package` field naming the
-  package; without one, the toolkit shows `tcpkg list <term>` and the user picks.
+  package. Without one, *Install Library…* searches the user's feeds with the read-only, non-elevated
+  `tcpkg list <term> --as-json` and offers the matches in a picker; it falls back to showing
+  `tcpkg list <term>` and asking for the name only when the search finds nothing (user decision,
+  2026-12-11). The MCP never runs even this read-only search.
 - **Running it:** the exact command is shown first with a modal confirmation; it runs elevated in a visible
   VS Code terminal (the Windows admin prompt and the output are visible), with XAE checked and the user
   asked to close it. The toolkit never stores or asks for credentials; feeds and sign-in stay in the user's
   `tcpkg` setup, and a missing feed is reported with `tcpkg`'s own message.
 - **After it exits:** re-read the store; if the library is now there, offer the reference. Engineering
-  installs work without a licence; running the product on a target may need one, and the picker says so for
-  TF packages. `tcpkg list -i` is a cross-check where present; the folders remain the source of truth.
+  installs work without a licence; running the product on a target may need one, and the package picker
+  row and the confirmation modal say so for a TF product package (`/^TF\d/i`).
+  `tcpkg list -i` as a cross-check is intentionally deferred (user decision, 2026-12-11): the folders
+  remain the source of truth.
 
-Settings: `tcToolkit.libraries.tcpkgPath` (string, default `''` = discovery) and the install arguments.
-The original design proposed reading the TwinCAT install dir from the registry for the 4024 path; the
-current detection uses the confirmed default/`%TwinCAT3Dir%`, and registry discovery is a follow-up if a
-non-default install turns up.
-**Confirmed on the user's laptop (2026-12-11):** `tcpkg` is `C:\Program Files\Beckhoff\TcPkg\TcPkg.exe`;
-discovery should try that path first. The no-prompt flag and the exact install arguments are still open.
+Settings: `tcToolkit.libraries.tcpkgPath` (string, default `''` = discovery) and
+`tcToolkit.libraries.tcpkgInstallArgs` (string array; default `["-y"]` — `-y` suppresses `tcpkg`'s own
+confirmation, because the command already confirmed the exact command in a modal). The original design
+proposed reading the TwinCAT install dir from the registry for the 4024 path; the current detection uses
+the confirmed default/`%TwinCAT3Dir%`, and registry discovery is a follow-up if a non-default install
+turns up.
+**Confirmed on the user's laptop (2026-12-11):** `tcpkg` is `C:\Program Files\Beckhoff\TcPkg\TcPkg.exe`
+(TcPkg 2.6.37); discovery tries that path first. Its CLI, read from `--help` on the machine:
+- `tcpkg install <packages>...` takes package names or `packageName=version` pairs;
+  `-y, --bypass, --bypass-confirmation, --no-prompt` suppresses the confirmation; `--as-json` exists
+  (it implies `-y`).
+- `tcpkg list [<package>]` searches; `-i, --installed` lists installed packages (`Name Version` lines,
+  ending `N package(s) found.`), useful as a cross-check where the folders disagree.
 
-## To confirm on a real machine before phase 2
+Captured 2026-12-11 (TcPkg 2.6.37): `"C:\Program Files\Beckhoff\TcPkg\TcPkg.exe" list Tc2_TcpIp --as-json`
+returned
+`[{"Id":"TwinCAT.XAE.PLC.Lib.Tc2_TcpIp","Version":"3.4.6","Source":"Beckhoff Stable Feed","IsPreview":false,"Workload":false,"Variant":null,"Category":null,"Title":"Beckhoff TwinCAT XAE PLC Library Tc2_TcpIp","Description":"Content: PLC library Tc2_TcpIp v3.4.6.0",...}]`
+— the JSON option after the positional term works, and that shape is what `parseTcpkgList` reads.
+
+## Still to confirm on a real machine
 
 - Where XAE keeps the user's repository folders (and their layout).
-- `tcpkg`'s no-prompt flag and install arguments (its path is confirmed: `C:\Program Files\Beckhoff\TcPkg\TcPkg.exe`).
 - That Beckhoff's `.compiled-library` archives carry `DefaultNamespace` like the CODESYS `.library` one
   verified in the sample (otherwise the UI asks for the namespace and the MCP requires it).
 

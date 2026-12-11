@@ -37,7 +37,7 @@ const INSTRUCTIONS = [
     '- write_object requires expected_version: pass the version read_object printed. A write refused because the file changed: read it again and redo the change on the current text.',
     '- A write refused because the user has unsaved edits in the editor: ask the user to save or discard them. Never write the file another way.',
     '- delete is permanent (no trash): be sure, and say what you deleted.',
-    '- A name the checks cannot resolve is usually a library symbol, not a bug. list_libraries, find_library_symbol, get_library, get_library_symbol and suggest_libraries read the public library stub packs: declarations only, with no behaviour.',
+    '- A name the checks cannot resolve is usually a library symbol, not a bug. list_libraries, find_library_symbol, get_library, get_library_symbol and suggest_libraries read the public library stub packs: declarations only, with no behaviour. For a library suggest_libraries marks as not installed, when tcpkg is located the answer also includes the tcpkg command that installs it (or the tcpkg list term when its package is unknown), and otherwise a note to set tcToolkit.libraries.tcpkgPath: show that command to the user and never run it yourself.',
     '- Add an installed library to a project with add_library_reference (title or namespace, an optional installed version to pin it, and a namespace when the archive has none). It only writes the .plcproj reference; it never installs anything and never runs tcpkg. Reload the project in XAE afterwards.',
     '- Rename is not available here. A rename is never a find-and-replace: it reaches visualizations, task configs and other projects.',
     '- Run diagnostics after a change. Its findings are advisory: the compiler check decides.',
