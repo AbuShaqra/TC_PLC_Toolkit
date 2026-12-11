@@ -9,18 +9,16 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 - **Repository renamed `TC_PLC_Toolkit` → `AbuShaqra/tc-toolkit` (user, 2026-12-08; PR #125).** Every link in the repo now names
   `tc-toolkit` (GitHub redirects the old one); `docs/handoff-findings.md` history and the `C:\work\TC_PLC_Toolkit` paths in
   `test/fixtures/xae/` are left as recorded. A local clone's folder may still be called `TC_PLC_Toolkit`.
-- **R24 library tools (in progress, 2026-12-11):** stub pack release **v0.4.0** adds `<Lib>.docs.json` beside each
-  pack (index entry `docs: {file, sha256}`): the library description, and each declared symbol's folder, kind,
-  owner, one-line summary, public link and exact declaration. The toolkit adds `src/core/stubLibrary.js` and
-  `src/mcp/libraryTools.js` with `list_libraries`, `find_library_symbol`, `get_library`, `get_library_symbol` and
-  `suggest_libraries` — read-only and ungated; docs are fetched first and only the small docs files are fetched for
-  a search; older packs fall back to the `.stlib` manifest + shipped ST; `off` and a custom folder follow the R23
-  settings. Gates: lint, typecheck, `test_stub_library`, `test_mcp_library_tools`, `test_mcp_server`,
-  `test_stub_packs`, `REQUIRE_FULL_SUITE=1 npm test` **165/165, Coverage: FULL**. Committed on
-  `r24-library-tools`; **PR #138 to `dev`**, CI running, independent review before merge. `ROADMAP.md` +
-  `docs/roadmap.html` say In progress. **The artifact page could not be republished:** this
-  session's credential is a gateway, not a claude.ai login, so every Artifact call is refused; republish
-  `docs/roadmap.html` to <https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv> next session.
+- **R24 library tools: Done 2026-12-11 (PR #138, merged `03a3b1b`).** Stub pack release v0.4.0 ships 93
+  `<Lib>.docs.json` files beside the packs (index `docs: {file, sha256}`; index categories are `{id, label, phase}`).
+  `src/core/stubLibrary.js` + `src/mcp/libraryTools.js` add `list_libraries`, `find_library_symbol`, `get_library`,
+  `get_library_symbol` and `suggest_libraries` — read-only; docs fetched first, `.stlib` fallback for old packs,
+  `off`/folder settings. An independent reviewer found one blocker (object-shaped categories) and several defects;
+  all fixed and rechecked before merge (PR "Review"). Gates on the final tree: lint 0, typecheck 0,
+  `REQUIRE_FULL_SUITE=1 npm test` **165/165 FULL**; real v0.4.0 check: 93 docs cached, 0 `.stlib`. **The roadmap
+  artifact page was not republished:** this session's credential is a gateway, not a claude.ai login, so every
+  Artifact call is refused; republish `docs/roadmap.html` to
+  <https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv> next session.
 - **R23 library stub packs in test runs (2026-12-08, user ask; merged into `dev` as PR #124):**
   new `src/core/stubPacks.js`; `runProjectTests` takes `libraryStubs` (omitted = none, so bare callers and the
   existing harnesses never fetch) and passes one `-L` folder per referenced pack; the Test Explorer and MCP
@@ -173,8 +171,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   still mentions only the client's form, not the VS Code dialog.
 - **v0.12.0 released 2026-12-02** (GitHub release `v0.12.0` with its VSIX; dev → main #65, prep #64): R16, R17, compiler at
   fork `0ca7eec`. On the VS Code Marketplace 2026-12-02 13:08 UTC via *Publish* (the user added `VSCE_PAT`); *Release* now publishes there itself. Open VSX set aside (user 2026-12-02).
-- **Last verified:** 2026-12-06 (Linux container, Node 22, g++ 13.3, compiler `95fa9e7`) — lint and typecheck exit 0,
-  `REQUIRE_FULL_SUITE=1 npm test` 162/162 FULL (compile-real, mcp-compile-real, cpp-real, gpp-real ran). On 2026-12-05,
+- **Last verified:** 2026-12-11 (Linux container, Node 22, g++ 15.2, compiler `95fa9e7`) — lint and typecheck exit 0,
+  `REQUIRE_FULL_SUITE=1 npm test` 165/165 FULL (R24; compile-real, mcp-compile-real, cpp-real, gpp-real ran). Earlier,
+  2026-12-06 (g++ 13.3): 162/162 FULL. On 2026-12-05,
   with compiler `8fccf71`, on Windows 11, Node 26, g++ 16.2.0 via WinLibs — `REQUIRE_FULL_SUITE=1 npm test` green
   (**159/159, Coverage: FULL**; compile-real, mcp-compile-real, cpp-real, gpp-real ran), `npm run typecheck` and `npm run lint`
   exit 0. Windows-only failures fixed on the way: `repoRoot` now normalizes git's forward-slash `--show-toplevel` output
@@ -221,6 +220,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   names a private repository the user wants kept out of this repo; the final tree is clean. Delete the branch after.
 
 ## Start here (next session)
+- **Next: R25 (add library references), then S20 item 100 (still paused).**
 - **MCP server, R16** (spec `docs/superpowers/specs/2026-12-01-mcp-server-design.md`). **Done 2026-12-01:** phases 1b, 1–6 merged (#54–#61; #61 = docs: CHANGELOG Unreleased, README, user guide "AI agents (MCP server)", spec Status). Not yet released. Follow-ups from the user's first test (2026-12-02), merged as #62: *Connect AI Agent…* on the Start Page ("AI agents" card) and a sparkle button in the PLC Objects title bar (the command was palette-only); `xae_build` asked with an empty elicitation form and Claude Code declined it without showing the user (cause likely, unproven) — now a one-field "Build now" form, refusals say what the client answered, and new user-scope setting `tcToolkit.mcp.confirmXaeBuild` (default on; env can only turn it on once config.json exists) skips the question. Hand check owed: an agent XAE build from Claude Code with the new form. Design, accepted races and limits live in DEVELOPMENT.md; user-facing behaviour in the guide.
   **Decisions taken by Claude, still to flag to the user:** `xae_build` unlisted off Windows but a call refused; no XAE Shell pre-check/substitution, a stall waits for the timeout; `compile`/`xae_build` name unsaved files, not refuse; clients = Claude Code user/project, Cursor, Windsurf, Claude Desktop (`--root`), Codex (line-based TOML merge); config.json holds only keys set in VS Code (gate from user scope only); entry command `node` ≥ 18 else VS Code's exe + `ELECTRON_RUN_AS_NODE`; no `onStartupFinished` (config.json written only when the extension activates); `create_project` may write into the cwd (not home / fs root). **Residual risk (documented in the guide):** an agent that can edit its client entry (`.mcp.json`) can change the launch command or set `TC_TOOLKIT_MCP_DIR` (another folder: no config.json, no unsaved-edit list, no XAE locks, gate from the env); `~/.tc-toolkit` is the user's to protect; a remote extension host's unsaved edits are invisible to a local server.
   **Hand checks owed (real VS Code / Windows):** OS trash, editor follows a drag, failed .plcproj save leaves the doc dirty, tree redraw, the prompts; VS Code reloads a clean custom-editor document on an external write; the conflict notification and diff; Connect writes each client and the client starts the server; Copilot lists "TC Toolkit" (VS Code ≥ 1.101); config.json rewritten on a setting change; one real `xae_build` run, and a VS Code XAE build refused while an agent's runs. **Found, not fixed (backlog):** `diagnostics` on a property GET accessor's declaration pane reports one line low and treats its VAR block as statements (`VAR / q : T_NOPE; / END_VAR` → `3:2 q is not declared`; compile says 2:6). Rename for agents is the first follow-up (spec non-goal). Launcher live-run checks skip on Node < 18 (CI's Node 16 leg).
@@ -451,6 +451,8 @@ environment traps".
   `git reset --hard` has been refused by the auto-mode classifier before — use revert + merge.
 
 ## Open / deferred (each with the reason it waits)
+- **R25's cited design spec is missing:** `docs/superpowers/specs/2026-12-08-r25-library-references-design.md` is not in
+  the repo although the roadmap card says the design was approved 2026-12-08; recover or rewrite it before starting.
 - Deepening roadmap: everything but P7 (now roadmap R4) is shipped or ruled (P9 no-go; rulings in the findings file).
 - **Manual residue on the user's machine:** Libraries-view scoping (TreeView description rendering, webview tab
   switches, startup seeding, `.plcproj`-watcher path end-to-end); library member expansion has never been visually
