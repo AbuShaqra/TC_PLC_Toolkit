@@ -150,6 +150,13 @@ function docsParsing() {
     assert(!parseDocs({ formatVersion: 2, library: 'L', symbols: [] }).docs, 'another docs format is refused');
     assert(!parseDocs({ formatVersion: 1, library: 'L' }).docs, 'docs without a symbols array are refused');
     assert(!parseDocs({ formatVersion: 1, library: '', symbols: [] }).docs, 'docs without a library name are refused');
+    // R25 phase 2: an optional tcpkg package, display-only.
+    const withPackage = parseDocs({ formatVersion: 1, library: 'L', package: ' TF6310.TcpIp.XAE ', symbols: [] });
+    assert(withPackage.docs && withPackage.docs.package === 'TF6310.TcpIp.XAE', 'a non-empty package string is trimmed and kept');
+    for (const value of ['', '   ', 42, null, { id: 'x' }]) {
+        const parsed = parseDocs({ formatVersion: 1, library: 'L', package: value, symbols: [] });
+        assert(parsed.docs && !('package' in parsed.docs), `a package of ${JSON.stringify(value)} is ignored`);
+    }
 
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-stublib-docs-'));
     try {

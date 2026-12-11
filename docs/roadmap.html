@@ -150,7 +150,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
         <span>Updated <b>2026-12-11</b></span>
         <span>Release <b>v0.13.0</b></span>
         <span>Re-measured <b>Nov 11</b></span>
-        <span>Next <b>R25 phase 2 (tcpkg, waiting); S20 item 100 paused</b></span>
+        <span>Next <b>R25 phase 2 (tcpkg, in progress); S20 item 100 paused</b></span>
         <span>Publish date <b>Nov 17</b></span>
         <span>Lanes <b>2</b> (toolkit · STruC++ fork)</span>
       </div>
@@ -161,7 +161,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
     </div>
   </header>
 
-  <p>Cards run in work order. Open a card for its details. Each card shows the original estimate in one developer's working days and the session time it was re-measured at (Nov 9, checked Nov 11); your Windows checks, not the build, set the calendar. Dates are forecasts and only the order is binding; each card's bar shows where it falls on the timeline. The toolkit lane is merged through R24; R25 phase 1 is done and phase 2 is waiting. The STruC++ fork lane runs in parallel. Source of truth: <code>ROADMAP.md</code>.</p>
+  <p>Cards run in work order. Open a card for its details. Each card shows the original estimate in one developer's working days and the session time it was re-measured at (Nov 9, checked Nov 11); your Windows checks, not the build, set the calendar. Dates are forecasts and only the order is binding; each card's bar shows where it falls on the timeline. The toolkit lane is merged through R24; R25 phase 1 is done and phase 2 is in progress. The STruC++ fork lane runs in parallel. Source of truth: <code>ROADMAP.md</code>.</p>
 
   <section class="gantt" aria-labelledby="gantt-title">
     <div class="gantt-head">
@@ -925,7 +925,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
 
     <details class="card" id="r25">
       <summary>
-        <div class="card-top"><span>#28</span><span class="id">R25</span><span class="pill progress">Phase 1 done · PR #140</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-top"><span>#28</span><span class="id">R25</span><span class="pill progress">Phase 1 done · phase 2 in progress</span><span class="chev" aria-hidden="true">›</span></div>
         <div class="card-title">Add library references and install libraries</div>
         <div class="card-foot"><span>~3–4.5 d (my sizing)</span><span>Dec 11 → Dec 14</span></div>
       </summary>
@@ -934,8 +934,8 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
         <div class="block wide"><h4>Adding a reference</h4><p>"Add Library Reference…" in PLC Libraries lists the installed libraries the project does not reference yet, found under the Managed Libraries folders and your repository folders. It writes a <code>*</code> placeholder into the <code>.plcproj</code>, as XAE's own Add library does, leaving the rest of the file byte for byte; a version can be pinned. An MCP tool, <code>add_library_reference</code>, adds installed libraries only, and <code>suggest_libraries</code> (R24) marks each library referenced, installed or not installed. If XAE is running, the toolkit says to reload there before saving.</p></div>
         <div class="block wide"><h4>Installing with tcpkg (4026)</h4><p>A missing library's package comes from the stub pack's docs file or <code>tcpkg list</code>. The exact <code>tcpkg install</code> command is shown and confirmed, then runs as admin in a visible terminal, with XAE closed; the store is re-read and the reference offered. Agents only suggest the command; they never run it. Credentials stay in your <code>tcpkg</code> setup.</p></div>
         <div class="block wide settled"><h4>Design approved Dec 8 (your call)</h4><p>Two phases: adding references (~2–3 d), then tcpkg (~1–1.5 d). <a href="https://github.com/AbuShaqra/tc-toolkit/blob/dev/docs/superpowers/specs/2026-12-08-r25-library-references-design.md">Spec</a> (reconstructed 2026-12-11; the original file was missing).</p></div>
-        <div class="block wide"><h4>Status</h4><p><b>Phase 1 merged Dec 11</b> (<a href="https://github.com/AbuShaqra/tc-toolkit/pull/140">PR #140</a>): installed-library discovery in both confirmed stores, "Add Library Reference…", MCP <code>add_library_reference</code>, both-store auto-detection and installed marking. Phase 2 (tcpkg) waits for the real-machine checks.</p></div>
-        <div class="block wide"><h4>To confirm first, on a real machine</h4><p>Which Managed Libraries folder 4024 and 4026 each use; where XAE keeps your repository folders; tcpkg's install path and its no-prompt flag.</p></div>
+        <div class="block wide"><h4>Status</h4><p><b>Phase 1 merged Dec 11</b> (<a href="https://github.com/AbuShaqra/tc-toolkit/pull/140">PR #140</a>): installed-library discovery in both confirmed stores, "Add Library Reference…", MCP <code>add_library_reference</code>, both-store auto-detection and installed marking. Phase 2 (tcpkg) is in progress on <code>r25-tcpkg-install</code>: the CLI is confirmed on the user's laptop (TcPkg 2.6.37 — <code>install &lt;packages&gt;...</code>, <code>-y</code>/<code>--no-prompt</code>, <code>list -i</code>; default install args <code>["-y"]</code>). Remaining: the Windows hand check and the stub-pack <code>package</code> mappings.</p></div>
+        <div class="block wide"><h4>To confirm first, on a real machine</h4><p>Which Managed Libraries folder 4024 and 4026 each use; where XAE keeps your repository folders. (tcpkg's path, install syntax and no-prompt flag are confirmed: TcPkg 2.6.37.)</p></div>
       </div>
     </details>
 

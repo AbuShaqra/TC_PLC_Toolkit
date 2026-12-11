@@ -23,6 +23,7 @@ const { mcpDir, readMcpConfig } = require('../core/mcpConfig');
 const { defaultCacheDir, DEFAULT_INDEX_URL, referencedLibraries } = require('../core/stubPacks');
 const { loadCatalog, closeNames, tokensOf, FOLDERS } = require('../core/stubLibrary');
 const { discoverInstalledLibraries, describeStore } = require('../core/libraryReferences');
+const { locateTcpkg, suggestCommand } = require('../core/tcpkg');
 const { CoreError } = require('../core/errors');
 
 /** What every result says about the declarations' nature. */
@@ -32,7 +33,9 @@ const STUB_NOTE = 'Note: these are stub declarations: names, folders, kinds and 
  * The packs' options from the server's settings.
  * @param {Object} env
  * @returns {{options: import('../core/stubLibrary').LibraryOptions, libraryOptions: {managedLibrariesPath: string,
- *   repositoryFolders: string[]|string}, notes: string[]}}
+ *   repositoryFolders: string[]|string}, tcpkgOptions: {configuredPath: string, platform?: string,
+ *   env: Object<string, string|undefined>, isFile?: (p: string) => boolean|Promise<boolean>},
+ *   tcpkgInstallArgs: string[], notes: string[]}}
  */
 function packOptions(env) {
     const configDir = env.configDir || (() => mcpDir());
@@ -56,6 +59,18 @@ function packOptions(env) {
             managedLibrariesPath: String(settings.get('tcToolkit.libraries.managedLibrariesPath') || ''),
             repositoryFolders: settings.get('tcToolkit.libraries.repositoryFolders')
         },
+        tcpkgOptions: {
+            configuredPath: String(settings.get('tcToolkit.libraries.tcpkgPath') || ''),
+            platform: env.platform,
+            env: env.processEnv || process.env,
+            // A test hook: the harness answers without the disk, so the result does not depend on
+            // whether this machine happens to have tcpkg installed.
+            isFile: env.isFile
+        },
+        // The printed command must match what *Install Library…* would run (the confirmed `-y` default).
+        tcpkgInstallArgs: Array.isArray(settings.get('tcToolkit.libraries.tcpkgInstallArgs'))
+            ? settings.get('tcToolkit.libraries.tcpkgInstallArgs')
+            : [],
         notes
     };
 }
@@ -529,7 +544,9 @@ function createLibraryTools(env) {
         {
             name: 'suggest_libraries',
             description: 'Ranks vendor libraries for a task by its words against each library\'s name, category, description and symbol names/summaries, and marks each as already referenced '
-                + 'by a .plcproj in the root, installed (add it in XAE\'s Library Manager), not installed, or installed state unknown when no store can be read. Read-only; declarations only, no behaviour.',
+                + 'by a .plcproj in the root, installed (add it in XAE\'s Library Manager), not installed, or installed state unknown when no store can be read. '
+                + 'For a library that is not installed, the answer also prints the exact tcpkg command that would install it (or the `tcpkg list` term when its package is unknown). '
+                + 'Read-only and it never runs tcpkg: show that command to the user, never run it yourself. Declarations only, no behaviour.',
             inputSchema: {
                 type: 'object',
                 properties: {
@@ -543,7 +560,7 @@ function createLibraryTools(env) {
                 if (ctx.cancelled()) return 'Cancelled.';
                 if (typeof args.task !== 'string' || args.task.trim() === '') throw new CoreError('bad-argument', '`task` is required.');
                 const limit = limitOf(args.limit, 10);
-                const { options, libraryOptions, notes } = packOptions(env);
+                const { options, libraryOptions, tcpkgOptions, tcpkgInstallArgs, notes } = packOptions(env);
                 const catalog = await loadCatalog(options);
                 notes.push(...catalog.notes);
                 /** @type {Set<string>|null} */
@@ -604,6 +621,8 @@ function createLibraryTools(env) {
                     lines.push('No library\'s name, category, description or symbols matches those words.');
                     lines.push('Try list_libraries with a keyword, or name the standard the code needs (for example SoE, EtherCAT or Modbus).');
                 } else {
+                    /** @type {Array<{entry: any, index: number}>} */
+                    const notInstalled = [];
                     shown.forEach((entry, index) => {
                         const description = entry.docs && entry.docs.description ? `— ${entry.docs.description}` : '— no description (no docs in the pack)';
                         let state;
@@ -613,8 +632,29 @@ function createLibraryTools(env) {
                         else state = 'not installed';
                         lines.push(`${index + 1}. ${entry.lib.name} ${description}`);
                         lines.push(`    ${state}`);
+                        if (state === 'not installed') notInstalled.push({ entry, index: lines.length - 1 });
                     });
                     if (ranked.length > shown.length) lines.push(`Note: ${ranked.length - shown.length} more match; pass a larger limit.`);
+                    // Only a library that is actually missing earns an install suggestion, and tcpkg is
+                    // located once. The tool prints the command; it never runs anything.
+                    if (notInstalled.length > 0) {
+                        const located = await locateTcpkg(tcpkgOptions);
+                        if (located.source !== 'none') {
+                            for (const { entry, index } of notInstalled) {
+                                const pkg = entry.docs && typeof entry.docs.package === 'string' ? entry.docs.package.trim() : '';
+                                try {
+                                    const plan = pkg
+                                        ? suggestCommand({ tcpkgPath: located.path, packageName: pkg, installArgs: tcpkgInstallArgs })
+                                        : suggestCommand({ tcpkgPath: located.path, libraryName: entry.lib.name });
+                                    lines[index] = `    not installed — ${pkg ? 'install with' : 'find the package with'}: ${plan.text}`;
+                                } catch (e) {
+                                    notes.push(`tcpkg: a command for ${entry.lib.name} could not be built (${e instanceof Error ? e.message : String(e)}).`);
+                                }
+                            }
+                        } else if ((tcpkgOptions.platform || process.platform) === 'win32') {
+                            notes.push('tcpkg was not found; set tcToolkit.libraries.tcpkgPath to offer installing missing libraries.');
+                        }
+                    }
                 }
                 lines.push(referenced === null
                     ? 'Reference state: unknown (no project root); a library is added in XAE\'s Library Manager.'

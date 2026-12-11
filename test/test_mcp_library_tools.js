@@ -89,12 +89,13 @@ END_VAR
     };
 }
 
-function docsFor(library, description, docUrl, symbols) {
+function docsFor(library, description, docUrl, symbols, packageName) {
     return {
         formatVersion: 1,
         library,
         description,
         docUrl,
+        ...(packageName ? { package: packageName } : {}),
         symbols: symbols.map((symbol) => ({
             folder: 'POU',
             kind: 'FUNCTION_BLOCK',
@@ -128,6 +129,8 @@ async function main() {
         const docsPack = Buffer.from(JSON.stringify(oldStlib('LibDocs')));
         const thirdPack = Buffer.from(JSON.stringify(oldStlib('LibThird')));
         const oldPack = Buffer.from(JSON.stringify(oldStlib('LibOld')));
+        // R25 phase 2: a not-installed library whose docs name its tcpkg package.
+        const pkgPack = Buffer.from(JSON.stringify(oldStlib('LibPkg')));
         const docsJson = Buffer.from(JSON.stringify(docsFor('LibDocs', 'Documented motion library.', 'https://example.invalid/libdocs', [
             { name: 'FB_Doc', summary: 'Documented block.', declaration: 'FUNCTION_BLOCK FB_Doc\nVAR_INPUT\n    bRun : BOOL;\nEND_VAR\nEND_FUNCTION_BLOCK' },
             { name: 'MC_Move', summary: 'Moves an axis.', declaration: 'FUNCTION_BLOCK MC_Move\nVAR_INPUT\n    bExecute : BOOL;\nEND_VAR\nEND_FUNCTION_BLOCK' },
@@ -140,6 +143,9 @@ async function main() {
             { name: 'ST_Third', folder: 'DUT', kind: 'STRUCT', declaration: 'TYPE ST_Third :\nSTRUCT\n    n : INT;\nEND_STRUCT\nEND_TYPE' },
             { name: 'GVL_Third', folder: 'GVL', kind: 'GLOBAL_VARIABLE', declaration: 'gThird : BOOL;' }
         ])));
+        const pkgJson = Buffer.from(JSON.stringify(docsFor('LibPkg', 'A package-installed motion library.', 'https://example.invalid/libpkg', [
+            { name: 'MC_Drive', summary: 'Moves an axis.', declaration: 'FUNCTION_BLOCK MC_Drive\nEND_FUNCTION_BLOCK' }
+        ], 'TF6310.TcpIp.XAE')));
         const index = {
             formatVersion: 1,
             packVersion: '0.4.0',
@@ -151,7 +157,10 @@ async function main() {
                     category: { id: 'motion', label: 'Motion control', phase: 2 },
                     docs: { file: 'LibThird.docs.json', sha256: sha(thirdJson) } },
                 LibOld: { file: 'LibOld.stlib', sha256: sha(oldPack), dependencies: ['LibDocs'], stlibFormatVersion: 1,
-                    category: { id: 'system', label: 'System', phase: 1 } }
+                    category: { id: 'system', label: 'System', phase: 1 } },
+                LibPkg: { file: 'LibPkg.stlib', sha256: sha(pkgPack), dependencies: [], stlibFormatVersion: 1,
+                    category: { id: 'motion', label: 'Motion control', phase: 2 },
+                    docs: { file: 'LibPkg.docs.json', sha256: sha(pkgJson) } }
             }
         };
         const files = new Map([
@@ -159,8 +168,10 @@ async function main() {
             [`${BASE}LibDocs.stlib`, docsPack],
             [`${BASE}LibThird.stlib`, thirdPack],
             [`${BASE}LibOld.stlib`, oldPack],
+            [`${BASE}LibPkg.stlib`, pkgPack],
             [`${BASE}LibDocs.docs.json`, docsJson],
-            [`${BASE}LibThird.docs.json`, thirdJson]
+            [`${BASE}LibThird.docs.json`, thirdJson],
+            [`${BASE}LibPkg.docs.json`, pkgJson]
         ]);
         const fetchImpl = fakeFetch(files);
         const now = 3_000_000_000_000;
@@ -201,7 +212,7 @@ async function main() {
         const byKeyword = await tool(tools, 'list_libraries', { keyword: 'another motion' });
         assert(/LibThird/.test(byKeyword) && !/LibDocs/.test(byKeyword), 'keyword filtering matches the description');
         const limited = await tool(tools, 'list_libraries', { limit: 1 });
-        assert(/2 more match/.test(limited), 'a limit says how many more match');
+        assert(/3 more match/.test(limited), 'a limit says how many more match');
 
         // ---- find_library_symbol ----
         const found = await tool(tools, 'find_library_symbol', { name: 'FB_Doc' });
@@ -286,6 +297,43 @@ async function main() {
         assert(/installed, add it in XAE's Library Manager/.test(blockOf('LibThird')), 'an installed library is marked as installed');
         assert(/\bnot installed\b/.test(blockOf('LibOld')), 'a library that is not installed is marked as such');
         assert(/Installed state: read from .*\.installed/.test(withStore), 'the result names the installed-library store it read');
+        // Not Windows: the tool adds no tcpkg suggestion and no note.
+        assert(!/install with:|find the package with:|tcpkg was not found/.test(withStore),
+            'off Windows suggest_libraries adds no tcpkg suggestion or note');
+
+        // R25 phase 2: a not-installed library's state line carries the command that would install it.
+        // tcpkg is located from the setting; the injected isFile keeps this hermetic on any host.
+        const fakeTcpkg = 'C:\\Fake\\TcPkg\\TcPkg.exe';
+        const winTools = makeTools({
+            [envName('tcToolkit.libraries.managedLibrariesPath')]: installed,
+            [envName('tcToolkit.libraries.tcpkgPath')]: fakeTcpkg
+        }, { platform: 'win32', isFile: (candidate) => candidate === fakeTcpkg });
+        const winSuggested = await tool(winTools, 'suggest_libraries', { task: 'move an axis system' });
+        const winBlocks = winSuggested.split(/\n(?=\d+\. )/);
+        const winBlockOf = (name) => winBlocks.find((entry) => entry.includes(` ${name} `)) || '';
+        assert(/not installed — install with: .*install TF6310\.TcpIp\.XAE -y/.test(winBlockOf('LibPkg')),
+            `a docs package names the exact install command, with the default -y (${winBlockOf('LibPkg')})`);
+        const customArgs = makeTools({
+            [envName('tcToolkit.libraries.managedLibrariesPath')]: installed,
+            [envName('tcToolkit.libraries.tcpkgPath')]: fakeTcpkg,
+            [envName('tcToolkit.libraries.tcpkgInstallArgs')]: '--bypass'
+        }, { platform: 'win32', isFile: (candidate) => candidate === fakeTcpkg });
+        const customOutput = await tool(customArgs, 'suggest_libraries', { task: 'move an axis system' });
+        const customBlock = customOutput.split(/\n(?=\d+\. )/).find((entry) => entry.includes(' LibPkg ')) || '';
+        assert(/install TF6310\.TcpIp\.XAE --bypass/.test(customBlock) && !/ -y\b/.test(customBlock),
+            `the configured install arguments replace the -y default (${customBlock})`);
+        assert(/not installed — find the package with: .* list LibOld/.test(winBlockOf('LibOld')),
+            `without a package the answer prints the tcpkg list term (${winBlockOf('LibOld')})`);
+        // The tool only prints commands: no command was run (there is nothing in it that spawns).
+        assert(!/exit code|did not run/.test(winSuggested), 'suggest_libraries shows a command and never runs it');
+        const winNoTcpkg = makeTools({
+            [envName('tcToolkit.libraries.managedLibrariesPath')]: installed,
+            [envName('tcToolkit.libraries.tcpkgPath')]: 'C:\\NoSuch\\TcPkg.exe'
+        }, { platform: 'win32', isFile: () => false });
+        const noTcpkgOutput = await tool(winNoTcpkg, 'suggest_libraries', { task: 'move an axis system' });
+        const notFoundNotes = noTcpkgOutput.match(/tcpkg was not found; set tcToolkit\.libraries\.tcpkgPath/g) || [];
+        assert(notFoundNotes.length === 1 && !/install with:/.test(noTcpkgOutput),
+            'without tcpkg on Windows one note points at the setting and no command is printed');
         const suggestedLimited = await tool(storeTools, 'suggest_libraries', { task: 'move an axis', limit: 1 });
         assert(/more match/.test(suggestedLimited), 'suggest_libraries says how many more match');
         const noRoot = makeTools({}, { root: async () => { throw new Error('no root'); }, projects: async () => { throw new Error('no root'); } });
