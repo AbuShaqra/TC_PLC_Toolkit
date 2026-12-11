@@ -955,7 +955,7 @@ const initParams = (version, capabilities = {}) => ({ protocolVersion: version, 
     // ---- tools/list ----
     const tl = await c.send('tools/list');
     const names = (tl.result.tools || []).map(t => t.name).sort();
-    assert(JSON.stringify(names) === JSON.stringify(['compile', 'create_folder', 'create_member', 'create_object', 'create_project', 'delete', 'diagnostics', 'find_library_symbol',
+    assert(JSON.stringify(names) === JSON.stringify(['add_library_reference', 'compile', 'create_folder', 'create_member', 'create_object', 'create_project', 'delete', 'diagnostics', 'find_library_symbol',
         'find_symbol', 'get_library', 'get_library_symbol', 'hover',
         'install_agent_guide', 'install_build_script', 'list_libraries', 'list_objects', 'list_projects', 'list_st_changes', 'list_tests',
         'read_object', 'references', 'run_tests', 'st_diff', 'suggest_libraries', 'write_object', 'write_test',

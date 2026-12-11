@@ -239,6 +239,30 @@ this off too.
 The view re-indexes itself when the `.plcproj` changes, so a library added in TwinCAT appears without
 a reload.
 
+### Add a library reference
+
+**Add Library Reference…** in the Libraries view title menu (also in the Command Palette) lists the
+libraries installed on this machine and writes the chosen one into a project's `.plcproj` — the two
+reference forms XAE writes: a `PlaceholderReference` that resolves to the latest installed version,
+or a `LibraryReference` pinned to one exact version. The picker offers the title, company, installed
+versions and namespace; then the version (`*` or an installed one); then the namespace, pre-filled from
+the archive and editable. Libraries the project already references are not offered.
+
+Installed libraries come from XAE's installed-libraries (Managed Libraries) folder, plus every folder in
+`tcToolkit.libraries.repositoryFolders`. When `tcToolkit.libraries.managedLibrariesPath` is empty on
+Windows, every existing folder among the ProgramData default, its 3.1 variant,
+`%TwinCAT3Dir%\Components\Plc\Managed Libraries`, the `Lib` repository folder and a bounded search under
+`%ProgramData%\Beckhoff\TwinCAT` is used (a machine with 4024 and 4026 has both stores, and a project may
+use libraries from either). If none exists — or the configured folder cannot be read — the command says
+XAE's installed-libraries folder could not be found, lists the paths it used or tried, and points at
+`tcToolkit.libraries.managedLibrariesPath`. On other platforms the store must be configured. A configured
+folder that holds no archives says so. `.compiled-library-v3` archives are opaque: they are listed from
+their folder names and you type the namespace. If TwinCAT XAE is open, reload the project there to see the
+new reference. Adding a reference never installs a library.
+
+The same operation is available to an AI agent as `add_library_reference` (see
+[Library tools](#library-tools)).
+
 ## Update Library Definitions
 
 > ### ⚠️ Requires a TwinCAT XAE installation
@@ -706,9 +730,10 @@ file. Each write says what it changed, and `write_object` returns the file's lan
 
 ### Library tools
 
-The server has five tools that read the public [library stub packs](#library-stubs) the unit tests also use, so an
-agent can look up a vendor library while it writes PLC code. None of them needs a project open: `suggest_libraries`
-only reads one, when there is one, to mark which libraries your `.plcproj` already references.
+The server has six library tools: five read the public [library stub packs](#library-stubs) the unit tests also
+use, so an agent can look up a vendor library while it writes PLC code, and one adds an installed library to a
+project. None of them needs a project open except `add_library_reference`; `suggest_libraries` only reads the
+project when there is one, to mark which libraries your `.plcproj` already references.
 
 The packs are downloaded on demand into the same cache (`~/.tc-toolkit/library-stubs`) and checked against the
 index's SHA-256 when they are downloaded. A pack's `<Lib>.docs.json` supplies the one-line library description, the
@@ -724,13 +749,17 @@ Structured Text, and the answer says descriptions and links are not available.
 | `find_library_symbol` | Which library declares a block, type, interface or global, and in which folder (DUT, GVL, ITF or POU). |
 | `get_library` | A library's description and its contents, grouped by folder. |
 | `get_library_symbol` | One symbol's full declaration (inputs, outputs, types and defaults) and a link to the vendor's public documentation. |
-| `suggest_libraries` | Libraries ranked for a task such as "read a drive parameter over SoE", each marked as already referenced by your `.plcproj` or still to be added in XAE's Library Manager. |
+| `suggest_libraries` | Libraries ranked for a task such as "read a drive parameter over SoE", each marked as already referenced by your `.plcproj`, installed and still to add in XAE's Library Manager, or not installed (the installed state is unknown where the store cannot be read). |
+| `add_library_reference` | Adds an installed library to a project's `.plcproj` — an unpinned reference, or one pinned to an installed version — with the namespace. Installed libraries only; it never installs anything and never runs `tcpkg`. |
 
-Every answer says it comes from a stub: the declaration only, with no behaviour.
+Every answer about a library's contents says it comes from a stub: the declaration only, with no behaviour.
 
-The tools follow the same settings as unit tests: `tcToolkit.tests.libraryStubs` (`download` by default; `off` uses
-only what is already cached) and `tcToolkit.tests.libraryStubsFolder` (a folder of `.stlib` files). They are
-read-only, and the only file they write is the pack cache. Offline, the cached index and packs are used with a note.
+The stub-pack tools follow the same settings as unit tests: `tcToolkit.tests.libraryStubs` (`download` by default;
+`off` uses only what is already cached) and `tcToolkit.tests.libraryStubsFolder` (a folder of `.stlib` files).
+`add_library_reference` and `suggest_libraries` read the installed-library settings instead:
+`tcToolkit.libraries.managedLibrariesPath` and `tcToolkit.libraries.repositoryFolders`. The stub-pack tools are
+read-only, and the only file they write is the pack cache; `add_library_reference` writes the `.plcproj` reference
+and refuses while that file has unsaved edits in the editor. Offline, the cached index and packs are used with a note.
 
 ### Safety
 
@@ -1039,6 +1068,8 @@ old entry is removed from your `settings.json`.
 | `tcToolkit.tests.gppPath` | *(empty)* | Full path to the `g++` that runs the tests. Empty = `tcToolkit.compiler.gppPath`, else `g++` on `PATH`. Per machine. |
 | `tcToolkit.tests.libraryStubs` | `download` | `download` loads a stub pack for each library the project references (downloaded once into `~/.tc-toolkit/library-stubs`); `off` loads none. See [Library stubs](#library-stubs). |
 | `tcToolkit.tests.libraryStubsFolder` | *(empty)* | A folder of your own `.stlib` files to use in test runs instead of the downloaded packs. Every `.stlib` in it is compiled into each test run. Per machine. |
+| `tcToolkit.libraries.managedLibrariesPath` | *(detected)* | XAE's installed-libraries (Managed Libraries) folder, read by **Add Library Reference…**. Empty = every existing folder auto-detected on Windows (the ProgramData default and its 3.1 variant, `%TwinCAT3Dir%\Components\Plc\Managed Libraries`, the `Lib` repository folder, then a bounded search); elsewhere set it. Per machine. |
+| `tcToolkit.libraries.repositoryFolders` | `[]` | Extra folders of installed `.library` / `.compiled-library` archives, read by **Add Library Reference…** in addition to the managed store. Per machine. |
 | `tcToolkit.git.stDiff` | `manual` | `on`/`off` enable or remove the ST filter from plain `git diff` in every repository in the workspace; `manual` leaves it to the **Enable/Disable ST diffs in Git** commands. The filter writes the untracked `.git/info/attributes` and local `diff.tcst.*` Git config. |
 | `tcToolkit.xaeBuild.showWindow` | `false` | **Show the XAE window**: show the XAE Shell window for the whole *Build through XAE* instead of building headless. The window is always shown during activation, so a licence or download dialog can be answered, and it stays visible after an XAE version switch. Also in the editor's Actions menu. |
 | `tcToolkit.xaeBuild.configuration` | `Release` | The solution configuration *Build through XAE* builds. |

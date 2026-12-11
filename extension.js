@@ -22,6 +22,7 @@ const { registerOnlineCommands } = require('./src/commands/onlineCommands');
 const { registerMcpCommands } = require('./src/commands/mcpCommands');
 const { registerStDiffCommands } = require('./src/commands/stDiffCommands');
 const { registerTestCommands } = require('./src/commands/testCommands');
+const { registerLibraryReferenceCommands } = require('./src/commands/libraryReferenceCommands');
 const { defaultMsys2RootCache } = require('./src/msys2Detect');
 const { registerCppToolsProvider } = require('./src/commands/cppToolsCommands');
 const { migrateSettings } = require('./src/settingsMigration');
@@ -493,6 +494,7 @@ function activate(context) {
     // keeps the watcher below from answering that write with a second full scan.
     const ownIndexWrites = createOwnWriteGate();
     registerLibraryCommands(context, { libraryProvider, provider, getClient: () => client, ownIndexWrites });
+    registerLibraryReferenceCommands(context, { libraryProvider, getProjectMap: () => hostProjectMap });
 
     // Watch for document saves/changes to refresh the explorer tree and the LSP index
     context.subscriptions.push(

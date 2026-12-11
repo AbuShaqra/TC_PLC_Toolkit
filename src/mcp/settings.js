@@ -57,8 +57,9 @@ const { describeConfigOrigin } = require('../core/mcpConfig');
 
 /**
  * The settings the tools read, with their types and defaults.
- * `path`: an absolute path; `command`: an absolute path or a bare command name (looked up on PATH).
- * @type {Readonly<Record<string, {type: 'string'|'path'|'command'|'boolean'|'number', default: string|boolean|number}>>}
+ * `path`: an absolute path; `command`: an absolute path or a bare command name (looked up on PATH);
+ * `stringList`: an array of strings (`;`-separated in the environment, a JSON array in config.json).
+ * @type {Readonly<Record<string, {type: 'string'|'path'|'command'|'boolean'|'number'|'stringList', default: string|boolean|number|string[]}>>}
  */
 const SETTINGS = Object.freeze({
     'tcToolkit.compiler.path': { type: 'path', default: '' },
@@ -71,6 +72,8 @@ const SETTINGS = Object.freeze({
     'tcToolkit.tests.timeoutMs': { type: 'number', default: 30000 },
     'tcToolkit.tests.libraryStubs': { type: 'string', default: 'download' },
     'tcToolkit.tests.libraryStubsFolder': { type: 'path', default: '' },
+    'tcToolkit.libraries.managedLibrariesPath': { type: 'path', default: '' },
+    'tcToolkit.libraries.repositoryFolders': { type: 'stringList', default: [] },
     'tcToolkit.xaeBuild.showWindow': { type: 'boolean', default: XAE_BUILD_DEFAULTS.showWindow },
     'tcToolkit.xaeBuild.configuration': { type: 'string', default: XAE_BUILD_DEFAULTS.configuration },
     'tcToolkit.xaeBuild.platform': { type: 'string', default: XAE_BUILD_DEFAULTS.platform },
@@ -112,7 +115,7 @@ const FALSE_WORDS = ['0', 'false', 'off', 'no'];
 
 /**
  * @typedef {Object} SettingValue
- * @property {string|boolean|number} value
+ * @property {string|boolean|number|string[]} value
  * @property {string} source Where it came from, as results show it (`default`, `VS Code (config.json)`, `environment
  *   TC_TOOLKIT_…`, or `default (environment TC_TOOLKIT_… = "x" is not a boolean)`).
  * @property {boolean} fromDefault
@@ -122,7 +125,7 @@ const FALSE_WORDS = ['0', 'false', 'off', 'no'];
 /**
  * Reads one raw value as its setting's type.
  * @param {string} key
- * @param {{type: string, default: string|boolean|number}} spec
+ * @param {{type: string, default: string|boolean|number|string[]}} spec
  * @param {unknown} raw A string (environment) or a JSON value (`config.json`).
  * @param {string} label The source, e.g. `environment TC_TOOLKIT_…` or `VS Code`.
  * @param {(p: string) => boolean} isAbsolute
@@ -133,6 +136,12 @@ function parseValue(key, spec, raw, label, isAbsolute) {
     const str = typeof raw === 'string' ? raw : (typeof raw === 'number' || typeof raw === 'boolean' ? String(raw) : null);
     if (str !== null && str.trim() === '' && str !== '') {
         return { value: spec.default, source: `default (${label} is blank)`, fromDefault: true };
+    }
+    if (spec.type === 'stringList') {
+        const parts = Array.isArray(raw) ? raw : (typeof raw === 'string' ? raw.split(';') : null);
+        if (parts === null) return { value: spec.default, source: `default (${label} = ${shown} is not a list)`, fromDefault: true };
+        const values = parts.map((part) => String(part || '').trim()).filter(Boolean);
+        return { value: values, source: label, fromDefault: false };
     }
     if (spec.type === 'string') {
         if (typeof raw !== 'string') return { value: spec.default, source: `default (${label} = ${shown} is not text)`, fromDefault: true };
@@ -244,7 +253,9 @@ function readServerSettings(env = process.env, opts = {}) {
         sourceLine: (keys) => `Settings (from ${origin}; else this server's environment variables; else the defaults): `
             + keys.map((k) => {
                 const v = value(k);
-                const shown = v.value === '' ? '(empty)' : (typeof v.value === 'string' ? `"${v.value}"` : String(v.value));
+                const shown = Array.isArray(v.value)
+                    ? (v.value.length > 0 ? v.value.join('; ') : '(empty)')
+                    : v.value === '' ? '(empty)' : (typeof v.value === 'string' ? `"${v.value}"` : String(v.value));
                 return `${k} = ${shown} [${v.source}]`;
             }).join('; ') + '.',
         /**

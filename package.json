@@ -96,7 +96,8 @@
     "onCommand:tcToolkit.tests.runAll",
     "onCommand:tcToolkit.tests.runFile",
     "onCommand:tcToolkit.tests.refresh",
-    "onCommand:tcToolkit.tests.open"
+    "onCommand:tcToolkit.tests.open",
+    "onCommand:tcToolkit.addLibraryReference"
   ],
   "contributes": {
     "customEditors": [
@@ -568,6 +569,11 @@
         "command": "tcToolkit.tests.open",
         "title": "Open Test Explorer",
         "category": "TC Toolkit"
+      },
+      {
+        "command": "tcToolkit.addLibraryReference",
+        "title": "Add Library Reference…",
+        "category": "TC Toolkit"
       }
     ],
     "keybindings": [
@@ -640,6 +646,11 @@
           "command": "twincat.refreshLibraries",
           "when": "view == twincatLibraries",
           "group": "navigation@2"
+        },
+        {
+          "command": "tcToolkit.addLibraryReference",
+          "when": "view == twincatLibraries",
+          "group": "navigation@3"
         },
         {
           "command": "twincat.goOnline",
@@ -1070,6 +1081,28 @@
             "default": "",
             "scope": "machine",
             "markdownDescription": "A folder of your own `.stlib` library files to use in test runs **instead of** the downloaded stub packs. Every `.stlib` in it is compiled into each test run. Empty = use `#tcToolkit.tests.libraryStubs#`."
+          }
+        }
+      },
+      {
+        "id": "tcToolkit.libraries",
+        "title": "Libraries",
+        "order": 3.5,
+        "properties": {
+          "tcToolkit.libraries.managedLibrariesPath": {
+            "type": "string",
+            "default": "",
+            "scope": "machine",
+            "markdownDescription": "**Folder of installed libraries.** XAE's installed-libraries (Managed Libraries) folder, read by *Add Library Reference…* for the libraries installed on this machine. Empty = detect it automatically on Windows: every existing folder among `%ProgramData%\\Beckhoff\\TwinCAT\\PlcEngineering\\Managed Libraries`, its 3.1 variant, `%TwinCAT3Dir%\\Components\\Plc\\Managed Libraries`, the `Lib` repository folder and a bounded search under `%ProgramData%\\Beckhoff\\TwinCAT` is used (a machine with 4024 and 4026 has two). Elsewhere (or when detection fails) set it (or `#tcToolkit.libraries.repositoryFolders#`) to list installed libraries; the command reports the paths it used or tried. The folder is searched recursively for `.library`, `.compiled-library`, `.compiled-library-ge33` and `.compiled-library-v3` archives."
+          },
+          "tcToolkit.libraries.repositoryFolders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "scope": "machine",
+            "markdownDescription": "Extra folders holding installed `.library` / `.compiled-library` archives, read by *Add Library Reference…* in addition to `#tcToolkit.libraries.managedLibrariesPath#`. Empty = none."
           }
         }
       },
