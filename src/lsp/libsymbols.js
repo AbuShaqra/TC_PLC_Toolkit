@@ -495,8 +495,11 @@ function harvestArchiveFile(filePath) {
 /**
  * @typedef {Object} LibraryType
  * @property {string} name Type name, in the `.tmc`'s spelling.
- * @property {'struct'|'fb'|'enum'|'opaque'|'function'|'interface'|'gvl'} kind What the `.tmc` block
- *           (or the signatures dump) describes. `'interface'` and `'gvl'` come only from signatures.
+ * @property {'struct'|'fb'|'enum'|'opaque'|'function'|'interface'|'gvl'|'pou'} kind What the `.tmc` block
+ *           (or the signatures dump) describes. `'interface'` and `'gvl'` come only from signatures;
+ *           `'pou'` (a function or a function block, not known which) only from a contents list.
+ * @property {boolean} [contents] Known from the installed library's contents list only (names, no types): any
+ *           other source that describes the type says more.
  * @property {string} [namespace] Owning library namespace, in the .plcproj's spelling ('' if none).
  * @property {LibraryMember[]} members Fields / call parameters / enum members. Empty for 'opaque'.
  * @property {LibraryMethod[]} [methods] Methods of an FB or interface (from the `.tmc`, with parameters;
@@ -1559,7 +1562,11 @@ function getQualifiedLibraryNode(typePath, index) {
     const reg = libRegistryFor(index);
     const stubs = reg.stubs && reg.stubs.namespaces.get(parts[0]);
     const info = (stubs && stubs.get(parts[1])) || (reg.typeSystemNamespaces.get(parts[0]) || []).find(t => t.name.toLowerCase() === parts[1]);
-    return info ? makeLibraryNode(info.name, info) : null;
+    if (!info) return null;
+    // The `.tmc` often gives a type without its namespace; it then says more than the list's bare names.
+    const bare = info.contents ? reg.typeSystemTypes.get(parts[1]) : null;
+    if (!bare || bare.namespace || bare.kind === 'opaque') return makeLibraryNode(info.name, info);
+    return makeLibraryNode(info.name, { ...bare, methods: bare.methods && bare.methods.length > 0 ? bare.methods : info.methods, properties: info.properties });
 }
 
 /**
@@ -1866,15 +1873,21 @@ function indexLibrarySignatures(rootDir, index, listing) {
  * only methods are added, as bare names. Purely additive; every enriched node stays `external: true`, so
  * nothing here can license a diagnostic.
  *
- * Must run AFTER indexLibrarySignatures: it enriches types already filed under a namespace (the tree only
- * shows those) and never introduces new ones. Mutates the registry's own type objects in place, which
+ * A library XAE has not exported (`exportedLibraries`) also gets every type this list names and nothing else
+ * describes: an installed library then completes and is known to the syntax check with no export, no build and no
+ * stub pack. A function and a function block look alike in the list, so one that cannot be told is filed as
+ * `pou` (known by name only). The archive installed beside the list gives the names the list lacks (an enum's
+ * values, global constants), for the syntax check only.
+ *
+ * Must run AFTER indexLibrarySignatures: whatever the signatures or the `.tmc` filed wins. Mutates the registry's own type objects in place, which
  * getLibraryCatalog then copies across the JSON-RPC boundary.
  * @param {string} rootDir Absolute workspace folder — its `.plcproj` library references (already in
  *        libraryCatalog) decide which browsercaches are read.
  * @param {Object} [index] The project's symbol index. Omit for the default registry.
+ * @param {string[]} [stores] The installed-library stores, for a test; default: this machine's.
  * @returns {{libraries: number, types: number, methods: number, properties: number, ms: number}}
  */
-function indexBrowserCache(rootDir, index) {
+function indexBrowserCache(rootDir, index, stores) {
     const started = Date.now();
     const stats = { libraries: 0, types: 0, methods: 0, properties: 0, ms: 0 };
     if (!rootDir || !fs.existsSync(rootDir)) { stats.ms = Date.now() - started; return stats; }
@@ -1883,7 +1896,7 @@ function indexBrowserCache(rootDir, index) {
     for (const entry of reg.libraryCatalog.values()) {
         if (!entry.namespace) continue;
         // The .plcproj gives a library three spellings; any may be its Managed Libraries folder name.
-        const bcFile = findBrowserCacheFile(entry.company, [entry.title, entry.include, entry.namespace]);
+        const bcFile = findBrowserCacheFile(entry.company, [entry.title, entry.include, entry.namespace], entry.version, stores);
         if (!bcFile) continue;
         // Cached across projects, and NOT cloned: everything this function keeps out of `parsed` is
         // freshly constructed, so nothing it stores can alias the shared document (parseCache.js).
@@ -1908,6 +1921,13 @@ function indexBrowserCache(rootDir, index) {
         // A name that is also a type in its own right is NOT member-only — ActStop is a member,
         // MC_Power is both listed and declared. Resolve the overlap in favour of the type.
         for (const key of topLevel.keys()) memberNames.delete(key);
+
+        const exported = [entry.namespace, entry.title].some((n) => reg.exportedLibraries.has(String(n || '').toLowerCase()));
+        if (!exported) addBrowserCacheTypes(parsed, entry.namespace, index);
+        for (const name of installedArchiveNames(bcFile)) {
+            const key = name.toLowerCase();
+            if (!reg.librarySymbols.has(key)) reg.librarySymbols.set(key, name);
+        }
 
         const nsTypes = getTypeSystemNamespaceTypes(entry.namespace, index);
         if (nsTypes.length === 0) continue;
@@ -1944,6 +1964,39 @@ function indexBrowserCache(rootDir, index) {
 
     stats.ms = Date.now() - started;
     return stats;
+}
+
+/**
+ * The names in the library archive installed beside a browsercache; none for the unreadable `-v3` form.
+ * @param {string} browserCacheFile
+ * @returns {string[]}
+ */
+function installedArchiveNames(browserCacheFile) {
+    const dir = path.dirname(browserCacheFile);
+    let files;
+    try { files = fs.readdirSync(dir); } catch { return []; }
+    return files.filter((f) => LIBRARY_EXT.test(f)).flatMap((f) => harvestArchiveFile(path.join(dir, f)) || []);
+}
+
+/**
+ * Files what a browsercache names and the registry lacks: types under the namespace, variable lists as names.
+ * Every record is made here, so nothing aliases the shared parsed document. Members are added by the caller.
+ * @param {Map<string, import('./browserCache').BrowserCacheType>} parsed
+ * @param {string} namespace
+ * @param {Object} [index]
+ */
+function addBrowserCacheTypes(parsed, namespace, index) {
+    const reg = ensureLibraryRegistry(index);
+    const known = new Set(getTypeSystemNamespaceTypes(namespace, index).map((t) => t.name.toLowerCase()));
+    for (const [key, type] of parsed) {
+        if (!reg.librarySymbols.has(key)) reg.librarySymbols.set(key, type.name);
+        addNamespaceSymbol(namespace, type.name, index);
+        if (type.kind === 'gvl' || known.has(key)) continue;
+        /** @type {LibraryType} */
+        const record = { name: type.name, kind: type.kind === 'dut' ? 'opaque' : type.kind, namespace, members: [], contents: true };
+        pushNamespaceType(record, index);
+        if (!reg.typeSystemTypes.has(key)) reg.typeSystemTypes.set(key, record);
+    }
 }
 
 /**
@@ -2125,7 +2178,7 @@ const IDENTIFIER_SCAN = /[A-Za-z_][A-Za-z0-9_]*/g;
  * @returns {Object} Symbol index node.
  */
 function makeLibraryNode(name, info) {
-    const structured = info && info.kind !== 'opaque';
+    const structured = info && info.kind !== 'opaque' && info.kind !== 'pou';
     return {
         name: name,
         type: 'LIBRARY',
@@ -2155,7 +2208,8 @@ function makeLibraryNode(name, info) {
         methods: structured && info.methods
             ? info.methods.map(m => ({ name: m.name, returnType: m.returnType, variables: m.params }))
             : [],
-        properties: [],
+        // Names only, with no type: the type of an unknown property stays unknown.
+        properties: structured && info.properties ? info.properties.map(p => ({ name: p.name, type: '' })) : [],
         actions: []
     };
 }

@@ -142,8 +142,8 @@ function stlibTypes(stlib) {
  * @returns {any} `local` itself when there was nothing to fill; else a copy marked `stub: 'part'`.
  */
 function fillType(local, stub, exported) {
-    // The same name for another kind of thing is not the same type; an `opaque` one is known by name only.
-    if (local.kind !== stub.kind && local.kind !== 'opaque') return local;
+    // The same name for another kind of thing is not the same type; an `opaque` or `pou` one is known by name only.
+    if (local.kind !== stub.kind && local.kind !== 'opaque' && local.kind !== 'pou') return local;
     const out = { ...local };
     let filled = false;
     const signatureKnown = exported && (local.kind === 'fb' || local.kind === 'function');
@@ -153,8 +153,13 @@ function fillType(local, stub, exported) {
             filled = true;
         }
     }
-    if (!signatureKnown && stub.kind === 'function' && !local.returnType && stub.returnType) {
+    // A function's return type, or the type an alias stands for.
+    if (!signatureKnown && !local.returnType && stub.returnType) {
         out.returnType = stub.returnType;
+        filled = true;
+    }
+    if (!exported && !local.extendsType && stub.extendsType) {
+        out.extendsType = stub.extendsType;
         filled = true;
     }
     if ((local.methods || []).some((m) => !Array.isArray(m.params))) {

@@ -28,8 +28,16 @@ const path = require('path');
 const GUID_FB = '{6f9dac99-8de1-4efc-8465-68ac443b7d08}';
 const GUID_INTERFACE = '{6654496c-404d-479a-aad2-8551054e5f1e}';
 const GUID_PROPERTY = '{5a3b8626-d3e9-4f37-98b5-66420063d91e}';
+// Not types with members, but names a program can write after the namespace: data types (struct, alias, enum)
+// and global variable lists.
+const GUID_DUT = new Set(['{2db5746d-d284-4425-9f7f-2663a34b0ebc}', '{40989022-e4d2-4dc7-89d2-9a412930b20e}']);
+const GUID_GVL = '{ffbfa93a-b94d-45fc-a329-229860183b1d}';
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * @typedef {{name: string, kind: 'fb'|'function'|'pou'|'interface'|'dut'|'gvl', methods: string[], properties: string[]}} BrowserCacheType
+ */
 
 /** One `<Node …>` open/self-close, or a `</Node>` close. */
 const NODE_TAG = /<Node\s+([^>]*?)(\/?)>|<\/Node>/g;
@@ -47,11 +55,15 @@ function nodeAttr(attrs, name) {
  * Member names are de-duplicated case-insensitively (Structured Text is case-insensitive) and kept in
  * first-seen order.
  * @param {string} xml The browsercache file contents.
- * @returns {Map<string, {name: string, kind: 'fb'|'interface', methods: string[], properties: string[]}>}
- *          Keyed by the type name, lower-cased.
+ *
+ * Functions and function blocks carry the same TypeGUID, so a POU is only called an `fb` when it has members or
+ * is named like one, a `function` when it is named like one, and else `pou` (either). Checked 2026-12-12 against
+ * XAE's own signature export of 71 libraries: every data type, interface and variable list is told apart, and the
+ * lists miss next to nothing. Of some 7,000 POUs the name misled once: the standard block `F_TRIG`, named below.
+ * @returns {Map<string, BrowserCacheType>} Keyed by the type name, lower-cased.
  */
 function parseBrowserCache(xml) {
-    /** @type {Map<string, {name:string, kind:'fb'|'interface', methods:string[], properties:string[]}>} */
+    /** @type {Map<string, BrowserCacheType>} */
     const types = new Map();
     if (!xml || typeof xml !== 'string') return types;
 
@@ -83,6 +95,8 @@ function parseBrowserCache(xml) {
                 type = { name, kind: guid === GUID_FB ? 'fb' : 'interface', methods: [], properties: [] };
                 types.set(key, type);
             }
+        } else if ((GUID_DUT.has(guid) || guid === GUID_GVL) && IDENTIFIER.test(name) && !types.has(name.toLowerCase())) {
+            types.set(name.toLowerCase(), { name, kind: guid === GUID_GVL ? 'gvl' : 'dut', methods: [], properties: [] });
         }
 
         // Descend into non-leaf nodes. `type` is the context for a type node; a folder/property pushes a
@@ -90,6 +104,10 @@ function parseBrowserCache(xml) {
         if (!selfClose) stack.push({ type });
     }
 
+    for (const type of types.values()) {
+        if (type.kind !== 'fb' || type.methods.length > 0 || type.properties.length > 0 || /^FB|^F_TRIG$/i.test(type.name)) continue;
+        type.kind = /^F_/i.test(type.name) ? 'function' : 'pou';
+    }
     return types;
 }
 
@@ -98,6 +116,16 @@ const MANAGED_LIBRARIES = path.join(
     process.env.ProgramData || 'C:\\ProgramData',
     'Beckhoff', 'TwinCAT', 'PlcEngineering', 'Managed Libraries'
 );
+
+/** Every store that may hold an installed library: 4026's, then 4024's (core/libraryReferences.js finds the same two). */
+const LIBRARY_STORES = [MANAGED_LIBRARIES, path.join(process.env.TwinCAT3Dir || 'C:\\TwinCAT\\3.1', 'Components', 'Plc', 'Managed Libraries')];
+
+/** Orders version folder names newest first (`3.10.0.0` before `3.9.0.0`). */
+function newestFirst(a, b) {
+    const [pa, pb] = [a, b].map((v) => v.split(/[^0-9]+/).map(Number));
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pb[i] || 0) - (pa[i] || 0);
+    return 0;
+}
 
 /** Case-insensitive child-directory lookup (library titles/companies vary in casing between sources). */
 function childDirCI(parent, name) {
@@ -109,29 +137,32 @@ function childDirCI(parent, name) {
 
 /**
  * Locates the browsercache file for one library, trying each candidate title (the `.plcproj` gives a
- * library three different spellings). Any installed version that has a browsercache is accepted — a
- * library usually has one version installed, and a member NAME does not change between minor versions,
- * so exact-version matching would only cost coverage for no correctness gain.
+ * library three different spellings). The version the project pins is taken when it is installed, else the newest
+ * one: names rarely change between versions, and a list of another version can never cause a diagnostic.
  * @param {string} company The library's distributor (folder under Managed Libraries).
  * @param {string[]} titles Candidate library titles, most specific first.
+ * @param {string} [version] The version the `.plcproj` pins (`*` or '' for the newest).
+ * @param {string[]} [stores] Library stores, for a test.
  * @returns {string|null} Absolute path to a browsercache file, or null.
  */
-function findBrowserCacheFile(company, titles) {
-    const companyDir = childDirCI(MANAGED_LIBRARIES, company);
-    if (!companyDir) return null;
-    for (const title of titles) {
-        if (!title) continue;
-        const titleDir = childDirCI(companyDir, title);
-        if (!titleDir) continue;
-        let versions;
-        try { versions = fs.readdirSync(titleDir, { withFileTypes: true }); } catch (e) { continue; }
-        for (const v of versions) {
-            if (!v.isDirectory()) continue;
-            const bc = path.join(titleDir, v.name, 'browsercache');
-            if (fs.existsSync(bc)) return bc;
+function findBrowserCacheFile(company, titles, version = '', stores = LIBRARY_STORES) {
+    /** @type {Array<{version: string, file: string}>} */
+    const found = [];
+    for (const store of stores) {
+        const companyDir = childDirCI(store, company);
+        if (!companyDir) continue;
+        for (const title of titles) {
+            const titleDir = title && childDirCI(companyDir, title);
+            if (!titleDir) continue;
+            let entries;
+            try { entries = fs.readdirSync(titleDir, { withFileTypes: true }); } catch (e) { continue; }
+            const lists = entries.filter((v) => v.isDirectory()).map((v) => ({ version: v.name, file: path.join(titleDir, v.name, 'browsercache') })).filter((v) => fs.existsSync(v.file));
+            found.push(...lists);
+            if (lists.length > 0) break; // the most specific title this store knows
         }
     }
-    return null;
+    const best = found.find((v) => v.version === version) || found.sort((a, b) => newestFirst(a.version, b.version))[0];
+    return best ? best.file : null;
 }
 
 module.exports = { parseBrowserCache, findBrowserCacheFile, MANAGED_LIBRARIES };

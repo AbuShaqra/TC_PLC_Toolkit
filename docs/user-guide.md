@@ -1185,10 +1185,16 @@ never flagged. Four sources on disk feed the index, and each contributes somethi
   actually uses — fields, enum values, function-block inputs and outputs, and each FB's or interface's
   **methods** with their parameters and return type, inherited ones included;
 - the **`.plcproj`**, which gives the library list and the namespaces;
-- TwinCAT's **browse cache**, which lists the method and property *names* of every referenced
-  library's function blocks and interfaces — including ones the project has not used, which the `.tmc`
-  never mentions. Names only, with no signatures, so where the two overlap the `.tmc` wins and a
-  browse-cache-only method is shown as a bare name rather than a fabricated `()`.
+- TwinCAT's **browse cache**, the contents list it keeps for every library *installed on this PC*, from any
+  vendor. It names the library's function blocks, functions, interfaces and data types, and the methods and
+  properties of its blocks and interfaces, including ones the project has not used. An installed library
+  therefore completes, after its namespace and without it, and passes the syntax check with no export, no build
+  and no stub pack. Names only: the list holds no inputs, outputs, parameters or types, so those complete only
+  once another source knows them, and a method it alone names is shown without a fabricated `()`. Where a library has a list,
+  only the names it declares are offered after the namespace; its enum values and constants are known to the
+  syntax check from the archive installed beside the list (not from a `.compiled-library-v3`, which cannot be read:
+  write such a value with its type, `E_Mode.eAuto`). The list of
+  the version the project references is used when that one is installed, else the newest.
 
 A fifth, optional source is the `library-signatures.xml` produced by **Update Library Definitions**
 (above): function signatures, FB inputs/outputs and global constants for *every* referenced library,

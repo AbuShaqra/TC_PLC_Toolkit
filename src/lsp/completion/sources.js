@@ -11,7 +11,7 @@ const { typeFromNode } = require('../types');
 const { getLibraryNamespaces } = require('../libraries');
 const { getLibraryNamespaceNames } = require('../libsymbols');
 const { referencedLibraryTypes } = require('../libraryStubs');
-const { LIB_KIND_ITEM, LIB_INTERNAL_NAME } = require('./libraryKinds');
+const { LIB_KIND_ITEM, LIB_INTERNAL_NAME, ARCHIVE_NOISE } = require('./libraryKinds');
 const { walkExtendsChain } = require('../features/core');
 
 // sortText prefix for named parameters of an enclosing call. '00_' sorts ahead of every generic
@@ -92,8 +92,8 @@ function pushScopeMembers(out, pou, method, symbolIndex) {
     const { ancestors } = walkExtendsChain(pou, symbolIndex);
     ancestors.forEach(anc => {
         anc.variables.forEach(v => out.push({ label: v.name, kind: 6, detail: `Inherited Variable : ${v.type} (from ${anc.name})` }));
-        (anc.methods || []).forEach(m => out.push({ label: m.name, kind: 2, detail: `Inherited Method : ${m.returnType} (from ${anc.name})` }));
-        (anc.properties || []).forEach(p => out.push({ label: p.name, kind: 10, detail: `Inherited Property : ${p.type} (from ${anc.name})` }));
+        (anc.methods || []).forEach(m => out.push({ label: m.name, kind: 2, detail: `Inherited Method${m.returnType ? ` : ${m.returnType}` : ''} (from ${anc.name})` }));
+        (anc.properties || []).forEach(p => out.push({ label: p.name, kind: 10, detail: `Inherited Property${p.type ? ` : ${p.type}` : ''} (from ${anc.name})` }));
         (anc.actions || []).forEach(a => out.push({ label: a.name, kind: 23, detail: `Inherited Action (from ${anc.name})` }));
     });
 }
@@ -117,6 +117,8 @@ function pushProjectSymbols(out, symbolIndex) {
     for (const key of Object.keys(symbolIndex)) {
         const node = symbolIndex[key];
         if (!node || node.type === 'GVL') continue;
+        // A word of the document that some archive's string table also holds (`VAR`, `END_VAR`).
+        if (node.external && !node.libKind && ARCHIVE_NOISE.has(key.toLowerCase())) continue;
         out.push({ label: key, kind: 7, detail: `${node.type} : ${key}` });
     }
 }
@@ -144,8 +146,8 @@ function pushLibraryNamespaces(out, index) {
 
 /** Below every project name (which sorts on its own letters), above a library's internal names. */
 const LIBRARY_SORT_PREFIX = 'zy_';
-const TYPE_KINDS = new Set(['fb', 'struct', 'enum', 'interface', 'opaque']);
-const VALUE_KINDS = new Set(['function', 'enum']);
+const TYPE_KINDS = new Set(['fb', 'struct', 'enum', 'interface', 'opaque', 'pou']);
+const VALUE_KINDS = new Set(['function', 'enum', 'pou']);
 
 /** True when `typed`'s letters occur in `name` in that order, as the editor's filter matches (its swapped-letter tolerance aside). */
 function couldMatch(name, typed) {

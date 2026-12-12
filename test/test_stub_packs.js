@@ -17,7 +17,7 @@ const path = require('path');
 const crypto = require('crypto');
 const childProcess = require('child_process');
 const { stubPackDirs, stubPacksFor, referencedLibraries, stubVersionRelation, stubLibraryVersion } = require('../src/core/stubPacks');
-const { stlibTypes, withStubTypes, catalogLibraryNames } = require('../src/core/stubCatalog');
+const { stlibTypes, withStubTypes, fillTypes, catalogLibraryNames } = require('../src/core/stubCatalog');
 const { runProjectTests } = require('../src/core/testRunner');
 const { resolveGpp, thisMachine } = require('../src/gpp');
 
@@ -260,6 +260,10 @@ async function catalog() {
         assert(part.get('ST_DemoRef') === entries[3].types[2] && part.get('FromTmc') === entries[3].types[0], 'a known definition is never changed by its stub');
         assert(part.get('E_DemoMode') === entries[3].types[3], 'the same name for another kind of type is left alone');
         assert(JSON.stringify(entries) === before, 'the catalog passed in is not modified');
+        const fill = (local, stub) => fillTypes([local], [stub], false).types[0];
+        assert(fill({ name: 'T_Id', kind: 'opaque', members: [] }, { name: 'T_Id', kind: 'opaque', members: [], returnType: 'STRING(23)' }).returnType === 'STRING(23)', 'an alias known by name gets the type it stands for');
+        const block = fill({ name: 'MC_X', kind: 'pou', members: [] }, { name: 'MC_X', kind: 'fb', members: [{ name: 'a', type: 'INT' }], methods: [], extendsType: 'MC_Base' });
+        assert(block.kind === 'fb' && block.members.length === 1 && block.extendsType === 'MC_Base', 'a POU of unknown kind becomes what the stub says, with its base');
         const methods = withStubTypes([{ namespace: 'M', title: 'M', types: [{ name: 'FB_M', kind: 'fb', members: [{ name: 'a', type: 'INT' }],
             methods: [{ name: 'Run' }, { name: 'Own', params: [], returnType: 'INT' }], properties: [] }] }],
         new Map([['M', writeStlib(temp, { functionBlocks: [{ name: 'FB_M', inputs: [], outputs: [], inouts: [], methods: [

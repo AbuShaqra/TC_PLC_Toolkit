@@ -151,7 +151,7 @@ function signatureRecordsFor(filePath) {
  * every value it keeps (`{name, kind}`, `{name}`, the lower-cased member names) is freshly
  * constructed — so nothing it stores can alias the cached document.
  * @param {string} filePath Absolute path to a `browsercache` file.
- * @returns {Map<string, {name: string, kind: string, methods: string[], properties: string[]}>|null}
+ * @returns {Map<string, import('./browserCache').BrowserCacheType>|null}
  *          null when the file cannot be read.
  */
 function readBrowserCacheDoc(filePath) {

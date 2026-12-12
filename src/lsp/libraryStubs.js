@@ -92,9 +92,9 @@ function applyLibraryStubs(index, files) {
             const record = toLibraryType({ ...type, extendsType: base }, entry.namespace);
             if (!bucket.has(key)) bucket.set(key, record);
             // Unqualified, a name something local describes stays that: only the record filled just now, which
-            // came from this namespace, or a bare name nobody could attribute, gives way.
+            // came from this namespace, a bare name nobody could attribute, or one known from a contents list gives way.
             const real = reg.typeSystemTypes.get(key);
-            const own = !real || String(real.namespace || '').toLowerCase() === nsKey || (!real.namespace && real.kind === 'opaque');
+            const own = !real || String(real.namespace || '').toLowerCase() === nsKey || (!real.namespace && real.kind === 'opaque') || real.contents === true;
             if (own && !layer.types.has(key)) layer.types.set(key, record);
         }
         // Every name the pack declares is known to the syntax check, also one the local export left out.
