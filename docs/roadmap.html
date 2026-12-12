@@ -161,7 +161,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
     </div>
   </header>
 
-  <p>Cards run in work order. Open a card for its details. Each card shows the original estimate in one developer's working days and the session time it was re-measured at (Nov 9, checked Nov 11); your Windows checks, not the build, set the calendar. Dates are forecasts and only the order is binding; each card's bar shows where it falls on the timeline. The toolkit lane is merged through R26. The STruC++ fork lane runs in parallel. Source of truth: <code>ROADMAP.md</code>.</p>
+  <p>Cards run in work order. Open a card for its details. Each card shows the original estimate in one developer's working days and the session time it was re-measured at (Nov 9, checked Nov 11); your Windows checks, not the build, set the calendar. Dates are forecasts and only the order is binding; each card's bar shows where it falls on the timeline. The toolkit lane is merged through R28. The STruC++ fork lane runs in parallel. Source of truth: <code>ROADMAP.md</code>.</p>
 
   <section class="gantt" aria-labelledby="gantt-title">
     <div class="gantt-head">
@@ -954,25 +954,26 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
 
     <details class="card" id="r27">
       <summary>
-        <div class="card-top"><span>#30</span><span class="id">R27</span><span class="pill progress">In progress</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-top"><span>#30</span><span class="id">R27</span><span class="pill done">Done · Dec 12 · PR #149</span><span class="chev" aria-hidden="true">›</span></div>
         <div class="card-title">The library version a stub pack describes</div>
-        <div class="card-foot"><span>~0.5 d (my sizing)</span><span>Dec 12 – 14</span></div>
+        <div class="card-foot"><span>~0.5 d (my sizing)</span><span>Dec 12</span></div>
       </summary>
       <div class="body">
         <div class="block wide"><h4>What you get (your ask Dec 12)</h4><p>Each stub pack names the library version its declarations were compared with. PLC Libraries, the agents' library tools and the notes of a test run show it where your project uses another version.</p></div>
-        <div class="block wide"><h4>State</h4><p>The toolkit side is done. The version appears once stub packs that carry it are released.</p></div>
+        <div class="block wide"><h4>State</h4><p>Merged Dec 12 as <a href="https://github.com/AbuShaqra/tc-toolkit/pull/149">PR #149</a> (independent review + recheck; 169/169 FULL). The version appears once stub packs that carry it are released.</p></div>
       </div>
     </details>
 
     <details class="card" id="r28">
       <summary>
-        <div class="card-top"><span>#31</span><span class="id">R28</span><span class="pill progress">In progress</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-top"><span>#31</span><span class="id">R28</span><span class="pill done">Done · Dec 12 · PR #150</span><span class="chev" aria-hidden="true">›</span></div>
         <div class="card-title">Installed libraries without a stub pack</div>
-        <div class="card-foot"><span>~0.5 d (my sizing)</span><span>Dec 12 – 14</span></div>
+        <div class="card-foot"><span>~0.5 d (my sizing)</span><span>Dec 12</span></div>
       </summary>
       <div class="body">
         <div class="block wide"><h4>What you get (your ask Dec 12)</h4><p>A library installed on the PC, from any vendor, completes after its namespace and without it, with the methods and properties of its blocks, and its names pass the syntax check. It needs no export, no build and no stub pack.</p></div>
         <div class="block wide"><h4>Its limit</h4><p>The contents list TwinCAT keeps for a library holds names only. Inputs, outputs and parameters still come from <i>Update Library Definitions</i> or a stub pack.</p></div>
+        <div class="block wide"><h4>State</h4><p>Merged Dec 12 as <a href="https://github.com/AbuShaqra/tc-toolkit/pull/150">PR #150</a> (independent review + recheck; 169/169 FULL).</p></div>
       </div>
     </details>
 
@@ -1114,9 +1115,11 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
     <details class="card" id="done">
       <summary>
         <div class="card-top"><span>Done</span><span class="chev" aria-hidden="true">›</span></div>
-        <div class="card-title">Finished items · R26, R25, R24, TwinCAT-only stub index, repo rename, R23, R22, compiler pin 95fa9e7, R21, compiler pin 22c26b0, R20, compiler pin 8fccf71, R18, R19, compiler pin 0ca7eec, R17, R16, v0.11.0 (R15 and more), R14, R13, R12, R3.5, R3.3–R9, R3.2, R2, R4, R3.1, R5, R1 · fork #265, R18 prerequisites, S19, S18, S17, S16, S15, S14, S13, S7, release N (S6), M (S10, S5), L (S4), E–K (S3b, S11), F (S9), S3a, S2, S1</div>
+        <div class="card-title">Finished items · R28, R27, R26, R25, R24, TwinCAT-only stub index, repo rename, R23, R22, compiler pin 95fa9e7, R21, compiler pin 22c26b0, R20, compiler pin 8fccf71, R18, R19, compiler pin 0ca7eec, R17, R16, v0.11.0 (R15 and more), R14, R13, R12, R3.5, R3.3–R9, R3.2, R2, R4, R3.1, R5, R1 · fork #265, R18 prerequisites, S19, S18, S17, S16, S15, S14, S13, S7, release N (S6), M (S10, S5), L (S4), E–K (S3b, S11), F (S9), S3a, S2, S1</div>
       </summary>
       <div class="body">
+        <div class="block wide settled"><h4>R28: installed libraries without a stub pack · Dec 12 · <a href="https://github.com/AbuShaqra/tc-toolkit/pull/150">PR #150</a></h4><p>A library installed on the PC, from any vendor, completes with the methods and properties of its blocks, and its names pass the syntax check, read from TwinCAT's own contents list. Names only, no parameters.</p></div>
+        <div class="block wide settled"><h4>R27: the library version a stub pack describes · Dec 12 · <a href="https://github.com/AbuShaqra/tc-toolkit/pull/149">PR #149</a></h4><p>PLC Libraries, the agents' library tools and the notes of a test run show it where your project uses another version. Packs up to 0.5.0 carry no version.</p></div>
         <div class="block wide settled"><h4>R26: library definitions in completion and the syntax check · Dec 12 · <a href="https://github.com/AbuShaqra/tc-toolkit/pull/147">PR #147</a></h4><p>The libraries a project references complete after their namespace and without it, with members, inherited members and call parameters, and the syntax check knows their names. The project's own library data wins; stub packs fill the gaps and never cause an error.</p></div>
         <div class="block wide settled"><h4>Library picker and PLC Libraries, from your hand test · Dec 12 · <a href="https://github.com/AbuShaqra/tc-toolkit/pull/146">PR #146</a></h4><p>Correct titles, vendors and versions in <i>Add Library Reference…</i>; <i>Change Library Version…</i>; definitions filled from stub packs where the local data has gaps; an offer to update the definitions after a change, which can be turned off; icons on the view's buttons.</p></div>
         <div class="block wide settled"><h4>R25 phase 2: install missing libraries with tcpkg · Dec 11 · <a href="https://github.com/AbuShaqra/tc-toolkit/pull/143">PR #143</a></h4><p><i>Install Library…</i> lists the stub-pack libraries the installed store lacks; it uses the docs <code>package</code> when present, else the read-only <code>tcpkg list &lt;library&gt; --as-json</code> picker, falling back to a typed name only when nothing is found. It checks XAE is closed, confirms the exact command in a modal, installs elevated in a visible console with an atomic marker, re-reads the store and offers <i>Add Reference…</i>. The MCP prints the command and never runs it. Settings <code>tcToolkit.libraries.tcpkgPath</code> and <code>tcpkgInstallArgs</code> (default <code>["-y"]</code>). Independent review and recheck; 168/168 FULL. Stub packs 0.5.0 (Dec 12) name the package for 88 of 90 libraries.</p></div>
@@ -1230,8 +1233,8 @@ var PLAN = [
   { lane: 'TC Toolkit',     num: 27, id: 'R24', card: 'r24', name: 'Library tools for agents', est: '~3–4 d (my sizing)', start: '2026-12-11', end: '2026-12-11', status: 'done', actualStart: '2026-12-11T12:45:00Z', actualEnd: '2026-12-11T14:12:47Z' },
   { lane: 'TC Toolkit',     num: 28, id: 'R25', card: 'r25', name: 'Library refs + tcpkg', est: '~3–4.5 d (my sizing)', start: '2026-12-11', end: '2026-12-14', status: 'done', actualStart: '2026-12-11T14:30:00Z', actualEnd: '2026-12-11T21:11:48Z' },
   { lane: 'TC Toolkit',     num: 29, id: 'R26', card: 'r26', name: 'Libraries in completion', est: '~0.5 d (my sizing)', start: '2026-12-12', end: '2026-12-12', status: 'done', actualStart: '2026-12-12T09:24:15Z', actualEnd: '2026-12-12T10:02:43Z' },
-  { lane: 'TC Toolkit',     num: 30, id: 'R27', card: 'r27', name: 'Stub library versions', est: '~0.5 d (my sizing)', start: '2026-12-12', end: '2026-12-14', status: 'progress', actualStart: '2026-12-12T10:05:00Z' },
-  { lane: 'TC Toolkit',     num: 31, id: 'R28', card: 'r28', name: 'Installed libraries', est: '~0.5 d (my sizing)', start: '2026-12-12', end: '2026-12-14', status: 'progress', actualStart: '2026-12-12T10:35:00Z' },
+  { lane: 'TC Toolkit',     num: 30, id: 'R27', card: 'r27', name: 'Stub library versions', est: '~0.5 d (my sizing)', start: '2026-12-12', end: '2026-12-12', status: 'done', actualStart: '2026-12-12T10:05:00Z', actualEnd: '2026-12-12T11:55:47Z' },
+  { lane: 'TC Toolkit',     num: 31, id: 'R28', card: 'r28', name: 'Installed libraries', est: '~0.5 d (my sizing)', start: '2026-12-12', end: '2026-12-12', status: 'done', actualStart: '2026-12-12T10:35:00Z', actualEnd: '2026-12-12T11:55:50Z' },
   { lane: 'STruC++ fork',   num: 1, id: 'S2',   card: 's2',   name: 'Fork compiler gaps',     est: '27.5 d → ~11.2 h', start: '2026-11-09', end: '2026-11-09', status: 'done', actualStart: '2026-11-09T12:04:17Z', actualEnd: '2026-11-09T23:16:55Z' },
   { lane: 'STruC++ fork',   num: 2, id: 'S3a',  card: 's3a',  name: 'False positives',        est: '3 d → ~1 h',  start: '2026-11-09', end: '2026-11-10', days: 0.3, status: 'done', actualStart: '2026-11-09T23:18:00Z', actualEnd: '2026-11-10T00:12:35Z' },
   { lane: 'STruC++ fork',   num: 3, id: 'S3b',  card: 's3b',  name: 'S2 follow-ups',          est: '7 d → ~3.5 h', start: '2026-11-10', end: '2026-11-12', days: 1.2, offset: 0.3, status: 'done', actualStart: '2026-11-10T00:14:00Z', actualEnd: '2026-11-12T00:20:00Z' },
