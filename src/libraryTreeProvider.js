@@ -540,8 +540,8 @@ class TwinCatLibraryTreeDataProvider {
                 + (entry.stub.partial
                     ? 'this project\'s own data covers only part of the library; what is marked "stub" comes from '
                     : 'this machine has no local data for the library, so its blocks and types come from ')
-                + 'the TC Toolkit stub pack used by unit tests. They are written from the public documentation, not '
-                + 'read from the library, and may leave out an input or output whose type the pack lacks. '
+                + 'the TC Toolkit stub pack used by unit tests. They are declarations without any code, may '
+                + 'describe another version than yours, and may leave out an input or output whose type the pack lacks. '
                 + (entry.exported ? 'XAE\'s export has no struct fields, enum values or methods.'
                     : 'Run *Update Library Definitions* to get the real types and parameters from XAE.'));
         }

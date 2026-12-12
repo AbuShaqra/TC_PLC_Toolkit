@@ -237,8 +237,8 @@ definitions on this machine may no longer match. *Don't show again* turns the of
 
 **A library with no local data** (a fresh clone has no `_Libraries` folder or `.tmc`) shows the
 definitions from its unit-test stub pack, when there is one (see [Library stubs](#library-stubs)): its
-row says **stub**, and its tooltip says where the definitions come from. They are written from the public
-documentation, not read from the library, and may leave out an input or output whose type the pack lacks.
+row says **stub**, and its tooltip says where the definitions come from. They are declarations
+without any code, may describe another version than yours, and may leave out an input or output whose type the pack lacks.
 `tcToolkit.tests.libraryStubs` set to `off` turns this off too.
 
 **A library known only in part** (the `.tmc` from a build lists just the types your project uses) gets what is
@@ -1031,8 +1031,8 @@ Unit Tests** runs every project's tests, and **Run Unit Test File** (editor titl
 
 Code that uses a vendor library block (`AXIS_REF`, `MC_Power`, `F_GetSystemTime` …) only compiles in a test run
 when that library's declarations are present, and on a PC without TwinCAT they are not. **Stub packs** fill that
-gap: a pack declares one library's types, function blocks, functions and interfaces, named as its public
-documentation names them, with empty bodies. A stub block does nothing and keeps its outputs' initial values; a
+gap: a pack declares one library's types, function blocks, functions and interfaces, named as the library
+names them, with empty bodies. A stub block does nothing and keeps its outputs' initial values; a
 stub function returns its type's default value. So you can test your own logic around library calls, but not what
 the library itself would do.
 
