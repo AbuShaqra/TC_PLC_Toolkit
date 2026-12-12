@@ -14,12 +14,12 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 
 ## S21 — S20's follow-ups (user 2026-12-12)
 
-**Status (2026-12-12):** in progress: 122 merged, 107 in work. The items S20 left open, moved here at the user's request with their
+**Status (2026-12-12):** in progress: 122 and 107 merged, 141 in work. The items S20 left open, moved here at the user's request with their
 numbers kept, so "S20 item 121" in older notes is item 121 here. Re-probe each on the development head before fixing it.
 
-**Order (wrong values and regressions first):** 107, 141 (the user's report), 135 and 136 (regressions), 139, 137, 123, 124, 125, 115, 110, then 108, 109, 111–114, 116–119, 121, 126–133, 138 and 140 in number order, and 120 with 134 last.
+**Order (wrong values and regressions first):** 141 (the user's report), 135 and 136 (regressions), 139, 137, 123, 124, 125, 115, 110, then 108, 109, 111–114, 116–119, 121, 126–133, 138 and 140 in number order, and 120 with 134 last.
 
-107. **A CONFIGURATION `POINTER TO` global fails g++ (found by item 95's reviews, predates it).** Storing into a
+107. **Done (#464, `1bf32529`).** **A CONFIGURATION `POINTER TO` global fails g++ (found by item 95's reviews, predates it).** Storing into a
     `VAR_GLOBAL gp : POINTER TO DINT` declared in a CONFIGURATION, `gp := ADR(t)` included, generates
     `GP->write(&(D))`, and g++ fails: "'IEC_Ptr<int>' has no member named 'set'" (`iec_global.hpp:108`).
     **Started 2026-12-12 and wider than recorded:** a REF_TO global fails the same way; and an index on such a pointer is
@@ -200,12 +200,15 @@ inside finished items or in the fork's HANDOFF.
     first when it reads a PROPERTY whose getter reads one (`ga[f.P]`), a REFERENCE TO member of a local STRUCT
     (`ga[ls.r]`), or is copied back inside a condition (`IF F(o => ga[gb[0]]) THEN`). (c) A FUNCTION output into a bit of
     an element (`F(o => ga[0].5)`) builds and the store is lost. (d) A FUNCTION output evaluates its index twice, so
-    `F(o => ga[Tick()])` writes the wrong element; into a bit (`F(o => a[Tick()].1)`) also for a local variable.
+    `F(o => ga[Tick()])` writes the wrong element; into a bit (`F(o => a[Tick()].1)`) also for a local variable, and through a
+    dereference (`o => gq[Tick()]^`) for every kind. (e) `EN` does not guard the copy-in of a shared element: `F(EN := gq
+    <> 0, o => gq[0])` faults on a null `gq`, and with EN FALSE the index still runs.
 140. **A pointer element where a variable is bound fails g++ (found by item 107's review; a local pointer too).**
     `p[1]` passed to a VAR_IN_OUT, or to a FUNCTION's VAR_OUTPUT (a local pointer only); `REF(p[1])` and `r REF= p[1]`;
     an FB called through `pf[1](…)`; `ADD(p[1], i)`; characters through a POINTER TO STRING or an alias of `STRING[4]`.
     `p^` works in an in-out. `__DELETE(gp)` of a shared pointer fails too (an lvalue is needed), and a CHAR output or a
-    REFERENCE TO bound to `s[2]`.
+    REFERENCE TO bound to `s[2]`; a FUNCTION output into an element of a POINTER TO an enumeration, TIME into LTIME, and
+    a STRING[5] output into a STRING field through a shared POINTER TO a STRUCT.
 
 141. **TwinCAT's parameter names on standard blocks and functions are refused (user, 2026-12-12).** `ctu1(CU := x,
     RESET := y, PV := 3)` gives "CTU has no input or output named RESET", `CONCAT(STR1 := 'a', STR2 := 'b')` "Function

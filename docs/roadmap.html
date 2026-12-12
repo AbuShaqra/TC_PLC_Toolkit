@@ -150,7 +150,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
         <span>Updated <b>2026-12-12</b></span>
         <span>Release <b>v0.13.0</b></span>
         <span>Re-measured <b>Nov 11</b></span>
-        <span>Next <b>S21, item 107</b></span>
+        <span>Next <b>S21, item 141</b></span>
         <span>Publish date <b>Nov 17</b></span>
         <span>Lanes <b>2</b> (toolkit · STruC++ fork)</span>
       </div>
@@ -860,9 +860,9 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
         <div class="card-foot"><span>35 items → ~6–10 d</span><span>Dec 12 – Dec 21</span></div>
       </summary>
       <div class="body">
-        <div class="block wide"><h4>Scope</h4><p>The items S20 left open, 107–135, with their numbers kept (your call, Dec 12), and 136–141 found since (listed in <code>docs/fork-followups.md</code> under "S21"). Item 122 is merged and 107 is in work. Item 131, what an <code>ANY</code> input takes, is scoped by your XAE check and your run-time measurements.</p></div>
-        <div class="block wide"><h4>Order</h4><p>Wrong values and regressions first: 107, 141 (your report), 135 and 136 (regressions), 139, 137, 123, 124, 125, 115, 110, then 108, 109, 111–114, 116–119, 121, 126–133, 138 and 140 in number order, and 120 with 134 last.</p></div>
-        <div class="block wide"><h4>Item 107 · added Dec 9</h4><p>Storing into a <code>POINTER TO</code> global declared in a CONFIGURATION, <code>ADR</code> included, fails g++. Found by item 95's reviews.</p></div>
+        <div class="block wide"><h4>Scope</h4><p>The items S20 left open, 107–135, with their numbers kept (your call, Dec 12), and 136–141 found since (listed in <code>docs/fork-followups.md</code> under "S21"). Items 122 and 107 are merged and 141 is in work. Item 131, what an <code>ANY</code> input takes, is scoped by your XAE check and your run-time measurements.</p></div>
+        <div class="block wide"><h4>Order</h4><p>Wrong values and regressions first: 141 (your report), 135 and 136 (regressions), 139, 137, 123, 124, 125, 115, 110, then 108, 109, 111–114, 116–119, 121, 126–133, 138 and 140 in number order, and 120 with 134 last.</p></div>
+        <div class="block wide settled"><h4>Item 107 · merged Dec 12 · fork #464</h4><p>Storing into a <code>POINTER TO</code> global declared in a CONFIGURATION, <code>ADR</code> included, fails g++. Found by item 95's reviews.</p></div>
         <div class="block wide"><h4>Item 108 · added Dec 9</h4><p>A library enum's value used bare, when the program never names the enum type, fails g++. Found by item 95's reviews.</p></div>
         <div class="block wide"><h4>Item 109 · added Dec 9</h4><p>A REFERENCE TO bound to a shared global gets no race warning, through <code>ADR</code> or an ANY input, where the global itself warns. Found by item 95's reviews.</p></div>
         <div class="block wide"><h4>Item 110 · added Dec 9</h4><p>Positional arguments: named-then-positional calls are checked against the wrong input, in the sources too; library FUNCTIONs with an output before an ANY input are refused or fail g++ when called positionally. Found by item 95's reviews.</p></div>
