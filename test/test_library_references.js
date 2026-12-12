@@ -672,10 +672,11 @@ async function commandTests() {
             fs.writeFileSync(path.join(dir, 'projectinfo'), makeProjectInfo({ Title: 'Acme Title', Placeholder: 'Acme_Holder', Company: 'Acme', DefaultNamespace: namespace, Version: version }));
         }
         const file = path.join(temp, 'Demo.plcproj');
-        const run = async (wantedVersion, node, start = plcproj('')) => {
+        const run = async (wantedVersion, node, start = plcproj(''), whilePicking = (value) => value) => {
             let text = start;
             const document = { uri: { fsPath: file }, getText: () => text, lineCount: 1, lineAt: () => ({ range: { end: 0 } }), save: async () => true };
             let rows = null;
+            let failure = '';
             Object.assign(vscodeStub, {
                 QuickPickItemKind: { Separator: -1 },
                 Uri: { file: (fsPath) => ({ fsPath }) },
@@ -684,13 +685,14 @@ async function commandTests() {
                 WorkspaceEdit: class { replace(_uri, _range, next) { this.next = next; } },
                 window: {
                     showQuickPick: async (items) => {
-                        if (node) { rows = items; return items.find((item) => item.version === wantedVersion); }
+                        if (node) { rows = items; text = whilePicking(text); return items.find((item) => item.version === wantedVersion); }
                         if (!rows) { rows = items; return items.find((item) => item.label === 'Acme Title'); }
                         return items.find((item) => item.version === wantedVersion);
                     },
                     showInputBox: async (options) => options.value,
                     showWarningMessage: async () => undefined, showInformationMessage: async () => undefined,
-                    showErrorMessage: async (message) => { throw new Error(message); }
+                    // Recorded, not thrown: the command does not wait for a notification.
+                    showErrorMessage: async (message) => { failure = message; }
                 },
                 workspace: {
                     getConfiguration: () => ({ get: (key, fallback) => (key === 'managedLibrariesPath' ? path.join(temp, 'store') : fallback) }),
@@ -700,7 +702,7 @@ async function commandTests() {
             });
             const deps = { getProjectMap: () => ({ projects: new Map([['k', { name: 'Demo', plcprojPath: file }]]), projectFor: () => null, get: () => null }) };
             await (node ? changeLibraryVersion(deps, node) : addLibraryReference(deps));
-            return { text, rows };
+            return { text, rows, failure };
         };
         const pinned = await run('1.0.0');
         assert(pinned.rows.length === 2 && pinned.rows[0].kind === -1 && pinned.rows[1].description === '2.0.0, 1.0.0', 'the command shows one row for both versions');
@@ -719,6 +721,11 @@ async function commandTests() {
         const freed = await run('*', row('placeholder', 'Acme_Holder', '*'), override);
         assert(/^Current/.test(freed.rows.find((item) => item.version === '1.0.0').description) && freed.text === override.replace('Acme Title, 1.0.0', 'Acme Title, *'),
             'an overridden library shows the override as current, and picking * really unpins it');
+        const swapped = (value) => value.replace('Acme Title, *', 'Other, *');
+        const stopped = await run('1.0.0', row('placeholder', 'Acme_Holder', '*'), latest.text, swapped);
+        assert(/not changed: the project now uses Other for it/.test(stopped.failure) && stopped.text === swapped(latest.text),
+            `a reference that became another library while picking is left alone (${stopped.failure})`);
+        assert([pinned, latest, repinned, unpinned, freed].every((result) => result.failure === ''), 'and none of the other runs reported an error');
         assert((await run('nothing', row('placeholder', 'Acme_Holder', '*'), latest.text)).text === latest.text, 'cancelling writes nothing');
     } finally {
         fs.rmSync(temp, { recursive: true, force: true });

@@ -241,8 +241,14 @@ async function changeLibraryVersion(deps = {}, node) {
     });
     if (!version) return;
     try {
-        // The document's text now: it may have changed while the picks were open.
-        const changed = setReferenceVersion(document.getText(), reference, version.version);
+        // The document's text now: it may have changed while the picks were open, even to another library, whose
+        // versions are not the ones that were offered.
+        const text = document.getText();
+        const now = referencedVersion(text, reference);
+        if (!same(now.title, used.title) || !same(now.company, used.company)) {
+            throw new Error(`the project now uses ${now.title} for it. Try again.`);
+        }
+        const changed = setReferenceVersion(text, reference, version.version);
         if (!changed.changed) {
             vscode.window.showInformationMessage(`${used.title} in ${project.name} already uses ${version.version}.`);
             return;
