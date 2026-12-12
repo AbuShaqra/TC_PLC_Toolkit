@@ -948,6 +948,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       <div class="body">
         <div class="block wide"><h4>What you get (your ask Dec 12)</h4><p>The libraries a project references complete after their namespace and without it, with members and call parameters, and the syntax check knows their names, also on a machine that does not have them.</p></div>
         <div class="block wide"><h4>Where the definitions come from</h4><p>From the project's own library data first; what that lacks comes from the library's stub pack. A stub never causes an error, because it may describe another version.</p></div>
+        <div class="block wide"><h4>State</h4><p>Built, tested and reviewed: PR <a href="https://github.com/AbuShaqra/tc-toolkit/pull/147">#147</a>. It waits for your hand test.</p></div>
       </div>
     </details>
 
@@ -1042,6 +1043,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
           <ul>
             <li><b>Library references, follow-ups (R25):</b> a quick fix "Add library reference X" on an unresolved name a stub pack knows; "Remove Library Reference"; an "Add through XAE" route through the Automation Interface.</li>
             <li><b>Library tools, follow-up (R24):</b> once packs carry one-line summaries, PLC Libraries can show them as tooltips.</li>
+            <li><b>Library completion, follow-ups (R26 review):</b> member completion for library types in <code>.test.st</code> files; parameters for <code>arr[1](</code> on an array of library blocks; fields for <code>x : Lib.ST_X := (</code>; <code>x.stX.</code> when <code>x</code> has a type written with its namespace.</li>
             <li><b>Stub packs, follow-ups (R23):</b> PLC Libraries does not list a pack's global constants (the pack does not record their GVL), and could show each library's mock category. Two libraries that declare one block (Tc2_NcDrive, Tc2_MC2_Drive) cannot both load until the fork resolves <code>Ns.X</code> per library (fork S20 item 92); three blocks wait for <code>ANY</code> parameters (fork S20 item 93 merged as #434 for FUNCTION inputs, reaching the toolkit with the re-pin; FB and METHOD inputs are item 95).</li>
             <li><b><code>__QUERYINTERFACE</code> / <code>__QUERYPOINTER</code> refusals not flagged (your XAE probe, Dec 2):</b> the language checks find nothing where XAE refuses a source interface that does not extend <code>__SYSTEM.IQueryInterface</code> (C0239) or a <code>__QUERYPOINTER</code> destination that is <code>PVOID</code> or not a pointer (C0241). The compile check gains them with fork S18 H.</li>
             <li><b>Property accessor diagnostics (R16 follow-up):</b> a problem in a GET accessor's variable block shows one line low, with a false "not declared"; the compile check places it right.</li>
