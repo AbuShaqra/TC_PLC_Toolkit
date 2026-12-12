@@ -346,8 +346,12 @@ unsaved work. It briefly opens a TwinCAT window while it runs (about a minute).
   named parameters (including `FB_init` arguments at a declaration), struct fields inside a structured
   initializer, standard types and keywords, the standard function/FB library (`TON`, `ADR`,
   `INT_TO_BYTE`, …), snippets for common constructs (`IF`, `CASE`, `FOR`, …) — and the symbols of the
-  project's referenced libraries, both globally and behind their namespace (`Tc2_Standard.▮`).
-- **Diagnostics** catch unbalanced blocks (`IF`/`END_IF`, `CASE`, `FOR`, `WHILE`, `REPEAT`),
+  project's referenced libraries, behind their namespace (`Tc2_Standard.▮`) and without it (`FB_Iot` offers
+  `FB_IotFunctions_Message`): types where a type belongs, functions and enums in code, below your own names.
+  Only the libraries in the project's `.plcproj` count; one this machine has no definitions for is completed
+  from its [stub pack](#library-stubs).
+- **Diagnostics** know the same library names, so a type or function of a referenced library is not reported as
+  undeclared, also when only its stub pack describes it. They catch unbalanced blocks (`IF`/`END_IF`, `CASE`, `FOR`, `WHILE`, `REPEAT`),
   undeclared identifiers, and type errors: member access against a resolved type (`fb.NoSuchField`),
   named call arguments (`fb(badParam := …)`) and clear assignment mismatches (`anInt := aStruct`).
   They understand pragmas (`{attribute …}`, `{region}`), direct I/O addresses (`AT %I*`), typed and
@@ -1065,7 +1069,8 @@ reports ready.
 **Settings.** Set `tcToolkit.tests.libraryStubs` to `off` to use no packs, or `tcToolkit.tests.libraryStubsFolder`
 to a folder of your own `.stlib` files to use those instead. The **PLC Libraries** view also shows a pack's
 definitions for a library your machine has no local data for (see
-[PLC Libraries explorer](#plc-libraries-explorer)).
+[PLC Libraries explorer](#plc-libraries-explorer)), and completion and the diagnostics use them too; `off` turns
+all of it off.
 
 **Limits.** A block input or output whose type a pack lacks is left out of it, so a test that sets it fails to
 compile with a clear error rather than running wrongly. *Compile Project* does not use the packs: it keeps the
@@ -1186,6 +1191,10 @@ A fifth, optional source is the `library-signatures.xml` produced by **Update Li
 (above): function signatures, FB inputs/outputs and global constants for *every* referenced library,
 including ones the project has not used yet. Where it overlaps the `.tmc`, the `.tmc` wins — only it
 carries struct fields, enum values and methods.
+
+What none of these know comes last from the library's [stub pack](#library-stubs): whole libraries on a machine
+without them, and otherwise only the gaps. A stub makes names known and completes them; it never causes an error,
+because it may describe another version than yours.
 
 One consequence is worth knowing: `.compiled-library-v3` archives use an opaque format that cannot be
 read, so libraries shipping only in that form (the `VisuElems` family, for instance) contribute no

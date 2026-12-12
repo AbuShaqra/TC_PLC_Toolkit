@@ -939,6 +939,18 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       </div>
     </details>
 
+    <details class="card" id="r26">
+      <summary>
+        <div class="card-top"><span>#29</span><span class="id">R26</span><span class="pill progress">In progress</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-title">Library definitions in completion and the syntax check</div>
+        <div class="card-foot"><span>~0.5 d (my sizing)</span><span>Dec 12</span></div>
+      </summary>
+      <div class="body">
+        <div class="block wide"><h4>What you get (your ask Dec 12)</h4><p>The libraries a project references complete after their namespace and without it, with members and call parameters, and the syntax check knows their names, also on a machine that does not have them.</p></div>
+        <div class="block wide"><h4>Where the definitions come from</h4><p>From the project's own library data first; what that lacks comes from the library's stub pack. A stub never causes an error, because it may describe another version.</p></div>
+      </div>
+    </details>
+
     <details class="card" id="s8">
       <summary>
         <div class="card-top"><span>#10</span><span class="id">S8</span><span class="pill wait">On hold until iec-4</span><span class="chev" aria-hidden="true">›</span></div>
@@ -1187,6 +1199,7 @@ var PLAN = [
   { lane: 'TC Toolkit',     num: 26, id: 'R23', card: 'r23', name: 'Library stub packs', est: '~1 d (my sizing)', start: '2026-12-08', end: '2026-12-08', status: 'done', actualStart: '2026-12-08T08:46:26Z', actualEnd: '2026-12-08T12:27:41Z' },
   { lane: 'TC Toolkit',     num: 27, id: 'R24', card: 'r24', name: 'Library tools for agents', est: '~3–4 d (my sizing)', start: '2026-12-11', end: '2026-12-11', status: 'done', actualStart: '2026-12-11T12:45:00Z', actualEnd: '2026-12-11T14:12:47Z' },
   { lane: 'TC Toolkit',     num: 28, id: 'R25', card: 'r25', name: 'Library refs + tcpkg', est: '~3–4.5 d (my sizing)', start: '2026-12-11', end: '2026-12-14', status: 'done', actualStart: '2026-12-11T14:30:00Z', actualEnd: '2026-12-11T21:11:48Z' },
+  { lane: 'TC Toolkit',     num: 29, id: 'R26', card: 'r26', name: 'Libraries in completion', est: '~0.5 d (my sizing)', start: '2026-12-12', end: '2026-12-12', status: 'progress', actualStart: '2026-12-12T09:24:15Z' },
   { lane: 'STruC++ fork',   num: 1, id: 'S2',   card: 's2',   name: 'Fork compiler gaps',     est: '27.5 d → ~11.2 h', start: '2026-11-09', end: '2026-11-09', status: 'done', actualStart: '2026-11-09T12:04:17Z', actualEnd: '2026-11-09T23:16:55Z' },
   { lane: 'STruC++ fork',   num: 2, id: 'S3a',  card: 's3a',  name: 'False positives',        est: '3 d → ~1 h',  start: '2026-11-09', end: '2026-11-10', days: 0.3, status: 'done', actualStart: '2026-11-09T23:18:00Z', actualEnd: '2026-11-10T00:12:35Z' },
   { lane: 'STruC++ fork',   num: 3, id: 'S3b',  card: 's3b',  name: 'S2 follow-ups',          est: '7 d → ~3.5 h', start: '2026-11-10', end: '2026-11-12', days: 1.2, offset: 0.3, status: 'done', actualStart: '2026-11-10T00:14:00Z', actualEnd: '2026-11-12T00:20:00Z' },

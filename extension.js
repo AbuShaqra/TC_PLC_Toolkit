@@ -360,15 +360,44 @@ function activate(context) {
             typeCompatibility: cfg.get('typeCompatibility', true)
         }).catch(e => console.error('Failed to set diagnostics config on LSP server:', e));
     };
+    const refreshOpenDiagnostics = () => {
+        for (const panel of provider.activePanels.values()) panel.webview.postMessage({ type: 'refreshDiagnostics' });
+    };
+
+    // The stub packs of the libraries the open projects reference (R23), by the same two settings as the unit
+    // tests and the Libraries view.
+    const stubPacksForCatalog = (catalog) => {
+        const testConfig = vscode.workspace.getConfiguration('tcToolkit.tests');
+        return stubPacksFor(catalogLibraryNames(catalog), {
+            mode: String(testConfig.get('libraryStubs', 'download') || 'download'),
+            folder: String(testConfig.get('libraryStubsFolder', '') || '')
+        });
+    };
+    // Hand them to the language server, for completion and the syntax check. It keeps them for later scans, so
+    // this runs after the first index and whenever the references or the settings may have changed. The packs may
+    // have to be downloaded, so nothing waits for it; the latest call wins.
+    let stubSend = 0;
+    const sendLibraryStubs = async () => {
+        if (!client) return;
+        const mine = ++stubSend;
+        try {
+            const response = await client.sendRequest('custom/libraries', {});
+            const { files } = await stubPacksForCatalog((response && response.libraries) || []);
+            if (mine !== stubSend) return;
+            await client.sendRequest('custom/setLibraryStubs', { files: Object.fromEntries(files) });
+            refreshOpenDiagnostics();
+        } catch (e) {
+            console.error('Failed to give the language server the library stubs:', e);
+        }
+    };
     context.subscriptions.push(
         vscode.workspace.onDidChangeConfiguration(e => {
             if (e.affectsConfiguration('tcToolkit.diagnostics')) {
                 sendDiagnosticsConfig();
                 // Re-run diagnostics in open webviews so the change takes effect immediately.
-                for (const panel of provider.activePanels.values()) {
-                    panel.webview.postMessage({ type: 'refreshDiagnostics' });
-                }
+                refreshOpenDiagnostics();
             }
+            if (e.affectsConfiguration('tcToolkit.tests.libraryStubs') || e.affectsConfiguration('tcToolkit.tests.libraryStubsFolder')) sendLibraryStubs();
         })
     );
 
@@ -389,6 +418,7 @@ function activate(context) {
             // The library catalog is a product of that index — refresh the view with it, so the
             // two can never disagree about which libraries the project references.
             libraryProvider.refresh();
+            sendLibraryStubs();
         }).catch(e => console.error('Failed to trigger LSP re-index:', e));
     }
 
@@ -468,12 +498,7 @@ function activate(context) {
             // What a library lacks locally (all of it in a fresh clone with no _Libraries or .tmc; whatever the
             // project does not use otherwise) comes from its stub pack until the real one is known, under the same setting that gives unit tests their packs (R23).
             addStubTypes: async (catalog) => {
-                const testConfig = vscode.workspace.getConfiguration('tcToolkit.tests');
-                const packs = await stubPacksFor(catalogLibraryNames(catalog), {
-                    mode: String(testConfig.get('libraryStubs', 'download') || 'download'),
-                    folder: String(testConfig.get('libraryStubsFolder', '') || '')
-                });
-                return withStubTypes(catalog, packs.files);
+                return withStubTypes(catalog, (await stubPacksForCatalog(catalog)).files);
             }
         }
     );
@@ -537,7 +562,7 @@ function activate(context) {
         const folders = vscode.workspace.workspaceFolders || [];
         return withIndexingProgress('TC Toolkit: indexing…', () =>
             client.sendRequest('custom/reindex', { folders: folders.map(f => f.uri.toString()) })
-        ).then(() => libraryProvider.refresh())
+        ).then(() => { libraryProvider.refresh(); sendLibraryStubs(); })
             .catch(e => {
                 console.error('Failed to re-index after a .plcproj, .tmc or signatures change:', e);
                 libraryProvider.refresh(); // still re-render: a stale list beats a frozen one

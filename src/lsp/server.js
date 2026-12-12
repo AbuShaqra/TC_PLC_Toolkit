@@ -46,6 +46,7 @@ const {
 } = require('./requestPipeline');
 
 const { createIndexLibraries } = require('./libraryIndex');
+const { applyLibraryStubs } = require('./libraryStubs');
 
 // Quiet by default (threshold `warn`, from TWINCAT_LSP_LOG) and writes to stderr, which the extension
 // host captures — see log.js. Every handler below keeps returning its safe default on failure; the
@@ -132,7 +133,9 @@ const scanController = createScanController({ scan: rescan });
 // The per-project library composition lives in libraryIndex.js, where the harnesses and the timing
 // script drive the same code (nothing in this file is loadable standalone). `connection` is read at
 // call time, after module load.
-const indexLibraries = createIndexLibraries({ log: (m) => connection.console.log(m) });
+/** The stub packs the host handed over (custom/setLibraryStubs): upper-cased pack name → `.stlib` path. */
+let stubFiles = new Map();
+const indexLibraries = createIndexLibraries({ log: (m) => connection.console.log(m), stubFiles: () => stubFiles });
 
 /**
  * Brings the symbol index up to date with a document before any language feature runs on it:
@@ -440,6 +443,21 @@ connection.onRequest('custom/indexReady', async (params) => {
         return { success: true, scanned: result.scanned };
     } catch (e) {
         log.error('index-ready-request-failed', { folders: (params && params.folders) || [], error: e });
+        return { success: false, error: e.message };
+    }
+});
+
+// The stub packs of the referenced libraries (the host finds and downloads them, src/core/stubPacks.js). Applied
+// to every finished index in place, so a pack that arrives after the scan needs no second one; a later scan
+// applies them itself (libraryIndex.js).
+connection.onRequest('custom/setLibraryStubs', async (params) => {
+    try {
+        stubFiles = new Map(Object.entries((params && params.files) || {}));
+        await workspaceState.settledAll();
+        for (const index of currentWorkspace().indexes.values()) applyLibraryStubs(index, stubFiles);
+        return { success: true };
+    } catch (e) {
+        log.error('set-library-stubs-request-failed', { error: e });
         return { success: false, error: e.message };
     }
 });

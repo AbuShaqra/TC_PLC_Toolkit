@@ -40,9 +40,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   passes one `-L` folder per referenced pack; Test Explorer and MCP `run_tests` use
   `tcToolkit.tests.libraryStubs` (`download`/`off`) and `libraryStubsFolder`. Index
   `https://github.com/AbuShaqra/tc-toolkit-stubs/releases/latest/download/index.json` (format 1); the PLC
-  Libraries view fills missing types from a pack (`stubCatalog.js`, "stub"; since 2026-12-12 also the gaps of a
-  partly known library: user request); a non-`twincat3` index is refused.
-  `test_stub_packs.js` (fake fetch; g++ end to end). **Build is deliberately not wired** (a stub may omit a pin →
+  Libraries view fills missing types and gaps from a pack (`stubCatalog.js`); **R26 (user, 2026-12-12, branch
+  `feature/library-definitions-in-editor` on top of PR #146) gives them to completion and the syntax check**
+  (`src/lsp/libraryStubs.js`), project references only. A non-`twincat3` index is refused. **Build is deliberately not wired** (a stub may omit a pin →
   false positive); **the index SHA-256 guards transport only** (signing is next if packs leave the user's own
   release). Compiler gaps found while building packs (still to schedule): a METHOD call on a VAR_IN_OUT FB,
   MOCK of a library FB, a STRUCT with BIT members, a macro-named enum value, `TO_DINT(enum)`.

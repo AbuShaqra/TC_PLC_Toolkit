@@ -234,4 +234,4 @@ function catalogLibraryNames(catalog) {
     return names;
 }
 
-module.exports = { stlibTypes, withStubTypes, catalogLibraryNames };
+module.exports = { stlibTypes, fillTypes, withStubTypes, catalogLibraryNames };

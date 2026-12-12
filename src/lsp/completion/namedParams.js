@@ -7,6 +7,7 @@
 
 const { tokenize, TokenType } = require('../parser');
 const { findNode, findMethodOwnerInChain, typeFromNode } = require('../types');
+const { isLibraryNamespace } = require('../libraries');
 const {
     prevMeaningful,
     resolvePathType,
@@ -58,6 +59,21 @@ function collectParamVarsInChain(node, index, scopeOk) {
         cur = cur.extends ? findNode(index, cur.extends) : null;
     }
     return out;
+}
+
+/**
+ * The node a type name stands for. A library type is filed under its bare name, so `Tc2_MC2.MC_Power` is looked
+ * up by its last part, and taken only when that is a library's (a project type never answers under a namespace).
+ * @param {Object} index Workspace symbol index.
+ * @param {string|null} typeName
+ * @returns {Object|null}
+ */
+function nodeOfType(index, typeName) {
+    if (!typeName) return null;
+    const node = findNode(index, typeName);
+    if (node || !typeName.includes('.')) return node || null;
+    const bare = findNode(index, typeName.split('.').pop());
+    return bare && bare.external ? bare : null;
 }
 
 /**
@@ -132,7 +148,7 @@ function namedParamCompletions(site, pou, method, symbolIndex) {
 
     if (parts.length === 1) {
         const instType = resolvePathType([last], pou, method, symbolIndex);
-        const node = instType ? findNode(symbolIndex, instType) : null;
+        const node = nodeOfType(symbolIndex, instType);
         if (node) {
             pushCallParams(collectParamVarsInChain(node, symbolIndex, isCallParamScope));
             return items;
@@ -144,8 +160,13 @@ function namedParamCompletions(site, pou, method, symbolIndex) {
     }
 
     const parentType = resolvePathType(parts.slice(0, -1), pou, method, symbolIndex);
-    const parentNode = parentType ? findNode(symbolIndex, parentType) : null;
-    if (!parentNode) return items;
+    const parentNode = nodeOfType(symbolIndex, parentType);
+    if (!parentNode || (parentNode.external && isLibraryNamespace(parts[0], symbolIndex) && parts.length === 2)) {
+        // `Tc2_Math.F_Scale(`: a library function written with its namespace.
+        const fn = parts.length === 2 && isLibraryNamespace(parts[0], symbolIndex) ? nodeOfType(symbolIndex, parts.join('.')) : null;
+        if (fn) pushCallParams(fn.variables);
+        return items;
+    }
     const owner = findMethodOwnerInChain(parentNode, last, symbolIndex);
     if (owner) pushCallParams(owner.method.variables);
     return items;

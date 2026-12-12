@@ -10,6 +10,8 @@ const { STANDARD_TYPES, STANDARD_KEYWORDS, QUERY_OPERATORS } = require('../built
 const { typeFromNode } = require('../types');
 const { getLibraryNamespaces } = require('../libraries');
 const { getLibraryNamespaceNames } = require('../libsymbols');
+const { referencedLibraryTypes } = require('../libraryStubs');
+const { LIB_KIND_ITEM, LIB_INTERNAL_NAME } = require('./libraryKinds');
 const { walkExtendsChain } = require('../features/core');
 
 // sortText prefix for named parameters of an enclosing call. '00_' sorts ahead of every generic
@@ -140,6 +142,53 @@ function pushLibraryNamespaces(out, index) {
     names.forEach(ns => out.push({ label: ns, kind: 9 /* Module */, detail: `Library : ${ns}` }));
 }
 
+/** Below every project name (which sorts on its own letters), above a library's internal names. */
+const LIBRARY_SORT_PREFIX = 'zy_';
+const TYPE_KINDS = new Set(['fb', 'struct', 'enum', 'interface', 'opaque']);
+const VALUE_KINDS = new Set(['function', 'enum']);
+
+/** True when `typed`'s letters occur in `name` in that order — every match the editor's own filter can make. */
+function couldMatch(name, typed) {
+    let i = 0;
+    for (const c of name.toLowerCase()) if (c === typed[i]) i++;
+    return i >= typed.length;
+}
+
+/**
+ * The types (or, at a value or a statement, the functions and enums) of the libraries the project references,
+ * written without their namespace. Only names the registry knows the kind of, never the archives' string tables,
+ * which mix types with internal names. A name two of the libraries declare is inserted with its namespace.
+ *
+ * Nothing is added to the symbol index (the 78 s trap in libsymbols.js registerLibrarySymbolNodes), and the list
+ * is cut to what the letters typed so far can still become: the editor filters on from there without asking again.
+ * @param {Array<Object>} out Output items.
+ * @param {Object} symbolIndex Workspace symbol index.
+ * @param {string} typed The word before the caret ('' for none).
+ * @param {'type'|'value'|'any'} position
+ */
+function pushLibraryTypes(out, symbolIndex, typed, position) {
+    const wanted = typed.toLowerCase();
+    const offered = new Set(out.map(item => String(item.label).toLowerCase()));
+    /** @type {Map<string, {name: string, kind: string, namespaces: string[]}>} */
+    const byName = new Map();
+    for (const t of referencedLibraryTypes(symbolIndex)) {
+        const fits = (position !== 'value' && TYPE_KINDS.has(t.kind)) || (position !== 'type' && VALUE_KINDS.has(t.kind));
+        if (!fits || LIB_INTERNAL_NAME.test(t.name) || !couldMatch(t.name, wanted)) continue;
+        const key = t.name.toLowerCase();
+        const known = byName.get(key);
+        if (known) known.namespaces.push(t.namespace);
+        else byName.set(key, { name: t.name, kind: t.kind, namespaces: [t.namespace] });
+    }
+    for (const [key, t] of byName) {
+        if (offered.has(key)) continue;
+        const shape = LIB_KIND_ITEM[t.kind] || { kind: 7, label: 'Type' };
+        for (const ns of t.namespaces) {
+            const text = t.namespaces.length > 1 ? `${ns}.${t.name}` : t.name;
+            out.push({ label: text, insertText: text, kind: shape.kind, detail: `${shape.label} (${ns})`, sortText: LIBRARY_SORT_PREFIX + t.name });
+        }
+    }
+}
+
 /** Standard elementary types plus every project type (FB, INTERFACE, DUT). Nothing else is a type. */
 function pushTypeNames(out, symbolIndex) {
     STANDARD_TYPES.forEach(t => out.push({ label: t, kind: 25 }));
@@ -256,6 +305,7 @@ module.exports = {
     pushGlobals,
     pushProjectSymbols,
     pushLibraryNamespaces,
+    pushLibraryTypes,
     pushTypeNames,
     pushQueryOperators,
     pushEnumMembers,
