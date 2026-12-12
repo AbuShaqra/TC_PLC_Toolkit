@@ -237,8 +237,10 @@ definitions on this machine may no longer match. *Don't show again* turns the of
 
 **A library with no local data** (a fresh clone has no `_Libraries` folder or `.tmc`) shows the
 definitions from its unit-test stub pack, when there is one (see [Library stubs](#library-stubs)): its
-row says **stub**, and its tooltip says where the definitions come from. They are declarations
-without any code, may describe another version than yours, and may leave out an input or output whose type the pack lacks.
+row says **stub**, and its tooltip says where the definitions come from. There is one stub per library, for one
+version of it: a row that says **stub for 3.3.75.0** means the stub describes that version while your project uses
+another one, or the latest installed. (A pack made from the public documentation alone does not say its version.)
+They are declarations without any code, and may leave out an input or output whose type the pack lacks.
 `tcToolkit.tests.libraryStubs` set to `off` turns this off too.
 
 **A library known only in part** (the `.tmc` from a build lists just the types your project uses) gets what is
@@ -1047,7 +1049,8 @@ How a test run uses them:
   [tc-toolkit-stubs](https://github.com/AbuShaqra/tc-toolkit-stubs), one compiled `.stlib` per library. They are
   downloaded once into `~/.tc-toolkit/library-stubs`, each file is checked against the release's SHA-256, they
   are refreshed at most once a day, and they are used from the cache when you are offline.
-- The **TC Toolkit Tests** output names the packs a run used.
+- The **TC Toolkit Tests** output names the packs a run used, and the ones that describe another version of the
+  library than the project pins.
 
 For example, a function block that switches a drive on through `MC_Power` (from `Tc2_MC2`) can be tested on its
 own. The test reads the stub instance's input to check what your code asked for:

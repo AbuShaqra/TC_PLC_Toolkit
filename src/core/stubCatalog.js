@@ -200,9 +200,11 @@ function fillTypes(local, stubs, exported) {
  * pack, comes back as it was.
  * @param {Array<Object>} catalog `custom/libraries` entries ({namespace, title, include, types …}).
  * @param {Map<string, string>} files Upper-cased pack name → `.stlib` path (stubPacksFor's `files`).
+ * @param {Map<string, string>} [versions] Upper-cased pack name → the library version it describes (stubPacksFor's
+ *   `versions`); `stub.libraryVersion` is '' where it is not known.
  * @returns {Array<Object>}
  */
-function withStubTypes(catalog, files) {
+function withStubTypes(catalog, files, versions = new Map()) {
     /** @type {Map<string, {types: Array<Object>, version: string}|null>} */
     const parsed = new Map();
     const typesFor = (file) => {
@@ -220,12 +222,14 @@ function withStubTypes(catalog, files) {
         const local = entry.types || [];
         const exported = entry.exported === true;
         for (const name of [entry.title, entry.include, entry.namespace]) {
-            const file = files.get(String(name || '').trim().toUpperCase());
+            const key = String(name || '').trim().toUpperCase();
+            const file = files.get(key);
             const pack = file ? typesFor(file) : null;
             if (!pack || pack.types.length === 0) continue;
-            if (local.length === 0) return { ...entry, types: pack.types, stub: { packVersion: pack.version, partial: false } };
+            const stub = { packVersion: pack.version, libraryVersion: versions.get(key) || '' };
+            if (local.length === 0) return { ...entry, types: pack.types, stub: { ...stub, partial: false } };
             const { types, filled } = fillTypes(local, pack.types, exported);
-            return filled > 0 ? { ...entry, types, stub: { packVersion: pack.version, partial: true } } : entry;
+            return filled > 0 ? { ...entry, types, stub: { ...stub, partial: true } } : entry;
         }
         return entry;
     });
