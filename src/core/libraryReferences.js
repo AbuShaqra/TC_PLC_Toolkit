@@ -765,6 +765,12 @@ function xmlUnescape(value) {
     return String(value || '').replace(/&(amp|lt|gt|quot|apos);/g, (_all, name) => entities[name]);
 }
 
+/** A written version as the user picks it: `*` for the latest installed, which a library reference spells `newest`. */
+function versionMeaning(written) {
+    const version = String(written || '').trim();
+    return version.toLowerCase() === 'newest' ? '*' : version;
+}
+
 /** Whether two names are the same library or company name: trimmed, in any letter case. */
 function sameName(a, b) {
     return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
@@ -774,12 +780,15 @@ function sameName(a, b) {
  * What a `.plcproj` uses for one library reference, read from its own text: the library, its version and where
  * that version is written. A placeholder has it in `<DefaultResolution>` (`Title, 4.8.0.0 (Company)`; `*` is the
  * latest installed), unless the project overrides it in a `<PlaceholderResolution>` of the same name, which then
- * decides. A library reference has it in the middle of its `Include` (`Title,3.5.1.0,Company`). Anything not
+ * decides. A library reference has it in the middle of its `Include` (`Title,3.5.1.0,Company`), where the latest
+ * installed is `newest`: XAE drops a library reference that says `*` without a word (checked against XAE
+ * 3.1.4026, 2026-12-12). Anything not
  * fully understood is refused: a version changed in the place that does not decide would look like success.
  * @param {string} xml The BOM-less `.plcproj` text.
  * @param {{kind: 'placeholder'|'reference', include: string}} reference As the project spells it.
  * @returns {{title: string, company: string, version: string, spots: Array<{start: number, end: number}>}}
- *   `spots`: every place this library's version is written for the reference, in document order.
+ *   `version`: `*` for the latest installed, however it is spelled; `spots`: every place this library's version
+ *   is written for the reference, in document order.
  * @throws {CoreError} `not-found` when it is not referenced, `bad-reference` when its version cannot be told.
  */
 function referencedVersion(xml, reference) {
@@ -824,7 +833,7 @@ function referencedVersion(xml, reference) {
     // A default that names another library than the override is left alone: the version is not one of its own.
     const spots = [...defaults, ...overrides].filter((other) => sameName(other.title, first.title) && sameName(other.company, first.company))
         .sort((a, b) => a.start - b.start).map(({ start, end }) => ({ start, end }));
-    return { title: first.title, company: first.company, version: first.version, spots };
+    return { title: first.title, company: first.company, version: versionMeaning(first.version), spots };
 }
 
 /**
@@ -844,12 +853,13 @@ function setReferenceVersion(xml, reference, version) {
     const { title, company, version: current, spots } = referencedVersion(text, reference);
     if (reference.kind === 'reference' && wanted !== current && parseLibraryReferences(maskXmlComments(text)).some((block) => {
         const [otherTitle, otherVersion, ...otherCompany] = block.include.split(',');
-        return block.kind === 'reference' && sameName(xmlUnescape(otherTitle), title) && sameName(otherVersion, wanted) && sameName(xmlUnescape(otherCompany.join(',')), company);
+        return block.kind === 'reference' && sameName(xmlUnescape(otherTitle), title) && sameName(versionMeaning(otherVersion), wanted) && sameName(xmlUnescape(otherCompany.join(',')), company);
     })) {
         throw new CoreError('exists', `The project already has a reference to ${title} ${wanted}.`);
     }
+    const written = reference.kind === 'reference' && wanted === '*' ? 'newest' : wanted;
     let next = text;
-    for (const { start, end } of [...spots].reverse()) next = next.slice(0, start) + wanted + next.slice(end);
+    for (const { start, end } of [...spots].reverse()) next = next.slice(0, start) + written + next.slice(end);
     return { text: next, changed: next !== text };
 }
 

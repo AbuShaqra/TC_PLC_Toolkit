@@ -628,7 +628,13 @@ function versionChangeTests() {
         'a placeholder is unpinned in its resolution and in the project\'s override of it; a comment, another library and every other byte stay');
     assert(setReferenceVersion(latest.text, placeholder, '4.8.0.0').text === refs, 'and pinned again, byte for byte');
     assert(setReferenceVersion(refs, pinned, '3.10.0.0').text === refs.replace('Tc2_A,3.5.1.0,', 'Tc2_A,3.10.0.0,')
-        && setReferenceVersion(refs, pinned, '*').text === refs.replace('Tc2_A,3.5.1.0,', 'Tc2_A,*,'), 'a library reference changes only its Include\'s version');
+        && setReferenceVersion(refs, pinned, '*').text === refs.replace('Tc2_A,3.5.1.0,', 'Tc2_A,newest,'),
+        'a library reference changes only its Include\'s version, and spells the latest one "newest" (XAE drops "*" there)');
+    const ref = (version) => `<LibraryReference Include="A,${version},Co"><Namespace>A</Namespace></LibraryReference>`;
+    const asRef = (version) => ({ kind: 'reference', include: `A,${version},Co` });
+    assert(referencedVersion(ref('newest'), asRef('newest')).version === '*' && setReferenceVersion(ref('newest'), asRef('newest'), '*').changed === false
+        && setReferenceVersion(ref('newest'), asRef('newest'), '1.0').text === ref('1.0'), '"newest" is the latest version, and can be pinned');
+    assert(setReferenceVersion(ref('*'), asRef('*'), '*').text === ref('newest'), 'choosing * repairs a library reference that says "*"');
     assert(setReferenceVersion(refs, placeholder, '4.8.0.0').changed === false, 'the same version is no change');
     const refused = (fn, code) => { try { fn(); return false; } catch (e) { return e.code === code; } };
     assert(refused(() => setReferenceVersion(refs, { kind: 'placeholder', include: 'Gone' }, '*'), 'not-found')
@@ -715,7 +721,7 @@ async function commandTests() {
         assert(repinned.rows.map((item) => item.version).join() === '*,2.0.0,1.0.0' && repinned.text === latest.text.replace('Acme Title, *', 'Acme Title, 1.0.0'),
             'Change Library Version offers every installed version and writes the picked one');
         const unpinned = await run('*', row('reference', 'Acme Title,1.0.0,Acme', '1.0.0'), pinned.text);
-        assert(unpinned.text === pinned.text.replace('Acme Title,1.0.0,Acme', 'Acme Title,*,Acme'), 'and unpins a pinned reference');
+        assert(unpinned.text === pinned.text.replace('Acme Title,1.0.0,Acme', 'Acme Title,newest,Acme'), 'and unpins a pinned reference');
         // The row can be out of date, or another project's: the project's own text decides.
         const override = latest.text.replace('</Project>', '<ItemGroup><PlaceholderResolution Include="Acme_Holder"><Resolution>Acme Title, 1.0.0 (Acme)</Resolution></PlaceholderResolution></ItemGroup></Project>');
         const freed = await run('*', row('placeholder', 'Acme_Holder', '*'), override);

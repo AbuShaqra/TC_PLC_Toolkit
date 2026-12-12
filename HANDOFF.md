@@ -232,7 +232,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 ## Start here (next session)
 - **R25 done (PRs #140, #143; `dev` at `15d0ee5`)** — review + recheck done, 168/168 FULL. *Install Library…*
   worked on the user's machine (2026-12-12). The user is testing the picker, the stubs and *Change Library Version…*
-  by hand (XAE must confirm `LibraryReference Include="T,*,C"` and the `<PlaceholderResolution>` form): do not merge branch `feature/stub-fill-partial-libraries` before their go.
+  by hand: do not merge branch `feature/stub-fill-partial-libraries` before their go.
   **S20 paused after item 100; 101 is next.**
 - **MCP server, R16** (spec `docs/superpowers/specs/2026-12-01-mcp-server-design.md`). **Done 2026-12-01:** phases 1b, 1–6 merged (#54–#61; #61 = docs: CHANGELOG Unreleased, README, user guide "AI agents (MCP server)", spec Status). Not yet released. Follow-ups from the user's first test (2026-12-02), merged as #62: *Connect AI Agent…* on the Start Page ("AI agents" card) and a sparkle button in the PLC Objects title bar (the command was palette-only); `xae_build` asked with an empty elicitation form and Claude Code declined it without showing the user (cause likely, unproven) — now a one-field "Build now" form, refusals say what the client answered, and new user-scope setting `tcToolkit.mcp.confirmXaeBuild` (default on; env can only turn it on once config.json exists) skips the question. Hand check owed: an agent XAE build from Claude Code with the new form. Design, accepted races and limits live in DEVELOPMENT.md; user-facing behaviour in the guide.
   **Decisions taken by Claude, still to flag to the user:** `xae_build` unlisted off Windows but a call refused; no XAE Shell pre-check/substitution, a stall waits for the timeout; `compile`/`xae_build` name unsaved files, not refuse; clients = Claude Code user/project, Cursor, Windsurf, Claude Desktop (`--root`), Codex (line-based TOML merge); config.json holds only keys set in VS Code (gate from user scope only); entry command `node` ≥ 18 else VS Code's exe + `ELECTRON_RUN_AS_NODE`; no `onStartupFinished` (config.json written only when the extension activates); `create_project` may write into the cwd (not home / fs root). **Residual risk (documented in the guide):** an agent that can edit its client entry (`.mcp.json`) can change the launch command or set `TC_TOOLKIT_MCP_DIR` (another folder: no config.json, no unsaved-edit list, no XAE locks, gate from the env); `~/.tc-toolkit` is the user's to protect; a remote extension host's unsaved edits are invisible to a local server.
@@ -356,13 +356,13 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
-- **A synthetic fixture encoded a wrong format (found by the user, 2026-12-12):** R25 read library metadata as "the text
-  after `Company` is the company". The archive's string table stores each text once, so on the real store 88 of 193
-  titles and 29 companies were wrong ("Author", GUIDs), and *Add Library Reference…* would have written them. The
-  tests and both reviews passed: the test archive was built from the same assumption. The truth is the `projectinfo`
-  beside each library (`src/core/libraryProjectInfo.js`; all 193 decode and match their folders). Check a format
-  reader against the user's real store (`C:\ProgramData\Beckhoff\TwinCAT\PlcEngineering\Managed Libraries`) before
-  calling it done; `.claude/memory/reproduce-on-real-artifacts.md`.
+- **XAE drops a `LibraryReference` with `*` silently (user, 2026-12-12):** the latest version is spelled `newest` there; `*` is
+  for a placeholder. Our tests checked our text, not XAE. Before writing a new `.plcproj` form, have a separate XAE write one
+  and open ours (start and attach as `generate-library-signatures.ps1` does); the forms checked so are in the R25 spec.
+- **A synthetic fixture encoded a wrong format (found by the user, 2026-12-12):** R25 read "the text after `Company`" as the
+  company, but the archive's string table stores each text once: 88 of 193 real titles were wrong. Tests and both reviews
+  passed, as the test archive had the same assumption. The truth is `projectinfo` (`src/core/libraryProjectInfo.js`). Check
+  a format reader against XAE's real store first (`.claude/memory/reproduce-on-real-artifacts.md`).
 - **`gh` is not installed on the user's laptop (2026-12-11):** PRs are opened and merged through the GitHub
   REST API with the token from `git credential fill` (GCM, non-interactive), piped into `curl` and never
   printed; the PR body is built in a temp file and its read-back checked for AI attribution.

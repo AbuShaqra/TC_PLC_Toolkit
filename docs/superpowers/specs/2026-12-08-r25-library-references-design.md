@@ -80,6 +80,12 @@ References live in an `ItemGroup` as either kind:
 - **Pinned:** a `LibraryReference` whose `Include` is `<Title>,<Version>,<Company>`. Pinning writes this
   form, as XAE's own pinned references and the sample's `Tc2_EtherCAT` reference do (the earlier design
   note saying the form is "never written" was wrong; the card allows a version to be pinned).
+- **Checked against XAE 3.1.4026 (2026-12-12),** by adding references through its automation interface and by opening
+  files this toolkit wrote. Both forms above are read, and so is a placeholder with an exact version. In a
+  `LibraryReference` the latest version is spelled `newest` (`Include="Tc2_Hydraulics,newest,Beckhoff Automation GmbH"`);
+  with `*` there XAE silently drops the library. XAE keeps a project's own choice for a placeholder apart from its default,
+  and that choice decides: `<PlaceholderResolution Include="UML_SC"><Resolution>UML Statechart Types, 4.1.1.0 (3S - Smart
+  Software Solutions GmbH)</Resolution></PlaceholderResolution>`, in an `ItemGroup` of its own.
 - The block goes into the `ItemGroup` that already holds a `PlaceholderReference`/`LibraryReference`; when
   none exists, a new `ItemGroup` is inserted before `<ProjectExtensions>` (or at the end of the project
   body). Indentation and line endings match the file; **bytes outside the insertion are untouched**.
