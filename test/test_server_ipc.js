@@ -63,7 +63,9 @@ function unitFor(line, rel) {
 
 /** Starts a server process and connects to it. */
 function startServer() {
-    const child = fork(SERVER, ['--node-ipc'], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
+    // No installed libraries, whatever this machine has: their archives would be stored in the cache too.
+    const none = path.join(root, 'no-libraries');
+    const child = fork(SERVER, ['--node-ipc'], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'], env: { ...process.env, ProgramData: none, PROGRAMDATA: none, TwinCAT3Dir: none } });
     let stderr = '';
     child.stderr.on('data', (d) => { stderr += d; });
     const connection = createMessageConnection(new IPCMessageReader(child), new IPCMessageWriter(child));
