@@ -128,7 +128,10 @@ function createLibraryRegistry() {
         browserCacheNamespaceTypes: new Map(),
         browserCacheNamespaceMembers: new Map(),
         nestedNamespaceSymbols: new Map(),
-        exportedLibraries: new Set()
+        exportedLibraries: new Set(),
+        // The stub packs' layer (libraryStubs.js applyLibraryStubs): {types, namespaces, symbols, enumValues},
+        // read only where the maps above have nothing better. Kept apart so the catalog never reports it as local.
+        stubs: null
     };
 }
 
@@ -871,7 +874,7 @@ function isInternalLibraryName(name) {
  * *before* the archives and the `.tmc` are harvested. Both are honest about what is actually known: a
  * library with no readable archive and no `.tmc` types reports 0 and `[]` rather than a guess.
  * @param {Object} [index] The project's symbol index. Omit for the default registry.
- * @returns {Array<LibraryCatalogEntry & {symbolCount: number, types: LibraryType[]}>} Sorted by
+ * @returns {Array<LibraryCatalogEntry & {exported: boolean, symbolCount: number, types: LibraryType[]}>} Sorted by
  *          namespace, case-insensitively (Structured Text is case-insensitive).
  */
 function getLibraryCatalog(index) {
@@ -1483,7 +1486,18 @@ function attributeTmcType(attrs, name, index) {
  */
 function getLibraryType(name, index) {
     if (!name) return undefined;
-    return libRegistryFor(index).typeSystemTypes.get(String(name).toLowerCase());
+    return effectiveType(libRegistryFor(index), String(name).toLowerCase());
+}
+
+/**
+ * One type by lower-cased name: the stub layer's record where there is one (it is the local record with its
+ * gaps filled, or a type nothing local describes), else the local one.
+ * @param {Object} reg
+ * @param {string} key
+ * @returns {LibraryType|undefined}
+ */
+function effectiveType(reg, key) {
+    return (reg.stubs && reg.stubs.types.get(key)) || reg.typeSystemTypes.get(key);
 }
 
 /**
@@ -1497,7 +1511,9 @@ function getLibraryType(name, index) {
  */
 function isTypeSystemEnumValue(name, index) {
     if (!name) return false;
-    return libRegistryFor(index).typeSystemEnumValues.has(String(name).toLowerCase());
+    const reg = libRegistryFor(index);
+    const key = String(name).toLowerCase();
+    return reg.typeSystemEnumValues.has(key) || !!(reg.stubs && reg.stubs.enumValues.has(key));
 }
 
 /**
@@ -1517,9 +1533,38 @@ function isTypeSystemEnumValue(name, index) {
  */
 function getLibraryTypeNode(name, index) {
     if (!name) return null;
-    const info = libRegistryFor(index).typeSystemTypes.get(String(name).toLowerCase());
+    const info = effectiveType(libRegistryFor(index), String(name).toLowerCase());
     if (!info) return null;
     return makeLibraryNode(info.name || name, info);
+}
+
+/**
+ * The node of a library type written with its namespace (`Tc2_MC2.MC_Power`), from that library's own record:
+ * two referenced libraries may declare one name, and the bare lookup knows only one of them. Not registered.
+ * @param {string} typePath `Namespace.Name`; of a longer path, the last two parts.
+ * @param {Object} [index] The project's symbol index. Omit for the default registry.
+ * @returns {Object|null} null when the path is not that, or the library does not describe the name.
+ */
+function getQualifiedLibraryNode(typePath, index) {
+    const parts = String(typePath || '').toLowerCase().split('.').slice(-2);
+    if (parts.length !== 2) return null;
+    const reg = libRegistryFor(index);
+    const stubs = reg.stubs && reg.stubs.namespaces.get(parts[0]);
+    const info = (stubs && stubs.get(parts[1])) || (reg.typeSystemNamespaces.get(parts[0]) || []).find(t => t.name.toLowerCase() === parts[1]);
+    return info ? makeLibraryNode(info.name, info) : null;
+}
+
+/**
+ * What the stub layer adds to one library namespace: types nothing local describes, and local ones with their
+ * gaps filled.
+ * @param {string} namespace Namespace, any casing.
+ * @param {Object} [index] The project's symbol index. Omit for the default registry.
+ * @returns {LibraryType[]}
+ */
+function getStubNamespaceTypes(namespace, index) {
+    const { stubs } = libRegistryFor(index);
+    const bucket = stubs && namespace ? stubs.namespaces.get(String(namespace).toLowerCase()) : null;
+    return bucket ? Array.from(bucket.values()) : [];
 }
 
 /**
@@ -2137,7 +2182,8 @@ function registerLibrarySymbolNodes(index, code) {
     // register against a real-but-unindexed symbol index) working unchanged.
     if (!index || !code) return 0;
     const reg = libRegistryFor(index);
-    if (reg.librarySymbols.size === 0) return 0;
+    const stubSymbols = reg.stubs ? reg.stubs.symbols : new Map();
+    if (reg.librarySymbols.size === 0 && stubSymbols.size === 0) return 0;
 
     // Names already in the index, compared case-insensitively: a real project symbol must never be
     // shadowed by a same-named library symbol, whatever its casing.
@@ -2151,9 +2197,9 @@ function registerLibrarySymbolNodes(index, code) {
         const lower = m[0].toLowerCase();
         if (seen.has(lower) || known.has(lower)) continue;
         seen.add(lower);
-        const real = reg.librarySymbols.get(lower);
+        const real = reg.librarySymbols.get(lower) || stubSymbols.get(lower);
         if (!real) continue;
-        index[real] = makeLibraryNode(real, reg.typeSystemTypes.get(lower));
+        index[real] = makeLibraryNode(real, effectiveType(reg, lower));
         known.add(lower);
         added++;
     }
@@ -2244,11 +2290,15 @@ module.exports = {
     getLibraryType,
     isTypeSystemEnumValue,
     getTypeSystemNamespaceTypes,
+    getStubNamespaceTypes,
+    libRegistryFor,
+    ensureLibraryRegistry,
     getBrowserCacheNamespaceTypes,
     isBrowserCacheMemberName,
     getNestedNamespaceSymbols,
     findInstalledLibraryArchive,
     getLibraryTypeNode,
+    getQualifiedLibraryNode,
     // symbol index integration
     registerLibrarySymbolNodes
 };

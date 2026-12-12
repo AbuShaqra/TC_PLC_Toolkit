@@ -39,7 +39,19 @@ function spellingOf(stlib) {
             if (!map.has(key)) map.set(key, m[0]);
         }
     }
+    // The compiler names a subrange of its own; what the user wrote was its base type.
+    for (const t of (stlib.manifest && stlib.manifest.types) || []) {
+        const key = String(t.name).toUpperCase();
+        if (key.startsWith('__INLINE') && t.kind === 'alias' && t.baseType) map.set(key, map.get(String(t.baseType).toUpperCase()) || String(t.baseType));
+    }
     return (name) => map.get(String(name).toUpperCase()) || String(name);
+}
+
+/** The text of an array row, which the manifest spells with a name of the compiler's own; '' for any other row. */
+function arrayText(v, spell) {
+    if (!/^__INLINE_ARRAY/i.test(String(v.type || '')) || !v.elementTypeName || !Array.isArray(v.arrayDimensions)) return '';
+    const bounds = v.arrayDimensions.map((d) => `${d.start}..${d.end}`).join(', ');
+    return `ARRAY [${bounds}] OF ${typeText(v.elementMaxLength ? { type: v.elementTypeName, maxLength: v.elementMaxLength } : v.elementTypeName, spell)}`;
 }
 
 /**
@@ -57,7 +69,7 @@ function typeText(t, spell) {
 
 /** @param {any} v @param {(name: string) => string} spell @param {string} [scope] */
 function variable(v, spell, scope) {
-    const type = typeText(v.maxLength ? v : v.type, spell);
+    const type = arrayText(v, spell) || typeText(v.maxLength ? v : v.type, spell);
     const ref = v.referenceKind === 'reference_to' ? 'REFERENCE TO ' : v.referenceKind === 'pointer_to' ? 'POINTER TO ' : '';
     return { name: spell(v.name), type: ref + type, ...(scope ? { scope } : {}) };
 }
@@ -91,7 +103,8 @@ function stlibTypes(stlib) {
                 ...(fb.inouts || []).map((v) => variable(v, spell, 'VAR_IN_OUT'))
             ],
             methods: (fb.methods || []).map((m) => method(m, spell)),
-            properties: (fb.properties || []).map((p) => ({ name: spell(p.name) }))
+            properties: (fb.properties || []).map((p) => ({ name: spell(p.name) })),
+            ...(typeof fb.extends === 'string' && fb.extends ? { extendsType: spell(fb.extends.split('.').pop()) } : {})
         });
     }
     for (const fn of manifest.functions || []) {
@@ -234,4 +247,4 @@ function catalogLibraryNames(catalog) {
     return names;
 }
 
-module.exports = { stlibTypes, withStubTypes, catalogLibraryNames };
+module.exports = { stlibTypes, fillTypes, withStubTypes, catalogLibraryNames };

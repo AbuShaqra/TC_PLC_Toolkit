@@ -8,6 +8,7 @@
 
 const { TokenType, isSkippable } = require('../parser');
 const { findNode, parentNames } = require('../types');
+const { getLibraryTypeNode, getQualifiedLibraryNode } = require('../libsymbols');
 const { fileUriToFsPath, normalizeFileUri } = require('../../fileUri');
 const { make: cidMake } = require('../../componentId');
 
@@ -41,7 +42,8 @@ const TYPED_HEADER_KEYWORDS = new Set(['METHOD', 'FUNCTION', 'PROPERTY', 'TYPE']
  * @param {Object} pou Starting POU node.
  * @param {Object} index Workspace symbol index.
  * @returns {{ ancestors: Object[], fullyResolved: boolean }} fullyResolved is false when any `extends`
- *          reference cannot be found in the index (the graph is uncertain).
+ *          reference cannot be found, or leads to a library type: its member list is a partial view, so what
+ *          the POU inherits is not fully known (the graph is uncertain either way).
  */
 function walkExtendsChain(pou, index) {
     const ancestors = [];
@@ -52,8 +54,10 @@ function walkExtendsChain(pou, index) {
     const queue = [...parentNames(pou)];
     while (queue.length) {
         const name = queue.shift();
-        const node = findNode(index, name);
+        // A library type's own base is named in no document, so it is not in the index: ask the registry.
+        const node = findNode(index, name) || getQualifiedLibraryNode(name, index) || getLibraryTypeNode(String(name).split('.').pop(), index);
         if (!node) { fullyResolved = false; continue; } // unknown ancestor — graph uncertain
+        if (node.external || node.membersComplete === false) fullyResolved = false;
         const key = node.name.toLowerCase();
         if (seen.has(key)) continue; // already visited (diamond) or cycle — stop
         seen.add(key);

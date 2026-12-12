@@ -46,6 +46,7 @@ const {
 } = require('./requestPipeline');
 
 const { createIndexLibraries } = require('./libraryIndex');
+const { applyLibraryStubs } = require('./libraryStubs');
 
 // Quiet by default (threshold `warn`, from TWINCAT_LSP_LOG) and writes to stderr, which the extension
 // host captures — see log.js. Every handler below keeps returning its safe default on failure; the
@@ -132,7 +133,9 @@ const scanController = createScanController({ scan: rescan });
 // The per-project library composition lives in libraryIndex.js, where the harnesses and the timing
 // script drive the same code (nothing in this file is loadable standalone). `connection` is read at
 // call time, after module load.
-const indexLibraries = createIndexLibraries({ log: (m) => connection.console.log(m) });
+/** The stub packs the host handed over (custom/setLibraryStubs): upper-cased pack name → `.stlib` path. */
+let stubFiles = new Map();
+const indexLibraries = createIndexLibraries({ log: (m) => connection.console.log(m), stubFiles: () => stubFiles });
 
 /**
  * Brings the symbol index up to date with a document before any language feature runs on it:
@@ -219,6 +222,11 @@ documents.onDidChangeContent(async (change) => {
     const doc = change.document;
     if (isGeneratedSt(doc.uri) || isTestFile(doc.uri)) return; // generated exports and test sidecars
     await workspaceState.settledFor(doc.uri);
+    publishDiagnostics(doc);
+});
+
+/** Syncs one open `.st` document into its index and publishes its diagnostics. The index must be complete. */
+function publishDiagnostics(doc) {
     try {
         const index = currentWorkspace().indexForUri(doc.uri);
         syncDocument(doc.getText(), doc.uri, index);
@@ -227,7 +235,7 @@ documents.onDidChangeContent(async (change) => {
     } catch (err) {
         connection.console.error(`Error parsing document: ${err.message}`);
     }
-});
+}
 
 /**
  * The `fields` object every request-failure record carries: which document, and where in it. The
@@ -252,7 +260,9 @@ connection.onCompletion(whenIndexed(paramsDocumentUri, (params) => {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) return [];
     try {
-        return provideCompletions(doc.getText(), params.position, currentWorkspace().indexForUri(params.textDocument.uri), doc.uri);
+        const index = currentWorkspace().indexForUri(params.textDocument.uri);
+        registerLibrarySymbolNodes(index, doc.getText()); // a test file is never synced, and a re-scan starts empty
+        return provideCompletions(doc.getText(), params.position, index, doc.uri);
     } catch (e) {
         log.error('completion-request-failed', requestFailureFields(doc.uri, params.position, e));
         return [];
@@ -440,6 +450,36 @@ connection.onRequest('custom/indexReady', async (params) => {
         return { success: true, scanned: result.scanned };
     } catch (e) {
         log.error('index-ready-request-failed', { folders: (params && params.folders) || [], error: e });
+        return { success: false, error: e.message };
+    }
+});
+
+// The names the host looks stub packs up by: every project's references, not the union catalog, which keeps one
+// entry per namespace.
+connection.onRequest('custom/libraryNames', async () => {
+    try {
+        await workspaceState.settledAll();
+        return Array.from(currentWorkspace().indexes.values()).flatMap((index) => getLibraryCatalog(index)
+            .map(({ title, include, namespace }) => ({ title, include, namespace })));
+    } catch (e) {
+        log.error('library-names-request-failed', { error: e });
+        return [];
+    }
+});
+
+// The stub packs of the referenced libraries (the host finds and downloads them, src/core/stubPacks.js). Applied
+// to every finished index in place, so a pack that arrives after the scan needs no second one; a later scan
+// applies them itself (libraryIndex.js).
+connection.onRequest('custom/setLibraryStubs', async (params) => {
+    try {
+        stubFiles = new Map(Object.entries((params && params.files) || {}));
+        await workspaceState.settledAll();
+        for (const index of currentWorkspace().indexes.values()) applyLibraryStubs(index, stubFiles);
+        // Nothing asks again for an open `.st` document until it is edited, so tell the editor now.
+        for (const doc of documents.all()) if (!isGeneratedSt(doc.uri) && !isTestFile(doc.uri)) publishDiagnostics(doc);
+        return { success: true };
+    } catch (e) {
+        log.error('set-library-stubs-request-failed', { error: e });
         return { success: false, error: e.message };
     }
 });

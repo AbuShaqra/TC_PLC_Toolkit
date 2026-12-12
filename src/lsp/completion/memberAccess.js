@@ -12,13 +12,15 @@ const {
     getNamespaceSymbols,
     getLibraryNamespaceNames,
     getTypeSystemNamespaceTypes,
+    getStubNamespaceTypes,
     getBrowserCacheNamespaceTypes,
     isBrowserCacheMemberName,
     getNestedNamespaceSymbols,
     getLibraryTypeNode
 } = require('../libsymbols');
 const { walkExtendsChain, resolvePathType, isCallParamScope } = require('../features/core');
-const { scopeLabel } = require('./namedParams');
+const { scopeLabel, nodeOfType } = require('./namedParams');
+const { LIB_KIND_ITEM, LIB_INTERNAL_NAME } = require('./libraryKinds');
 
 // sortText prefix for a library symbol the `.tmc` knows to be a real top-level type. A namespace's
 // string table cannot tell a type from an internal member name, so `Tc2_MC2.▮` is a mix of both;
@@ -43,14 +45,6 @@ const LIB_BC_TYPE_SORT_PREFIX = '1_';
  * 'zz_' is the only shape that lands last under both.
  */
 const LIB_MEMBER_SORT_PREFIX = 'zz_';
-
-/** LSP CompletionItemKind per `.tmc` type kind (Class / Struct / Enum / Interface). */
-const LIB_KIND_ITEM = {
-    fb: { kind: 7, label: 'Function Block' },
-    struct: { kind: 22, label: 'Struct' },
-    enum: { kind: 13, label: 'Enum' },
-    interface: { kind: 8, label: 'Interface' }
-};
 
 /**
  * The symbols of one library namespace — the answer to `Tc2_MC2.▮`.
@@ -96,8 +90,15 @@ function libraryNamespaceMembers(namespace, index) {
     const declared = getBrowserCacheNamespaceTypes(namespace, index);
     const isMember = name => isBrowserCacheMemberName(namespace, name, index);
 
+    // The library's stub pack adds what nothing local lists, and the kind of what is known by name only.
+    const names = new Map(getNamespaceSymbols(namespace, index).map(name => [name.toLowerCase(), name]));
+    for (const t of getStubNamespaceTypes(namespace, index)) {
+        known.set(t.name.toLowerCase(), t);
+        if (!names.has(t.name.toLowerCase())) names.set(t.name.toLowerCase(), t.name);
+    }
+
     const items = [];
-    for (const name of getNamespaceSymbols(namespace, index)) {
+    for (const name of names.values()) {
         if (STANDARD_TYPES.has(name.toUpperCase())) continue;
         items.push(rankNamespaceSymbol(name, label, known, declared, isMember));
     }
@@ -217,11 +218,12 @@ function rankNamespaceSymbol(name, label, tmcTypes, bcTypes, isMember) {
     const tmcType = tmcTypes.get(key);
     const tmcShape = tmcType ? LIB_KIND_ITEM[tmcType.kind] : null;
     if (tmcShape) {
+        const internal = LIB_INTERNAL_NAME.test(name);
         return {
             label: name,
             kind: tmcShape.kind,
             detail: `${tmcShape.label} (${label})`,
-            sortText: LIB_TYPE_SORT_PREFIX + name
+            sortText: (internal ? LIB_MEMBER_SORT_PREFIX : LIB_TYPE_SORT_PREFIX) + name
         };
     }
 
@@ -233,7 +235,7 @@ function rankNamespaceSymbol(name, label, tmcTypes, bcTypes, isMember) {
             label: name,
             kind: bcShape.kind,
             detail: `${bcShape.label} (${label})`,
-            sortText: LIB_BC_TYPE_SORT_PREFIX + name
+            sortText: (LIB_INTERNAL_NAME.test(name) ? LIB_MEMBER_SORT_PREFIX : LIB_BC_TYPE_SORT_PREFIX) + name
         };
     }
 
@@ -398,8 +400,7 @@ function provideMemberAccessCompletions(textBeforeCursor, pou, method, symbolInd
     // segment can never be answered under some other library's prefix.
     let externalNode = (resolvedNode && resolvedNode.external) ? resolvedNode : null;
     if (!externalNode && resolvedType && resolvedType.includes('.')) {
-        const bare = findNode(symbolIndex, resolvedType.split('.').pop());
-        if (bare && bare.external) externalNode = bare;
+        externalNode = nodeOfType(symbolIndex, resolvedType);
     }
     if (externalNode) return libraryTypeMembers(externalNode, symbolIndex);
 

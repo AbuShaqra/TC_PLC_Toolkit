@@ -18,6 +18,7 @@ const {
 } = require('./libsymbols');
 const { normalizeProjectPath } = require('./projectMap');
 const { runLibraryIndexPipeline } = require('./requestPipeline');
+const { applyLibraryStubs } = require('./libraryStubs');
 
 /**
  * Builds the `indexLibraries` callback `scanWorkspace` injects.
@@ -30,7 +31,8 @@ const { runLibraryIndexPipeline } = require('./requestPipeline');
  *
  * The harvested names are NOT put into the symbol index here — that happens per document, in
  * server.js's syncDocument(), so the index stays at project scale.
- * @param {{log?: (line: string) => void}} [deps] Where the per-project summary line goes.
+ * @param {{log?: (line: string) => void, stubFiles?: () => Map<string, string>}} [deps] Where the per-project
+ *   summary line goes; the stub packs the host has handed over (upper-cased pack name → `.stlib` path).
  * @returns {(fsPath: string, index: Object, roots?: Array<string>, discovery?: Object) => void}
  *   `fsPath` is the PROJECT directory, so only that project's own .plcproj, archives and .tmc are
  *   read. `index` is the owning project's symbol index — every registry is attached to it, so two
@@ -41,7 +43,7 @@ const { runLibraryIndexPipeline } = require('./requestPipeline');
  *   `createDiscoveryMemo`), shared by every project of ONE scan so each directory is walked once.
  */
 function createIndexLibraries(deps) {
-    const { log = () => {} } = deps || {};
+    const { log = () => {}, stubFiles = () => new Map() } = deps || {};
     return function indexLibraries(fsPath, index, roots, discovery) {
         // Shared between the `signatures` and `rootSignatures` runners below: runLibraryIndexPipeline's
         // patch merge is shallow last-write-wins per key, not a sum, so the running total across the
@@ -80,6 +82,7 @@ function createIndexLibraries(deps) {
             // types the signatures and `.tmc` have already filed under a namespace.
             browsercache: () => ({ bc: indexBrowserCache(fsPath, index) })
         }, { fsPath, index, roots });
+        if (stubFiles().size > 0) applyLibraryStubs(index, stubFiles());
         if (result.logLine) log(result.logLine);
     };
 }

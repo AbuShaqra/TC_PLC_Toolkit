@@ -27,6 +27,7 @@ const {
     pushGlobals,
     pushProjectSymbols,
     pushTypeNames,
+    pushLibraryTypes,
     pushQueryOperators,
     pushEnumMembers,
     rankInlineEnumValues,
@@ -76,12 +77,14 @@ function provideCompletions(code, position, symbolIndex, fileUri) {
     // What is legal at the caret decides what is offered. An unclassifiable caret falls back to
     // the full list — a missing suggestion is a worse failure than a noisy one.
     const ctx = classifyCaretContext(code, position, pou, method, symbolIndex);
+    const typed = (/[A-Za-z_]\w*$/.exec(textBeforeCursor) || [''])[0];
 
     switch (ctx.kind) {
         // `x : ▮`, `ARRAY [1..3] OF ▮`, `POINTER TO ▮`, `EXTENDS ▮`, `METHOD m : ▮` — a type, and
         // nothing else. No keywords, no snippets, no variables.
         case 'type':
             pushTypeNames(suggestions, symbolIndex);
+            pushLibraryTypes(suggestions, symbolIndex, typed, 'type');
             break;
 
         // Inside a VAR block / STRUCT, at the start of a declaration: the user is inventing a name,
@@ -135,6 +138,7 @@ function provideCompletions(code, position, symbolIndex, fileUri) {
             // variables, so lift them to the top rather than adding a second copy of each.
             rankInlineEnumValues(suggestions, targetType);
             pushKeywords(suggestions, VALUE_KEYWORDS);
+            pushLibraryTypes(suggestions, symbolIndex, typed, 'value');
             break;
         }
 
@@ -171,12 +175,14 @@ function provideCompletions(code, position, symbolIndex, fileUri) {
                 if (s.label === 'ELSIF') return ctx.openBlock === 'IF';
                 return true;
             });
+            pushLibraryTypes(suggestions, symbolIndex, typed, 'value');
             break;
         }
 
         // Context unknown (or inside a call's parentheses): offer everything, as before.
         default:
             pushEverything(suggestions, pou, method, symbolIndex);
+            pushLibraryTypes(suggestions, symbolIndex, typed, 'any');
             break;
     }
 
