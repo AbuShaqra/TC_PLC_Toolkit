@@ -280,6 +280,46 @@ const uriObj = (p) => ({ fsPath: p, toString: () => uriOf(p) });
         { getProjectMap: () => hostMap });
     assert((await failing.getCatalog()).length === 0, 'a failed request yields an empty catalog, not a throw');
 
+    // Stub definitions may need a download, so they never hold the view back (review finding 2026-12-12).
+    {
+        const local = (name) => ({ namespace: name, title: name, types: [{ name: 'FB_Real', kind: 'fb', members: [{ name: 'a', type: 'INT' }] }] });
+        let answer = 'One';
+        const waiting = [];
+        const view = new TwinCatLibraryTreeDataProvider(async () => ({ scope: 'union', libraries: [local(answer)] }),
+            { addStubTypes: (libraries) => new Promise((resolve, reject) => waiting.push({ libraries, resolve, reject })) });
+        const settle = () => new Promise((resolve) => setImmediate(resolve));
+        const stubbed = (libraries) => libraries.map((entry) => ({ ...entry, stub: { packVersion: '1', partial: true },
+            types: [...entry.types, { name: 'FB_Stub', kind: 'fb', stub: 'all' }, { name: 'FB_Part', kind: 'fb', stub: 'part', members: [{ name: 'x', type: 'INT', scope: 'VAR_INPUT', stub: true }] }] }));
+        const names = async () => (await view.getCatalog()).map((entry) => `${entry.namespace}:${entry.types.length}`).join();
+
+        assert(await names() === 'One:1' && waiting.length === 1, 'the local libraries show while the stubs are still loading');
+        answer = 'Two';
+        view.refresh();
+        assert(await names() === 'Two:1' && waiting.length === 2, 'a refresh asks again');
+        view._onDidChangeTreeData.fired = 0;
+        waiting[0].resolve(stubbed(waiting[0].libraries));
+        await settle();
+        assert(await names() === 'Two:1' && view._onDidChangeTreeData.fired === 0, 'stubs for the catalog before the refresh are dropped');
+        waiting[1].resolve(stubbed(waiting[1].libraries));
+        await settle();
+        assert(await names() === 'Two:3' && view._onDidChangeTreeData.fired === 1 && waiting.length === 2, 'the stubs then appear, with one re-render and no second lookup');
+
+        const [library] = await view.getChildren();
+        const [group] = await view.getChildren(library);
+        const row = (element) => view.getTreeItem(element);
+        const types = new Map((await view.getChildren(group)).map((element) => [element.type.name, element]));
+        assert(/· part stub$/.test(row(library).description) && !row(types.get('FB_Real')).description && row(types.get('FB_Stub')).description === 'stub'
+            && row(types.get('FB_Part')).description === 'part stub', 'a library, a type and a completed type each say what is a stub');
+        assert(row((await view.getChildren(types.get('FB_Part')))[0]).description === 'VAR_INPUT · INT · stub', 'and so does an added input');
+
+        view.refresh();
+        await view.getCatalog();
+        view._onDidChangeTreeData.fired = 0;
+        waiting[2].reject(new Error('offline'));
+        await settle();
+        assert(await names() === 'Two:1' && view._onDidChangeTreeData.fired === 0, 'a failed download leaves the local libraries as they are');
+    }
+
     console.log(errors === 0 ? '\nAll library-scope tests passed.' : `\n${errors} test(s) failed.`);
     process.exit(errors === 0 ? 0 : 1);
 })();

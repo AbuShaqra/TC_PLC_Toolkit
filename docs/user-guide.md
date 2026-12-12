@@ -237,8 +237,10 @@ documentation, not read from the library, and may leave out an input or output w
 
 **A library known only in part** (the `.tmc` from a build lists just the types your project uses) gets what is
 missing from its stub pack: its row says **part stub**, each added type says **stub**, and a type that only gained
-inputs, outputs, methods or properties says **part stub**. A stub never replaces a definition that is known. Once
-[Update Library Definitions](#update-library-definitions) has exported a library from XAE, its stub is no longer used.
+rows says **part stub**, with **stub** on each added row. A stub never replaces a definition that is known. After
+[Update Library Definitions](#update-library-definitions), the types and parameters are XAE's own, and the stub adds
+only what XAE's export leaves out: struct fields, enum values, methods and properties. Your local definitions show at
+once; the stubs follow when they are downloaded.
 
 The view re-indexes itself when the `.plcproj` changes, so a library added in TwinCAT appears without
 a reload.
@@ -1190,7 +1192,7 @@ symbols. That causes no false error — unknown simply stays unflagged.
 - **Library ACTIONs are not completable** (methods, properties, fields and I/O are). The `.tmc` does
   not export them, so e.g. `AXIS_REF.ReadStatus` is unknown to completion. It is never flagged either.
 - A library type is only known once the project **uses** it: the `.tmc` exports what the project
-  resolves, so an unused library's types appear only if you run **Update Library Definitions**.
+  resolves, so an unused library's types come from its [stub pack](#library-stubs), or from **Update Library Definitions**.
 - **Member completion stops after one hop**: `axis.Status.▮` offers nothing, because a member's type
   is only indexed when the document itself names it.
 - The inline **references peek** only shows occurrences in the active component's visible panes — a

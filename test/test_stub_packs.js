@@ -17,7 +17,7 @@ const path = require('path');
 const crypto = require('crypto');
 const childProcess = require('child_process');
 const { stubPackDirs, stubPacksFor, referencedLibraries } = require('../src/core/stubPacks');
-const { stlibTypes, withStubTypes, fillableLibraryNames } = require('../src/core/stubCatalog');
+const { stlibTypes, withStubTypes, catalogLibraryNames } = require('../src/core/stubCatalog');
 const { runProjectTests } = require('../src/core/testRunner');
 const { resolveGpp, thisMachine } = require('../src/gpp');
 
@@ -208,7 +208,8 @@ async function catalog() {
         const entries = [
             { namespace: 'DemoLib', title: 'DemoLib', include: 'DemoLib', types: [] },
             { namespace: 'Other', title: 'Other', types: [] },
-            { namespace: 'Local', title: 'DemoLib', exported: true, types: [{ name: 'FromXae', kind: 'fb' }] },
+            { namespace: 'Local', title: 'DemoLib', exported: true, types: [{ name: 'FB_Demo', kind: 'fb', members: [], methods: [], properties: [] },
+                { name: 'ST_DemoRef', kind: 'opaque', members: [], methods: [], properties: [] }] },
             { namespace: 'Part', title: 'DemoLib', types: [
                 { name: 'FromTmc', kind: 'fb', members: [], methods: [], properties: [] },
                 { name: 'fb_demo', kind: 'opaque', members: [], methods: [], properties: [] },
@@ -216,14 +217,17 @@ async function catalog() {
                 { name: 'E_DemoMode', kind: 'struct', members: [], methods: [], properties: [] }] }
         ];
         const before = JSON.stringify(entries);
-        const names = fillableLibraryNames(entries);
-        assert(names.has('DEMOLIB') && names.has('OTHER') && names.has('PART') && !names.has('LOCAL'),
-            `every library XAE has not exported asks for a pack (${[...names]})`);
+        const names = catalogLibraryNames(entries);
+        assert(names.has('DEMOLIB') && names.has('OTHER') && names.has('PART') && names.has('LOCAL'), `every library asks for its pack (${[...names]})`);
         const packs = await stubPacksFor(names, { folder: built });
         assert(packs.files.get('DEMOLIB') === stlib, 'a custom folder maps each pack name to its file');
         const filled = withStubTypes(entries, packs.files);
         assert(filled[0].types.length === types.length && filled[0].stub?.packVersion === '0.3.0' && filled[0].stub.partial === false, `an untyped library takes its pack's types, marked as stubs (${JSON.stringify(filled[0].stub)})`);
-        assert(filled[1] === entries[1] && filled[2] === entries[2] && !filled[2].stub, 'a library with no pack, and one XAE exported, are left as they were');
+        assert(filled[1] === entries[1], 'a library with no pack is left as it was');
+        const [exportedFb, exportedStruct] = filled[2].types;
+        assert(filled[2].types.length === 2 && exportedFb === entries[2].types[0], 'a library XAE exported gets no new types, and no parameters for a block (none is a fact there)');
+        assert(exportedStruct.kind === 'struct' && exportedStruct.stub === 'part' && exportedStruct.members[0].name === 'nId' && exportedStruct.members[0].stub === true,
+            'but the struct fields the export cannot carry are filled, each marked');
         const part = new Map(filled[3].types.map((t) => [t.name, t]));
         assert(filled[3].stub?.partial === true && part.get('F_DemoAdd')?.stub === 'all', 'a partly known library gets the types it lacks, each marked as a stub');
         assert(part.get('fb_demo')?.stub === 'part' && part.get('fb_demo').kind === 'fb' && part.get('fb_demo').members.length === 3 && !part.has('FB_Demo'),
@@ -237,7 +241,7 @@ async function catalog() {
             { name: 'RUN', returnType: 'BOOL', parameters: [{ name: 'N', type: 'INT', direction: 'input' }] },
             { name: 'OWN', returnType: 'BOOL', parameters: [{ name: 'X', type: 'INT', direction: 'input' }] }] }] })]]));
         const [run, own] = methods[0].types[0].methods;
-        assert(run.params?.length === 1 && run.returnType === 'BOOL' && own.params.length === 0 && own.returnType === 'INT',
+        assert(run.params?.length === 1 && run.returnType === 'BOOL' && run.stub === true && !own.stub && own.params.length === 0 && own.returnType === 'INT',
             `a method known by name only gets its parameters; a known one keeps its own (${JSON.stringify([run, own])})`);
     } finally {
         fs.rmSync(temp, { recursive: true, force: true });

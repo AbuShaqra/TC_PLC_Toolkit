@@ -223,6 +223,8 @@ class TwinCatLibraryTreeDataProvider {
         this.setDescription = setDescription;
         /** Cached catalog; null until the first fetch, and dropped by refresh(). @type {Array<Object>|null} */
         this.catalog = null;
+        /** Raised by every refresh(), so an answer that arrives after a later one is dropped. */
+        this.generation = 0;
         /** The active file the catalog is asked for, as a URI string; '' when there is none. */
         this.activeFileUri = '';
         /** Its filesystem path — what the project lookup and the description label are computed from. */
@@ -241,6 +243,7 @@ class TwinCatLibraryTreeDataProvider {
     refresh() {
         this.scopeKey = scopeProjectKey(this.getProjectMap(), this.activeFsPath);
         this.catalog = null;
+        this.generation++;
         this._onDidChangeTreeData.fire(undefined);
     }
 
@@ -271,10 +274,14 @@ class TwinCatLibraryTreeDataProvider {
      *
      * The active file rides along so the LSP can answer with that file's project; without one it
      * answers with the union (see selectLibraryCatalog in src/lsp/workspaceScan.js).
+     *
+     * What the machine knows is returned at once. The stub definitions may need a download, so they follow
+     * on their own and re-render the view when they arrive (see fillFromStubs).
      * @returns {Promise<Array<Object>>} Catalog entries, or [] when unavailable.
      */
     async getCatalog() {
         if (this.catalog) return this.catalog;
+        const generation = this.generation;
         let response;
         try {
             response = readLibraryResponse(await this.sendRequest('custom/libraries',
@@ -282,20 +289,37 @@ class TwinCatLibraryTreeDataProvider {
         } catch (e) {
             response = null;
         }
-        let libraries = response ? response.libraries : [];
-        if (this.addStubTypes && libraries.length) {
-            try {
-                libraries = await this.addStubTypes(libraries);
-            } catch {
-                // keep the catalog as the LSP gave it
-            }
-        }
+        const libraries = response ? response.libraries : [];
+        // Another project became active while this was under way: that request owns the view now.
+        if (generation !== this.generation) return libraries;
+        // Two root reads before the first answer share one catalog, and one stub lookup.
+        if (this.catalog) return this.catalog;
         this.catalog = libraries;
+        if (this.addStubTypes && libraries.length) this.stubFill = this.fillFromStubs(libraries, generation);
         // Deliberately after the assignment and outside the try: writing the description touches the
         // view handle, and a failure there must never be mistaken for a failed request and blank a
         // catalog that arrived intact.
         if (response) this.setDescription(scopeDescription(this.getProjectMap(), this.activeFsPath, response.scope));
         return this.catalog;
+    }
+
+    /**
+     * Adds the stub definitions to a catalog already on screen. Nothing happens when there is nothing to add,
+     * the download fails, or the view has moved on since.
+     * @param {Array<Object>} libraries
+     * @param {number} generation
+     * @returns {Promise<void>}
+     */
+    async fillFromStubs(libraries, generation) {
+        let filled;
+        try {
+            filled = await this.addStubTypes(libraries);
+        } catch {
+            return;
+        }
+        if (generation !== this.generation || filled.every((entry, i) => entry === libraries[i])) return;
+        this.catalog = filled;
+        this._onDidChangeTreeData.fire(undefined);
     }
 
     async getChildren(element) {
@@ -408,7 +432,7 @@ class TwinCatLibraryTreeDataProvider {
                 : `${element.namespace}.${type.name}`;
             if (type.stub) {
                 item.tooltip += type.stub === 'part'
-                    ? '\n\nPart stub: what this project does not show about it comes from the stub pack.'
+                    ? '\n\nPart stub: the rows marked "stub" come from the stub pack; this project has no data for them.'
                     : '\n\nStub: this project has no definition for it, so it comes from the stub pack.';
             }
             item.contextValue = 'twincatLibraryType';
@@ -428,6 +452,7 @@ class TwinCatLibraryTreeDataProvider {
             );
             const sig = params.map(p => p.name).join(', ');
             item.description = knownParams ? `(${sig})${method.returnType ? ` : ${method.returnType}` : ''}` : '';
+            if (method.stub) item.description += ' · stub';
             item.iconPath = new vscode.ThemeIcon('symbol-method');
             item.tooltip = `${element.owner.name}.${method.name}`;
             item.contextValue = 'twincatLibraryMethod';
@@ -438,6 +463,7 @@ class TwinCatLibraryTreeDataProvider {
             // Names only (from the browsercache) — a leaf, inserted as a bare name like a member (it is
             // written after an instance the user has already typed: `fbAxis.Enabled`).
             const item = new vscode.TreeItem(element.property.name, vscode.TreeItemCollapsibleState.None);
+            if (element.property.stub) item.description = 'stub';
             item.iconPath = new vscode.ThemeIcon('symbol-property');
             item.tooltip = `${element.owner.name}.${element.property.name}`;
             item.contextValue = 'twincatLibraryMember';
@@ -448,7 +474,7 @@ class TwinCatLibraryTreeDataProvider {
             const member = element.member;
             const item = new vscode.TreeItem(member.name, vscode.TreeItemCollapsibleState.None);
             // 'VAR_INPUT · BOOL' for a call parameter, plain 'BOOL' for a struct field (no scope).
-            item.description = [member.scope, member.type].filter(Boolean).join(' · ');
+            item.description = [member.scope, member.type, member.stub ? 'stub' : ''].filter(Boolean).join(' · ');
             item.iconPath = new vscode.ThemeIcon('symbol-field');
             item.contextValue = 'twincatLibraryMember';
             return item;
@@ -488,11 +514,11 @@ class TwinCatLibraryTreeDataProvider {
         if (entry.stub) {
             md.appendMarkdown(`\n\n**Stub definitions**${entry.stub.packVersion ? ` (pack ${entry.stub.packVersion})` : ''}: `
                 + (entry.stub.partial
-                    ? 'this project\'s own data covers only part of the library, so the rest, marked "stub", comes from '
+                    ? 'this project\'s own data covers only part of the library; what is marked "stub" comes from '
                     : 'this machine has no local data for the library, so its blocks and types come from ')
                 + 'the TC Toolkit stub pack used by unit tests. They are written from the public documentation, not '
                 + 'read from the library, and may leave out an input or output whose type the pack lacks. '
-                + 'Run *Update Library Definitions* to replace them with the real ones.');
+                + 'Run *Update Library Definitions* to get the real types and parameters from XAE.');
         }
         item.tooltip = md;
 

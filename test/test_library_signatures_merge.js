@@ -16,6 +16,7 @@ const os = require('os');
 const path = require('path');
 
 const {
+    getLibraryCatalog,
     indexLibrarySignaturesFromXml,
     indexTypeSystem,
     indexLibraryTitles,
@@ -96,6 +97,9 @@ const seededBefore = getLibraryType('ST_Seeded');
 eq(seededBefore ? seededBefore.kind : null, 'struct', 'seed: ST_Seeded is a struct from the .tmc');
 eq(seededBefore ? seededBefore.members.length : 0, 1, 'seed: ST_Seeded has 1 member before the merge');
 
+const exportedFlag = () => (getLibraryCatalog().find(e => e.namespace === 'Tc_SigTest') || {}).exported;
+eq(exportedFlag(), false, 'before the merge the catalog does not call the library exported by XAE');
+
 // --- the merge under test ---
 const stats = indexLibrarySignaturesFromXml(SIG_XML);
 
@@ -151,6 +155,8 @@ const fbNode = index['FB_SigOnly'];
 eq(fbNode.libKind, 'fb', 'FB_SigOnly node libKind is fb');
 eq(fbNode.external, true, 'FB_SigOnly node is external (so getCallParams declines it)');
 
+eq(exportedFlag(), true, 'after it the catalog does, so a stub adds no types to it');
+
 console.log('--- (4) globals land in the flat registry ---');
 ok(isLibrarySymbol('SigGlobals'), 'global var-list name SigGlobals is a library symbol');
 ok(isLibrarySymbol('cSigMax'), 'global constant cSigMax is a library symbol');
@@ -158,6 +164,7 @@ ok(isLibrarySymbol('cSigMax'), 'global constant cSigMax is a library symbol');
 // Cleanup the temp fixture; leave the registry as the next harness expects (each harness clears anyway).
 try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (e) { /* best effort */ }
 clearLibrarySymbols();
+ok(!exportedFlag(), 'and a cleared registry (a deleted dump, re-indexed) forgets it');
 
 console.log(`\n--- LIBRARY SIGNATURES MERGE TESTS COMPLETE with ${errors} error(s) ---`);
 process.exit(errors ? 1 : 0);

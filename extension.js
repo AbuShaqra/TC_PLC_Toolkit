@@ -33,7 +33,7 @@ const { TwinCatTreeDataProvider } = require('./src/treeDataProvider');
 const { TwinCatReferencesProvider } = require('./src/referencesProvider');
 const { TwinCatLibraryTreeDataProvider } = require('./src/libraryTreeProvider');
 const { stubPacksFor } = require('./src/core/stubPacks');
-const { withStubTypes, fillableLibraryNames } = require('./src/core/stubCatalog');
+const { withStubTypes, catalogLibraryNames } = require('./src/core/stubCatalog');
 // Lives under media/ because the webview loads it with a <script> tag; it is written to require()
 // cleanly as well so both editors fold ST identically from one copy of the algorithm.
 const stFolding = require('./media/stFolding');
@@ -466,10 +466,10 @@ function activate(context) {
                 if (libraryView) libraryView.description = text || undefined;
             },
             // What a library lacks locally (all of it in a fresh clone with no _Libraries or .tmc; whatever the
-            // project does not use otherwise) comes from its stub pack until XAE exports it, under the same setting that gives unit tests their packs (R23).
+            // project does not use otherwise) comes from its stub pack until the real one is known, under the same setting that gives unit tests their packs (R23).
             addStubTypes: async (catalog) => {
                 const testConfig = vscode.workspace.getConfiguration('tcToolkit.tests');
-                const packs = await stubPacksFor(fillableLibraryNames(catalog), {
+                const packs = await stubPacksFor(catalogLibraryNames(catalog), {
                     mode: String(testConfig.get('libraryStubs', 'download') || 'download'),
                     folder: String(testConfig.get('libraryStubsFolder', '') || '')
                 });

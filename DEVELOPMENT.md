@@ -1097,8 +1097,11 @@ src/
                         manifest upper-cases names); withStubTypes fills what is missing: all of an
                         entry with no types (`stub.partial` false), else the absent types (`stub: 'all'`)
                         and the empty lists and unknown method parameters of known ones (`stub: 'part'`).
-                        Known data is never changed, and an entry XAE has exported (`exported`, from
-                        libsymbols' signatureNamespaces) takes nothing. extension.js hands the library
+                        Known data is never changed. An entry XAE has exported (`exported`, from
+                        libsymbols' exportedLibraries) gets no types, and no parameters for its functions
+                        and FBs: only what the dump lacks (fields, values, methods, properties). The view
+                        shows the local catalog first; fillFromStubs adds these when they arrive, unless a
+                        refresh has overtaken them. extension.js hands the library
                         provider an addStubTypes closure over it
     stubLibrary         R24: a stub pack's public declarations for the MCP library tools. <Lib>.docs.json
                         (format 1) supplies the library description, public page and each symbol's
