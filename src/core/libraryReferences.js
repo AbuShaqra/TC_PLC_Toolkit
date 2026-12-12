@@ -5,11 +5,12 @@
  *
  * Installed libraries are found in XAE's installed-libraries (Managed Libraries) folder — detected
  * automatically on Windows when `tcToolkit.libraries.managedLibrariesPath` is empty — and in the user's
- * own repository folders (`tcToolkit.libraries.repositoryFolders`). Each archive's metadata comes from
- * its CODESYS shared-data string table (`__shared_data_storage_string_table__.auxiliary`, read through
- * the dependency-free ZIP primitives in `src/lsp/libsymbols.js`): the `Project Information` fields are
- * adjacent name/value pairs. `.compiled-library-v3` is opaque (magic `10 a6 d5 a7`): it is listed from
- * its folder names and has no readable namespace.
+ * own repository folders (`tcToolkit.libraries.repositoryFolders`). Each library's metadata comes from the
+ * `projectinfo` file XAE keeps beside it (`core/libraryProjectInfo`). Only a library without one (a loose
+ * archive in a repository folder) falls back to its archive's string table
+ * (`__shared_data_storage_string_table__.auxiliary`), where a field's value usually, but not always, follows
+ * its name: an implausible follower is dropped, and the folder names fill the gap. A `.compiled-library-v3`
+ * archive is opaque (magic `10 a6 d5 a7`), so without a `projectinfo` it has only its folder names.
  *
  * Archive reads are bounded (256 MiB), cached by `(path, size, mtime)` across calls, and asynchronous, so
  * the extension host's window never freezes on a large store. The walk budget is per root and a
@@ -34,6 +35,7 @@ const { CoreError } = require('./errors');
 const { editTextFile } = require('./fsio');
 const { parseLibraryReferences } = require('../lsp/plcprojRefs');
 const { readZipEntries, readZipEntryData, parseStringTable } = require('../lsp/libsymbols');
+const { parseProjectInfo, MAX_PROJECT_INFO_BYTES } = require('./libraryProjectInfo');
 
 /** Extensions an installed library has. `.compiled-library-v3` is listed but not read. */
 const LIBRARY_EXTENSIONS = Object.freeze(['.library', '.compiled-library', '.compiled-library-ge33', '.compiled-library-v3']);
@@ -57,11 +59,23 @@ const PROJECT_FIELDS = Object.freeze({
     DefaultNamespace: 'namespace',
     Company: 'company',
     Version: 'version',
-    Placeholder: 'title',
+    Placeholder: 'placeholder',
     Description: 'description'
 });
+/**
+ * Texts that are never a field's value: another Project Information name, or an id. The string table stores
+ * each text once, so a value that already occurred is missing and one of these follows the name instead.
+ */
+const PROJECT_FIELD_NAMES = new Set([
+    ...Object.keys(PROJECT_FIELDS), 'Title', 'Author', 'Project', 'Released', 'LibraryCategories', 'LibraryCategoryIds',
+    'Licenses', 'DocFormat', 'LanguageModelAttribute', 'LinkInSimulation', 'UsingExternalTypes', 'IECCodeConverter',
+    'ServerBuildException', 'PreserveCompiledLibComments', 'CompiledLibraryCompatibilityVersion', 'TcLibraryId',
+    'IsExternallyImplemented', 'IsInterfaceLibrary', 'IsEndUserLibrary', 'AutoResolveUnbound', 'UnitTestingDefine',
+    'Library', 'Library Manager'
+]);
+const GUID_RE = /^\{?[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\}?$/i;
 
-/** Metadata cache: absolute path → `{size, mtimeMs, rootsKey, value}`. */
+/** Metadata cache: absolute path → `{identity, rootsKey, value}` (identity: both files' size and mtime). */
 const metadataCache = new Map();
 /** Observation counters for the harnesses; the extension never reads them. */
 const __metadataStats = { reads: 0, hits: 0 };
@@ -69,7 +83,9 @@ const __metadataStats = { reads: 0, hits: 0 };
 /**
  * @typedef {Object} LibraryMetadata One installed archive.
  * @property {string} file Absolute path.
- * @property {string} title The `.plcproj` include (the `Placeholder`), or the folder fallback.
+ * @property {string} title The library's title, as XAE's Library Manager lists it.
+ * @property {string} placeholder The name of its placeholder (a `PlaceholderReference`'s `Include`), which can
+ *   differ from the title; '' when it has none or it is unknown.
  * @property {string} company The distributor; '' when unknown.
  * @property {string} version The library version; '' when unknown.
  * @property {string} namespace The namespace the project must use; '' when absent or unreadable (v3).
@@ -80,7 +96,8 @@ const __metadataStats = { reads: 0, hits: 0 };
 
 /**
  * @typedef {Object} LibraryReference What `addReferenceToPlcProj` writes.
- * @property {string} title The `Include` / `DefaultResolution` title.
+ * @property {string} title The library title (`DefaultResolution`, and a pinned `Include`).
+ * @property {string} [placeholder] An unpinned reference's `Include`; the title when absent.
  * @property {string} [company]
  * @property {string} [version] `*` (or absent) for an unpinned reference, a version for a pinned one.
  * @property {string} [namespace]
@@ -105,15 +122,14 @@ const __metadataStats = { reads: 0, hits: 0 };
  */
 
 /**
- * The metadata fields from a library's shared-data string table. The `Project Information` block is a
- * run of adjacent name/value pairs; `Title` is ignored because CODESYS writes a GUID there (the
- * `.plcproj` title is `Placeholder`).
+ * The metadata fields from a library's shared-data string table: the text after each `Project Information`
+ * name, unless that text cannot be its value (see PROJECT_FIELD_NAMES). A field it drops stays empty.
  * @param {string[]} strings The decoded string table.
- * @returns {{title: string, company: string, version: string, namespace: string, description: string}}
+ * @returns {{placeholder: string, company: string, version: string, namespace: string, description: string}}
  */
 function metadataFromStrings(strings) {
     const list = Array.isArray(strings) ? strings.map((s) => String(s)) : [];
-    const out = { title: '', company: '', version: '', namespace: '', description: '' };
+    const out = { placeholder: '', company: '', version: '', namespace: '', description: '' };
     let from = list.indexOf('Project Information');
     if (from < 0) from = 0;
     let to = list.length;
@@ -125,7 +141,10 @@ function metadataFromStrings(strings) {
         const field = PROJECT_FIELDS[list[i]];
         if (!field || out[field]) continue;
         const value = list[i + 1].trim();
-        if (value) out[field] = value;
+        if (!value || PROJECT_FIELD_NAMES.has(value) || GUID_RE.test(value)) continue;
+        if (field === 'namespace' && !isValidNamespace(value)) continue;
+        if (field === 'version' && !/^\d+(?:\.\d+)+/.test(value)) continue;
+        out[field] = value;
     }
     return out;
 }
@@ -287,8 +306,30 @@ function folderMetadata(file, roots) {
 }
 
 /**
- * One archive's metadata: its string table when it can be read (cached by path/size/mtime), else the
- * folder fallbacks. An archive over {@link MAX_ARCHIVE_BYTES} is not read, and says so in `note`.
+ * The `projectinfo` beside a library file: its identity for the cache, and a reader.
+ * @param {string} dir
+ * @returns {Promise<{identity: string, read: () => Promise<import('./libraryProjectInfo').ProjectInfo|null>}>}
+ */
+async function projectInfoIn(dir) {
+    const file = path.join(dir, 'projectinfo');
+    try {
+        const stat = await fs.promises.stat(file);
+        if (!stat.isFile() || stat.size > MAX_PROJECT_INFO_BYTES) return { identity: '', read: async () => null };
+        return {
+            identity: `${stat.size}:${stat.mtimeMs}`,
+            read: async () => {
+                try { return parseProjectInfo(await fs.promises.readFile(file)); } catch { return null; }
+            }
+        };
+    } catch {
+        return { identity: '', read: async () => null };
+    }
+}
+
+/**
+ * One library's metadata: its `projectinfo` when it has one, else its archive's string table, else the
+ * folder names; cached by both files' size and mtime. An archive over {@link MAX_ARCHIVE_BYTES} is not
+ * read, and says so in `note`.
  * @param {string} file
  * @param {string[]} [roots]
  * @returns {Promise<LibraryMetadata>}
@@ -298,9 +339,11 @@ async function libraryMetadata(file, roots = []) {
     const rootsKey = (roots || []).map((root) => path.resolve(root).toLowerCase()).sort().join('|');
     let stat = null;
     try { stat = await fs.promises.stat(abs); } catch { /* unreadable: folder fallback */ }
+    const projectInfo = await projectInfoIn(path.dirname(abs));
+    const identity = stat ? `${stat.size}:${stat.mtimeMs}|${projectInfo.identity}` : '';
     if (stat) {
         const cached = metadataCache.get(abs);
-        if (cached && cached.size === stat.size && cached.mtimeMs === stat.mtimeMs && cached.rootsKey === rootsKey) {
+        if (cached && cached.identity === identity && cached.rootsKey === rootsKey) {
             __metadataStats.hits++;
             return { ...cached.value };
         }
@@ -308,8 +351,11 @@ async function libraryMetadata(file, roots = []) {
     const fallback = folderMetadata(abs, roots);
     let opaque = path.extname(abs).toLowerCase() === '.compiled-library-v3';
     let note = '';
-    const fields = { title: '', company: '', version: '', namespace: '', description: '' };
-    if (!opaque && stat && stat.size > MAX_ARCHIVE_BYTES) {
+    const fields = { title: '', placeholder: '', company: '', version: '', namespace: '', description: '' };
+    const info = await projectInfo.read();
+    if (info) {
+        Object.assign(fields, info);
+    } else if (!opaque && stat && stat.size > MAX_ARCHIVE_BYTES) {
         note = `${abs} is larger than 256 MiB; its metadata was not read.`;
     } else if (!opaque) {
         try {
@@ -329,16 +375,17 @@ async function libraryMetadata(file, roots = []) {
     /** @type {LibraryMetadata} */
     const value = {
         file: abs,
-        title: fields.title || fallback.title,
+        title: fields.title || (fallback.version ? fallback.title : fields.placeholder || fallback.title),
+        placeholder: fields.placeholder,
         company: fields.company || fallback.company,
         version: fields.version || fallback.version,
         // The namespace is never guessed from the title (a title is not a valid namespace).
-        namespace: opaque ? '' : (fields.namespace || ''),
+        namespace: fields.namespace || '',
         description: fields.description || '',
         opaque,
         ...(note ? { note } : {})
     };
-    if (stat) metadataCache.set(abs, { size: stat.size, mtimeMs: stat.mtimeMs, rootsKey, value });
+    if (stat) metadataCache.set(abs, { identity, rootsKey, value });
     return { ...value };
 }
 
@@ -442,7 +489,7 @@ async function discoverInstalledLibraries(options = {}) {
                 if (!dirent.isFile() || !LIBRARY_EXTENSIONS.includes(path.extname(dirent.name).toLowerCase())) continue;
                 const metadata = await libraryMetadata(abs, roots);
                 if (metadata.note) notes.push(metadata.note);
-                const key = [metadata.title, metadata.version, metadata.company, metadata.namespace, metadata.opaque]
+                const key = [metadata.title, metadata.version, metadata.company, metadata.namespace]
                     .map((part) => String(part).toLowerCase()).join('|');
                 if (seen.has(key)) continue;
                 seen.add(key);
@@ -559,7 +606,7 @@ function compareVersions(a, b) {
  * Normalizes and validates a reference; a pinned one has a concrete version, an unpinned one `*`.
  * The namespace must be a dotted IEC identifier.
  * @param {LibraryReference} reference
- * @returns {{title: string, company: string, version: string, namespace: string, pinned: boolean}}
+ * @returns {{title: string, placeholder: string, company: string, version: string, namespace: string, pinned: boolean}}
  * @throws {CoreError} `bad-argument`.
  */
 function normalizeReference(reference) {
@@ -573,7 +620,8 @@ function normalizeReference(reference) {
     if (!isValidNamespace(namespace)) {
         throw new CoreError('bad-argument', `The namespace "${namespace}" is not a dotted IEC identifier (letters, digits and underscores, parts separated by dots).`);
     }
-    return { title, company, version, namespace, pinned: version !== '' && version !== '*' };
+    const placeholder = String(reference && reference.placeholder || '').trim() || title;
+    return { title, placeholder, company, version, namespace, pinned: version !== '' && version !== '*' };
 }
 
 /**
@@ -583,7 +631,7 @@ function normalizeReference(reference) {
  * @returns {{lines: string[], pinned: boolean}}
  */
 function referenceBlock(reference) {
-    const { title, company, version, namespace, pinned } = normalizeReference(reference);
+    const { title, placeholder, company, version, namespace, pinned } = normalizeReference(reference);
     if (pinned) {
         return {
             pinned,
@@ -597,7 +645,7 @@ function referenceBlock(reference) {
     return {
         pinned,
         lines: [
-            `<PlaceholderReference Include="${xmlEscape(title)}">`,
+            `<PlaceholderReference Include="${xmlEscape(placeholder)}">`,
             `  <DefaultResolution>${xmlEscape(`${title}, * (${company})`)}</DefaultResolution>`,
             `  <Namespace>${xmlEscape(namespace)}</Namespace>`,
             '</PlaceholderReference>'
@@ -616,16 +664,16 @@ function blockNames(block) {
 }
 
 /**
- * Whether a `.plcproj` already references a library, by title or namespace (case-insensitive), across
+ * Whether a `.plcproj` already references a library, by title, placeholder or namespace (case-insensitive), across
  * any of the three spellings. A text argument is masked for XML comments; parsed blocks must already
  * come from masked text (parse `maskXmlComments(text)` once when checking many libraries).
  * @param {string|ReturnType<typeof parseLibraryReferences>} plcproj The project text, or its parsed blocks.
- * @param {{title?: string, namespace?: string}} reference
+ * @param {{title?: string, placeholder?: string, namespace?: string}} reference
  * @returns {boolean}
  */
 function isReferenced(plcproj, reference) {
     const blocks = typeof plcproj === 'string' ? parseLibraryReferences(maskXmlComments(plcproj)) : plcproj || [];
-    const wanted = [reference && reference.title, reference && reference.namespace]
+    const wanted = [reference && reference.title, reference && reference.placeholder, reference && reference.namespace]
         .map((v) => String(v || '').trim().toUpperCase()).filter(Boolean);
     if (wanted.length === 0) return false;
     return blocks.some((block) => {
@@ -675,7 +723,7 @@ function addReferenceToPlcProj(xml, reference) {
     const text = String(xml || '');
     const normalized = normalizeReference(reference);
     const masked = maskXmlComments(text);
-    if (isReferenced(text, { title: normalized.title, namespace: normalized.namespace })) {
+    if (isReferenced(text, normalized)) {
         throw new CoreError('exists', `The project already references "${normalized.title}" (or its namespace "${normalized.namespace}").`);
     }
     const { lines, pinned } = referenceBlock(normalized);

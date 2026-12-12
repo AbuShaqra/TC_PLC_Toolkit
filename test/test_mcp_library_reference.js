@@ -121,12 +121,12 @@ async function main() {
         const unknownVersion = await expectError(() => call(tools, { library: 'Acme Library', version: '9.9.9', project: 'Other' }), /is installed in: 1\.5\.0, 1\.4\.2, not 9\.9\.9/);
         assert(unknownVersion, 'a version that is not installed is refused, naming the installed ones');
 
-        const opaque = await expectError(() => call(tools, { library: 'Opaque Library', project: 'Demo' }), /no readable namespace/);
+        const opaque = await expectError(() => call(tools, { library: 'Opaque Library', project: 'Demo' }), /declares no default namespace/);
         assert(opaque, 'an opaque v3 library requires a namespace');
         const opaqueAdded = await call(tools, { library: 'Opaque Library', namespace: 'OpaqueNS', project: 'Demo' });
         assert(/Namespace: OpaqueNS/.test(opaqueAdded) && /Opaque Library/.test(opaqueAdded), 'an opaque v3 library is added with the given namespace');
 
-        const noNamespace = await expectError(() => call(tools, { library: 'NoNs Library', project: 'Demo' }), /no readable namespace/);
+        const noNamespace = await expectError(() => call(tools, { library: 'NoNs Library', project: 'Demo' }), /declares no default namespace/);
         assert(noNamespace, 'a readable archive without DefaultNamespace has no namespace (it is not guessed from the title)');
         const noNamespaceAdded = await call(tools, { library: 'NoNs Library', namespace: 'NoNsNS', project: 'Demo' });
         assert(/Namespace: NoNsNS/.test(noNamespaceAdded), 'the namespace given for an archive without one is written');

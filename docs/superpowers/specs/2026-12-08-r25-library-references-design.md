@@ -36,6 +36,10 @@ folder names, with no namespace.
 
 ### Metadata
 
+**Corrected 2026-12-12:** the pairing described below is wrong for most Beckhoff libraries (the table stores each
+text once), so the `projectinfo` file beside the library is read first, and `Placeholder` and `Title` are kept
+apart; see `src/core/libraryProjectInfo.js`. The string table is only the fallback.
+
 An archive's `__shared_data_storage_string_table__.auxiliary` entry is a flat string sequence; the
 `Project Information` fields are adjacent name/value pairs. Read:
 

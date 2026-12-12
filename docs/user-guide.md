@@ -244,9 +244,14 @@ a reload.
 **Add Library Reference…** in the Libraries view title menu (also in the Command Palette) lists the
 libraries installed on this machine and writes the chosen one into a project's `.plcproj` — the two
 reference forms XAE writes: a `PlaceholderReference` that resolves to the latest installed version,
-or a `LibraryReference` pinned to one exact version. The picker offers the title, company, installed
-versions and namespace; then the version (`*` or an installed one); then the namespace, pre-filled from
-the archive and editable. Libraries the project already references are not offered.
+or a `LibraryReference` pinned to one exact version. Libraries the project already references are not offered.
+
+1. **The library.** The list is grouped by vendor, Beckhoff's first and the compiler's own system libraries
+   last. Each library is one row: its name, its installed version or versions (newest first) and a short
+   description. Type to filter by any of these.
+2. **The version.** `*` uses the latest installed version when the project is built; or pick one installed
+   version to pin it.
+3. **The namespace,** filled in from the library and editable. A few libraries declare none, and you type it.
 
 Installed libraries come from XAE's installed-libraries (Managed Libraries) folder, plus every folder in
 `tcToolkit.libraries.repositoryFolders`. When `tcToolkit.libraries.managedLibrariesPath` is empty on
@@ -256,8 +261,8 @@ Windows, every existing folder among the ProgramData default, its 3.1 variant,
 use libraries from either). If none exists — or the configured folder cannot be read — the command says
 XAE's installed-libraries folder could not be found, lists the paths it used or tried, and points at
 `tcToolkit.libraries.managedLibrariesPath`. On other platforms the store must be configured. A configured
-folder that holds no archives says so. `.compiled-library-v3` archives are opaque: they are listed from
-their folder names and you type the namespace. If TwinCAT XAE is open, reload the project there to see the
+folder that holds no archives says so. A library's details come from the `projectinfo` file XAE keeps beside
+it; an archive without one (copied into a folder of your own) may show less. If TwinCAT XAE is open, reload the project there to see the
 new reference. Adding a reference never installs a library.
 
 The same operation is available to an AI agent as `add_library_reference` (see

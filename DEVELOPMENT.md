@@ -629,7 +629,8 @@ src/
     libraryCommands     "PLC Libraries" commands (refresh, insert, copy, Update Library Definitions)
     libraryReferenceCommands  R25 phase 1 *Add Library Reference…* (`tcToolkit.libraries.addReference`):
                         installed libraries from core/libraryReferences, the active file's project (else
-                        the only one, else a QuickPick), a library/version/namespace pick, the
+                        the only one, else a QuickPick), a library (one row each, grouped by vendor:
+                        libraryPickItems) / version / namespace pick, the
                         .plcproj block through writeDocumentText (open documents stay in step), the
                         Libraries view refresh, and a warning (never a block) when XAE is running
     libraryInstallCommands  R25 phase 2 *Install Library…* (`tcToolkit.libraries.installLibrary`):
@@ -1108,6 +1109,9 @@ src/
                         first), symbolsOf the pack only when it has no docs — so a search is docs-only
                         for packs that have docs, and an old pack's `.stlib` is downloaded when it is
                         searched. No cache of its own; read-only
+    libraryProjectInfo  Decodes the `projectinfo` file XAE keeps beside an installed library (a string table
+                        plus a node graph; the layout is in the file header) into title, placeholder,
+                        company, version, namespace and description; null when any part is not understood
     libraryReferences   R25 phase 1: installed libraries and `.plcproj` references. libraryRoots is the
                         configured managed path (tcToolkit.libraries.managedLibrariesPath, absolute only)
                         plus absolute repositoryFolders; with the setting empty on Windows,
@@ -1120,14 +1124,16 @@ src/
                         discoverInstalledLibraries walks the roots async (fs.promises, no symlinks), with a
                         per-root directory budget, a 2000-archive cap and a partial flag/notes, for
                         `.library`, `.compiled-library`, `.compiled-library-ge33` and
-                        `.compiled-library-v3`; libraryMetadata is cached by (path, size, mtime), reads at
-                        most 256 MiB, and falls back to the folder layout (Company/Title/Version), with
-                        no namespace guessed (v3, magic 10 a6 d5 a7, and an archive without
-                        DefaultNamespace have ''). metadataFromStrings reads the shared-data string
-                        table's Project Information pairs through lsp/libsymbols' ZIP primitives.
+                        `.compiled-library-v3`; libraryMetadata is cached by both files' size and mtime and
+                        takes the first source that answers: the `projectinfo` beside the library
+                        (libraryProjectInfo), the archive's string table (metadataFromStrings; at most
+                        256 MiB), the folder layout (Company/Title/Version). The string table stores each
+                        text once, so a field's value need not follow its name: a follower that is another
+                        field name or a GUID is dropped. No namespace is guessed. Title and placeholder
+                        are kept apart: they differ for many CODESYS libraries.
                         describeStore words the unknown/partial/empty report (with tried); namespaces are
                         validated as dotted IEC identifiers. referenceBlock writes the PlaceholderReference
-                        (unpinned) or LibraryReference (pinned); addReferenceToPlcProj inserts it into the
+                        (unpinned: Include = placeholder, resolution = title) or LibraryReference (pinned); addReferenceToPlcProj inserts it into the
                         library ItemGroup (else a new one before ProjectExtensions/</Project>), matching
                         indentation and EOL, masking XML comments (never writing inside one) and refusing
                         duplicates by title, resolution title or namespace; addReferenceToFile goes through

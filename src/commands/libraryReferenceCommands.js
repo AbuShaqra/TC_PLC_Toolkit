@@ -50,34 +50,79 @@ function activeProject(map, activeFsPath) {
 }
 
 /**
- * Installed libraries not already referenced by a project, grouped by title/company/namespace so the
- * first pick is a library and the second its version. Pure (no vscode), so the harness can drive it.
+ * Where a vendor's libraries go in the picker: Beckhoff's first, then the other vendors, then the
+ * compiler's own system libraries, which a project rarely references by hand.
+ * @param {string} company
+ * @returns {number}
+ */
+function vendorRank(company) {
+    if (/^Beckhoff\b/i.test(company)) return 0;
+    return /^(?:System|Intern)$/i.test(company) ? 2 : 1;
+}
+
+/**
+ * Installed libraries not already referenced by a project, one row per title and company so the first pick
+ * is a library and the second its version, in the picker's order. `library` is the newest installed
+ * version and `byVersion` each one. Pure (no vscode), so the harness can drive it.
  * @param {Array<import('../core/libraryReferences').LibraryMetadata>} libraries
  * @param {string} plcprojText
- * @returns {Array<{library: import('../core/libraryReferences').LibraryMetadata, versions: string[]}>}
+ * @returns {Array<{library: import('../core/libraryReferences').LibraryMetadata, versions: string[],
+ *   byVersion: Map<string, import('../core/libraryReferences').LibraryMetadata>}>}
  */
 function groupInstalledLibraries(libraries, plcprojText) {
     // Commented-out references are inactive: mask them before parsing, or a library the user
     // commented out would be hidden from the picker (and the MCP would happily add it).
     const blocks = parseLibraryReferences(maskXmlComments(plcprojText));
-    /** @type {Map<string, {library: any, versions: string[]}>} */
+    /** @type {Map<string, {library: any, versions: string[], byVersion: Map<string, any>}>} */
     const groups = new Map();
     for (const library of libraries) {
         if (isReferenced(blocks, library)) continue;
-        const key = [library.title, library.company, library.namespace, library.opaque]
-            .map((part) => String(part || '').toLowerCase()).join('|');
-        const group = groups.get(key);
-        if (group) {
-            if (library.version && !group.versions.includes(library.version)) group.versions.push(library.version);
-        } else {
-            groups.set(key, { library, versions: library.version ? [library.version] : [] });
+        const key = [library.title, library.company].map((part) => String(part || '').toLowerCase()).join('|');
+        const group = groups.get(key) || { library, versions: [], byVersion: new Map() };
+        groups.set(key, group);
+        if (library.version && !group.byVersion.has(library.version)) {
+            group.versions.push(library.version);
+            group.byVersion.set(library.version, library);
         }
     }
     const rows = [...groups.values()];
-    rows.sort((a, b) => a.library.title.localeCompare(b.library.title, undefined, { sensitivity: 'base' })
-        || a.library.company.localeCompare(b.library.company, undefined, { sensitivity: 'base' }));
-    for (const row of rows) row.versions.sort(compareVersions);
+    for (const row of rows) {
+        row.versions.sort(compareVersions);
+        row.library = row.byVersion.get(row.versions[0]) || row.library;
+    }
+    rows.sort((a, b) => vendorRank(a.library.company) - vendorRank(b.library.company)
+        || a.library.company.localeCompare(b.library.company, undefined, { sensitivity: 'base' })
+        || a.library.title.localeCompare(b.library.title, undefined, { sensitivity: 'base', numeric: true }));
     return rows;
+}
+
+/**
+ * The library picker's rows: a separator per vendor, then each library as its name, its installed
+ * version(s), and its one-line description (with the namespace when that is not simply its name).
+ * @param {ReturnType<typeof groupInstalledLibraries>} groups In {@link groupInstalledLibraries}'s order.
+ * @param {number} separatorKind `vscode.QuickPickItemKind.Separator`.
+ * @returns {Array<{label: string, kind?: number, description?: string, detail?: string, group?: ReturnType<typeof groupInstalledLibraries>[number]}>}
+ */
+function libraryPickItems(groups, separatorKind) {
+    const items = [];
+    let vendor = null;
+    for (const group of groups) {
+        const { title, company, namespace, description } = group.library;
+        if (company !== vendor) {
+            vendor = company;
+            items.push({ label: company || 'Unknown vendor', kind: separatorKind });
+        }
+        const summary = String(description || '').split(/\r?\n/).map((line) => line.trim())
+            .find((line) => line && !line.startsWith('..')) || ''; // '..' starts a reStructuredText directive
+        items.push({
+            label: title,
+            description: group.versions.join(', '),
+            detail: [summary, namespace && namespace.toLowerCase() !== title.toLowerCase() ? `namespace ${namespace}` : '']
+                .filter(Boolean).join(' · '),
+            group
+        });
+    }
+    return items;
 }
 
 /**
@@ -197,19 +242,19 @@ async function addLibraryReference(deps = {}) {
         vscode.window.showInformationMessage(`Every installed library is already referenced by ${project.name}.`);
         return;
     }
-    const picked = await vscode.window.showQuickPick(groups.map((group) => ({
-        label: group.library.title,
-        description: [group.library.company, group.versions.length > 0 ? `versions: ${group.versions.join(', ')}` : 'version unknown'].filter(Boolean).join(' — '),
-        detail: [group.library.namespace ? `namespace ${group.library.namespace}` : 'no readable namespace', group.library.description].filter(Boolean).join(' · '),
-        group
-    })), { placeHolder: `Installed libraries not referenced by ${project.name}` });
-    if (!picked) return;
+    const picked = await vscode.window.showQuickPick(libraryPickItems(groups, vscode.QuickPickItemKind.Separator), {
+        placeHolder: `Library to add to ${project.name} (installed, not referenced yet)`,
+        matchOnDescription: true,
+        matchOnDetail: true
+    });
+    if (!picked || !picked.group) return;
     const chosen = picked.group;
     const version = await vscode.window.showQuickPick(versionChoices(chosen.versions), { placeHolder: `Version of ${chosen.library.title} to reference` });
     if (!version) return;
+    const library = chosen.byVersion.get(version.version) || chosen.library;
     const namespace = await vscode.window.showInputBox({
-        // Never guessed from the title: a readable archive without DefaultNamespace has none.
-        value: chosen.library.namespace || '',
+        // Never guessed from the title: a library without DefaultNamespace has none.
+        value: library.namespace || '',
         prompt: `Namespace for ${chosen.library.title}`,
         placeHolder: 'The namespace the project uses, as XAE\'s Library Manager shows it',
         validateInput: (value) => {
@@ -225,8 +270,9 @@ async function addLibraryReference(deps = {}) {
     let inserted;
     try {
         inserted = addReferenceToPlcProj(text, {
-            title: chosen.library.title,
-            company: chosen.library.company,
+            title: library.title,
+            placeholder: library.placeholder,
+            company: library.company,
             version: version.version,
             namespace: String(namespace).trim()
         });
@@ -264,6 +310,7 @@ module.exports = {
     registerLibraryReferenceCommands,
     addLibraryReference,
     groupInstalledLibraries,
+    libraryPickItems,
     versionChoices,
     rootsFromSettings,
     activeProject,

@@ -57,6 +57,7 @@ async function installedLibraries(settings, env) {
 function libraryNames(library) {
     return [
         library.title,
+        library.placeholder,
         library.namespace,
         `${library.title},${library.version},${library.company}`,
         `${library.title}, * (${library.company})`
@@ -83,7 +84,7 @@ function createLibraryReferenceTools(env) {
                     project: { type: 'string', description: 'Project name from list_projects, or its .plcproj path. Required when the root holds several projects.' },
                     library: { type: 'string', description: 'The installed library\'s title or namespace (case-insensitive).' },
                     version: { type: 'string', description: 'An installed version (pins the reference), or "*" / omitted for an unpinned one.' },
-                    namespace: { type: 'string', description: 'The namespace to write. Required when the archive has no readable one (an opaque .compiled-library-v3).' }
+                    namespace: { type: 'string', description: 'The namespace to write. Required when the library declares none.' }
                 },
                 required: ['library'],
                 additionalProperties: false
@@ -126,7 +127,7 @@ function createLibraryReferenceTools(env) {
                 }
                 const namespace = String(args.namespace || '').trim() || chosen.namespace;
                 if (!namespace) {
-                    throw new CoreError('namespace-required', `"${chosen.title}" has no readable namespace (an opaque .compiled-library-v3 archive or an archive without DefaultNamespace); pass namespace.`);
+                    throw new CoreError('namespace-required', `"${chosen.title}" declares no default namespace; pass namespace.`);
                 }
                 if (!isValidNamespace(namespace)) {
                     throw new CoreError('bad-argument', `The namespace "${namespace}" is not a dotted IEC identifier (letters, digits and underscores, parts separated by dots).`);
@@ -147,6 +148,7 @@ function createLibraryReferenceTools(env) {
                 if (ctx.cancelled()) return 'Cancelled.';
                 const reference = {
                     title: chosen.title,
+                    placeholder: chosen.placeholder,
                     company: chosen.company,
                     version: pinned ? chosen.version : '*',
                     namespace

@@ -21,7 +21,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `C:\TwinCAT\3.1\Components\Plc\Managed Libraries`; auto-detected, both walked) plus
   `repositoryFolders`, "Add Library Reference…" (unpinned/pinned, byte-preserving `.plcproj`), MCP
   `add_library_reference`, and installed marking in `suggest_libraries`. Metadata
-  (DefaultNamespace/Company/Version/Placeholder) comes from the archive string table; the
+  comes from the `projectinfo` beside each library (below); the
   [spec](docs/superpowers/specs/2026-12-08-r25-library-references-design.md) was reconstructed. Gates
   167/167 FULL; independent review + recheck. **Phase 2 (`tcpkg`, 4026):**
   the CLI is confirmed on the user's laptop (TcPkg 2.6.37 — `install <packages>...` with
@@ -354,6 +354,13 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **A synthetic fixture encoded a wrong format (found by the user, 2026-12-12):** R25 read library metadata as "the text
+  after `Company` is the company". The archive's string table stores each text once, so on the real store 88 of 193
+  titles and 29 companies were wrong ("Author", GUIDs), and *Add Library Reference…* would have written them. The
+  tests and both reviews passed: the test archive was built from the same assumption. The truth is the `projectinfo`
+  beside each library (`src/core/libraryProjectInfo.js`; all 193 decode and match their folders). Check a format
+  reader against the user's real store (`C:\ProgramData\Beckhoff\TwinCAT\PlcEngineering\Managed Libraries`) before
+  calling it done; `.claude/memory/reproduce-on-real-artifacts.md`.
 - **`gh` is not installed on the user's laptop (2026-12-11):** PRs are opened and merged through the GitHub
   REST API with the token from `git credential fill` (GCM, non-interactive), piped into `curl` and never
   printed; the PR body is built in a temp file and its read-back checked for AI attribution.

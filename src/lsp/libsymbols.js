@@ -2193,6 +2193,7 @@ module.exports = {
     // ZIP / string-table primitives (exported for the harness)
     readZipEntries,
     readZipEntryData,
+    readVarint,
     parseStringTable,
     harvestArchive,
     // The one entry point for reading an archive off disk: content-identity cached (see its

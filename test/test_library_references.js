@@ -20,7 +20,8 @@ const {
     referenceBlock, addReferenceToPlcProj, addReferenceToFile, isReferenced, xaeIsRunning,
     clearMetadataCache, __metadataStats, MAX_ARCHIVE_BYTES
 } = require('../src/core/libraryReferences');
-const { makeLibraryZip } = require('./_libraryArchive');
+const { parseProjectInfo } = require('../src/core/libraryProjectInfo');
+const { makeLibraryZip, makeProjectInfo } = require('./_libraryArchive');
 // The command's pure pick helpers live beside its vscode glue; load them under a stub we can configure.
 const Module = require('module');
 const realLoad = Module._load;
@@ -30,7 +31,7 @@ Module._load = function (request) {
     return realLoad.apply(this, arguments);
 };
 const {
-    groupInstalledLibraries, versionChoices, activeProject, projectList, rootsFromSettings
+    groupInstalledLibraries, libraryPickItems, versionChoices, activeProject, projectList, rootsFromSettings
 } = require('../src/commands/libraryReferenceCommands');
 
 let errors = 0;
@@ -86,13 +87,18 @@ function plcproj(reference, eol = '\r\n') {
 
 function metadataTests() {
     const fields = metadataFromStrings(FIELDS);
-    assert(fields.title === 'Acme Library' && fields.company === 'Acme' && fields.version === '1.4.2'
+    assert(fields.placeholder === 'Acme Library' && fields.company === 'Acme' && fields.version === '1.4.2'
         && fields.namespace === 'AcmeNS' && fields.description === 'A demo library.',
         `the Project Information pairs are read from a string table (${JSON.stringify(fields)})`);
-    assert(metadataFromStrings([]).title === '' && metadataFromStrings(['Company', 'Acme']).company === 'Acme',
+    assert(metadataFromStrings([]).placeholder === '' && metadataFromStrings(['Company', 'Acme']).company === 'Acme',
         'an empty or partial table yields empty fields, never a guess');
-    assert(/^Acme Library$/.test(metadataFromStrings(['Project Information', 'Placeholder', 'Acme Library', 'Title', 'x']).title),
-        'Title (a GUID in CODESYS files) is not used as the title');
+    // The table stores each text once, so a value seen earlier is missing and something else follows its name
+    // (user report 2026-12-12: "Author", a GUID and "Placeholder" shown as titles and companies).
+    const shared = metadataFromStrings(['Project Information', 'Company', 'DefaultNamespace', 'Acme_NS', 'Version', 'Project',
+        'Placeholder', 'Author', 'Description', '{aecb3560-8a8a-40ab-9e88-42f4b333af8b}']);
+    assert(shared.company === '' && shared.placeholder === '' && shared.version === '' && shared.description === ''
+        && shared.namespace === 'Acme_NS', `a field name or an id is never taken as a value (${JSON.stringify(shared)})`);
+    assert(metadataFromStrings(['Placeholder', '85862565-9d02-4cdb-b491-115a38dc30fb']).placeholder === '', 'a bare GUID is not a placeholder');
     assert(isValidNamespace('Acme'), 'a plain namespace is a dotted IEC identifier');
     assert(isValidNamespace('Tc2_MC2') && isValidNamespace('A.B_C.D1'), 'underscores and dots are allowed');
     assert(!isValidNamespace('Acme Library') && !isValidNamespace('1Acme') && !isValidNamespace('A..B') && !isValidNamespace('A-B'),
@@ -240,6 +246,58 @@ async function archiveTests() {
     } finally {
         fs.rmSync(temp, { recursive: true, force: true });
     }
+}
+
+/** The `projectinfo` beside an installed library names each value explicitly, and wins over the archive. */
+async function projectInfoTests() {
+    const properties = {
+        Company: 'Acme', DefaultNamespace: 'Acme_NS', Version: '3.4.5.6', IsEndUserLibrary: false,
+        Placeholder: 'Acme Placeholder', Author: 'Acme', Description: 'A demo library.', Title: 'Acme Title'
+    };
+    const data = makeProjectInfo(properties);
+    const info = parseProjectInfo(data);
+    assert(info && info.title === 'Acme Title' && info.placeholder === 'Acme Placeholder' && info.company === 'Acme'
+        && info.version === '3.4.5.6' && info.namespace === 'Acme_NS' && info.description === 'A demo library.',
+        `a projectinfo file gives every field (${JSON.stringify(info)})`);
+    const same = parseProjectInfo(makeProjectInfo({ Title: 'Same', Placeholder: 'Same', DefaultNamespace: 'Same', Company: 'Same' }));
+    assert(same && same.title === 'Same' && same.placeholder === 'Same' && same.namespace === 'Same' && same.company === 'Same' && same.version === '',
+        'a text shared by several fields is read for each of them');
+    let survived = 0;
+    for (let cut = 0; cut < data.length; cut++) if (parseProjectInfo(data.subarray(0, cut)) !== null) survived++;
+    assert(survived === 0, 'a truncated file is never half-read');
+    const damaged = Buffer.from(data);
+    damaged[damaged.length - 2] = 0x77;
+    assert(parseProjectInfo(damaged) === null && parseProjectInfo(Buffer.from('not one')) === null && parseProjectInfo(makeProjectInfo({ Company: 'Acme' })) === null,
+        'an unknown opcode, another file and one without a title are refused');
+
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-librefs-info-'));
+    try {
+        clearMetadataCache();
+        const root = path.join(temp, 'store');
+        const dir = path.join(root, 'Acme', 'Acme Title', '3.4.5.6');
+        fs.mkdirSync(dir, { recursive: true });
+        const file = path.join(dir, 'acme.compiled-library-v3');
+        fs.writeFileSync(file, Buffer.concat([V3_MAGIC, Buffer.from('opaque')]));
+        assert((await libraryMetadata(file, [root])).namespace === '', 'an opaque library without projectinfo has no namespace');
+        fs.writeFileSync(path.join(dir, 'projectinfo'), data);
+        const meta = await libraryMetadata(file, [root]);
+        assert(meta.title === 'Acme Title' && meta.placeholder === 'Acme Placeholder' && meta.namespace === 'Acme_NS' && meta.description === 'A demo library.',
+            `a projectinfo added later is read (not the cached answer), for an opaque library too (${JSON.stringify(meta)})`);
+        fs.writeFileSync(path.join(dir, 'projectinfo'), 'damaged');
+        const fallback = await libraryMetadata(file, [root]);
+        assert(fallback.title === 'Acme Title' && fallback.company === 'Acme' && fallback.version === '3.4.5.6' && fallback.namespace === '',
+            'an unreadable projectinfo falls back to the folder names');
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+
+    const reference = { title: 'Acme Title', placeholder: 'Acme Placeholder', company: 'Acme', namespace: 'Acme_NS' };
+    const unpinned = addReferenceToPlcProj(plcproj(''), { ...reference, version: '*' });
+    assert(/<PlaceholderReference Include="Acme Placeholder">/.test(unpinned.block) && /<DefaultResolution>Acme Title, \* \(Acme\)</.test(unpinned.block),
+        'an unpinned reference includes the placeholder and resolves to the title');
+    assert(/<LibraryReference Include="Acme Title,3\.4\.5\.6,Acme">/.test(addReferenceToPlcProj(plcproj(''), { ...reference, version: '3.4.5.6' }).block),
+        'a pinned reference names the title');
+    assert(isReferenced(unpinned.text, { title: 'Other', placeholder: 'acme placeholder' }), 'a library is recognised by its placeholder');
 }
 
 async function cacheAndBoundsTests() {
@@ -491,6 +549,18 @@ function uiHelpers() {
     assert(groups.length === 1 && groups[0].library.title === 'Acme Library'
         && JSON.stringify(groups[0].versions) === '["1.5.0","1.0.0"]',
         'the first pick groups installed versions and hides a referenced library');
+    const lib = (title, company, version, extra = {}) => ({ title, placeholder: title, company, version, namespace: title, description: '', opaque: false, file: title + version, ...extra });
+    const ordered = groupInstalledLibraries([
+        lib('CmpLog', 'System', '3.5.0.0'), lib('Zeta', 'Acme', '1.0.0'), lib('Tc3_B', 'Beckhoff Automation GmbH', '1.0.0'),
+        lib('Tc3_A', 'Beckhoff Automation GmbH', '3.2.9.0', { namespace: 'Old_NS' }), lib('Tc3_A', 'Beckhoff Automation GmbH', '3.2.10.0', { opaque: true, description: '.. _label:\r\n\r\nFirst line.\r\nMore.' }),
+        lib('Tc3_A', 'Acme', '9.0.0', { namespace: '' })
+    ], plcproj(''));
+    const items = libraryPickItems(ordered, -1);
+    assert(items.map((item) => (item.kind === -1 ? `[${item.label}]` : item.label)).join(' ') === '[Beckhoff Automation GmbH] Tc3_A Tc3_B [Acme] Tc3_A Zeta [System] CmpLog',
+        `the picker groups by vendor: Beckhoff first, system libraries last (${items.map((item) => item.label).join(' ')})`);
+    assert(items[1].description === '3.2.10.0, 3.2.9.0' && items[1].detail === 'First line.' && items[1].group.library.version === '3.2.10.0',
+        'several installed versions are one row, newest first, with a one-line description');
+    assert(items[1].group.byVersion.get('3.2.9.0').namespace === 'Old_NS', 'each version keeps its own namespace');
     const commentedOnly = plcproj(`    <!--\n${referenceXml('Acme Library', 'AcmeNS')}    -->\n`);
     const commentedGroups = groupInstalledLibraries(libraries, commentedOnly);
     assert(commentedGroups.some((group) => group.library.title === 'Acme Library'),
@@ -531,6 +601,7 @@ function uiHelpers() {
 (async () => {
     metadataTests();
     await archiveTests();
+    await projectInfoTests();
     await cacheAndBoundsTests();
     await detectionTests();
     commentTests();
