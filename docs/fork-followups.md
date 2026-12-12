@@ -17,7 +17,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 **Status (2026-12-12):** in progress: 122 merged, 107 in work. The items S20 left open, moved here at the user's request with their
 numbers kept, so "S20 item 121" in older notes is item 121 here. Re-probe each on the development head before fixing it.
 
-**Order (wrong values and regressions first):** 107, 135 and 136 (regressions), 139, 137, 123, 124, 125, 115, 110, then 108, 109, 111–114, 116–119, 121, 126–133, 138 and 140 in number order, and 120 with 134 last.
+**Order (wrong values and regressions first):** 107, 141 (the user's report), 135 and 136 (regressions), 139, 137, 123, 124, 125, 115, 110, then 108, 109, 111–114, 116–119, 121, 126–133, 138 and 140 in number order, and 120 with 134 last.
 
 107. **A CONFIGURATION `POINTER TO` global fails g++ (found by item 95's reviews, predates it).** Storing into a
     `VAR_GLOBAL gp : POINTER TO DINT` declared in a CONFIGURATION, `gp := ADR(t)` included, generates
@@ -206,6 +206,31 @@ inside finished items or in the fork's HANDOFF.
     an FB called through `pf[1](…)`; `ADD(p[1], i)`; characters through a POINTER TO STRING or an alias of `STRING[4]`.
     `p^` works in an in-out. `__DELETE(gp)` of a shared pointer fails too (an lvalue is needed), and a CHAR output or a
     REFERENCE TO bound to `s[2]`.
+
+141. **TwinCAT's parameter names on standard blocks and functions are refused (user, 2026-12-12).** `ctu1(CU := x,
+    RESET := y, PV := 3)` gives "CTU has no input or output named RESET", `CONCAT(STR1 := 'a', STR2 := 'b')` "Function
+    'CONCAT' has no parameter named 'STR1'", `ctu1.RESET` "Function block 'CTU' has no member 'RESET'". Only the IEC
+    names are known (`libs/sources/iec-standard-fb`, the standard function registry); a call by position works.
+
+    | Compiler (IEC) | TwinCAT (Tc2_Standard) |
+    |---|---|
+    | CTU CU, R, PV | CU, RESET, PV |
+    | CTD CD, LD, PV | CD, LOAD, PV |
+    | CTUD CU, CD, R, LD, PV | CU, CD, RESET, LOAD, PV |
+    | RS S, R1 | SET, RESET1 |
+    | SR S1, R | SET1, RESET |
+    | LEN IN | STR |
+    | LEFT, RIGHT IN, L | STR, SIZE |
+    | MID, DELETE IN, L, P | STR, LEN, POS |
+    | CONCAT, FIND IN1, IN2 | STR1, STR2 |
+    | INSERT IN1, IN2, P | STR1, STR2, POS |
+    | REPLACE IN1, IN2, L, P | STR1, STR2, L, P |
+
+    All probed: each TwinCAT form is refused; TON, TOF, TP, R_TRIG and F_TRIG use the same names in both. Read on
+    Beckhoff's pages: the counters, RS, SR, LEFT, MID, DELETE, REPLACE. To confirm in XAE or on its page before the fix:
+    LEN, RIGHT, CONCAT, INSERT, FIND (from the user's report and the WSTRING twins in the toolkit's Tc2_Standard stub).
+    Both spellings are to work, in calls and as members (`ctu1.RESET`), and one parameter given under both names is an
+    error. Other differences on the same pages, not part of this: CV and PV are WORD in TwinCAT, INT here.
 
 ## S20 — review follow-ups of S18, S19, R18 and the test codegen (user 2026-12-05)
 
