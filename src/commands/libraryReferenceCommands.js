@@ -31,6 +31,8 @@ const { writeDocumentText } = require('../plcProjHelper');
 const SETTINGS = 'tcToolkit.libraries';
 /** The command id. */
 const COMMAND = 'tcToolkit.libraries.addReference';
+/** Offers the real definitions after a library changed; switched off by the message itself. */
+const SUGGEST_UPDATE_SETTING = 'suggestUpdateDefinitions';
 /** The context-menu command that re-pins a referenced library. */
 const CHANGE_VERSION_COMMAND = 'tcToolkit.libraries.changeVersion';
 
@@ -174,6 +176,39 @@ function rootsFromSettings() {
 }
 
 /**
+ * Reports a reference that was written, and offers to fetch the library's definitions from XAE, which the
+ * change made out of date. The offer is never the first button (the one VS Code highlights), because it starts
+ * XAE and can take minutes; its "Don't show again" switches the setting off (a notification has no checkbox).
+ * Not awaited by the commands: they are done, and the message stays until the user answers it.
+ * @param {string} message
+ * @param {{xaeRunning?: boolean, platform?: string}} [options]
+ * @returns {Promise<void>}
+ */
+async function reportReferenceWritten(message, { xaeRunning = false, platform = process.platform } = {}) {
+    const text = xaeRunning ? `${message} TwinCAT XAE is running: reload the project there before editing it in XAE.` : message;
+    const show = (...buttons) => (xaeRunning
+        ? vscode.window.showWarningMessage(text, ...buttons)
+        : vscode.window.showInformationMessage(text, ...buttons));
+    const config = vscode.workspace.getConfiguration(SETTINGS);
+    if (platform !== 'win32' || !config.get(SUGGEST_UPDATE_SETTING, true)) {
+        await show();
+        return;
+    }
+    const update = 'Update Library Definitions';
+    const never = 'Don\'t show again';
+    const answer = await show('OK', update, never);
+    if (answer === update) await vscode.commands.executeCommand('twincat.updateLibraryDefinitions');
+    else if (answer === never) await config.update(SUGGEST_UPDATE_SETTING, false, vscode.ConfigurationTarget.Global);
+}
+
+/** Shows a written reference's message without holding the command up; a failure after it is reported too. */
+function notifyReferenceWritten(message, xaeRunning) {
+    reportReferenceWritten(message, { xaeRunning }).catch((e) => {
+        vscode.window.showErrorMessage(e instanceof Error ? e.message : String(e));
+    });
+}
+
+/**
  * Asks for another version of a library the project already references, and writes it.
  * @param {{libraryProvider?: {activeFsPath?: string, refresh?: () => void}, getProjectMap?: () => Object|null}} deps
  * @param {{kind?: string, entry?: {kind: 'placeholder'|'reference', include: string, title: string, company: string, version: string}}} [node]
@@ -260,8 +295,7 @@ async function changeLibraryVersion(deps = {}, node) {
     }
     if (deps.libraryProvider && typeof deps.libraryProvider.refresh === 'function') deps.libraryProvider.refresh();
     const done = `${used.title} in ${project.name} now uses ${version.version === '*' ? 'the latest installed version (*)' : `version ${version.version}`}.`;
-    if (await xaeIsRunning()) vscode.window.showWarningMessage(`${done} TwinCAT XAE is running: reload the project there before editing it in XAE.`);
-    else vscode.window.showInformationMessage(done);
+    notifyReferenceWritten(done, await xaeIsRunning());
 }
 
 /** A project picker row's label: its name, with the folder when names repeat. */
@@ -385,13 +419,7 @@ async function addLibraryReference(deps = {}) {
         return;
     }
     if (deps.libraryProvider && typeof deps.libraryProvider.refresh === 'function') deps.libraryProvider.refresh();
-    if (await xaeIsRunning()) {
-        vscode.window.showWarningMessage(`The reference was added to ${project.name}. TwinCAT XAE is running: reload the project there before editing it in XAE.`);
-    }
-    const detected = discovery.detection.paths.length > 0
-        ? ` XAE's installed-libraries folder(s): ${discovery.detection.paths.join(', ')}.`
-        : '';
-    vscode.window.showInformationMessage(`Added ${chosen.library.title}${version.version !== '*' ? ` ${version.version}` : ''} to ${project.name}.${detected}`);
+    notifyReferenceWritten(`Added ${chosen.library.title}${version.version !== '*' ? ` ${version.version}` : ''} to ${project.name}.`, await xaeIsRunning());
 }
 
 /**
@@ -410,6 +438,7 @@ module.exports = {
     registerLibraryReferenceCommands,
     addLibraryReference,
     changeLibraryVersion,
+    reportReferenceWritten,
     groupInstalledLibraries,
     libraryPickItems,
     versionChoices,

@@ -1132,6 +1132,12 @@
             "scope": "machine",
             "markdownDescription": "Extra folders holding installed `.library` / `.compiled-library` archives, read by *Add Library Reference…* in addition to `#tcToolkit.libraries.managedLibrariesPath#`. Empty = none."
           },
+          "tcToolkit.libraries.suggestUpdateDefinitions": {
+            "type": "boolean",
+            "default": true,
+            "scope": "application",
+            "markdownDescription": "Offer **Update Library Definitions** in the message shown after a library reference is added or its version is changed. The message's *Don't show again* button turns this off. Windows only: the update needs an XAE installation."
+          },
           "tcToolkit.libraries.tcpkgPath": {
             "type": "string",
             "default": "",

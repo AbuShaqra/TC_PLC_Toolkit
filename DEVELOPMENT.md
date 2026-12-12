@@ -634,7 +634,9 @@ src/
                         (`tcToolkit.libraries.changeVersion`, on a library's row) re-pins a referenced one
                         through core's referencedVersion (an override in <PlaceholderResolution>
                         decides; a form it does not read is refused) and setReferenceVersion, which
-                        changes only the version text; the
+                        changes only the version text. Both end in reportReferenceWritten, whose message
+                        offers Update Library Definitions (suggestUpdateDefinitions, never the first
+                        button); the
                         .plcproj block through writeDocumentText (open documents stay in step), the
                         Libraries view refresh, and a warning (never a block) when XAE is running
     libraryInstallCommands  R25 phase 2 *Install Library…* (`tcToolkit.libraries.installLibrary`):

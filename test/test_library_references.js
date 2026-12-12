@@ -31,7 +31,7 @@ Module._load = function (request) {
     return realLoad.apply(this, arguments);
 };
 const {
-    addLibraryReference, changeLibraryVersion, groupInstalledLibraries, libraryPickItems, versionChoices, activeProject, projectList, rootsFromSettings
+    addLibraryReference, changeLibraryVersion, reportReferenceWritten, groupInstalledLibraries, libraryPickItems, versionChoices, activeProject, projectList, rootsFromSettings
 } = require('../src/commands/libraryReferenceCommands');
 
 let errors = 0;
@@ -666,6 +666,35 @@ function versionChangeTests() {
         'the version list marks the one in use');
 }
 
+/** The message after a change offers the definitions update, but never as the highlighted first button. */
+async function updateOfferTests() {
+    const ask = async (answer, { setting = true, ...options } = {}) => {
+        const seen = { buttons: null, kind: '', text: '', ran: [], saved: [] };
+        const shown = (kind) => async (text, ...buttons) => { Object.assign(seen, { kind, text, buttons }); return answer; };
+        Object.assign(vscodeStub, {
+            ConfigurationTarget: { Global: 1 },
+            window: { showInformationMessage: shown('info'), showWarningMessage: shown('warning') },
+            commands: { executeCommand: async (id) => { seen.ran.push(id); } },
+            workspace: { getConfiguration: (section) => ({ get: () => setting, update: async (key, value, target) => { seen.saved.push([section, key, value, target]); } }) }
+        });
+        await reportReferenceWritten('Added X.', { platform: 'win32', ...options });
+        return seen;
+    };
+    const update = await ask('Update Library Definitions');
+    assert(JSON.stringify(update.buttons) === JSON.stringify(['OK', 'Update Library Definitions', 'Don\'t show again']) && update.kind === 'info'
+        && update.ran.join() === 'twincat.updateLibraryDefinitions' && update.saved.length === 0, 'the update is offered after a plain OK, and runs when picked');
+    const ok = await ask('OK');
+    const dismissed = await ask(undefined);
+    assert([ok, dismissed].every((seen) => seen.ran.length === 0 && seen.saved.length === 0), 'OK and closing the message do nothing');
+    const never = await ask('Don\'t show again');
+    assert(never.ran.length === 0 && JSON.stringify(never.saved) === JSON.stringify([['tcToolkit.libraries', 'suggestUpdateDefinitions', false, 1]]), 'Don\'t show again turns the user setting off');
+    const off = await ask(undefined, { setting: false });
+    const linux = await ask(undefined, { platform: 'linux' });
+    assert([off, linux].every((seen) => seen.text === 'Added X.' && seen.buttons.length === 0), 'with the setting off, or not on Windows, the message has no buttons');
+    const running = await ask('OK', { xaeRunning: true });
+    assert(running.kind === 'warning' && /^Added X\. TwinCAT XAE is running: reload/.test(running.text) && running.buttons.length === 3, 'an open XAE makes it one warning, with the same buttons');
+}
+
 /** The command itself, with the picks answered: what reaches the `.plcproj`. */
 async function commandTests() {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-librefs-command-'));
@@ -750,6 +779,7 @@ async function commandTests() {
     bomTests();
     await xaeTests();
     uiHelpers();
+    await updateOfferTests();
     await commandTests();
     if (errors > 0) {
         console.error(`\n${errors} failure(s)`);
