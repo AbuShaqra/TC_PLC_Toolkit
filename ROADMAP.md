@@ -4,7 +4,7 @@ The order of planned work for the extension. **This file is the source of truth*
 (<https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv>) is rendered from it by hand out of `docs/roadmap.html`.
 Keep both current in the same change — rules in [CLAUDE.md](CLAUDE.md) ("Keep the roadmap current").
 
-**Last updated:** 2026-12-12 · **Current release:** v0.13.0 · **Re-measured:** 2026-11-11 · **Next:** R25 Windows hand check; S20 item 100 paused · **Lanes:** 2
+**Last updated:** 2026-12-12 · **Current release:** v0.13.0 · **Re-measured:** 2026-11-11 · **Next:** R25 Windows hand check; S20 paused, item 101 next · **Lanes:** 2
 
 How to read it: items run top to bottom in the **Order** column. IDs are stable names and do not change
 when the order does. Estimates are working days for one developer; start and end dates are **forecasts**
