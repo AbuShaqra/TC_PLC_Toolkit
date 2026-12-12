@@ -15,10 +15,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `get_library_symbol` and `suggest_libraries` — read-only; docs fetched first, `.stlib` fallback for old packs,
   `off`/folder settings. An independent reviewer found one blocker (object-shaped categories) and several defects;
   all fixed and rechecked before merge (PR "Review"). Gates on the final tree: lint 0, typecheck 0,
-  `REQUIRE_FULL_SUITE=1 npm test` **165/165 FULL**; real v0.4.0 check: 93 docs cached, 0 `.stlib`. **The roadmap
-  artifact page was not republished:** this session's credential is a gateway, not a claude.ai login, so every
-  Artifact call is refused; republish `docs/roadmap.html` to
-  <https://claude.ai/artifact/8RG7TZtBV2cuupsrwWtknv> next session.
+  `REQUIRE_FULL_SUITE=1 npm test` **165/165 FULL**; real v0.4.0 check: 93 docs cached, 0 `.stlib`.
 - **R25 library references: phase 1 done 2026-12-11 (PR #140, `2b8df7d`); phase 2 merged 2026-12-11 (PR #143, `15d0ee5`).** Adds
   installed-library discovery in both confirmed XAE stores (4026 ProgramData, 4024
   `C:\TwinCAT\3.1\Components\Plc\Managed Libraries`; auto-detected, both walked) plus
@@ -26,7 +23,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `add_library_reference`, and installed marking in `suggest_libraries`. Metadata
   (DefaultNamespace/Company/Version/Placeholder) comes from the archive string table; the
   [spec](docs/superpowers/specs/2026-12-08-r25-library-references-design.md) was reconstructed. Gates
-  167/167 FULL; independent review + recheck. **Phase 2 (`tcpkg`, 4026) is in progress on `r25-tcpkg-install`:**
+  167/167 FULL; independent review + recheck. **Phase 2 (`tcpkg`, 4026):**
   the CLI is confirmed on the user's laptop (TcPkg 2.6.37 — `install <packages>...` with
   `packageName=version`, `-y`/`--bypass`/`--bypass-confirmation`/`--no-prompt` to suppress its own
   confirmation, `list [<package>]` and `list -i` printing `Name Version` lines; default install args
@@ -35,10 +32,10 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   with the two untracked sample sidecars present in this checkout it is 166/168
   (`test_objects_tree_ids`, `test_test_run_panel`) and both pass with those files moved aside.
   Independent review + recheck done; **merged 2026-12-11 as PR #143 (`15d0ee5`)**. Remaining: the Windows hand check (confirmation,
-  elevation/UAC, marker + store re-read, the real `--as-json` output). The stub-pack
-  `<Lib>.docs.json` `package` mappings are being added in the public packs repo by a parallel session
-  (pack 0.4.0 ships docs but has no `package`; the toolkit's `parseDocs` already accepts the optional
-  field, so no toolkit change is needed when the packs publish).
+  elevation/UAC, marker + store re-read). **Stub packs 0.5.0 (2026-12-12) carry the `package` names:** 88 of 90
+  libraries, all 88 found in the tcpkg feeds and accepted by `suggestCommand`; `Tc3_AES70` and
+  `Tc3_EtherCATExtSync` have none (the `tcpkg list` search covers them). `Tc2_Database`, `Tc2_MDP` and
+  `Tc2_S5S7Com` were removed as obsolete (user, 2026-12-12), so a project that references one gets no stub.
 - **R23 library stub packs in test runs (2026-12-08, PR #124):** `runProjectTests` takes `libraryStubs` and
   passes one `-L` folder per referenced pack; Test Explorer and MCP `run_tests` use
   `tcToolkit.tests.libraryStubs` (`download`/`off`) and `libraryStubsFolder`. Index
@@ -156,7 +153,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   Disable removes a legacy `.gitattributes` block only when the old `originalEol` key is set. Older
   object-extension lists outside R19 (`codeIdentity`, `xaeErrorPlacement`, `customEditorProvider`) differ on
   purpose and stay.
-- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–66 and 68–99 merged as fork #267–#446 (`52e851c`; 77, 90 and 91 fix the user's VAR_IN_OUT METHOD, library MOCK and library-clash reports; the toolkit re-pins once the queue empties, user 2026-12-08); 100–121 open; 100 next, paused at the user's request after 99 (2026-12-10) (100–121: pre-existing bugs the reviews found); 79–84 are the known gaps, scheduled by the user 2026-12-07):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
+- **R20 / S20 (user, 2026-12-05; S20 in progress: items 1–66 and 68–100 merged as fork #267–#448 (`58713fd`; 77, 90 and 91 fix the user's VAR_IN_OUT METHOD, library MOCK and library-clash reports; the toolkit re-pins once the queue empties, user 2026-12-08); 101–121 open; 101 next, paused at the user's request after 100 (2026-12-10) (101–121: pre-existing bugs the reviews found); 79–84 are the known gaps, scheduled by the user 2026-12-07):** the review of #67–#74, the direct `dev` pushes and fork #247–#265.
   Toolkit items are ROADMAP R20; fork items are [docs/fork-followups.md](docs/fork-followups.md) "S20". **Decided
   (user, 2026-12-05): new commands use `tcToolkit.*`**; existing `twincat.*` ids stay (CLAUDE.md). **Done
   (user, 2026-12-05): the `Co-Authored-By: Claude` trailers of #71–#74 removed** — `dev` rewritten from `c8ac6d7`
@@ -233,8 +230,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
 
 ## Start here (next session)
 - **R25 done (PRs #140, #143; `dev` at `15d0ee5`)** — review + recheck done, 168/168 FULL. Remaining
-  for R25: the Windows hand check, and the stub-pack `package` mappings (in progress in the packs repo).
-  **S20 item 100 paused.**
+  for R25: the Windows hand check only (stub packs 0.5.0 carry the `package` names).
+  **S20 paused after item 100; 101 is next.**
 - **MCP server, R16** (spec `docs/superpowers/specs/2026-12-01-mcp-server-design.md`). **Done 2026-12-01:** phases 1b, 1–6 merged (#54–#61; #61 = docs: CHANGELOG Unreleased, README, user guide "AI agents (MCP server)", spec Status). Not yet released. Follow-ups from the user's first test (2026-12-02), merged as #62: *Connect AI Agent…* on the Start Page ("AI agents" card) and a sparkle button in the PLC Objects title bar (the command was palette-only); `xae_build` asked with an empty elicitation form and Claude Code declined it without showing the user (cause likely, unproven) — now a one-field "Build now" form, refusals say what the client answered, and new user-scope setting `tcToolkit.mcp.confirmXaeBuild` (default on; env can only turn it on once config.json exists) skips the question. Hand check owed: an agent XAE build from Claude Code with the new form. Design, accepted races and limits live in DEVELOPMENT.md; user-facing behaviour in the guide.
   **Decisions taken by Claude, still to flag to the user:** `xae_build` unlisted off Windows but a call refused; no XAE Shell pre-check/substitution, a stall waits for the timeout; `compile`/`xae_build` name unsaved files, not refuse; clients = Claude Code user/project, Cursor, Windsurf, Claude Desktop (`--root`), Codex (line-based TOML merge); config.json holds only keys set in VS Code (gate from user scope only); entry command `node` ≥ 18 else VS Code's exe + `ELECTRON_RUN_AS_NODE`; no `onStartupFinished` (config.json written only when the extension activates); `create_project` may write into the cwd (not home / fs root). **Residual risk (documented in the guide):** an agent that can edit its client entry (`.mcp.json`) can change the launch command or set `TC_TOOLKIT_MCP_DIR` (another folder: no config.json, no unsaved-edit list, no XAE locks, gate from the env); `~/.tc-toolkit` is the user's to protect; a remote extension host's unsaved edits are invisible to a local server.
   **Hand checks owed (real VS Code / Windows):** OS trash, editor follows a drag, failed .plcproj save leaves the doc dirty, tree redraw, the prompts; VS Code reloads a clean custom-editor document on an external write; the conflict notification and diff; Connect writes each client and the client starts the server; Copilot lists "TC Toolkit" (VS Code ≥ 1.101); config.json rewritten on a setting change; one real `xae_build` run, and a VS Code XAE build refused while an agent's runs. **Found, not fixed (backlog):** `diagnostics` on a property GET accessor's declaration pane reports one line low and treats its VAR block as statements (`VAR / q : T_NOPE; / END_VAR` → `3:2 q is not declared`; compile says 2:6). Rename for agents is the first follow-up (spec non-goal). Launcher live-run checks skip on Node < 18 (CI's Node 16 leg).
@@ -391,7 +388,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   branch; another session merged its own work into `dev` and republished `docs/roadmap.html` from `dev`, which
   silently dropped the first session's cards from the live page (items 57 and 58 until v402). The Artifact
   publish refuses a stale write only from the session that is behind. Before publishing, `git merge origin/dev`;
-  keep record commits flowing into `dev` (a records PR) rather than letting them pile up on a branch.
+  keep record commits flowing into `dev` (a records PR) rather than letting them pile up on a branch. Again
+  2026-12-12: the live page matched `1a62bdf` (S20 item 100), which only open PR #136 held. Before publishing, compare
+  the live file's SHA-256 (`list_files`) with `git show <commit>:docs/roadmap.html` over `git log --all`.
 - **Recording the IDE demo in code-server (2026-12-07):** (1) starting code-server was refused by this harness's
   auto-mode check until the user approved it on a card — ask first; (2) a fresh Playwright context lands in
   Restricted Mode (workspace trust is kept in the browser) and the extension never activates: use a persistent

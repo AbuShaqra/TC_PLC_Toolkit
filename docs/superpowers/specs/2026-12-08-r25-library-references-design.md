@@ -125,8 +125,8 @@ On 4026 only, when a suggested library is not installed, the tool/UI may show th
 admin in a visible terminal with XAE closed; the store is re-read and the reference is offered. Agents only
 suggest the command; they never run it. Credentials stay in the user's `tcpkg` setup.
 
-- **Package mapping:** `tcpkg` installs products, not single libraries (Tc2_TcpIp comes in
-  `TF6310.TcpIp.XAE`). Each `<Lib>.docs.json` (R24) may carry an optional `package` field naming the
+- **Package mapping:** a library's package is not always named after it (`Tc2_TcpIp` is
+  `TwinCAT.XAE.PLC.Lib.Tc2_TcpIp`, but `Tc3_Filter` is `TF3680.FilterLibrary.XAE`). Each `<Lib>.docs.json` (R24) may carry an optional `package` field naming the
   package. Without one, *Install Library…* searches the user's feeds with the read-only, non-elevated
   `tcpkg list <term> --as-json` and offers the matches in a picker; it falls back to showing
   `tcpkg list <term>` and asking for the name only when the search finds nothing (user decision,
@@ -138,8 +138,8 @@ suggest the command; they never run it. Credentials stay in the user's `tcpkg` s
 - **After it exits:** re-read the store; if the library is now there, offer the reference. Engineering
   installs work without a licence; running the product on a target may need one, and the package picker
   row and the confirmation modal say so for a TF product package (`/^TF\d/i`).
-  `tcpkg list -i` as a cross-check is intentionally deferred (user decision, 2026-12-11): the folders
-  remain the source of truth.
+  `tcpkg list -i` as a cross-check is not built (implementation call made in the PR #143 review, not a user
+  decision): the folders remain the source of truth.
 
 Settings: `tcToolkit.libraries.tcpkgPath` (string, default `''` = discovery) and
 `tcToolkit.libraries.tcpkgInstallArgs` (string array; default `["-y"]` — `-y` suppresses `tcpkg`'s own
