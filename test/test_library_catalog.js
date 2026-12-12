@@ -29,6 +29,7 @@ const {
     indexLibraryTitles,
     indexLibrarySignaturesFromXml,
     getLibraryCatalog,
+    archiveNamespace,
     getTypeSystemNamespaceTypes,
     clearLibrarySymbols
 } = require('../src/lsp/libsymbols');
@@ -314,6 +315,14 @@ try {
         assert(catalogWith('none', []) === 'LibX|3.3.75.0|Acme', 'without an override the default resolution counts');
         assert(catalogWith('version', ['<Resolution>LibX, 3.3.40.0 (Acme)</Resolution>']) === 'LibX|3.3.40.0|Acme', 'the override decides the version');
         assert(catalogWith('other', ['<Resolution>MyFork, 8.0.0 (Me)</Resolution>']) === 'MyFork|8.0.0|Me', '... and the library');
+        const two = path.join(temp, 'two');
+        fs.mkdirSync(two);
+        const reference = (n) => `<PlaceholderReference Include="${n}"><DefaultResolution>${n}, 3.3.75.0 (Acme)</DefaultResolution><Namespace>${n}</Namespace></PlaceholderReference>`;
+        fs.writeFileSync(path.join(two, 'P.plcproj'), `<Project>${reference('LibX')}${reference('LibY')}${reference('LibZ')}<PlaceholderResolution Include="LibX"><Resolution>LibY, 2.0 (Acme)</Resolution></PlaceholderResolution><!-- <PlaceholderResolution Include="LibZ"><Resolution>LibZ, 1.0 (Acme)</Resolution></PlaceholderResolution> --></Project>`);
+        const index = {};
+        indexLibraryTitles(two, index);
+        assert(archiveNamespace('/x/LibY/2.0/LibY.compiled-library', index) === 'LibY', 'an override to a library that is also referenced leaves that library its own archive');
+        assert(getLibraryCatalog(index).find((e) => e.include === 'LibZ').version === '3.3.75.0', 'an override in a comment does not count');
         assert(catalogWith('odd', ['<Other/>']) === 'LibX||Acme'
             && catalogWith('twice', ['<Resolution>LibX, 1.0 (Acme)</Resolution>', '<Resolution>LibX, 2.0 (Acme)</Resolution>']) === 'LibX||Acme', 'an override that cannot be read, or is set twice differently, leaves the version unknown');
     } finally {

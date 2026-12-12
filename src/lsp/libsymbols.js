@@ -980,11 +980,15 @@ function indexLibraryTitles(rootDir, index) {
             if (block.include) addLibraryTitle(block.include.split(',')[0], namespace, index);
             // `<DefaultResolution>Recipe Management, * (System)</DefaultResolution>` — likewise.
             if (block.resolution) addLibraryTitle(block.resolution.split(',')[0], namespace, index);
-            if (block.override) addLibraryTitle(block.override.split(',')[0], namespace, index);
 
             // The same three strings, kept whole this time: the "PLC Libraries" view shows the
             // library → namespace mapping, and this block is where all of it is already parsed.
             addCatalogEntry(block.kind, block.include, block.resolution, namespace, index, block.override);
+        }
+        // Last, and only a title no reference of its own claims: it would make that one ambiguous.
+        for (const block of blocks) {
+            const title = block.namespace && block.override ? block.override.split(',')[0] : '';
+            if (title && !reg.libraryTitles.has(normalizeTitle(title))) addLibraryTitle(title, block.namespace, index);
         }
     }
     return reg.namespaceNames.size;

@@ -55,7 +55,8 @@ function defaultCacheDir() {
 
 /**
  * The library names a `.plcproj` references, upper-cased: each reference's Include name, the library name at
- * the head of its default resolution (`Tc2_MC2, * (Beckhoff Automation GmbH)`), and its namespaces.
+ * the head of its default resolution (`Tc2_MC2, * (Beckhoff Automation GmbH)`) and of the project's own one, and
+ * its namespaces.
  * @param {string} plcprojPath
  * @returns {Set<string>}
  */
@@ -68,7 +69,7 @@ function referencedLibraries(plcprojPath) {
         return names;
     }
     for (const block of parseLibraryReferences(xml)) {
-        const candidates = [block.include, String(block.resolution || '').split(',')[0], ...block.namespaces];
+        const candidates = [block.include, String(block.resolution || '').split(',')[0], String(block.override || '').split(',')[0], ...block.namespaces];
         for (const c of candidates) {
             const name = String(c || '').trim();
             if (name) names.add(name.toUpperCase());

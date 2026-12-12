@@ -120,7 +120,7 @@ function parseLibraryReferences(xml) {
             namespaces
         });
     }
-    for (const [, name, body = ''] of xml.matchAll(OVERRIDE_BLOCK)) {
+    for (const [, name, body = ''] of xml.replace(/<!--[\s\S]*?-->/g, '').matchAll(OVERRIDE_BLOCK)) {
         const text = /<Resolution>([^<]+)<\/Resolution>/.exec(body);
         for (const b of blocks) {
             if (b.kind !== 'placeholder' || b.include.trim().toLowerCase() !== name.trim().toLowerCase()) continue;
