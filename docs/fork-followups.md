@@ -156,6 +156,21 @@ inside finished items or in the fork's HANDOFF.
     global ARRAY OF POINTER TO a STRUCT is refused; STRUCTs that point at each other through a named pointer type,
     also without a library.
 
+**Found by the toolkit's re-pin and stub work (2026-12-12), not in an item yet.** The toolkit ships a fix for item 122 (the fork has its own, #463) and for
+the first line below as `resources/compiler/patches/library-struct-forward.patch` (on `58500a6`); the user fixes them in the
+fork, and the next re-pin drops the patch.
+- A library interface that EXTENDS a later one fails g++ ("invalid use of incomplete type 'class I_A'") when both are
+  emitted after the blocks (a second break of item 99, #446): chunks follow source order for interfaces, so the base
+  comes second. The same order inside a project fails too, and did at `95fa9e7`.
+- Left by the patch, older than it (its review): two or more interfaces deriving from a later base whose METHOD takes one
+  of them (`I_B EXTENDS I_A`, `I_C EXTENDS I_B`, then `I_A` with a parameter `I_C`) come out before their base; among
+  one library's interfaces only bases should order them, as a parameter needs just the announcement.
+- In a project: a STRUCT (or UNION) held by value that points back to its holder ("field 'H' has incomplete type": the
+  type sort counts a pointer as an ordering edge), and two UNIONs pointing to each other (only STRUCTs are announced).
+- An enumeration value of one library hides another library's TYPE of that name: with `(…, Float)` in library A and
+  `TYPE FLOAT : LREAL` in library B, a third library's `a : FLOAT` is refused "Undefined type 'FLOAT'"; with B alone
+  it builds.
+
 ## S20 — review follow-ups of S18, S19, R18 and the test codegen (user 2026-12-05)
 
 **Status: done 2026-12-12.** Items 1–106 merged as fork #267–#461 (each item below names its PR). The open items, 107 on, moved to S21 (user, 2026-12-12). Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's

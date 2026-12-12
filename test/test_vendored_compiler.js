@@ -38,8 +38,12 @@ assert(source.includes(`/tree/${commit}`) && /^- Repository: https:\/\/github\.c
 // Every file is listed with its size and SHA-256, and the directory holds nothing else.
 const rows = [...source.matchAll(/^\| `([^`]+)` \| (\d+) \| `([0-9a-f]{64})` \|$/gm)].map(m => ({ file: m[1], size: Number(m[2]), sha: m[3] }));
 const headers = fs.existsSync(path.join(DIR, 'include')) ? fs.readdirSync(path.join(DIR, 'include')).sort() : [];
+// Changes the toolkit carries on top of the commit: without them in the VSIX the commit would not be the files' source.
+const patches = fs.existsSync(path.join(DIR, 'patches')) ? fs.readdirSync(path.join(DIR, 'patches')).sort() : [];
+const notice = (/^- \*\*Changed from that commit\*\* by (.*), which the repository does not hold:$/m.exec(source) || [])[1] || '';
+assert(JSON.stringify([...notice.matchAll(/`patches\/([^`]+)`/g)].map(m => m[1]).sort()) === JSON.stringify(patches), `SOURCE.md says which patches the files were built with (${patches.join(', ') || 'none'})`);
 const expected = ['compiler.cjs', 'libs/iec-standard-fb.stlib', 'libs/iec-std-functions.stlib', 'LICENSE', 'COPYING', 'COPYING.RUNTIME',
-    'third-party/chevrotain-LICENSE.txt', 'third-party/lodash-es-LICENSE.txt', ...headers.map(h => `include/${h}`)];
+    'third-party/chevrotain-LICENSE.txt', 'third-party/lodash-es-LICENSE.txt', ...headers.map(h => `include/${h}`), ...patches.map(p => `patches/${p}`)];
 assert(JSON.stringify(rows.map(r => r.file).sort()) === JSON.stringify(expected.slice().sort()), `SOURCE.md lists exactly the vendored files (${rows.map(r => r.file).join(', ')})`);
 for (const r of rows) {
     const file = path.join(DIR, r.file);
@@ -71,6 +75,7 @@ assert(/Permission is hereby granted, free of charge/.test(fs.readFileSync(path.
 const notices = fs.readFileSync(path.join(REPO, 'THIRD-PARTY-NOTICES.md'), 'utf8');
 assert(/resources\/compiler\//.test(notices) && /GPL-3\.0/.test(notices) && /chevrotain/.test(notices) && /lodash-es/.test(notices) && notices.includes(commit),
     'THIRD-PARTY-NOTICES.md lists the bundled compiler (GPL-3.0, at its commit) and the two components inside it');
+assert(patches.every(p => notices.includes(`resources/compiler/patches/${p}`)), 'THIRD-PARTY-NOTICES.md names every patch on top of that commit');
 
 // It ships, and the dev script does not.
 const ignore = fs.readFileSync(path.join(REPO, '.vscodeignore'), 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));

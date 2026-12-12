@@ -28,6 +28,7 @@
 #include "iec_enum.hpp"
 #include "iec_string.hpp"
 #include "iec_wstring.hpp"
+#include "iec_any.hpp"
 // IEC 61131-3 temporal types — pulled in here so the standard
 // library entry point exposes every standard function (`ADD_TIME`,
 // `ADD_DATE`, `ADD_DT`, `ADD_TOD`, `CONCAT_DATE_TOD`, etc.) without
@@ -814,27 +815,74 @@ inline detail::iec_str_common_t<T, U, Args...> MUX(
 // without forcing the caller to wrap every literal in a cast. Each side
 // only has to land on an IEC elementary type after `iec_unwrap`; the
 // comparison itself uses C++'s usual arithmetic conversions to find a
-// common type.
+// common type, except between a signed and an unsigned integer (below).
 //
 // CONVERSION SEMANTICS — read this before writing cross-sign tests:
-// Mixing signed and unsigned operands follows C++'s usual arithmetic
-// conversions, not an IEC rule.
-//
-//   - When the unsigned operand has *lower* integer rank than `int`
-//     (IEC_USINT, IEC_UINT — uint8/uint16), both sides are promoted to
-//     `int` and the compare happens in signed land. No wrap.
-//
-//   - When the unsigned operand has rank >= `int` (IEC_UDINT, IEC_ULINT —
-//     uint32/uint64) the signed operand converts to the unsigned type
-//     and a negative value wraps to a large unsigned. So
-//     `EQ(IEC_UDINT(0xFFFFFFFFu), -1)` is TRUE because -1 becomes
-//     0xFFFFFFFF before the compare.
-//
-// STruC++ does not insert extra guards: IEC 61131-3 doesn't define
-// cross-sign-class comparison, and we want the generated C++ to behave
-// predictably under standard rules. If a project needs sign-strict
-// comparisons, cast both sides to the same type before calling
-// EQ/NE/LT/LE/GT/GE.
+// A signed and an unsigned integer compare by value (iec_cmp_gt and its
+// siblings): a negative signed value is below every unsigned one, so
+// `GT(IEC_UDINT(14), IEC_DINT(-5))` is TRUE and `EQ(IEC_UDINT(0xFFFFFFFFu), -1)`
+// is FALSE. Every other pairing keeps the C++ operator and its usual
+// arithmetic conversions.
+namespace detail {
+/** A standard signed or unsigned integer (not bool or a character type). */
+template<typename T>
+struct iec_cmp_int
+    : std::integral_constant<bool, std::is_integral<T>::value &&
+                                       !std::is_same<T, bool>::value &&
+                                       !std::is_same<T, char>::value &&
+                                       !std::is_same<T, wchar_t>::value &&
+                                       !std::is_same<T, char16_t>::value &&
+                                       !std::is_same<T, char32_t>::value> {};
+/** One operand signed, the other unsigned. */
+template<typename X, typename Y>
+struct iec_cmp_mixed
+    : std::integral_constant<bool, iec_cmp_int<X>::value && iec_cmp_int<Y>::value &&
+                                       std::is_signed<X>::value != std::is_signed<Y>::value> {};
+template<typename X, typename Y>
+using if_cmp_mixed = std::enable_if_t<iec_cmp_mixed<X, Y>::value, int>;
+template<typename X, typename Y>
+using if_cmp_plain = std::enable_if_t<!iec_cmp_mixed<X, Y>::value, int>;
+/** `x < y` of a signed and an unsigned integer, by value. */
+template<typename X, typename Y>
+constexpr bool iec_mixed_less(X x, Y y) noexcept {
+    return std::is_signed<X>::value
+               ? (x < 0 || static_cast<std::make_unsigned_t<X>>(x) < y)
+               : (y >= 0 && x < static_cast<std::make_unsigned_t<Y>>(y));
+}
+/** `x == y` of a signed and an unsigned integer, by value. */
+template<typename X, typename Y>
+constexpr bool iec_mixed_equal(X x, Y y) noexcept {
+    return std::is_signed<X>::value
+               ? (x >= 0 && static_cast<std::make_unsigned_t<X>>(x) == y)
+               : (y >= 0 && x == static_cast<std::make_unsigned_t<Y>>(y));
+}
+}  // namespace detail
+
+template<typename X, typename Y, detail::if_cmp_plain<X, Y> = 0>
+constexpr bool iec_cmp_gt(X x, Y y) noexcept { return x > y; }
+template<typename X, typename Y, detail::if_cmp_mixed<X, Y> = 0>
+constexpr bool iec_cmp_gt(X x, Y y) noexcept { return detail::iec_mixed_less(y, x); }
+template<typename X, typename Y, detail::if_cmp_plain<X, Y> = 0>
+constexpr bool iec_cmp_ge(X x, Y y) noexcept { return x >= y; }
+template<typename X, typename Y, detail::if_cmp_mixed<X, Y> = 0>
+constexpr bool iec_cmp_ge(X x, Y y) noexcept { return !detail::iec_mixed_less(x, y); }
+template<typename X, typename Y, detail::if_cmp_plain<X, Y> = 0>
+constexpr bool iec_cmp_eq(X x, Y y) noexcept { return x == y; }
+template<typename X, typename Y, detail::if_cmp_mixed<X, Y> = 0>
+constexpr bool iec_cmp_eq(X x, Y y) noexcept { return detail::iec_mixed_equal(x, y); }
+template<typename X, typename Y, detail::if_cmp_plain<X, Y> = 0>
+constexpr bool iec_cmp_le(X x, Y y) noexcept { return x <= y; }
+template<typename X, typename Y, detail::if_cmp_mixed<X, Y> = 0>
+constexpr bool iec_cmp_le(X x, Y y) noexcept { return !detail::iec_mixed_less(y, x); }
+template<typename X, typename Y, detail::if_cmp_plain<X, Y> = 0>
+constexpr bool iec_cmp_lt(X x, Y y) noexcept { return x < y; }
+template<typename X, typename Y, detail::if_cmp_mixed<X, Y> = 0>
+constexpr bool iec_cmp_lt(X x, Y y) noexcept { return detail::iec_mixed_less(x, y); }
+template<typename X, typename Y, detail::if_cmp_plain<X, Y> = 0>
+constexpr bool iec_cmp_ne(X x, Y y) noexcept { return x != y; }
+template<typename X, typename Y, detail::if_cmp_mixed<X, Y> = 0>
+constexpr bool iec_cmp_ne(X x, Y y) noexcept { return !detail::iec_mixed_equal(x, y); }
+
 template<typename A, typename B>
 using enable_if_two_elementary = std::enable_if_t<
     is_any_elementary_v<iec_underlying_type_t<std::decay_t<A>>> &&
@@ -847,7 +895,7 @@ using enable_if_two_elementary = std::enable_if_t<
  */
 template<typename A, typename B, enable_if_two_elementary<A, B> = 0>
 inline IEC_BOOL GT(A a, B b) noexcept {
-    return IEC_BOOL(iec_unwrap(a) > iec_unwrap(b));
+    return IEC_BOOL(iec_cmp_gt(iec_unwrap(a), iec_unwrap(b)));
 }
 
 /**
@@ -856,7 +904,7 @@ inline IEC_BOOL GT(A a, B b) noexcept {
  */
 template<typename A, typename B, enable_if_two_elementary<A, B> = 0>
 inline IEC_BOOL GE(A a, B b) noexcept {
-    return IEC_BOOL(iec_unwrap(a) >= iec_unwrap(b));
+    return IEC_BOOL(iec_cmp_ge(iec_unwrap(a), iec_unwrap(b)));
 }
 
 /**
@@ -865,7 +913,7 @@ inline IEC_BOOL GE(A a, B b) noexcept {
  */
 template<typename A, typename B, enable_if_two_elementary<A, B> = 0>
 inline IEC_BOOL EQ(A a, B b) noexcept {
-    return IEC_BOOL(iec_unwrap(a) == iec_unwrap(b));
+    return IEC_BOOL(iec_cmp_eq(iec_unwrap(a), iec_unwrap(b)));
 }
 
 /**
@@ -874,7 +922,7 @@ inline IEC_BOOL EQ(A a, B b) noexcept {
  */
 template<typename A, typename B, enable_if_two_elementary<A, B> = 0>
 inline IEC_BOOL LE(A a, B b) noexcept {
-    return IEC_BOOL(iec_unwrap(a) <= iec_unwrap(b));
+    return IEC_BOOL(iec_cmp_le(iec_unwrap(a), iec_unwrap(b)));
 }
 
 /**
@@ -883,7 +931,7 @@ inline IEC_BOOL LE(A a, B b) noexcept {
  */
 template<typename A, typename B, enable_if_two_elementary<A, B> = 0>
 inline IEC_BOOL LT(A a, B b) noexcept {
-    return IEC_BOOL(iec_unwrap(a) < iec_unwrap(b));
+    return IEC_BOOL(iec_cmp_lt(iec_unwrap(a), iec_unwrap(b)));
 }
 
 /**
@@ -892,7 +940,7 @@ inline IEC_BOOL LT(A a, B b) noexcept {
  */
 template<typename A, typename B, enable_if_two_elementary<A, B> = 0>
 inline IEC_BOOL NE(A a, B b) noexcept {
-    return IEC_BOOL(iec_unwrap(a) != iec_unwrap(b));
+    return IEC_BOOL(iec_cmp_ne(iec_unwrap(a), iec_unwrap(b)));
 }
 
 // GT, GE, EQ, LE, LT and NE of STRING or WSTRING arguments compare their text
@@ -928,42 +976,42 @@ inline IEC_BOOL NE(const A& a, const B& b) noexcept { return IEC_BOOL(iec_str_cm
 template<typename A, typename B, typename C, typename... Rest,
          enable_if_two_elementary<A, B> = 0>
 inline IEC_BOOL GT(A a, B b, C c, Rest... rest) noexcept {
-    if (!(iec_unwrap(a) > iec_unwrap(b))) return IEC_BOOL(false);
+    if (!(iec_cmp_gt(iec_unwrap(a), iec_unwrap(b)))) return IEC_BOOL(false);
     return GT(b, c, rest...);
 }
 
 template<typename A, typename B, typename C, typename... Rest,
          enable_if_two_elementary<A, B> = 0>
 inline IEC_BOOL GE(A a, B b, C c, Rest... rest) noexcept {
-    if (!(iec_unwrap(a) >= iec_unwrap(b))) return IEC_BOOL(false);
+    if (!(iec_cmp_ge(iec_unwrap(a), iec_unwrap(b)))) return IEC_BOOL(false);
     return GE(b, c, rest...);
 }
 
 template<typename A, typename B, typename C, typename... Rest,
          enable_if_two_elementary<A, B> = 0>
 inline IEC_BOOL EQ(A a, B b, C c, Rest... rest) noexcept {
-    if (!(iec_unwrap(a) == iec_unwrap(b))) return IEC_BOOL(false);
+    if (!(iec_cmp_eq(iec_unwrap(a), iec_unwrap(b)))) return IEC_BOOL(false);
     return EQ(b, c, rest...);
 }
 
 template<typename A, typename B, typename C, typename... Rest,
          enable_if_two_elementary<A, B> = 0>
 inline IEC_BOOL LE(A a, B b, C c, Rest... rest) noexcept {
-    if (!(iec_unwrap(a) <= iec_unwrap(b))) return IEC_BOOL(false);
+    if (!(iec_cmp_le(iec_unwrap(a), iec_unwrap(b)))) return IEC_BOOL(false);
     return LE(b, c, rest...);
 }
 
 template<typename A, typename B, typename C, typename... Rest,
          enable_if_two_elementary<A, B> = 0>
 inline IEC_BOOL LT(A a, B b, C c, Rest... rest) noexcept {
-    if (!(iec_unwrap(a) < iec_unwrap(b))) return IEC_BOOL(false);
+    if (!(iec_cmp_lt(iec_unwrap(a), iec_unwrap(b)))) return IEC_BOOL(false);
     return LT(b, c, rest...);
 }
 
 template<typename A, typename B, typename C, typename... Rest,
          enable_if_two_elementary<A, B> = 0>
 inline IEC_BOOL NE(A a, B b, C c, Rest... rest) noexcept {
-    if (!(iec_unwrap(a) != iec_unwrap(b))) return IEC_BOOL(false);
+    if (!(iec_cmp_ne(iec_unwrap(a), iec_unwrap(b)))) return IEC_BOOL(false);
     return NE(b, c, rest...);
 }
 
