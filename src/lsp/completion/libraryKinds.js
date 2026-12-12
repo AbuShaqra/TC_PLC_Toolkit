@@ -25,7 +25,7 @@ const LIB_INTERNAL_NAME = /^(?:_|FW_)|internal/i;
 
 /**
  * What an archive's string table holds besides the library's own names: the keys of its project information and
- * the words of its declarations. Left out after the namespace unless the library declares the name.
+ * the words of its declarations. Left out after the namespace, where no contents list says what the library declares.
  */
 const ARCHIVE_NOISE = new Set(['author', 'company', 'copyright', 'defaultnamespace', 'description', 'docformat', 'islibrary', 'librarycategories',
     'librarycategoryids', 'placeholder', 'project', 'released', 'title', 'version', 'var', 'var_input', 'var_output', 'var_in_out', 'var_global',

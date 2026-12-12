@@ -73,9 +73,10 @@ const LIB_MEMBER_SORT_PREFIX = 'zz_';
  *   3. names the browsercache knows only as a METHOD or PROPERTY of some type in the library
  *      (`Tc2_MC2.ActStop`) — not writable in this position, so they sink.
  *
- * Nothing is dropped, at any tier. The browsercache covers only libraries installed on this
- * machine and the `.tmc` only appears after a build, so both are evidence of presence, never of
- * absence — filtering on either would hide real types on the machines that lack them.
+ * **Where the library's browsercache was read, only what some source declares is offered** (tiers 0 and 1, and
+ * the stub pack): it is the library's complete contents list, so the rest of the string table is enum values,
+ * variable names, keywords and folders (365 of 460 names for a library of 95; user, 2026-12-12). Without one,
+ * nothing is dropped but ARCHIVE_NOISE: the `.tmc` is evidence of presence, never of absence.
  * @param {string} namespace The head of the dotted path under the caret.
  * @param {Object} [index] The project's symbol index — its library registry. Omit for the default.
  * @returns {Array<Object>} Completion items (possibly empty).
@@ -101,7 +102,7 @@ function libraryNamespaceMembers(namespace, index) {
     for (const name of names.values()) {
         if (STANDARD_TYPES.has(name.toUpperCase())) continue;
         const key = name.toLowerCase();
-        if (ARCHIVE_NOISE.has(key) && !known.has(key) && !declared.has(key)) continue;
+        if (!known.has(key) && !declared.has(key) && (declared.size > 0 || ARCHIVE_NOISE.has(key))) continue;
         items.push(rankNamespaceSymbol(name, label, known, declared, isMember));
     }
     return items;

@@ -17,7 +17,7 @@ const { scanWorkspace } = require('../src/lsp/workspaceScan');
 const { createIndexLibraries } = require('../src/lsp/libraryIndex');
 const { applyLibraryStubs } = require('../src/lsp/libraryStubs');
 const { parseAndIndexDocument } = require('../src/lsp/parser');
-const { registerLibrarySymbolNodes, getLibraryCatalog } = require('../src/lsp/libsymbols');
+const { registerLibrarySymbolNodes, getLibraryCatalog, ensureLibraryRegistry } = require('../src/lsp/libsymbols');
 const { provideCompletions, provideDiagnostics, setDiagnosticsConfig } = require('../src/lsp/features');
 
 let errors = 0;
@@ -145,6 +145,13 @@ try {
     assert(check(late, uriA, 'fb : FB_Drive;', 'fb();').length === 0 && has(at(late, uriA, 'fb : FB_Drive;', 'fb.|'), 'bEnable'), 'packs that arrive after the scan apply in place');
     applyLibraryStubs(late.indexForUri(uriA), new Map());
     assert(check(late, uriA, 'fb : FB_Drive;', 'fb();').length > 0, 'and no packs (the setting turned off) clears them again');
+
+    // --- a name known from a contents list only gives way --------------------------------------------
+    const thin = scan(new Map());
+    const thinIndex = thin.indexForUri(uriBoth);
+    ensureLibraryRegistry(thinIndex).typeSystemTypes.set('fb_other', { name: 'FB_Other', kind: 'fb', namespace: 'LibA', members: [], methods: [], contents: true });
+    applyLibraryStubs(thinIndex, new Map([['LIBB', pack('LibB', { functionBlocks: [{ name: 'FB_OTHER', inputs: [{ name: 'BKNOWN', type: 'BOOL' }], outputs: [], inouts: [] }] }, 'FB_Other bKnown')]]));
+    assert(has(at(thin, uriBoth, 'x : FB_Other;', 'x.|'), 'bKnown'), 'a bare name that one library only lists and another one\'s stub describes answers from the stub');
 
     // --- real data wins ---------------------------------------------------------------------------
     fs.writeFileSync(path.join(TMP, 'ws', 'library-signatures.xml'), '<Libraries><Library><LibraryName>LibA</LibraryName><Version>2.0</Version><TypeSignature type="FunctionBlock"><Name>FB_Drive</Name><Inputs><Input><Name>bRealEnable</Name><DataType>BOOL</DataType></Input></Inputs></TypeSignature></Library></Libraries>');

@@ -146,24 +146,23 @@ function childDirCI(parent, name) {
  * @returns {string|null} Absolute path to a browsercache file, or null.
  */
 function findBrowserCacheFile(company, titles, version = '', stores = LIBRARY_STORES) {
+    /** @type {Array<{version: string, file: string}>} */
+    const found = [];
     for (const store of stores) {
         const companyDir = childDirCI(store, company);
         if (!companyDir) continue;
         for (const title of titles) {
-            if (!title) continue;
-            const titleDir = childDirCI(companyDir, title);
+            const titleDir = title && childDirCI(companyDir, title);
             if (!titleDir) continue;
             let entries;
             try { entries = fs.readdirSync(titleDir, { withFileTypes: true }); } catch (e) { continue; }
-            const versions = entries.filter((v) => v.isDirectory()).map((v) => v.name).sort(newestFirst);
-            const pinned = versions.filter((v) => v === version);
-            for (const v of [...pinned, ...versions]) {
-                const bc = path.join(titleDir, v, 'browsercache');
-                if (fs.existsSync(bc)) return bc;
-            }
+            const lists = entries.filter((v) => v.isDirectory()).map((v) => ({ version: v.name, file: path.join(titleDir, v.name, 'browsercache') })).filter((v) => fs.existsSync(v.file));
+            found.push(...lists);
+            if (lists.length > 0) break; // the most specific title this store knows
         }
     }
-    return null;
+    const best = found.find((v) => v.version === version) || found.sort((a, b) => newestFirst(a.version, b.version))[0];
+    return best ? best.file : null;
 }
 
 module.exports = { parseBrowserCache, findBrowserCacheFile, MANAGED_LIBRARIES };

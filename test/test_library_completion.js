@@ -64,6 +64,8 @@ const {
     getNamespaceSymbols,
     getLibraryNamespaceNames,
     getNamespaceCoverage,
+    getBrowserCacheNamespaceTypes,
+    getTypeSystemNamespaceTypes,
     getLibrarySymbols,
     archiveNamespace
 } = require('../src/lsp/libsymbols');
@@ -353,7 +355,11 @@ try {
     // carries because it *uses* them (`TcDynCollections.BOOL` is not a thing) — see
     // libraryNamespaceMembers. Measured 2026-07-20: 479 symbols, 478 offerable (BOOL is filtered).
     // The project-information keys and declaration words of the string table are left out too (ARCHIVE_NOISE).
-    const expected = dyn.filter(s => !STANDARD_TYPES.has(s.toUpperCase()) && !ARCHIVE_NOISE.has(s.toLowerCase()));
+    // On a machine with the library installed its contents list decides, and only declared names are left.
+    const contents = getBrowserCacheNamespaceTypes('TcDynCollections');
+    const described = new Set(getTypeSystemNamespaceTypes('TcDynCollections').map(t => t.name.toLowerCase()));
+    const expected = dyn.filter(s => !STANDARD_TYPES.has(s.toUpperCase()) && (contents.size > 0
+        ? contents.has(s.toLowerCase()) || described.has(s.toLowerCase()) : !ARCHIVE_NOISE.has(s.toLowerCase())));
     assert(expected.length < dyn.length - 1 && !has(cNs, 'Author') && !has(cNs, 'END_VAR'), 'no project-information key or declaration word is offered');
     assert(cNs.length === expected.length && cNs.length > 0,
         `offers exactly TcDynCollections's symbols (${cNs.length})`);

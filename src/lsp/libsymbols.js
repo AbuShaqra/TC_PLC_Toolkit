@@ -495,8 +495,11 @@ function harvestArchiveFile(filePath) {
 /**
  * @typedef {Object} LibraryType
  * @property {string} name Type name, in the `.tmc`'s spelling.
- * @property {'struct'|'fb'|'enum'|'opaque'|'function'|'interface'|'gvl'} kind What the `.tmc` block
- *           (or the signatures dump) describes. `'interface'` and `'gvl'` come only from signatures.
+ * @property {'struct'|'fb'|'enum'|'opaque'|'function'|'interface'|'gvl'|'pou'} kind What the `.tmc` block
+ *           (or the signatures dump) describes. `'interface'` and `'gvl'` come only from signatures;
+ *           `'pou'` (a function or a function block, not known which) only from a contents list.
+ * @property {boolean} [contents] Known from the installed library's contents list only (names, no types): any
+ *           other source that describes the type says more.
  * @property {string} [namespace] Owning library namespace, in the .plcproj's spelling ('' if none).
  * @property {LibraryMember[]} members Fields / call parameters / enum members. Empty for 'opaque'.
  * @property {LibraryMethod[]} [methods] Methods of an FB or interface (from the `.tmc`, with parameters;
@@ -1559,7 +1562,11 @@ function getQualifiedLibraryNode(typePath, index) {
     const reg = libRegistryFor(index);
     const stubs = reg.stubs && reg.stubs.namespaces.get(parts[0]);
     const info = (stubs && stubs.get(parts[1])) || (reg.typeSystemNamespaces.get(parts[0]) || []).find(t => t.name.toLowerCase() === parts[1]);
-    return info ? makeLibraryNode(info.name, info) : null;
+    if (!info) return null;
+    // The `.tmc` often gives a type without its namespace; it then says more than the list's bare names.
+    const bare = info.contents ? reg.typeSystemTypes.get(parts[1]) : null;
+    if (!bare || bare.namespace || bare.kind === 'opaque') return makeLibraryNode(info.name, info);
+    return makeLibraryNode(info.name, { ...bare, methods: bare.methods && bare.methods.length > 0 ? bare.methods : info.methods, properties: info.properties });
 }
 
 /**
@@ -1869,7 +1876,8 @@ function indexLibrarySignatures(rootDir, index, listing) {
  * A library XAE has not exported (`exportedLibraries`) also gets every type this list names and nothing else
  * describes: an installed library then completes and is known to the syntax check with no export, no build and no
  * stub pack. A function and a function block look alike in the list, so one that cannot be told is filed as
- * `opaque` (known by name only).
+ * `pou` (known by name only). The archive installed beside the list gives the names the list lacks (an enum's
+ * values, global constants), for the syntax check only.
  *
  * Must run AFTER indexLibrarySignatures: whatever the signatures or the `.tmc` filed wins. Mutates the registry's own type objects in place, which
  * getLibraryCatalog then copies across the JSON-RPC boundary.
@@ -1916,6 +1924,10 @@ function indexBrowserCache(rootDir, index, stores) {
 
         const exported = [entry.namespace, entry.title].some((n) => reg.exportedLibraries.has(String(n || '').toLowerCase()));
         if (!exported) addBrowserCacheTypes(parsed, entry.namespace, index);
+        for (const name of installedArchiveNames(bcFile)) {
+            const key = name.toLowerCase();
+            if (!reg.librarySymbols.has(key)) reg.librarySymbols.set(key, name);
+        }
 
         const nsTypes = getTypeSystemNamespaceTypes(entry.namespace, index);
         if (nsTypes.length === 0) continue;
@@ -1955,6 +1967,18 @@ function indexBrowserCache(rootDir, index, stores) {
 }
 
 /**
+ * The names in the library archive installed beside a browsercache; none for the unreadable `-v3` form.
+ * @param {string} browserCacheFile
+ * @returns {string[]}
+ */
+function installedArchiveNames(browserCacheFile) {
+    const dir = path.dirname(browserCacheFile);
+    let files;
+    try { files = fs.readdirSync(dir); } catch { return []; }
+    return files.filter((f) => LIBRARY_EXT.test(f)).flatMap((f) => harvestArchiveFile(path.join(dir, f)) || []);
+}
+
+/**
  * Files what a browsercache names and the registry lacks: types under the namespace, variable lists as names.
  * Every record is made here, so nothing aliases the shared parsed document. Members are added by the caller.
  * @param {Map<string, import('./browserCache').BrowserCacheType>} parsed
@@ -1969,7 +1993,7 @@ function addBrowserCacheTypes(parsed, namespace, index) {
         addNamespaceSymbol(namespace, type.name, index);
         if (type.kind === 'gvl' || known.has(key)) continue;
         /** @type {LibraryType} */
-        const record = { name: type.name, kind: type.kind === 'dut' || type.kind === 'pou' ? 'opaque' : type.kind, namespace, members: [] };
+        const record = { name: type.name, kind: type.kind === 'dut' ? 'opaque' : type.kind, namespace, members: [], contents: true };
         pushNamespaceType(record, index);
         if (!reg.typeSystemTypes.has(key)) reg.typeSystemTypes.set(key, record);
     }
@@ -2154,7 +2178,7 @@ const IDENTIFIER_SCAN = /[A-Za-z_][A-Za-z0-9_]*/g;
  * @returns {Object} Symbol index node.
  */
 function makeLibraryNode(name, info) {
-    const structured = info && info.kind !== 'opaque';
+    const structured = info && info.kind !== 'opaque' && info.kind !== 'pou';
     return {
         name: name,
         type: 'LIBRARY',

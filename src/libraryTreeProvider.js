@@ -61,6 +61,7 @@ const TYPE_ICONS = {
 const TYPE_GROUPS = [
     { kind: 'fb', label: 'Function Blocks', icon: 'symbol-class' },
     { kind: 'function', label: 'Functions', icon: 'symbol-method' },
+    { kind: 'pou', label: 'Functions and Function Blocks', icon: 'symbol-class' },
     { kind: 'interface', label: 'Interfaces', icon: 'symbol-interface' },
     { kind: 'struct', label: 'Structures', icon: 'symbol-structure' },
     { kind: 'enum', label: 'Enumerations', icon: 'symbol-enum' },

@@ -1190,7 +1190,9 @@ never flagged. Four sources on disk feed the index, and each contributes somethi
   properties of its blocks and interfaces, including ones the project has not used. An installed library
   therefore completes, after its namespace and without it, and passes the syntax check with no export, no build
   and no stub pack. Names only: the list holds no inputs, outputs, parameters or types, so those complete only
-  once another source knows them, and a method it alone names is shown without a fabricated `()`. The list of
+  once another source knows them, and a method it alone names is shown without a fabricated `()`. Where a library has a list,
+  only the names it declares are offered after the namespace; its enum values and constants are known to the
+  syntax check from the archive installed beside the list. The list of
   the version the project references is used when that one is installed, else the newest.
 
 A fifth, optional source is the `library-signatures.xml` produced by **Update Library Definitions**

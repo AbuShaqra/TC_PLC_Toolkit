@@ -154,7 +154,8 @@ console.log('\n--- an installed library from its contents list alone ---');
     const os = require('os');
     const path = require('path');
     const { findBrowserCacheFile } = require('../src/lsp/browserCache');
-    const { indexLibraryTitles, indexBrowserCache, indexLibrarySignaturesFromXml, registerLibrarySymbolNodes, getLibraryCatalog } = require('../src/lsp/libsymbols');
+    const { indexLibraryTitles, indexBrowserCache, indexLibrarySignaturesFromXml, registerLibrarySymbolNodes, getLibraryCatalog, getQualifiedLibraryNode, ensureLibraryRegistry } = require('../src/lsp/libsymbols');
+    const { makeLibraryZip } = require('./_libraryArchive');
     const { indexLibraryNamespaces } = require('../src/lsp/libraries');
     const { parseAndIndexDocument } = require('../src/lsp/parser');
     const { provideCompletions, provideDiagnostics, setDiagnosticsConfig } = require('../src/lsp/features');
@@ -177,6 +178,9 @@ console.log('\n--- an installed library from its contents list alone ---');
 
         const find = v => findBrowserCacheFile('Some Vendor', ['Vendor Queues'], v, [path.join(tmp, 'none'), store]);
         ok(find('3.9.0.0') === old, 'the pinned version is read when it is installed');
+        const second = path.join(tmp, 'second');
+        fs.cpSync(path.join(store, 'Some Vendor', 'Vendor Queues', '3.9.0.0'), path.join(second, 'Some Vendor', 'Vendor Queues', '2.0.0.0'), { recursive: true });
+        ok(findBrowserCacheFile('Some Vendor', ['Vendor Queues'], '2.0.0.0', [store, second]) === path.join(second, 'Some Vendor', 'Vendor Queues', '2.0.0.0', 'browsercache'), 'the pinned version is found in any store');
         ok(find('*') === newest && find('') === newest && find('1.2.3.4') === newest, '...else the newest, 3.10 being newer than 3.9');
 
         const ws = path.join(tmp, 'ws');
@@ -212,13 +216,45 @@ console.log('\n--- an installed library from its contents list alone ---');
         eqArr(labels(members), ['Count', 'Push'], 'after an instance: its methods and properties, each once');
         eqArr(members.map(i => i.detail).sort(), ['Method (of FB_Queue)', 'Property (of FB_Queue)'], '...claiming no return type, which is not known');
         eqArr(labels(at('fb : VQ.FB_Queue;', 'fb.|')), ['Count', 'Push'], '...also when the type is written with its namespace');
-        const bare = labels(at('x : FB_Q|', ''));
-        ok(bare.includes('FB_Queue') && !bare.includes('FB_Stranger'), 'without the namespace: the block, and none of a library the project does not reference');
+        const unqualified = labels(at('x : FB_Q|', ''));
+        ok(unqualified.includes('FB_Queue') && !unqualified.includes('FB_Stranger'), 'without the namespace: the block, and none of a library the project does not reference');
 
         eqArr(check('fb : FB_Queue; q : VQ.FB_Queue; i : I_Queue; e : ST_Entry; n : INT;',
             'fb(bAnything := TRUE, nOther => n);\nfb.Push(1, 2);\nn := fb.Count;\nn := fb.NotListed;\ni := fb;\ne.nField := n;\nn := F_Hash(n);\nn := Merge(a := n);\nn := VQ.F_Hash(n);\nn := GVL_Limits.nMax;'), [],
         'the list never makes an error: what it cannot say (parameters, types, further members) is not judged');
         ok(check('x : FB_Stranger;', '').length > 0, '...and a type of a library the project does not reference is still reported');
+
+        // The archive beside the list: an enum's values and global constants are known names, but not offered.
+        ok(check('n : INT;', 'n := eQueueFull;').length === 1, 'without an archive an enum value is not known');
+        fs.writeFileSync(path.join(path.dirname(newest), 'Vendor Queues.library'), makeLibraryZip(['FB_Queue', 'eQueueFull', 'cMaxQueues', 'END_CASE', 'SomeFolder']));
+        const withArchive = build('');
+        const bare = 'PROGRAM MAIN\nVAR\nn : INT;\nEND_VAR\nn := eQueueFull;\nn := cMaxQueues;\nn := nNowhere;\nEND_PROGRAM\n';
+        parseAndIndexDocument(bare, uri, withArchive);
+        registerLibrarySymbolNodes(withArchive, bare);
+        eqArr(provideDiagnostics(bare, withArchive, uri).map(d => d.message.includes('nNowhere')), [true], 'with it, a bare enum value and a constant are known, and a name nothing declares is still reported');
+        const after = 'PROGRAM MAIN\nVAR\nx : VQ.\nEND_VAR\nEND_PROGRAM\n';
+        parseAndIndexDocument(after, uri, withArchive);
+        eqArr(labels(provideCompletions(after, { line: 2, character: 7 }, withArchive, uri)), ['FB_Queue', 'F_Hash', 'GVL_Limits', 'I_Queue', 'Merge', 'ST_Entry'], '...and none of the archive\'s other words is offered after the namespace');
+
+        // A function or function block that cannot be told apart is neither a data type nor missing from a value.
+        ok(getLibraryCatalog(index)[0].types.find(t => t.name === 'Merge').kind === 'pou', 'a POU of unknown kind is filed as such');
+        ok(labels(at('n : INT;', 'n := Mer|')).includes('Merge') && labels(at('m : Mer|', '')).includes('Merge'), '...and offered as a value and as a type');
+        const mine = 'FUNCTION_BLOCK FB_Mine EXTENDS FB_Queue\nVAR\nk : INT;\nEND_VAR\nk := ;\nEND_FUNCTION_BLOCK\n';
+        const mineUri = 'file:///ws/FB_Mine.st';
+        parseAndIndexDocument(mine, mineUri, index);
+        registerLibrarySymbolNodes(index, mine);
+        const inherits = provideCompletions(mine, { line: 4, character: 5 }, index, mineUri).filter(i => ['Push', 'Count'].includes(i.label));
+        ok(inherits.length === 2 && inherits.every(i => !/undefined|: \(/.test(i.detail)), `a block that extends one names its members without a type (${inherits.map(i => i.detail)})`);
+
+        // Anything that says more than the list wins.
+        const tmcType = { name: 'FB_Queue', kind: 'fb', namespace: '', members: [{ name: 'bIn', type: 'BOOL', scope: 'VAR_INPUT' }], methods: [] };
+        const rich = {};
+        indexLibraryNamespaces(ws, rich);
+        indexLibraryTitles(ws, rich);
+        ensureLibraryRegistry(rich).typeSystemTypes.set('fb_queue', tmcType);
+        indexBrowserCache(ws, rich, [store]);
+        const node2 = getQualifiedLibraryNode('VQ.FB_Queue', rich);
+        ok(node2.variables.length === 1 && node2.methods.some(m => m.name === 'Push'), 'a type the .tmc gives without its namespace keeps its inputs, with the method names added');
 
         // What XAE exported is complete and says more: the list then only adds member names to it.
         const sig = build('<Library><LibraryName>Vendor Queues</LibraryName><TypeSignatures><TypeSignature type="FunctionBlock"><Name>FB_Queue</Name><Inputs><Input><Name>bRun</Name><DataType>BOOL</DataType></Input></Inputs></TypeSignature></TypeSignatures></Library>');
