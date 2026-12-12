@@ -1100,7 +1100,8 @@ src/
                         Known data is never changed. An entry XAE has exported (`exported`, from
                         libsymbols' exportedLibraries) gets no types, and no parameters for its functions
                         and FBs: only what the dump lacks (fields, values, methods, properties). The view
-                        shows the local catalog first; fillFromStubs adds these when they arrive, unless a
+                        waits 400 ms for cached packs, else shows the local catalog and lets
+                        fillFromStubs add these when they arrive, unless a
                         refresh has overtaken them. extension.js hands the library
                         provider an addStubTypes closure over it
     stubLibrary         R24: a stub pack's public declarations for the MCP library tools. <Lib>.docs.json

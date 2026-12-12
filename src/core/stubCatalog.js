@@ -140,7 +140,7 @@ function fillType(local, stub, exported) {
             filled = true;
         }
     }
-    if (!signatureKnown && !local.returnType && stub.returnType) {
+    if (!signatureKnown && stub.kind === 'function' && !local.returnType && stub.returnType) {
         out.returnType = stub.returnType;
         filled = true;
     }

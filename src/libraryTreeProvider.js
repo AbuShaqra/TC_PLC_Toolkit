@@ -199,13 +199,16 @@ function readLibraryResponse(result) {
     return { scope: 'union', projectKey: null, libraries: [] };
 }
 
+/** How long the view waits for stub definitions before showing the local ones alone. */
+const STUB_WAIT_MS = 400;
+
 class TwinCatLibraryTreeDataProvider {
     /**
      * @param {(method: string, params?: Object) => Thenable<any>} sendRequest Sends a custom request
      *        to the LSP. extension.js owns the client handle and passes a closure over it, so this
      *        module never imports it.
      * @param {{getProjectMap?: () => (Object|null), setDescription?: (text: string) => void,
-     *         addStubTypes?: (catalog: Array<Object>) => Promise<Array<Object>>}} [deps]
+     *         addStubTypes?: (catalog: Array<Object>) => Promise<Array<Object>>, stubWaitMs?: number}} [deps]
      *        `getProjectMap` supplies the extension host's partition and is re-read on every call (a
      *        `.plcproj` edit rebuilds it — the same contract the tree and the status bar have).
      *        `setDescription` writes the TreeView's description; the view handle lives in
@@ -217,7 +220,10 @@ class TwinCatLibraryTreeDataProvider {
         this._onDidChangeTreeData = new vscode.EventEmitter();
         this.onDidChangeTreeData = this._onDidChangeTreeData.event;
         this.sendRequest = sendRequest;
-        const { getProjectMap = () => null, setDescription = () => {}, addStubTypes = null } = deps || {};
+        const { getProjectMap = () => null, setDescription = () => {}, addStubTypes = null, stubWaitMs = STUB_WAIT_MS } = deps || {};
+        this.stubWaitMs = stubWaitMs;
+        /** While a catalog is being filled from cached stub packs: resolves when it may be shown. @type {Promise<void>|null} */
+        this.stubWait = null;
         this.addStubTypes = addStubTypes;
         this.getProjectMap = getProjectMap;
         this.setDescription = setDescription;
@@ -243,6 +249,7 @@ class TwinCatLibraryTreeDataProvider {
     refresh() {
         this.scopeKey = scopeProjectKey(this.getProjectMap(), this.activeFsPath);
         this.catalog = null;
+        this.stubWait = null;
         this.generation++;
         this._onDidChangeTreeData.fire(undefined);
     }
@@ -275,13 +282,17 @@ class TwinCatLibraryTreeDataProvider {
      * The active file rides along so the LSP can answer with that file's project; without one it
      * answers with the union (see selectLibraryCatalog in src/lsp/workspaceScan.js).
      *
-     * What the machine knows is returned at once. The stub definitions may need a download, so they follow
-     * on their own and re-render the view when they arrive (see fillFromStubs).
+     * The stub definitions get a moment to join (cached packs take milliseconds, and showing the rows without
+     * them first would collapse what is expanded). When they need a download, what the machine knows is shown
+     * and they re-render the view when they arrive (see fillFromStubs).
      * @returns {Promise<Array<Object>>} Catalog entries, or [] when unavailable.
      */
     async getCatalog() {
-        if (this.catalog) return this.catalog;
         const generation = this.generation;
+        if (this.catalog) {
+            if (this.stubWait) await this.stubWait;
+            if (this.catalog) return this.catalog;
+        }
         let response;
         try {
             response = readLibraryResponse(await this.sendRequest('custom/libraries',
@@ -293,14 +304,26 @@ class TwinCatLibraryTreeDataProvider {
         // Another project became active while this was under way: that request owns the view now.
         if (generation !== this.generation) return libraries;
         // Two root reads before the first answer share one catalog, and one stub lookup.
-        if (this.catalog) return this.catalog;
+        if (this.catalog) {
+            if (this.stubWait) await this.stubWait;
+            return this.catalog || libraries;
+        }
         this.catalog = libraries;
-        if (this.addStubTypes && libraries.length) this.stubFill = this.fillFromStubs(libraries, generation);
+        if (this.addStubTypes && libraries.length) {
+            let timer;
+            const timeout = new Promise((resolve) => { timer = setTimeout(resolve, this.stubWaitMs); });
+            const wait = Promise.race([this.fillFromStubs(libraries, generation), timeout]).then(() => {
+                clearTimeout(timer);
+                if (this.stubWait === wait) this.stubWait = null;
+            });
+            this.stubWait = wait;
+        }
         // Deliberately after the assignment and outside the try: writing the description touches the
         // view handle, and a failure there must never be mistaken for a failed request and blank a
         // catalog that arrived intact.
         if (response) this.setDescription(scopeDescription(this.getProjectMap(), this.activeFsPath, response.scope));
-        return this.catalog;
+        if (this.stubWait) await this.stubWait;
+        return this.catalog || libraries;
     }
 
     /**
@@ -319,7 +342,8 @@ class TwinCatLibraryTreeDataProvider {
         }
         if (generation !== this.generation || filled.every((entry, i) => entry === libraries[i])) return;
         this.catalog = filled;
-        this._onDidChangeTreeData.fire(undefined);
+        // Still within the wait: whoever asked gets this catalog, so there is nothing to render again.
+        if (!this.stubWait) this._onDidChangeTreeData.fire(undefined);
     }
 
     async getChildren(element) {
@@ -518,7 +542,8 @@ class TwinCatLibraryTreeDataProvider {
                     : 'this machine has no local data for the library, so its blocks and types come from ')
                 + 'the TC Toolkit stub pack used by unit tests. They are written from the public documentation, not '
                 + 'read from the library, and may leave out an input or output whose type the pack lacks. '
-                + 'Run *Update Library Definitions* to get the real types and parameters from XAE.');
+                + (entry.exported ? 'XAE\'s export has no struct fields, enum values or methods.'
+                    : 'Run *Update Library Definitions* to get the real types and parameters from XAE.'));
         }
         item.tooltip = md;
 

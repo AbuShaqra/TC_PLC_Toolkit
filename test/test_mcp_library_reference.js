@@ -147,6 +147,16 @@ async function main() {
             'a title two vendors share is refused, naming both');
         assert(/Twin, \* \(One\)/.test(await call(tools, { library: 'Twin, * (One)', project: 'Demo' })), 'and the named one can be added');
 
+        // Older versions stay reachable by what only the newest declares; letter case does not split a library.
+        install('One', 'Grown', '1.0.0', {});
+        install('One', 'GROWN', '2.0.0', { DefaultNamespace: 'GrownNS', Placeholder: 'Grown_Holder' });
+        assert(/<LibraryReference Include="Grown,1\.0\.0,One">/.test(await call(tools, { library: 'Grown_Holder', version: '1.0.0', namespace: 'G1', project: 'Demo' })),
+            'an older version without the placeholder is found through its library');
+        assert(await expectError(() => call(tools, { library: 'Grown,1.0.0,One', project: 'Demo' }), /declares no default namespace/),
+            'the Title,Version,Company spelling pins that version (the one without a namespace)');
+        assert(await expectError(() => call(tools, { library: 'Grown', version: '3.0.0', project: 'Demo' }), /is installed in: 2\.0\.0, 1\.0\.0, not 3\.0\.0/),
+            'titles that differ only in letter case are one library');
+
         const noNamespace = await expectError(() => call(tools, { library: 'NoNs Library', project: 'Demo' }), /declares no default namespace/);
         assert(noNamespace, 'a readable archive without DefaultNamespace has no namespace (it is not guessed from the title)');
         const noNamespaceAdded = await call(tools, { library: 'NoNs Library', namespace: 'NoNsNS', project: 'Demo' });

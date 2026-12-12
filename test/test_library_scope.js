@@ -286,7 +286,7 @@ const uriObj = (p) => ({ fsPath: p, toString: () => uriOf(p) });
         let answer = 'One';
         const waiting = [];
         const view = new TwinCatLibraryTreeDataProvider(async () => ({ scope: 'union', libraries: [local(answer)] }),
-            { addStubTypes: (libraries) => new Promise((resolve, reject) => waiting.push({ libraries, resolve, reject })) });
+            { stubWaitMs: 5, addStubTypes: (libraries) => new Promise((resolve, reject) => waiting.push({ libraries, resolve, reject })) });
         const settle = () => new Promise((resolve) => setImmediate(resolve));
         const stubbed = (libraries) => libraries.map((entry) => ({ ...entry, stub: { packVersion: '1', partial: true },
             types: [...entry.types, { name: 'FB_Stub', kind: 'fb', stub: 'all' }, { name: 'FB_Part', kind: 'fb', stub: 'part', members: [{ name: 'x', type: 'INT', scope: 'VAR_INPUT', stub: true }] }] }));
@@ -303,6 +303,13 @@ const uriObj = (p) => ({ fsPath: p, toString: () => uriOf(p) });
         waiting[1].resolve(stubbed(waiting[1].libraries));
         await settle();
         assert(await names() === 'Two:3' && view._onDidChangeTreeData.fired === 1 && waiting.length === 2, 'the stubs then appear, with one re-render and no second lookup');
+
+        // Cached packs answer at once: one render, with the stubs in it, for every reader.
+        const quick = new TwinCatLibraryTreeDataProvider(async () => ({ scope: 'union', libraries: [local('Quick')] }),
+            { stubWaitMs: 60000, addStubTypes: async (libraries) => { await settle(); return stubbed(libraries); } });
+        const both = await Promise.all([quick.getCatalog(), quick.getCatalog()]);
+        assert(both.every(([entry]) => entry.types.length === 3) && quick._onDidChangeTreeData.fired === 0,
+            'cached stubs are in the first render, so nothing expanded collapses on a refresh');
 
         const [library] = await view.getChildren();
         const [group] = await view.getChildren(library);

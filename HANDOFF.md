@@ -31,8 +31,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   Node 26.14.0, g++ 16.2.0): lint 0, typecheck 0, `REQUIRE_FULL_SUITE=1 npm test` **168/168 FULL**;
   with the two untracked sample sidecars present in this checkout it is 166/168
   (`test_objects_tree_ids`, `test_test_run_panel`) and both pass with those files moved aside.
-  Independent review + recheck done; **merged 2026-12-11 as PR #143 (`15d0ee5`)**. Remaining: the Windows hand check (confirmation,
-  elevation/UAC, marker + store re-read). **Stub packs 0.5.0 (2026-12-12) carry the `package` names:** 88 of 90
+  Independent review + recheck done; **merged 2026-12-11 as PR #143 (`15d0ee5`)**. Windows hand check of *Install Library…*: worked (user,
+  2026-12-12). **Stub packs 0.5.0 (2026-12-12) carry the `package` names:** 88 of 90
   libraries, all 88 found in the tcpkg feeds and accepted by `suggestCommand`; `Tc3_AES70` and
   `Tc3_EtherCATExtSync` have none (the `tcpkg list` search covers them). `Tc2_Database`, `Tc2_MDP` and
   `Tc2_S5S7Com` were removed as obsolete (user, 2026-12-12), so a project that references one gets no stub.
@@ -230,8 +230,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   names a private repository the user wants kept out of this repo; the final tree is clean. Delete the branch after.
 
 ## Start here (next session)
-- **R25 done (PRs #140, #143; `dev` at `15d0ee5`)** — review + recheck done, 168/168 FULL. Remaining
-  for R25: the Windows hand check only (stub packs 0.5.0 carry the `package` names).
+- **R25 done (PRs #140, #143; `dev` at `15d0ee5`)** — review + recheck done, 168/168 FULL. *Install Library…*
+  worked on the user's machine (2026-12-12). The user is testing the picker fix and the stub definitions by hand: do
+  not merge branch `feature/stub-fill-partial-libraries` before their go.
   **S20 paused after item 100; 101 is next.**
 - **MCP server, R16** (spec `docs/superpowers/specs/2026-12-01-mcp-server-design.md`). **Done 2026-12-01:** phases 1b, 1–6 merged (#54–#61; #61 = docs: CHANGELOG Unreleased, README, user guide "AI agents (MCP server)", spec Status). Not yet released. Follow-ups from the user's first test (2026-12-02), merged as #62: *Connect AI Agent…* on the Start Page ("AI agents" card) and a sparkle button in the PLC Objects title bar (the command was palette-only); `xae_build` asked with an empty elicitation form and Claude Code declined it without showing the user (cause likely, unproven) — now a one-field "Build now" form, refusals say what the client answered, and new user-scope setting `tcToolkit.mcp.confirmXaeBuild` (default on; env can only turn it on once config.json exists) skips the question. Hand check owed: an agent XAE build from Claude Code with the new form. Design, accepted races and limits live in DEVELOPMENT.md; user-facing behaviour in the guide.
   **Decisions taken by Claude, still to flag to the user:** `xae_build` unlisted off Windows but a call refused; no XAE Shell pre-check/substitution, a stall waits for the timeout; `compile`/`xae_build` name unsaved files, not refuse; clients = Claude Code user/project, Cursor, Windsurf, Claude Desktop (`--root`), Codex (line-based TOML merge); config.json holds only keys set in VS Code (gate from user scope only); entry command `node` ≥ 18 else VS Code's exe + `ELECTRON_RUN_AS_NODE`; no `onStartupFinished` (config.json written only when the extension activates); `create_project` may write into the cwd (not home / fs root). **Residual risk (documented in the guide):** an agent that can edit its client entry (`.mcp.json`) can change the launch command or set `TC_TOOLKIT_MCP_DIR` (another folder: no config.json, no unsaved-edit list, no XAE locks, gate from the env); `~/.tc-toolkit` is the user's to protect; a remote extension host's unsaved edits are invisible to a local server.

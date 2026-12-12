@@ -53,25 +53,33 @@ async function installedLibraries(settings, env) {
     });
 }
 
+/** A library as the tool names it when several share a title: `Title, * (Company)`. */
+function qualifiedTitle(library) {
+    return `${library.title}, * (${library.company})`;
+}
+
 /**
- * The libraries a name means: the best kind of match alone, so an exact title is never answered with another
+ * The libraries a name means, in every installed version: the best kind of match alone, so an exact title is never answered with another
  * library that merely shares it as a namespace (`SysTypes` is a title, and the namespace of "SysTypes2
  * Interfaces").
  * @param {Array<import('../core/libraryReferences').LibraryMetadata>} libraries
- * @param {string} name A title (alone, or in either `.plcproj` spelling), a placeholder or a namespace.
+ * @param {string} name A title (alone, or as `Title, * (Company)`), a placeholder or a namespace.
  * @returns {Array<import('../core/libraryReferences').LibraryMetadata>}
  */
 function matchLibraries(libraries, name) {
     const wanted = String(name || '').trim().toLowerCase();
     if (!wanted) return [];
     const kinds = [
-        (library) => [`${library.title},${library.version},${library.company}`, `${library.title}, * (${library.company})`, library.title],
+        (library) => [qualifiedTitle(library), library.title],
         (library) => [library.placeholder],
         (library) => [library.namespace]
     ];
     for (const namesOf of kinds) {
         const found = libraries.filter((library) => namesOf(library).some((value) => String(value || '').trim().toLowerCase() === wanted));
-        if (found.length > 0) return found;
+        if (found.length === 0) continue;
+        // An older version may lack the placeholder or namespace its successor matched by.
+        const same = new Set(found.map((library) => qualifiedTitle(library).toLowerCase()));
+        return libraries.filter((library) => same.has(qualifiedTitle(library).toLowerCase()));
     }
     return [];
 }
@@ -113,7 +121,9 @@ function createLibraryReferenceTools(env) {
                 if (discovery.libraries.length === 0) {
                     throw new CoreError('no-libraries', storeReport.join('\n') || `No library archives were found in ${discovery.roots.join(', ')}.`);
                 }
-                const wanted = args.library.trim().toLowerCase();
+                // A pinned reference's own spelling, `Title,Version,Company`, names the version too.
+                const spelled = /^([^,]+),\s*([0-9][^,\s]*)\s*,\s*(.+)$/.exec(args.library.trim());
+                const wanted = (spelled ? `${spelled[1].trim()}, * (${spelled[3].trim()})` : args.library.trim()).toLowerCase();
                 const matches = matchLibraries(discovery.libraries, wanted);
                 if (matches.length === 0) {
                     const close = [...new Set(discovery.libraries.map((library) => library.title))]
@@ -125,10 +135,10 @@ function createLibraryReferenceTools(env) {
                         `Searched: ${discovery.roots.join(', ')}.`,
                         ...storeReport].join('\n'));
                 }
-                const versionArg = String(args.version || '').trim();
+                const versionArg = String(args.version || (spelled ? spelled[2] : '')).trim();
                 const pinned = versionArg !== '' && versionArg !== '*';
                 const candidates = pinned ? matches.filter((library) => library.version.toLowerCase() === versionArg.toLowerCase()) : matches;
-                const different = [...new Set(candidates.map((library) => `${library.title}, * (${library.company})`))];
+                const different = [...new Map(candidates.map((library) => [qualifiedTitle(library).toLowerCase(), qualifiedTitle(library)])).values()];
                 if (different.length > 1) {
                     throw new CoreError('ambiguous-library', `"${args.library}" means ${different.length} installed libraries; pass one of these as library: ${different.map((name) => `"${name}"`).join(', ')}.`);
                 }
