@@ -600,7 +600,7 @@ function createLibraryTools(env) {
                     notes.push(`Library store: installed state unknown (${e instanceof Error ? e.message : String(e)}).`);
                 }
                 const installedNames = installed === null ? null : new Set(installed
-                    .flatMap((library) => [library.title, library.namespace])
+                    .flatMap((library) => [library.title, library.placeholder, library.namespace])
                     .map((name) => String(name || '').trim().toUpperCase())
                     .filter(Boolean));
                 if (ctx.cancelled()) return 'Cancelled.';

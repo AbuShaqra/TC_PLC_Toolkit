@@ -255,7 +255,7 @@ or a `LibraryReference` pinned to one exact version. Libraries the project alrea
    description. Type to filter by any of these.
 2. **The version.** `*` uses the latest installed version when the project is built; or pick one installed
    version to pin it.
-3. **The namespace,** filled in from the library and editable. A few libraries declare none, and you type it.
+3. **The namespace,** filled in from the library and editable. Some, mostly system libraries, declare none, and you type it.
 
 Installed libraries come from XAE's installed-libraries (Managed Libraries) folder, plus every folder in
 `tcToolkit.libraries.repositoryFolders`. When `tcToolkit.libraries.managedLibrariesPath` is empty on

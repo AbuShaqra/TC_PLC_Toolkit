@@ -31,7 +31,7 @@ Module._load = function (request) {
     return realLoad.apply(this, arguments);
 };
 const {
-    groupInstalledLibraries, libraryPickItems, versionChoices, activeProject, projectList, rootsFromSettings
+    addLibraryReference, groupInstalledLibraries, libraryPickItems, versionChoices, activeProject, projectList, rootsFromSettings
 } = require('../src/commands/libraryReferenceCommands');
 
 let errors = 0;
@@ -598,6 +598,57 @@ function uiHelpers() {
         'absolute paths are kept as they are');
 }
 
+/** The command itself, with the picks answered: what reaches the `.plcproj`. */
+async function commandTests() {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-librefs-command-'));
+    try {
+        clearMetadataCache();
+        for (const [version, namespace] of [['1.0.0', 'Old_NS'], ['2.0.0', 'New_NS']]) {
+            const dir = path.join(temp, 'store', 'Acme', 'Acme Title', version);
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(path.join(dir, 'acme.compiled-library-v3'), V3_MAGIC);
+            fs.writeFileSync(path.join(dir, 'projectinfo'), makeProjectInfo({ Title: 'Acme Title', Placeholder: 'Acme_Holder', Company: 'Acme', DefaultNamespace: namespace, Version: version }));
+        }
+        const file = path.join(temp, 'Demo.plcproj');
+        const run = async (wantedVersion) => {
+            let text = plcproj('');
+            const document = { uri: { fsPath: file }, getText: () => text, lineCount: 1, lineAt: () => ({ range: { end: 0 } }), save: async () => true };
+            let rows = null;
+            Object.assign(vscodeStub, {
+                QuickPickItemKind: { Separator: -1 },
+                Uri: { file: (fsPath) => ({ fsPath }) },
+                Position: class {},
+                Range: class {},
+                WorkspaceEdit: class { replace(_uri, _range, next) { this.next = next; } },
+                window: {
+                    showQuickPick: async (items) => {
+                        if (!rows) { rows = items; return items.find((item) => item.label === 'Acme Title'); }
+                        return items.find((item) => item.version === wantedVersion);
+                    },
+                    showInputBox: async (options) => options.value,
+                    showWarningMessage: async () => undefined, showInformationMessage: async () => undefined,
+                    showErrorMessage: async (message) => { throw new Error(message); }
+                },
+                workspace: {
+                    getConfiguration: () => ({ get: (key, fallback) => (key === 'managedLibrariesPath' ? path.join(temp, 'store') : fallback) }),
+                    openTextDocument: async () => document,
+                    applyEdit: async (edit) => { text = edit.next; return true; }
+                }
+            });
+            await addLibraryReference({ getProjectMap: () => ({ projects: new Map([['k', { name: 'Demo', plcprojPath: file }]]), projectFor: () => null, get: () => null }) });
+            return { text, rows };
+        };
+        const pinned = await run('1.0.0');
+        assert(pinned.rows.length === 2 && pinned.rows[0].kind === -1 && pinned.rows[1].description === '2.0.0, 1.0.0', 'the command shows one row for both versions');
+        assert(/<LibraryReference Include="Acme Title,1\.0\.0,Acme">\s*<Namespace>Old_NS</.test(pinned.text), 'pinning the older version writes its own namespace');
+        const latest = await run('*');
+        assert(/<PlaceholderReference Include="Acme_Holder">\s*<DefaultResolution>Acme Title, \* \(Acme\)<\/DefaultResolution>\s*<Namespace>New_NS</.test(latest.text),
+            'an unpinned reference writes the placeholder, the title and the newest version\'s namespace');
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+}
+
 (async () => {
     metadataTests();
     await archiveTests();
@@ -609,6 +660,7 @@ function uiHelpers() {
     bomTests();
     await xaeTests();
     uiHelpers();
+    await commandTests();
     if (errors > 0) {
         console.error(`\n${errors} failure(s)`);
         process.exit(1);

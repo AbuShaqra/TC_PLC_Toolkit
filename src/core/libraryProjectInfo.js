@@ -61,6 +61,7 @@ function readStrings(buf) {
         const id = varint(buf, cursor);
         const length = varint(buf, cursor);
         if (cursor.i + length > buf.length) throw new Error('string overrun');
+        if (length % 2 !== 0 || strings.has(id)) throw new Error('bad string');
         strings.set(id, buf.toString('utf16le', cursor.i, cursor.i + length));
         cursor.i += length;
     }

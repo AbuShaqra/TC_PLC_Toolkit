@@ -36,17 +36,16 @@ folder names, with no namespace.
 
 ### Metadata
 
-**Corrected 2026-12-12:** the pairing described below is wrong for most Beckhoff libraries (the table stores each
-text once), so the `projectinfo` file beside the library is read first, and `Placeholder` and `Title` are kept
-apart; see `src/core/libraryProjectInfo.js`. The string table is only the fallback.
-
-An archive's `__shared_data_storage_string_table__.auxiliary` entry is a flat string sequence; the
-`Project Information` fields are adjacent name/value pairs. Read:
+The `projectinfo` file XAE keeps beside each installed library names every value (`src/core/libraryProjectInfo.js`).
+Only a library without one falls back to its archive's `__shared_data_storage_string_table__.auxiliary` entry: a flat
+sequence that stores each text once, so the text after a field's name is its value only when that text is new.
+(Corrected 2026-12-12; the first version read the table as adjacent pairs.) Read:
 
 - `DefaultNamespace` → the namespace the project must use;
 - `Company` → the distributor;
 - `Version` → the library version;
-- `Placeholder` → the `.plcproj` include/title (e.g. `TwinCat Dynamic Collections`);
+- `Title` → the resolution title, and a pinned reference's include;
+- `Placeholder` → an unpinned reference's include, which can differ from the title;
 - `Description` → a one-line description for the picker.
 
 Fallbacks: title = containing folder name; company = its parent when that is not the root; version = the

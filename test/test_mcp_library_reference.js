@@ -14,7 +14,7 @@ const path = require('path');
 const { createLibraryReferenceTools } = require('../src/mcp/libraryReferenceTools');
 const { envName } = require('../src/mcp/settings');
 const { writeWindowState } = require('../src/core/unsavedEdits');
-const { makeLibraryZip } = require('./_libraryArchive');
+const { makeProjectInfo, makeLibraryZip } = require('./_libraryArchive');
 
 let errors = 0;
 function assert(cond, msg) {
@@ -125,6 +125,27 @@ async function main() {
         assert(opaque, 'an opaque v3 library requires a namespace');
         const opaqueAdded = await call(tools, { library: 'Opaque Library', namespace: 'OpaqueNS', project: 'Demo' });
         assert(/Namespace: OpaqueNS/.test(opaqueAdded) && /Opaque Library/.test(opaqueAdded), 'an opaque v3 library is added with the given namespace');
+
+        // An exact title wins over another library that only shares it as a namespace, and the reference gets
+        // the placeholder, the title and the company each in its own place.
+        const install = (company, title, version, info) => {
+            const dir = path.join(store, company, title, version);
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(path.join(dir, 'lib.compiled-library-v3'), V3_MAGIC);
+            fs.writeFileSync(path.join(dir, 'projectinfo'), makeProjectInfo({ Title: title, Company: company, Version: version, ...info }));
+        };
+        install('System', 'SysDemo', '3.1.0.0', { DefaultNamespace: 'SysDemoNS', Placeholder: 'SysDemo_Holder' });
+        install('System', 'SysDemo2 Interfaces', '3.5.0.0', { DefaultNamespace: 'SysDemo' });
+        install('One', 'Twin', '1.0.0', { DefaultNamespace: 'TwinNS' });
+        install('Two', 'Twin', '2.0.0', { DefaultNamespace: 'TwinNS' });
+        const exact = await call(tools, { library: 'sysdemo', project: 'Demo' });
+        assert(/<PlaceholderReference Include="SysDemo_Holder">/.test(exact) && /<DefaultResolution>SysDemo, \* \(System\)</.test(exact),
+            'an exact title is not answered with a library that has it as a namespace; the placeholder and title are both written');
+        assert(await expectError(() => call(tools, { library: 'SysDemo', version: '3.5.0.0', project: 'Other' }), /is installed in: 3\.1\.0\.0, not 3\.5\.0\.0/),
+            'and a version only the other library has is refused');
+        assert(await expectError(() => call(tools, { library: 'Twin', project: 'Other' }), /means 2 installed libraries.*"Twin, \* \(One\)", "Twin, \* \(Two\)"/),
+            'a title two vendors share is refused, naming both');
+        assert(/Twin, \* \(One\)/.test(await call(tools, { library: 'Twin, * (One)', project: 'Demo' })), 'and the named one can be added');
 
         const noNamespace = await expectError(() => call(tools, { library: 'NoNs Library', project: 'Demo' }), /declares no default namespace/);
         assert(noNamespace, 'a readable archive without DefaultNamespace has no namespace (it is not guessed from the title)');

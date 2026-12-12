@@ -485,9 +485,9 @@ function packageChoices(packages) {
 }
 
 /**
- * Whether the store now holds a library whose title or namespace matches (case-insensitive, trimmed).
+ * Whether the store now holds a library whose title, placeholder or namespace matches (case-insensitive, trimmed).
  * An empty name matches nothing.
- * @param {{libraries?: Array<{title?: string, namespace?: string}>}|null} discovery
+ * @param {{libraries?: Array<{title?: string, placeholder?: string, namespace?: string}>}|null} discovery
  * @param {{title?: string, namespace?: string}} [wanted]
  * @returns {boolean}
  */
@@ -496,7 +496,7 @@ function installedAfter(discovery, wanted = {}) {
         .map((value) => String(value || '').trim().toLowerCase()).filter(Boolean);
     if (targets.length === 0) return false;
     const libraries = discovery && Array.isArray(discovery.libraries) ? discovery.libraries : [];
-    return libraries.some((library) => [library.title, library.namespace]
+    return libraries.some((library) => [library.title, library.placeholder, library.namespace]
         .some((value) => targets.includes(String(value || '').trim().toLowerCase())));
 }
 

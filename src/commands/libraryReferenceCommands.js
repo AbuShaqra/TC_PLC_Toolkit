@@ -108,7 +108,7 @@ function libraryPickItems(groups, separatorKind) {
     let vendor = null;
     for (const group of groups) {
         const { title, company, namespace, description } = group.library;
-        if (company !== vendor) {
+        if (vendor === null || company.toLowerCase() !== vendor.toLowerCase()) {
             vendor = company;
             items.push({ label: company || 'Unknown vendor', kind: separatorKind });
         }

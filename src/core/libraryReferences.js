@@ -339,7 +339,10 @@ async function libraryMetadata(file, roots = []) {
     const rootsKey = (roots || []).map((root) => path.resolve(root).toLowerCase()).sort().join('|');
     let stat = null;
     try { stat = await fs.promises.stat(abs); } catch { /* unreadable: folder fallback */ }
-    const projectInfo = await projectInfoIn(path.dirname(abs));
+    // Only XAE's own layout (a version folder) has one library per folder; in a flat folder a stray
+    // `projectinfo` would describe every library in it.
+    const fallback = folderMetadata(abs, roots);
+    const projectInfo = fallback.version ? await projectInfoIn(path.dirname(abs)) : { identity: '', read: async () => null };
     const identity = stat ? `${stat.size}:${stat.mtimeMs}|${projectInfo.identity}` : '';
     if (stat) {
         const cached = metadataCache.get(abs);
@@ -348,7 +351,6 @@ async function libraryMetadata(file, roots = []) {
             return { ...cached.value };
         }
     }
-    const fallback = folderMetadata(abs, roots);
     let opaque = path.extname(abs).toLowerCase() === '.compiled-library-v3';
     let note = '';
     const fields = { title: '', placeholder: '', company: '', version: '', namespace: '', description: '' };

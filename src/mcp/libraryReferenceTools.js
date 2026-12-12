@@ -53,15 +53,27 @@ async function installedLibraries(settings, env) {
     });
 }
 
-/** The names a library answers to for a match, lower-cased. */
-function libraryNames(library) {
-    return [
-        library.title,
-        library.placeholder,
-        library.namespace,
-        `${library.title},${library.version},${library.company}`,
-        `${library.title}, * (${library.company})`
-    ].map((name) => String(name || '').trim().toLowerCase()).filter(Boolean);
+/**
+ * The libraries a name means: the best kind of match alone, so an exact title is never answered with another
+ * library that merely shares it as a namespace (`SysTypes` is a title, and the namespace of "SysTypes2
+ * Interfaces").
+ * @param {Array<import('../core/libraryReferences').LibraryMetadata>} libraries
+ * @param {string} name A title (alone, or in either `.plcproj` spelling), a placeholder or a namespace.
+ * @returns {Array<import('../core/libraryReferences').LibraryMetadata>}
+ */
+function matchLibraries(libraries, name) {
+    const wanted = String(name || '').trim().toLowerCase();
+    if (!wanted) return [];
+    const kinds = [
+        (library) => [`${library.title},${library.version},${library.company}`, `${library.title}, * (${library.company})`, library.title],
+        (library) => [library.placeholder],
+        (library) => [library.namespace]
+    ];
+    for (const namesOf of kinds) {
+        const found = libraries.filter((library) => namesOf(library).some((value) => String(value || '').trim().toLowerCase() === wanted));
+        if (found.length > 0) return found;
+    }
+    return [];
 }
 
 /**
@@ -82,7 +94,7 @@ function createLibraryReferenceTools(env) {
                 type: 'object',
                 properties: {
                     project: { type: 'string', description: 'Project name from list_projects, or its .plcproj path. Required when the root holds several projects.' },
-                    library: { type: 'string', description: 'The installed library\'s title or namespace (case-insensitive).' },
+                    library: { type: 'string', description: 'The installed library\'s title, placeholder or namespace (case-insensitive), or "Title, * (Company)" when two vendors have one of that title.' },
                     version: { type: 'string', description: 'An installed version (pins the reference), or "*" / omitted for an unpinned one.' },
                     namespace: { type: 'string', description: 'The namespace to write. Required when the library declares none.' }
                 },
@@ -102,7 +114,7 @@ function createLibraryReferenceTools(env) {
                     throw new CoreError('no-libraries', storeReport.join('\n') || `No library archives were found in ${discovery.roots.join(', ')}.`);
                 }
                 const wanted = args.library.trim().toLowerCase();
-                const matches = discovery.libraries.filter((library) => libraryNames(library).includes(wanted));
+                const matches = matchLibraries(discovery.libraries, wanted);
                 if (matches.length === 0) {
                     const close = [...new Set(discovery.libraries.map((library) => library.title))]
                         .filter((title) => title.toLowerCase().includes(wanted) || wanted.includes(title.toLowerCase()))
@@ -115,9 +127,14 @@ function createLibraryReferenceTools(env) {
                 }
                 const versionArg = String(args.version || '').trim();
                 const pinned = versionArg !== '' && versionArg !== '*';
+                const candidates = pinned ? matches.filter((library) => library.version.toLowerCase() === versionArg.toLowerCase()) : matches;
+                const different = [...new Set(candidates.map((library) => `${library.title}, * (${library.company})`))];
+                if (different.length > 1) {
+                    throw new CoreError('ambiguous-library', `"${args.library}" means ${different.length} installed libraries; pass one of these as library: ${different.map((name) => `"${name}"`).join(', ')}.`);
+                }
                 let chosen;
                 if (pinned) {
-                    chosen = matches.find((library) => library.version.toLowerCase() === versionArg.toLowerCase());
+                    chosen = candidates[0];
                     if (!chosen) {
                         const versions = [...new Set(matches.map((library) => library.version).filter(Boolean))].sort(compareVersions);
                         throw new CoreError('unknown-version', `"${matches[0].title}" is installed${versions.length > 0 ? ` in: ${versions.join(', ')}` : ''}, not ${versionArg}.`);
@@ -182,4 +199,4 @@ function createLibraryReferenceTools(env) {
     ];
 }
 
-module.exports = { createLibraryReferenceTools, compareVersions, libraryNames };
+module.exports = { createLibraryReferenceTools, compareVersions, matchLibraries };
