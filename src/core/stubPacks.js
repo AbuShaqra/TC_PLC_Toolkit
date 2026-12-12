@@ -24,6 +24,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { parseLibraryReferences } = require('../lsp/plcprojRefs');
+const { maskXmlComments, referencedVersion } = require('./libraryReferences');
 
 /** Where the packs are published (a public repository's latest release). */
 const DEFAULT_INDEX_URL = 'https://github.com/AbuShaqra/tc-toolkit-stubs/releases/latest/download/index.json';
@@ -33,6 +34,8 @@ const STLIB_FORMAT = 1;
 const INDEX_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 15000;
 const PACK_NAME = /^[A-Za-z0-9_]+$/;
+/** A concrete library version as XAE writes it (`3.3.75.0`). */
+const LIBRARY_VERSION = /^\d{1,9}(?:\.\d{1,9}){0,3}$/;
 /** A pack file's name (`<Lib>.stlib`, `<Lib>.docs.json`): one path component, never `.` or `..`. */
 const PACK_FILE = /^(?!\.\.?$)[A-Za-z0-9._-]+$/;
 
@@ -52,7 +55,8 @@ function defaultCacheDir() {
 
 /**
  * The library names a `.plcproj` references, upper-cased: each reference's Include name, the library name at
- * the head of its default resolution (`Tc2_MC2, * (Beckhoff Automation GmbH)`), and its namespaces.
+ * the head of its default resolution (`Tc2_MC2, * (Beckhoff Automation GmbH)`) and of the project's own one, and
+ * its namespaces.
  * @param {string} plcprojPath
  * @returns {Set<string>}
  */
@@ -65,13 +69,74 @@ function referencedLibraries(plcprojPath) {
         return names;
     }
     for (const block of parseLibraryReferences(xml)) {
-        const candidates = [block.include, String(block.resolution || '').split(',')[0], ...block.namespaces];
+        const candidates = [block.include, String(block.resolution || '').split(',')[0], String(block.override || '').split(',')[0], ...block.namespaces];
         for (const c of candidates) {
             const name = String(c || '').trim();
             if (name) names.add(name.toUpperCase());
         }
     }
     return names;
+}
+
+/**
+ * The library version a pack describes, from its index entry's optional `libraryVersion`.
+ * @param {any} entry
+ * @returns {string} '' when the index does not say (an older index, or a pack made from the documentation).
+ */
+function stubLibraryVersion(entry) {
+    const version = entry && typeof entry.libraryVersion === 'string' ? entry.libraryVersion.trim() : '';
+    return LIBRARY_VERSION.test(version) ? version : '';
+}
+
+/**
+ * How the version a project uses relates to the one its stub describes. Only two concrete versions are compared
+ * (`3.3.75` is `3.3.75.0`).
+ * @param {string} projectVersion As the project writes it.
+ * @param {string} stubVersion
+ * @returns {'same'|'other'|'latest'|'unknown'} `latest`: the project takes whatever is installed; `unknown`: one
+ *   of the two is missing or not a plain version (`3.3.40.0-rc1`).
+ */
+function stubVersionRelation(projectVersion, stubVersion) {
+    const [a, b] = [projectVersion, stubVersion].map((v) => String(v || '').trim());
+    if (!LIBRARY_VERSION.test(b)) return 'unknown';
+    if (/^(?:\*|newest)$/i.test(a)) return 'latest';
+    if (!LIBRARY_VERSION.test(a)) return 'unknown';
+    const [pa, pb] = [a, b].map((v) => v.split('.').map(Number));
+    return [0, 1, 2, 3].some((i) => (pa[i] || 0) !== (pb[i] || 0)) ? 'other' : 'same';
+}
+
+/**
+ * One note for the libraries a project pins to another version than the used stubs describe.
+ * @param {string} plcprojPath
+ * @param {string[]} used Pack names.
+ * @param {Map<string, string>} versions Upper-cased pack name → the version it describes.
+ * @returns {string[]} Empty when there is none.
+ */
+function versionNotes(plcprojPath, used, versions) {
+    if (versions.size === 0) return [];
+    let xml;
+    try {
+        xml = fs.readFileSync(plcprojPath, 'utf8').replace(/^\uFEFF/, '');
+    } catch {
+        return [];
+    }
+    /** @type {Set<string>} */
+    const differing = new Set();
+    for (const block of parseLibraryReferences(maskXmlComments(xml))) {
+        let reference;
+        try {
+            reference = referencedVersion(xml, { kind: block.kind, include: block.include });
+        } catch {
+            continue; // written in a form we do not read: nothing to compare
+        }
+        // By the library's own name: a pack found by the placeholder's name or the namespace only may be of
+        // another library than the one the project resolves it to.
+        const name = used.find((u) => u.toUpperCase() === reference.title.trim().toUpperCase());
+        const stub = name && versions.get(name.toUpperCase());
+        if (stub && stubVersionRelation(reference.version, stub) === 'other') differing.add(`${name} (stub ${stub}, project ${reference.version})`);
+    }
+    if (differing.size === 0) return [];
+    return [`Library stubs of another version than the project uses: ${[...differing].join(', ')}. Declarations that changed between them may not match.`];
 }
 
 /** @param {any} index @returns {string} '' when the index is usable, else why not. */
@@ -223,29 +288,33 @@ function readCachedIndex(cacheDir, indexUrl) {
  * @param {{mode?: string, folder?: string, cacheDir?: string, indexUrl?: string, fetchImpl?: typeof fetch,
  *   now?: number}} [options] `mode`: `download` (default) or `off`. `folder`: a folder of `.stlib` files to use
  *   instead of downloading (all of them are passed).
- * @returns {Promise<{dirs: string[], used: string[], notes: string[], files: Map<string, string>}>} `dirs` for
- *   `-L`; `used` the pack names, in dependency order; `files` upper-cased pack name → its `.stlib` path.
+ * @returns {Promise<{dirs: string[], used: string[], notes: string[], files: Map<string, string>, versions: Map<string, string>}>}
+ *   `dirs` for `-L`; `used` the pack names, in dependency order; `files` upper-cased pack name → its `.stlib`
+ *   path; `versions` upper-cased pack name → the library version it describes, where the index says (never for
+ *   a custom folder).
  */
 async function stubPacksFor(names, options = {}) {
     const notes = [];
     /** @type {Map<string, string>} */
     const files = new Map();
+    /** @type {Map<string, string>} */
+    const versions = new Map();
     const mode = String(options.mode || 'download');
-    if (mode === 'off') return { dirs: [], used: [], notes, files };
+    if (mode === 'off') return { dirs: [], used: [], notes, files, versions };
     const folder = String(options.folder || '').trim();
     if (folder) {
-        if (!fs.existsSync(folder)) return { dirs: [], used: [], notes: [`Library stubs: the folder ${folder} does not exist.`], files };
+        if (!fs.existsSync(folder)) return { dirs: [], used: [], notes: [`Library stubs: the folder ${folder} does not exist.`], files, versions };
         const used = fs.readdirSync(folder).filter((f) => /\.stlib$/i.test(f)).map((f) => f.replace(/\.stlib$/i, ''));
         for (const name of used) files.set(name.toUpperCase(), path.join(folder, `${name}.stlib`));
-        return { dirs: [folder], used, notes, files };
+        return { dirs: [folder], used, notes, files, versions };
     }
-    if (names.size === 0) return { dirs: [], used: [], notes, files };
+    if (names.size === 0) return { dirs: [], used: [], notes, files, versions };
     const cacheDir = options.cacheDir || defaultCacheDir();
     const indexUrl = options.indexUrl || DEFAULT_INDEX_URL;
     const fetchImpl = options.fetchImpl || globalThis.fetch;
     const { index, note } = await loadIndex(cacheDir, indexUrl, fetchImpl, options.now ?? Date.now());
     if (note) notes.push(note);
-    if (!index) return { dirs: [], used: [], notes, files };
+    if (!index) return { dirs: [], used: [], notes, files, versions };
     /** @type {Map<string, string>} upper-cased name → the index's spelling */
     const byUpper = new Map(Object.keys(index.libraries).map((name) => [name.toUpperCase(), name]));
     const wanted = [];
@@ -273,11 +342,13 @@ async function stubPacksFor(names, options = {}) {
             dirs.push(dir);
             used.push(name);
             files.set(name.toUpperCase(), path.join(dir, `${name}.stlib`));
+            const version = stubLibraryVersion(index.libraries[name]);
+            if (version) versions.set(name.toUpperCase(), version);
         } catch (e) {
             notes.push(`Library stubs: ${name} is not available (${e instanceof Error ? e.message : String(e)}).`);
         }
     }
-    return { dirs, used, notes, files };
+    return { dirs, used, notes, files, versions };
 }
 
 /**
@@ -289,11 +360,11 @@ async function stubPacksFor(names, options = {}) {
 async function stubPackDirs(plcprojPath, options = {}) {
     const mode = String(options.mode || 'download');
     const names = mode === 'off' || String(options.folder || '').trim() ? new Set() : referencedLibraries(plcprojPath);
-    const { dirs, used, notes } = await stubPacksFor(names, options);
-    return { dirs, used, notes };
+    const { dirs, used, notes, versions } = await stubPacksFor(names, options);
+    return { dirs, used, notes: [...notes, ...versionNotes(plcprojPath, used, versions)] };
 }
 
 module.exports = {
     stubPackDirs, stubPacksFor, referencedLibraries, defaultCacheDir, DEFAULT_INDEX_URL, STLIB_FORMAT,
-    loadIndex, packFolder, ensurePack, ensureDocs, readCachedIndex
+    stubLibraryVersion, stubVersionRelation, loadIndex, packFolder, ensurePack, ensureDocs, readCachedIndex
 };

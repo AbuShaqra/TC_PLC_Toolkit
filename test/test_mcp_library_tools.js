@@ -150,7 +150,7 @@ async function main() {
             formatVersion: 1,
             packVersion: '0.4.0',
             libraries: {
-                LibDocs: { file: 'LibDocs.stlib', sha256: sha(docsPack), dependencies: [], stlibFormatVersion: 1,
+                LibDocs: { file: 'LibDocs.stlib', sha256: sha(docsPack), dependencies: [], stlibFormatVersion: 1, libraryVersion: '3.3.75.0',
                     category: { id: 'motion', label: 'Motion control', phase: 2 },
                     docs: { file: 'LibDocs.docs.json', sha256: sha(docsJson) } },
                 LibThird: { file: 'LibThird.stlib', sha256: sha(thirdPack), dependencies: [], stlibFormatVersion: 1,
@@ -241,6 +241,7 @@ async function main() {
         // ---- get_library ----
         const details = await tool(tools, 'get_library', { library: 'LibDocs' });
         assert(/Library LibDocs \(pack version 0\.4\.0\)/.test(details), 'get_library names the pack version');
+        assert(/Describes library version: 3\.3\.75\.0/.test(details) && (listed.match(/describes library version/g) || []).length === 1, 'get_library and list_libraries give the library version a pack describes, where it is known');
         assert(/Description: Documented motion library\./.test(details) && /Public page: https:\/\/example\.invalid\/libdocs/.test(details),
             'get_library shows the docs description and public page');
         assert(/POU \(5\):/.test(details) && /FB_Doc/.test(details) && /MC_Move/.test(details), 'get_library groups contents by folder with counts and names');

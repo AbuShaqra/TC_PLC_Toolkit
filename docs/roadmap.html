@@ -952,6 +952,18 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
       </div>
     </details>
 
+    <details class="card" id="r27">
+      <summary>
+        <div class="card-top"><span>#30</span><span class="id">R27</span><span class="pill progress">In progress</span><span class="chev" aria-hidden="true">›</span></div>
+        <div class="card-title">The library version a stub pack describes</div>
+        <div class="card-foot"><span>~0.5 d (my sizing)</span><span>Dec 12 – 14</span></div>
+      </summary>
+      <div class="body">
+        <div class="block wide"><h4>What you get (your ask Dec 12)</h4><p>Each stub pack names the library version its declarations were compared with. PLC Libraries, the agents' library tools and the notes of a test run show it where your project uses another version.</p></div>
+        <div class="block wide"><h4>State</h4><p>The toolkit side is done. The version appears once stub packs that carry it are released.</p></div>
+      </div>
+    </details>
+
     <details class="card" id="s8">
       <summary>
         <div class="card-top"><span>#10</span><span class="id">S8</span><span class="pill wait">On hold until iec-4</span><span class="chev" aria-hidden="true">›</span></div>
@@ -1043,6 +1055,7 @@ footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)
           <ul>
             <li><b>Library references, follow-ups (R25):</b> a quick fix "Add library reference X" on an unresolved name a stub pack knows; "Remove Library Reference"; an "Add through XAE" route through the Automation Interface.</li>
             <li><b>Library tools, follow-up (R24):</b> once packs carry one-line summaries, PLC Libraries can show them as tooltips.</li>
+            <li><b>Stub packs, follow-ups (R27 review):</b> the agents' <code>run_tests</code> leaves out the notes of a test run (stub versions, failed downloads) that the Test Explorer output shows; a malformed <code>dependencies</code> entry in the stub index can stop the library tools.</li>
             <li><b>Library completion, follow-ups (R26 review):</b> member completion for library types in <code>.test.st</code> files; parameters for <code>arr[1](</code> on an array of library blocks; fields for <code>x : Lib.ST_X := (</code>; <code>x.stX.</code> when <code>x</code> has a type written with its namespace.</li>
             <li><b>Stub packs, follow-ups (R23):</b> PLC Libraries does not list a pack's global constants (the pack does not record their GVL), and could show each library's mock category. Two libraries that declare one block (Tc2_NcDrive, Tc2_MC2_Drive) cannot both load until the fork resolves <code>Ns.X</code> per library (fork S20 item 92); three blocks wait for <code>ANY</code> parameters (fork S20 item 93 merged as #434 for FUNCTION inputs, reaching the toolkit with the re-pin; FB and METHOD inputs are item 95).</li>
             <li><b><code>__QUERYINTERFACE</code> / <code>__QUERYPOINTER</code> refusals not flagged (your XAE probe, Dec 2):</b> the language checks find nothing where XAE refuses a source interface that does not extend <code>__SYSTEM.IQueryInterface</code> (C0239) or a <code>__QUERYPOINTER</code> destination that is <code>PVOID</code> or not a pointer (C0241). The compile check gains them with fork S18 H.</li>
@@ -1204,6 +1217,7 @@ var PLAN = [
   { lane: 'TC Toolkit',     num: 27, id: 'R24', card: 'r24', name: 'Library tools for agents', est: '~3–4 d (my sizing)', start: '2026-12-11', end: '2026-12-11', status: 'done', actualStart: '2026-12-11T12:45:00Z', actualEnd: '2026-12-11T14:12:47Z' },
   { lane: 'TC Toolkit',     num: 28, id: 'R25', card: 'r25', name: 'Library refs + tcpkg', est: '~3–4.5 d (my sizing)', start: '2026-12-11', end: '2026-12-14', status: 'done', actualStart: '2026-12-11T14:30:00Z', actualEnd: '2026-12-11T21:11:48Z' },
   { lane: 'TC Toolkit',     num: 29, id: 'R26', card: 'r26', name: 'Libraries in completion', est: '~0.5 d (my sizing)', start: '2026-12-12', end: '2026-12-12', status: 'done', actualStart: '2026-12-12T09:24:15Z', actualEnd: '2026-12-12T10:02:43Z' },
+  { lane: 'TC Toolkit',     num: 30, id: 'R27', card: 'r27', name: 'Stub library versions', est: '~0.5 d (my sizing)', start: '2026-12-12', end: '2026-12-14', status: 'progress', actualStart: '2026-12-12T10:05:00Z' },
   { lane: 'STruC++ fork',   num: 1, id: 'S2',   card: 's2',   name: 'Fork compiler gaps',     est: '27.5 d → ~11.2 h', start: '2026-11-09', end: '2026-11-09', status: 'done', actualStart: '2026-11-09T12:04:17Z', actualEnd: '2026-11-09T23:16:55Z' },
   { lane: 'STruC++ fork',   num: 2, id: 'S3a',  card: 's3a',  name: 'False positives',        est: '3 d → ~1 h',  start: '2026-11-09', end: '2026-11-10', days: 0.3, status: 'done', actualStart: '2026-11-09T23:18:00Z', actualEnd: '2026-11-10T00:12:35Z' },
   { lane: 'STruC++ fork',   num: 3, id: 'S3b',  card: 's3b',  name: 'S2 follow-ups',          est: '7 d → ~3.5 h', start: '2026-11-10', end: '2026-11-12', days: 1.2, offset: 0.3, status: 'done', actualStart: '2026-11-10T00:14:00Z', actualEnd: '2026-11-12T00:20:00Z' },

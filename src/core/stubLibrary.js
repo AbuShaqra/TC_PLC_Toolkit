@@ -27,7 +27,7 @@ const fs = require('fs');
 const path = require('path');
 const {
     loadIndex, readCachedIndex, packFolder, ensurePack, ensureDocs,
-    defaultCacheDir, DEFAULT_INDEX_URL, STLIB_FORMAT
+    defaultCacheDir, DEFAULT_INDEX_URL, STLIB_FORMAT, stubLibraryVersion
 } = require('./stubPacks');
 
 /** The four folders every library symbol is listed under. */
@@ -65,6 +65,7 @@ const FOLDER_SET = new Set(FOLDERS);
  * @property {string} upper Upper-cased, for case-insensitive matching.
  * @property {string[]} dependencies
  * @property {LibraryCategory} [category]
+ * @property {string} [libraryVersion] The library version the pack describes, where the index says.
  * @property {string} docsFile A folder-mode docs file, or the cached docs path once docsOf has verified
  *   it; '' otherwise.
  * @property {string} stlibFile The cached `.stlib` ('' in download mode until it is fetched).
@@ -770,6 +771,7 @@ async function loadCatalog(options = {}) {
                     upper: name.toUpperCase(),
                     dependencies: Array.isArray(entry.dependencies) ? entry.dependencies.map(String) : [],
                     ...(category ? { category } : {}),
+                    ...(stubLibraryVersion(entry) ? { libraryVersion: stubLibraryVersion(entry) } : {}),
                     // Not trusted until docsOf has verified its SHA-256 through ensureDocs.
                     docsFile: '',
                     stlibFile,

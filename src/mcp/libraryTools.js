@@ -336,6 +336,7 @@ function createLibraryTools(env) {
                     const description = hasDocs && info.description ? `— ${info.description}` : '';
                     if (!hasDocs) undocumented++;
                     lines.push(`- ${lib.name}${lib.category ? `  [${categoryLabel(lib.category)}]` : ''}${description ? `  ${description}` : ''}`);
+                    if (lib.libraryVersion) lines.push(`    describes library version ${lib.libraryVersion}`);
                     if (lib.dependencies.length > 0) lines.push(`    depends on: ${lib.dependencies.join(', ')}`);
                 }
                 if (matching.length > shown.length) {
@@ -437,6 +438,7 @@ function createLibraryTools(env) {
                 const version = await catalog.versionOf(found);
                 const docs = docsResult.docs;
                 const lines = [`Library ${found.name}${version ? ` (pack version ${version})` : ''}`];
+                if (found.libraryVersion) lines.push(`Describes library version: ${found.libraryVersion} (the project may use another one)`);
                 if (found.category) lines.push(`Category: ${categoryLabel(found.category)}`);
                 if (docs && docs.description) lines.push(`Description: ${docs.description}`);
                 if (docs && docs.docUrl) lines.push(`Public page: ${docs.docUrl}`);
@@ -524,6 +526,7 @@ function createLibraryTools(env) {
                 const link = hit.docUrl || (docsResult.docs && docsResult.docs.docUrl) || '';
                 const lines = [
                     `Library: ${hit.library}${version ? ` (pack version ${version})` : ''}`,
+                    ...(lib && lib.libraryVersion ? [`Describes library version: ${lib.libraryVersion} (the project may use another one)`] : []),
                     `Symbol: ${hit.name}`,
                     `Folder: ${hit.folder}`,
                     `Kind: ${hit.kind}`,

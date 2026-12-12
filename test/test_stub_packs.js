@@ -16,7 +16,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const childProcess = require('child_process');
-const { stubPackDirs, stubPacksFor, referencedLibraries } = require('../src/core/stubPacks');
+const { stubPackDirs, stubPacksFor, referencedLibraries, stubVersionRelation, stubLibraryVersion } = require('../src/core/stubPacks');
 const { stlibTypes, withStubTypes, catalogLibraryNames } = require('../src/core/stubCatalog');
 const { runProjectTests } = require('../src/core/testRunner');
 const { resolveGpp, thisMachine } = require('../src/gpp');
@@ -38,8 +38,8 @@ function assert(cond, msg) {
 
 const sha = (data) => crypto.createHash('sha256').update(data).digest('hex');
 
-function plcproj(dir, refs) {
-    const blocks = refs.map((r) => `    <PlaceholderReference Include="${r}">\n      <DefaultResolution>${r}, * (Some Vendor)</DefaultResolution>\n      <Namespace>${r}</Namespace>\n    </PlaceholderReference>`).join('\n');
+function plcproj(dir, refs, version = '*') {
+    const blocks = refs.map((r) => `    <PlaceholderReference Include="${r}">\n      <DefaultResolution>${r}, ${version} (Some Vendor)</DefaultResolution>\n      <Namespace>${r}</Namespace>\n    </PlaceholderReference>`).join('\n');
     const file = path.join(dir, 'Demo.plcproj');
     fs.writeFileSync(file, `<?xml version="1.0" encoding="utf-8"?>\n<Project>\n  <ItemGroup>\n${blocks}\n  </ItemGroup>\n</Project>\n`);
     return file;
@@ -121,6 +121,30 @@ async function unit() {
         const loop = await stubPackDirs(proj, { cacheDir: path.join(temp, 'c3'), indexUrl: INDEX_URL, now,
             fetchImpl: fakeFetch(new Map([[INDEX_URL, Buffer.from(JSON.stringify(cyclic))], [`${base}LibA.stlib`, packA], [`${base}LibB.stlib`, packB]])) });
         assert(loop.used.length === 2, `a dependency cycle in the index (and a self-dependency) neither loops nor drops a pack (${loop.used})`);
+
+        // The library version a pack describes (index `libraryVersion`, optional).
+        const versioned = { ...index, libraries: { ...index.libraries, LibB: { ...index.libraries.LibB, libraryVersion: '3.3.75.0' } } };
+        const at = async (version) => (await stubPackDirs(plcproj(temp, ['LibB'], version), { cacheDir: path.join(temp, 'c5'), indexUrl: INDEX_URL, now,
+            fetchImpl: fakeFetch(new Map([[INDEX_URL, Buffer.from(JSON.stringify(versioned))], [`${base}LibA.stlib`, packA], [`${base}LibB.stlib`, packB]])) })).notes.join(' ');
+        const older = await at('3.3.40.0');
+        assert(/another version/.test(older) && /LibB \(stub 3\.3\.75\.0, project 3\.3\.40\.0\)/.test(older), `a run says when a stub describes another version than the project pins (${older})`);
+        assert(await at('3.3.75') === '' && await at('*') === '', 'the same version, or the latest installed, gives no note');
+        const cases = [['3.3.75.0', '3.3.75', 'same'], ['3.4', '3.3', 'other'], ['*', '3.3', 'latest'], ['newest', '3.3', 'latest'], ['3.3', '', 'unknown'], ['', '3.3', 'unknown'], ['3.3.40.0-rc1', '3.3.75.0', 'unknown'], ['4.0.0.0.1', '4.0.0.0', 'unknown']];
+        assert(cases.every(([p, s, want]) => stubVersionRelation(p, s) === want), 'only two concrete versions are called the same or different');
+        assert([{ toString: 1, valueOf: 1 }, 3.3, ['3.3.75.0'], '9'.repeat(400)].every((v) => stubLibraryVersion({ libraryVersion: v }) === ''), 'a malformed version in the index is ignored, and does not throw');
+        const overridden = async (resolution) => {
+            const file = plcproj(temp, ['LibB'], '3.3.75.0');
+            fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('</Project>', `<ItemGroup><PlaceholderResolution Include="LibB"><Resolution>${resolution}</Resolution></PlaceholderResolution></ItemGroup></Project>`));
+            return (await stubPackDirs(file, { cacheDir: path.join(temp, 'c5'), indexUrl: INDEX_URL, now, fetchImpl: fakeFetch(new Map()) })).notes.join(' ');
+        };
+        assert(/project 3\.3\.40\.0/.test(await overridden('LibB, 3.3.40.0 (Acme)')), 'the project\'s own resolution decides the version');
+        await overridden('MyFork, 8.0.0 (Acme)');
+        assert(referencedLibraries(path.join(temp, 'Demo.plcproj')).has('MYFORK'), 'the library the project puts in its place is referenced too, as the editor has it');
+        assert(await overridden('MyFork, 8.0.0 (Acme)') === '', 'the version of another library, put in its place, is not compared');
+        assert(stubLibraryVersion({ libraryVersion: '**3**' }) === '' && stubLibraryVersion({}) === '' && stubLibraryVersion(null) === '', 'a version the index does not give, or not as a version, is not shown');
+        const versions = (await stubPacksFor(new Set(['LIBB']), { cacheDir: path.join(temp, 'c5'), indexUrl: INDEX_URL, now, fetchImpl: fakeFetch(new Map()) })).versions;
+        assert(versions.get('LIBB') === '3.3.75.0' && !versions.has('LIBA'), 'stubPacksFor gives the versions the index knows');
+        plcproj(temp, ['LibB', 'Unrelated']);
 
         const foreign = { ...index, platform: 'other' };
         const other = await stubPackDirs(proj, { cacheDir: path.join(temp, 'c4'), indexUrl: INDEX_URL, now,
@@ -223,6 +247,7 @@ async function catalog() {
         assert(packs.files.get('DEMOLIB') === stlib, 'a custom folder maps each pack name to its file');
         const filled = withStubTypes(entries, packs.files);
         assert(filled[0].types.length === types.length && filled[0].stub?.packVersion === '0.3.0' && filled[0].stub.partial === false, `an untyped library takes its pack's types, marked as stubs (${JSON.stringify(filled[0].stub)})`);
+        assert(filled[0].stub.libraryVersion === '' && withStubTypes(entries, packs.files, new Map([['DEMOLIB', '2.1.0.0']]))[0].stub.libraryVersion === '2.1.0.0', 'the library version a stub describes comes along when it is known');
         assert(filled[1] === entries[1], 'a library with no pack is left as it was');
         const [exportedFb, exportedStruct] = filled[2].types;
         assert(filled[2].types.length === 2 && exportedFb === entries[2].types[0], 'a library XAE exported gets no new types, and no parameters for a block (none is a fact there)');

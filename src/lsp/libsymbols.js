@@ -836,16 +836,19 @@ function parseIncludeTriple(include) {
  * @param {string} resolution Raw `<DefaultResolution>` text ('' when the element has none).
  * @param {string} namespace The declared namespace, in the .plcproj's spelling.
  * @param {Object} [index] The project's symbol index. Omit for the default registry.
+ * @param {string} [override] The project's own resolution of the placeholder, which decides instead of
+ *   `resolution`; '' for one that cannot be read, whose version is then not known.
  */
-function addCatalogEntry(kind, include, resolution, namespace, index) {
+function addCatalogEntry(kind, include, resolution, namespace, index, override) {
     const fromInclude = parseIncludeTriple(include);
     // DefaultResolution is the vendor's own naming and therefore wins; the Include is the fallback
     // (a pinned LibraryReference has no DefaultResolution at all).
-    const resolved = resolution ? parseDefaultResolution(resolution) : { title: '', version: '', company: '' };
+    const text = override || resolution;
+    const resolved = text ? parseDefaultResolution(text) : { title: '', version: '', company: '' };
     ensureLibraryRegistry(index).libraryCatalog.set(`${kind}|${include}|${namespace}`, {
         include: String(include || '').trim(),
         title: resolved.title || fromInclude.title || namespace,
-        version: resolved.version || fromInclude.version || '',
+        version: override === '' ? '' : resolved.version || fromInclude.version || '',
         company: resolved.company || fromInclude.company || '',
         namespace: namespace,
         kind: kind
@@ -980,7 +983,12 @@ function indexLibraryTitles(rootDir, index) {
 
             // The same three strings, kept whole this time: the "PLC Libraries" view shows the
             // library → namespace mapping, and this block is where all of it is already parsed.
-            addCatalogEntry(block.kind, block.include, block.resolution, namespace, index);
+            addCatalogEntry(block.kind, block.include, block.resolution, namespace, index, block.override);
+        }
+        // Last, and only a title no reference of its own claims: it would make that one ambiguous.
+        for (const block of blocks) {
+            const title = block.namespace && block.override ? block.override.split(',')[0] : '';
+            if (title && !reg.libraryTitles.has(normalizeTitle(title))) addLibraryTitle(title, block.namespace, index);
         }
     }
     return reg.namespaceNames.size;

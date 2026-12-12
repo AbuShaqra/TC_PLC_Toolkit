@@ -237,8 +237,10 @@ definitions on this machine may no longer match. *Don't show again* turns the of
 
 **A library with no local data** (a fresh clone has no `_Libraries` folder or `.tmc`) shows the
 definitions from its unit-test stub pack, when there is one (see [Library stubs](#library-stubs)): its
-row says **stub**, and its tooltip says where the definitions come from. They are declarations
-without any code, may describe another version than yours, and may leave out an input or output whose type the pack lacks.
+row says **stub**, and its tooltip says where the definitions come from. There is one stub per library, for one
+version of it: a row that says **stub for 3.3.75.0** means the stub describes that version while your project uses
+another one, or the latest installed. (A pack made from the public documentation alone does not say its version.)
+They are declarations without any code, and may leave out an input or output whose type the pack lacks.
 `tcToolkit.tests.libraryStubs` set to `off` turns this off too.
 
 **A library known only in part** (the `.tmc` from a build lists just the types your project uses) gets what is
@@ -795,7 +797,7 @@ Structured Text, and the answer says descriptions and links are not available.
 | `list_libraries` | The libraries, filtered by category or keyword, each with a one-line description and its dependencies. |
 | `find_library_symbol` | Which library declares a block, type, interface or global, and in which folder (DUT, GVL, ITF or POU). |
 | `get_library` | A library's description and its contents, grouped by folder. |
-| `get_library_symbol` | One symbol's full declaration (inputs, outputs, types and defaults) and a link to the vendor's public documentation. |
+| `get_library_symbol` | One symbol's full declaration (inputs, outputs, types and defaults), the library version it describes where the stub pack says, and a link to the vendor's public documentation. |
 | `suggest_libraries` | Libraries ranked for a task such as "read a drive parameter over SoE", each marked as already referenced by your `.plcproj`, installed and still to add in XAE's Library Manager, or not installed (the installed state is unknown where the store cannot be read). A not-installed library's line also carries the `tcpkg install` command (or the `tcpkg list` term when its package is unknown) when `tcpkg` is located; otherwise a note says to set `tcToolkit.libraries.tcpkgPath`. |
 | `add_library_reference` | Adds an installed library to a project's `.plcproj` — an unpinned reference, or one pinned to an installed version — with the namespace. Installed libraries only; it never installs anything and never runs `tcpkg`. |
 
@@ -1047,7 +1049,8 @@ How a test run uses them:
   [tc-toolkit-stubs](https://github.com/AbuShaqra/tc-toolkit-stubs), one compiled `.stlib` per library. They are
   downloaded once into `~/.tc-toolkit/library-stubs`, each file is checked against the release's SHA-256, they
   are refreshed at most once a day, and they are used from the cache when you are offline.
-- The **TC Toolkit Tests** output names the packs a run used.
+- The **TC Toolkit Tests** output names the packs a run used, and the ones that describe another version of the
+  library than the project pins.
 
 For example, a function block that switches a drive on through `MC_Power` (from `Tc2_MC2`) can be tested on its
 own. The test reads the stub instance's input to check what your code asked for:

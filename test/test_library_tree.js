@@ -23,7 +23,7 @@ require.cache['vscode-stub'] = {
         TreeItem: class { constructor(label, state) { this.label = label; this.collapsibleState = state; } },
         TreeItemCollapsibleState: { None: 0, Collapsed: 1 },
         ThemeIcon: class { constructor(id) { this.id = id; } },
-        MarkdownString: class { appendMarkdown() {} }
+        MarkdownString: class { constructor() { this.value = ''; } appendMarkdown(text) { this.value += text; } }
     }
 };
 
@@ -216,6 +216,25 @@ const provider = new TwinCatLibraryTreeDataProvider(async () => CATALOG);
     assert(pItem.contextValue === 'twincatLibraryMember', 'a property gets the Insert-at-Cursor menu');
     assert(insertTextForNode(bProps.find(p => p.property.name === 'Enabled')) === 'Enabled',
         `a property inserts its bare name (got ${JSON.stringify(insertTextForNode(bProps[0]))})`);
+
+    console.log('\n--- the library version a stub describes ---');
+    const row = (version, libraryVersion, partial = false) => {
+        const shown = provider.getTreeItem({ kind: 'library', entry: { ...CATALOG[0], title: 'LibX', company: 'Acme', version, types: [], stub: { packVersion: '0.6.0', libraryVersion, partial } } });
+        return { text: shown.description, tip: String(shown.tooltip.value) };
+    };
+    const other = row('3.3.40.0', '3.3.75.0');
+    assert(other.text === 'LibX 3.3.40.0 · Acme · stub for 3.3.75.0' && other.tip.includes('describe version 3.3.75.0, but this project uses 3.3.40.0'),
+        `a stub of another version says so on its row and in the tooltip (got ${JSON.stringify(other.text)})`);
+    const same = row('3.3.75', '3.3.75.0', true);
+    assert(same.text === 'LibX 3.3.75 · Acme · part stub' && same.tip.includes('describe the version this project uses'), `the same version needs no words on the row (got ${JSON.stringify(same.text)})`);
+    const latest = row('*', '3.3.75.0');
+    assert(latest.text.endsWith(' · stub for 3.3.75.0') && latest.tip.includes('uses the latest installed one'), `an unpinned library names the stub's version (got ${JSON.stringify(latest.text)})`);
+    const odd = row('3.3.40.0-rc1', '3.3.75.0');
+    const none = row('', '3.3.75.0');
+    assert(odd.text.endsWith(' · stub for 3.3.75.0') && odd.tip.includes('this project names 3.3.40.0-rc1') && none.tip.includes('could not be read'),
+        'a version that cannot be compared is called neither the same nor the latest');
+    const unknown = row('3.3.40.0', '');
+    assert(unknown.text.endsWith(' · stub') && unknown.tip.includes('may describe another version than yours'), 'a pack that does not say its version reads as before');
 
     console.log(`\n--- LIBRARY TREE TESTS COMPLETE with ${errors} error(s) ---`);
     process.exit(errors > 0 ? 1 : 0);

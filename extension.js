@@ -497,7 +497,8 @@ function activate(context) {
             // What a library lacks locally (all of it in a fresh clone with no _Libraries or .tmc; whatever the
             // project does not use otherwise) comes from its stub pack until the real one is known, under the same setting that gives unit tests their packs (R23).
             addStubTypes: async (catalog) => {
-                return withStubTypes(catalog, (await stubPacksForCatalog(catalog)).files);
+                const { files, versions } = await stubPacksForCatalog(catalog);
+                return withStubTypes(catalog, files, versions);
             }
         }
     );

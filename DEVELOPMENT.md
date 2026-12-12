@@ -1099,6 +1099,9 @@ src/
                         compiler builds every `.stlib` on `-L` into each test. `mode: 'off'`; `folder`
                         passes a user's own folder as it is. Never used by Compile Project.
                         stubPacksFor(names) is the same for a set of names and maps each pack to its file
+                        An index entry's optional `libraryVersion` is the library version its pack describes: shown
+                        by the Libraries view and the MCP library tools, and noted in a test run when the project
+                        pins another one (stubVersionRelation compares concrete versions only).
     stubCatalog         The "PLC Libraries" view's stub definitions: stlibTypes turns a `.stlib` manifest
                         into the view's type list (spelling from the pack's shipped ST source, since the
                         manifest upper-cases names); withStubTypes fills what is missing: all of an
