@@ -14,7 +14,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 
 ## S20 — review follow-ups of S18, S19, R18 and the test codegen (user 2026-12-05)
 
-**Status (2026-12-10):** in progress, paused after item 100 at the user's request (2026-12-10): items 1–100 merged as fork #267–#448 (each item below names its PR); 101–121 open, 101 next. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+**Status (2026-12-12):** in progress: items 1–106 merged as fork #267–#461 (each item below names its PR); 107–135 open. **Order (wrong values first):** 122, 107, 135 (a regression), 123, 124, 125, 115, 110, then 108, 109, 111–114, 116–119, 121 and 126–133 in number order, and 120 with 134 last. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -582,33 +582,36 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     changes (40 of 564 chunks lose dependencies on their own locals). **Left:** needing both libraries' `G_S` beside
     lib_d's member `G_S` is still refused; names in an unlowered ACTION or a property's getter/setter VAR blocks are
     not walked (pre-existing); archives built earlier keep the extra dependencies until rebuilt.
-101. **A library base found by load order (found by item 98's third review, predates it).** lib_n3 is built against
+101. **Done (#450, `d4550428`).** **A library base found by load order (found by item 98's third review, predates it).** lib_n3 is built against
     lib_n1 and declares `FB_D3 EXTENDS FB_K` (lib_n1's, with input `F_S`); lib_n2, loaded earlier, also declares
     `FB_K`. A program block `EXTENDS FB_D3` is type-checked against lib_n2's `FB_K`: `u(F_S := 3)` fails "FB_U has no
     input or output named F_S", while the generated C++ uses lib_n1's. A false refusal. Not started; queued after item 100.
-102. **A library alias type's default is dropped (found by item 97's seventh review, predates it).** A library
+102. **Done (#452, `92cd515d`).** **A library alias type's default is dropped (found by item 97's seventh review, predates it).** A library
     `TYPE TI : INT := lg.q; END_TYPE` gives a program `g : TI` no initial value (`inline TI G{};`); a library STRUCT
     field of type `TI` keeps it. To confirm with a constant default (a silent wrong value if so). Not started; queued
     after item 101.
-103. **A named `ARRAY[*]` type as an array element fails g++ (found by item 94's work, predates it).** With
+103. **Done (#454, `e98e4b39`).** **A named `ARRAY[*]` type as an array element fails g++ (found by item 94's work, predates it).** With
     `TYPE T : ARRAY[*] OF INT; END_TYPE`, an `ARRAY[0..1] OF T` lowers the element to `IEC_INT`. Item 94 refuses the
     inline form `ARRAY[..] OF ARRAY[*] OF …`. Not started; queued after item 102.
-104. **A library's named ARRAY TYPE is not known as an array (found by item 94's reviews, predates it).** With a
+104. **Done (#456, `9a48df98`).** **A library's named ARRAY TYPE is not known as an array (found by item 94's reviews, predates it).** With a
     library global of a named ARRAY TYPE, `y := gl[0]` with the wrong type and `gl := b` with other bounds are not
     flagged and fail g++; `REF(ss)` of an ARRAY OF a named ARRAY TYPE into a `REF_TO INT` likewise. Queued after 103.
-105. **Constants in plain ARRAY bounds resolved in the wrong scope (found by item 94's reviews, predate it).** Silent
+105. **Done (#458, `97c3c14d`).** **Constants in plain ARRAY bounds resolved in the wrong scope (found by item 94's reviews, predate it).** Silent
     wrong values: a METHOD's own `CONSTANT N` is ignored for its `ARRAY[0..N]` (the FB's N is used); a constant whose
     value names another constant is read in the flat FB+METHOD scope; a library base FB's `VAR CONSTANT` is invisible
     in a derived FB, so a same-named global is used; a `VAR_EXTERNAL p : ARRAY[0..N]` takes a shadowing local N. Also:
     an INTERFACE/METHOD parameter whose shape differs by a local N is accepted, and `STRING(GM)` with
     `GM := SIZEOF(INT)` fails g++. Queued after item 104.
-106. **ARRAY gaps g++ catches first (found by item 94's reviews, predate it).** A two-dimensional outer ARRAY of an
+106. **Done (#461, `272838ee`).** **ARRAY gaps g++ catches first (found by item 94's reviews, predate it).** A two-dimensional outer ARRAY of an
     ARRAY element: the flat initializer is refused and the nested one fails g++; `a[0].x` and `a[0](1)` on an array
     element are not checked; a VAR_EXTERNAL's outer bounds are never compared with its global's; a global
     `ARRAY OF POINTER TO INT` is accepted against an external `ARRAY OF INT`. Queued after item 105.
 107. **A CONFIGURATION `POINTER TO` global fails g++ (found by item 95's reviews, predates it).** Storing into a
     `VAR_GLOBAL gp : POINTER TO DINT` declared in a CONFIGURATION, `gp := ADR(t)` included, generates
-    `GP->write(&(D))`, and g++ fails: "'IEC_Ptr<int>' has no member named 'set'" (`iec_global.hpp:108`). Queued after 106.
+    `GP->write(&(D))`, and g++ fails: "'IEC_Ptr<int>' has no member named 'set'" (`iec_global.hpp:108`).
+    **Started 2026-12-12 and wider than recorded:** a REF_TO global fails the same way; and an index on such a pointer is
+    dropped, so `a := gp[1]` reads a wrong value with no error, and `gp[1] := 50` fails g++ but would overwrite the
+    pointer itself once the store builds. All three are fixed together.
 108. **A bare library enum value fails g++ (found by item 95's reviews, predates it).** A library enum's value used
     bare (`IF X1 = X1`, `e := LA`) when the program never names the enum type gives "'EA' has not been declared" /
     "'LA' was not declared". Queued after item 107.
@@ -667,20 +670,82 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     global) is refused "must be a constant expression". `lh.q` then fails g++ ("'LH' was not declared": the STRUCT is
     emitted before the globals), all in the program and from a library. Queued after item 120.
 
-**Found by the toolkit's re-pin (2026-12-12); the user fixes them in the fork.** The first two are breaks of item 99
-(#446): `95fa9e7` builds them when the block comes from another library (`TON`). The toolkit ships the fix for both as
-`resources/compiler/patches/library-struct-forward.patch` (on `58500a6`).
-- A library STRUCT with a `POINTER TO` a later STRUCT of the library that holds a function block fails g++ ("'ST_D' was
-  not declared in this scope"): `lateLibraryChunkBlocks` leaves a later TYPE in place, and only blocks are announced.
+**Left by finished items, planned 2026-12-12 (user: "plan what is not planned yet").** Re-checked on fork `58500a63` unless a line
+says "to re-check". 122 and 135 are new; the rest were notes
+inside finished items or in the fork's HANDOFF.
+
+122. **A library STRUCT that points to a STRUCT holding a function block fails g++ in the program (toolkit session,
+    2026-12-12; a regression of item 99 (fork #446) for a `TON`, older for a block of the same library).** `TYPE Outer
+    : STRUCT p : POINTER TO Inner; …` with `Inner` holding a `TON`: the library compiles, a program using it fails
+    with "'INNER' was not declared in this scope". The program's header emits `Outer` first and never declares
+    `Inner`. Fix written on fork branch `fix/library-struct-forward-decl`, in review. Existing archives need no
+    rebuild.
+123. **Default values that are lost in ARRAYs and test variables (silent wrong values) (left by item 106).** With `D :
+    INT := 7`: a partial list inside a STRUCT or FB initializer (`h : H := (f := [4])`) leaves the rest 0; so does a
+    STRUCT field whose ARRAY type has its own partial default, and `v : T1 := [6]` where `T1` has its own default. A
+    variable of a test file without an initial value is not initialised at all: `d1 : D` read 27004, 27193 and -12162
+    in three runs.
+124. **Other silent wrong values (left by items 85, 89 and 105).** A `VAR_INST` of a subrange (`s : INT(5..10)`)
+    starts at an arbitrary value, not 5. `ADR(gs.r)`, `r` a REFERENCE TO member of a CONFIGURATION STRUCT global,
+    gives the reference object's address, so `p^` reads garbage. `ARRAY[0..BIG - BM]` with constants past 2^53 is
+    computed in doubles: one element too few.
+125. **A wrong type through `^^` is accepted (left by item 88).** `rr^^ := 'abc'` with `rr : REF_TO REF_TO INT` builds
+    with no diagnostic; `pa^`, a whole ARRAY through a pointer, has no type either (`r := pa^` from an ARRAY OF INT
+    into an ARRAY OF REAL builds).
+126. **ARRAY forms that fail g++ (left by items 104 and 106).** A STRUCT field default naming a constant ARRAY; `[[1,
+    2.5], [3, 4]]` into a 2-D REAL ARRAY (mixed literal kinds); rows mixing TIME and LTIME; ARRAYs of four and more
+    dimensions, access and initial value; `s.a[1, 1]` on a one-dimensional ARRAY field is not checked.
+127. **Names and constants that fail g++ (left by items 79, 89 and 105, and found during item 107).** `STRING(NOPE)`
+    with an undeclared name and `STRING(EB)` with an enumeration value; a CASE label naming a variable (`CASE i OF
+    k:`); a CONFIGURATION global and a FUNCTION of one name (a global variable list reports it); a subrange from
+    LINT's minimum literal.
+128. **Address and REF_TO forms that fail g++ (left by items 24 and 85).** `rd := ADR(px^)` into a REF_TO;
+    `MAX(ADR(x), ADR(y))` given to a POINTER TO input; `rf = ADR(itf)` and `ADR(itf) = ADR(it2)` of interface
+    variables.
+129. **A PRIVATE METHOD called inside an FB call's argument reaches g++ (left by item 43).** `e1(i := H())` with `H`
+    PRIVATE in the base: "is private within this context". To re-check with it: a PROPERTY setter's body, and a
+    library's PRIVATE method through an ARRAY.
+130. **Valid code refused (left by items 27, 81 and 104).** A REFERENCE TO CHAR, WCHAR or a STRUCT bound to a variable
+    of an alias of it ("not supported yet"); `REF(SUPER^.x)`; `REF_TO ARRAY[0..1] OF INT`, both parse errors. To
+    re-check with it: an element of a library's ARRAY OF REF_TO, refused because the archive cannot describe it.
+131. **ANY inputs take elementary values only (left by items 93 and 95).** A STRUCT, ARRAY or enumeration given to an
+    `ANY` input is refused, and a test file cannot pass any value to one. **Needs the user's decision:** which of
+    these XAE accepts (a short XAE check first).
+132. **Test-file declarations and names (left by items 92, 94 and 105).** In a `--test` file: `ARRAY[0..N]` with a
+    constant `N` fails g++; `ARRAY[0..1] OF ARRAY[0..1] OF INT` does not parse; `LIB.X` is not resolved ("Undeclared
+    variable", from item 98's notes, to re-check).
+133. **Library lookups and archives (left by items 101, 102 and 104, and found during item 122).** The same library
+    found in two folders is emitted twice and fails g++ ("redefinition of 'TON::TON()'"). To re-check first, from the
+    items' notes: five passes still find a library base by its bare name (item 101 fixed the main ones); an alias of
+    an ARRAY of TIME; a library `ARRAY[*]` element; a library FB's inherited fields in the ARRAY check.
+134. **Wording and repeated warnings (left by items 98, 105 and 106; do it with item 120).** Names from library STRUCT
+    fields, aliases and globals are shown in upper case; one narrowing warning can appear twice when a default pads
+    both a 1-D and a 2-D list; an enumeration value naming a library constant without a value says only "is not a
+    constant".
+135. **More library forms that fail g++ in the program (found by item 122's review; the first is a second regression
+    of item 99 (fork #446)).** A library FUNCTION that names a block holding another block (`Calc(p : POINTER TO
+    Tree)`, called by `Node`, which `Tree` holds) pulls `Tree` ahead of `Node`: "field 'ROOT' has incomplete type
+    'NODE'". A METHOD's input default or VAR_INST initial value that calls a library FUNCTION needs that early place,
+    so the fix must keep it. Older: a program's TYPE that names a library ARRAY, alias or UNION of a STRUCT holding a
+    block (`TYPE CE : AI;`); `o.p.n` through a library STRUCT's REFERENCE TO field; `gb[1] := ADR(i)` on a library
+    global ARRAY OF POINTER TO a STRUCT is refused; STRUCTs that point at each other through a named pointer type,
+    also without a library.
+
+**Found by the toolkit's re-pin and stub work (2026-12-12), not in an item yet.** The toolkit ships a fix for item 122 and for
+the first line below as `resources/compiler/patches/library-struct-forward.patch` (on `58500a6`); the user fixes them in the
+fork, and the next re-pin drops the patch.
 - A library interface that EXTENDS a later one fails g++ ("invalid use of incomplete type 'class I_A'") when both are
-  emitted after the blocks: chunks follow source order for interfaces, so the base comes second.
-- The same interface order inside a project (not a library) fails g++ too, and did at `95fa9e7`.
+  emitted after the blocks (a second break of item 99, #446): chunks follow source order for interfaces, so the base
+  comes second. The same order inside a project fails too, and did at `95fa9e7`.
 - Left by the patch, older than it (its review): two or more interfaces deriving from a later base whose METHOD takes one
   of them (`I_B EXTENDS I_A`, `I_C EXTENDS I_B`, then `I_A` with a parameter `I_C`) come out before their base; among
   one library's interfaces only bases should order them, as a parameter needs just the announcement.
-- Also in a project: a STRUCT (or UNION) held by value that points back to its holder ("field 'H' has incomplete type":
-  the type sort counts a pointer as an ordering edge), and two UNIONs pointing to each other (only STRUCTs are announced).
-- `s.p.n` through a library STRUCT's `REFERENCE TO` field fails g++ ("no member named 'N'").
+- In a project: a STRUCT (or UNION) held by value that points back to its holder ("field 'H' has incomplete type": the
+  type sort counts a pointer as an ordering edge), and two UNIONs pointing to each other (only STRUCTs are announced).
+- An enumeration value of one library hides another library's TYPE of that name: with `(…, Float)` in library A and
+  `TYPE FLOAT : LREAL` in library B, a third library's `a : FLOAT` is refused "Undefined type 'FLOAT'"; with B alone
+  it builds.
+
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
