@@ -526,6 +526,7 @@ function createLibraryTools(env) {
                 const link = hit.docUrl || (docsResult.docs && docsResult.docs.docUrl) || '';
                 const lines = [
                     `Library: ${hit.library}${version ? ` (pack version ${version})` : ''}`,
+                    ...(lib && lib.libraryVersion ? [`Describes library version: ${lib.libraryVersion} (the project may use another one)`] : []),
                     `Symbol: ${hit.name}`,
                     `Folder: ${hit.folder}`,
                     `Kind: ${hit.kind}`,

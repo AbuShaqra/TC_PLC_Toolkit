@@ -42,7 +42,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `https://github.com/AbuShaqra/tc-toolkit-stubs/releases/latest/download/index.json` (format 1); the PLC
   Libraries view fills missing types and gaps from a pack (`stubCatalog.js`); **R26 gives them to completion and the
   syntax check** (`src/lsp/libraryStubs.js`; project references only; PR #146, #147). **R27:** an index entry may carry
-  `libraryVersion`, shown by `versionsDiffer` (`stubPacks.js`); packs up to 0.5.0 have none. All unreleased, no CHANGELOG entries yet. A non-`twincat3` index is refused. **Build is deliberately not wired** (a stub may omit a pin →
+  `libraryVersion`, shown by `stubVersionRelation` (`stubPacks.js`); packs up to 0.5.0 have none. All unreleased, no CHANGELOG entries yet. A non-`twincat3` index is refused. **Build is deliberately not wired** (a stub may omit a pin →
   false positive); **the index SHA-256 guards transport only** (signing is next if packs leave the user's own
   release). Compiler gaps found while building packs (still to schedule): a METHOD call on a VAR_IN_OUT FB,
   MOCK of a library FB, a STRUCT with BIT members, a macro-named enum value, `TO_DINT(enum)`.

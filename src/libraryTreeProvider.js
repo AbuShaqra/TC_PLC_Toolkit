@@ -33,7 +33,7 @@ const vscode = require('vscode');
 // lay a parameter list out identically.
 const { orderedParams, callTemplate } = require('./insertTemplates');
 const { LOOSE_PROJECT_KEY } = require('./lsp/projectMap');
-const { versionsDiffer } = require('./core/stubPacks');
+const { stubVersionRelation } = require('./core/stubPacks');
 
 /** What the view's description says when it is showing every project's libraries at once. */
 const UNION_DESCRIPTION = 'All projects';
@@ -522,10 +522,10 @@ class TwinCatLibraryTreeDataProvider {
     libraryItem(entry) {
         const item = new vscode.TreeItem(entry.namespace, vscode.TreeItemCollapsibleState.Collapsed);
         const titled = [entry.title, entry.version].filter(Boolean).join(' ');
-        // Named on the row when the row does not already say it: another version is pinned, or none is (`*`).
+        // Named on the row unless the row already says it, as the project's own version.
         const stubVersion = (entry.stub && entry.stub.libraryVersion) || '';
-        const pinned = /^\d/.test(String(entry.version || ''));
-        const otherStub = stubVersion !== '' && (!pinned || versionsDiffer(entry.version, stubVersion));
+        const relation = stubVersionRelation(entry.version, stubVersion);
+        const otherStub = stubVersion !== '' && relation !== 'same';
         item.description = (entry.company ? `${titled} · ${entry.company}` : titled) + (entry.stub ? ` · ${entry.stub.partial ? 'part stub' : 'stub'}${otherStub ? ` for ${stubVersion}` : ''}` : '');
         item.iconPath = new vscode.ThemeIcon('library');
 
@@ -547,9 +547,10 @@ class TwinCatLibraryTreeDataProvider {
                     : 'this machine has no local data for the library, so its blocks and types come from ')
                 + 'the TC Toolkit stub pack used by unit tests. '
                 + (stubVersion === '' ? 'They may describe another version than yours. '
-                    : pinned && otherStub ? `They describe version ${stubVersion}, but this project uses ${entry.version}. `
-                        : pinned ? 'They describe the version this project uses. '
-                            : `They describe version ${stubVersion}; this project uses the latest installed one. `)
+                    : relation === 'same' ? 'They describe the version this project uses. '
+                        : relation === 'other' ? `They describe version ${stubVersion}, but this project uses ${entry.version}. `
+                            : relation === 'latest' ? `They describe version ${stubVersion}; this project uses the latest installed one. `
+                                : `They describe version ${stubVersion}; ${entry.version ? `this project names ${entry.version}` : 'the project\'s version could not be read'}. `)
                 + 'They are declarations without any code, and may leave out an input or output whose type the pack lacks. '
                 + (entry.exported ? 'XAE\'s export has no struct fields, enum values or methods.'
                     : 'Run *Update Library Definitions* to get the real types and parameters from XAE.'));

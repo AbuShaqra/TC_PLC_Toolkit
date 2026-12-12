@@ -341,6 +341,7 @@ No estimates on purpose. Older reasons and numbers stay in [docs/handoff-finding
 
 **Toolkit**
 - **Library tools, follow-up (R24):** once packs carry one-line summaries, PLC Libraries can show them as tooltips.
+- **Stub packs, follow-ups (R27 review):** the agents' `run_tests` leaves out the notes of a test run (stub versions, failed downloads) that the Test Explorer output shows; a malformed `dependencies` entry in the stub index can stop the library tools.
 - **Library completion, follow-ups (R26 review):** member completion for library types in `.test.st` files; parameters for `arr[1](` on an array of library blocks; fields for `x : Lib.ST_X := (`; `x.stX.` when `x` has a type written with its namespace.
 - **Stub packs, follow-ups (R23):** the PLC Libraries view does not list a pack's global constants (the pack does not record their GVL); it could show each library's mock category once packs carry it. Packs for two libraries that declare one block (Tc2_NcDrive, Tc2_MC2_Drive) cannot both load until the fork resolves `Ns.X` per library (fork S20 item 92); three blocks wait for `ANY` parameters (fork S20 item 93 merged as #434 for FUNCTION inputs, reaching the toolkit with the re-pin; FB and METHOD inputs are item 95).
 - **`__QUERYINTERFACE` / `__QUERYPOINTER` refusals not flagged (user's XAE probe, 2026-12-02):** the language

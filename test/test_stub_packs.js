@@ -16,7 +16,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const childProcess = require('child_process');
-const { stubPackDirs, stubPacksFor, referencedLibraries, versionsDiffer, stubLibraryVersion } = require('../src/core/stubPacks');
+const { stubPackDirs, stubPacksFor, referencedLibraries, stubVersionRelation, stubLibraryVersion } = require('../src/core/stubPacks');
 const { stlibTypes, withStubTypes, catalogLibraryNames } = require('../src/core/stubCatalog');
 const { runProjectTests } = require('../src/core/testRunner');
 const { resolveGpp, thisMachine } = require('../src/gpp');
@@ -129,7 +129,16 @@ async function unit() {
         const older = await at('3.3.40.0');
         assert(/another version/.test(older) && /LibB \(stub 3\.3\.75\.0, project 3\.3\.40\.0\)/.test(older), `a run says when a stub describes another version than the project pins (${older})`);
         assert(await at('3.3.75') === '' && await at('*') === '', 'the same version, or the latest installed, gives no note');
-        assert(versionsDiffer('3.3.75.0', '3.3.75') === false && versionsDiffer('3.4', '3.3') && !versionsDiffer('*', '3.3') && !versionsDiffer('3.3', ''), 'only two concrete versions are compared');
+        const cases = [['3.3.75.0', '3.3.75', 'same'], ['3.4', '3.3', 'other'], ['*', '3.3', 'latest'], ['newest', '3.3', 'latest'], ['3.3', '', 'unknown'], ['', '3.3', 'unknown'], ['3.3.40.0-rc1', '3.3.75.0', 'unknown'], ['4.0.0.0.1', '4.0.0.0', 'unknown']];
+        assert(cases.every(([p, s, want]) => stubVersionRelation(p, s) === want), 'only two concrete versions are called the same or different');
+        assert([{ toString: 1, valueOf: 1 }, 3.3, ['3.3.75.0'], '9'.repeat(400)].every((v) => stubLibraryVersion({ libraryVersion: v }) === ''), 'a malformed version in the index is ignored, and does not throw');
+        const overridden = async (resolution) => {
+            const file = plcproj(temp, ['LibB'], '3.3.75.0');
+            fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('</Project>', `<ItemGroup><PlaceholderResolution Include="LibB"><Resolution>${resolution}</Resolution></PlaceholderResolution></ItemGroup></Project>`));
+            return (await stubPackDirs(file, { cacheDir: path.join(temp, 'c5'), indexUrl: INDEX_URL, now, fetchImpl: fakeFetch(new Map()) })).notes.join(' ');
+        };
+        assert(/project 3\.3\.40\.0/.test(await overridden('LibB, 3.3.40.0 (Acme)')), 'the project\'s own resolution decides the version');
+        assert(await overridden('MyFork, 8.0.0 (Acme)') === '', 'the version of another library, put in its place, is not compared');
         assert(stubLibraryVersion({ libraryVersion: '**3**' }) === '' && stubLibraryVersion({}) === '' && stubLibraryVersion(null) === '', 'a version the index does not give, or not as a version, is not shown');
         const versions = (await stubPacksFor(new Set(['LIBB']), { cacheDir: path.join(temp, 'c5'), indexUrl: INDEX_URL, now, fetchImpl: fakeFetch(new Map()) })).versions;
         assert(versions.get('LIBB') === '3.3.75.0' && !versions.has('LIBA'), 'stubPacksFor gives the versions the index knows');

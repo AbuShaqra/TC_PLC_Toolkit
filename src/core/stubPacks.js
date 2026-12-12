@@ -35,7 +35,7 @@ const INDEX_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 15000;
 const PACK_NAME = /^[A-Za-z0-9_]+$/;
 /** A concrete library version as XAE writes it (`3.3.75.0`). */
-const LIBRARY_VERSION = /^\d+(?:\.\d+){0,3}$/;
+const LIBRARY_VERSION = /^\d{1,9}(?:\.\d{1,9}){0,3}$/;
 /** A pack file's name (`<Lib>.stlib`, `<Lib>.docs.json`): one path component, never `.` or `..`. */
 const PACK_FILE = /^(?!\.\.?$)[A-Za-z0-9._-]+$/;
 
@@ -83,22 +83,25 @@ function referencedLibraries(plcprojPath) {
  * @returns {string} '' when the index does not say (an older index, or a pack made from the documentation).
  */
 function stubLibraryVersion(entry) {
-    const version = String((entry && entry.libraryVersion) || '').trim();
+    const version = entry && typeof entry.libraryVersion === 'string' ? entry.libraryVersion.trim() : '';
     return LIBRARY_VERSION.test(version) ? version : '';
 }
 
 /**
- * Whether a project uses another version of a library than its stub describes. Only two concrete versions are
- * compared (`3.3.75` is `3.3.75.0`): `*` is whatever is installed, which the project does not say.
- * @param {string} projectVersion
+ * How the version a project uses relates to the one its stub describes. Only two concrete versions are compared
+ * (`3.3.75` is `3.3.75.0`).
+ * @param {string} projectVersion As the project writes it.
  * @param {string} stubVersion
- * @returns {boolean}
+ * @returns {'same'|'other'|'latest'|'unknown'} `latest`: the project takes whatever is installed; `unknown`: one
+ *   of the two is missing or not a plain version (`3.3.40.0-rc1`).
  */
-function versionsDiffer(projectVersion, stubVersion) {
+function stubVersionRelation(projectVersion, stubVersion) {
     const [a, b] = [projectVersion, stubVersion].map((v) => String(v || '').trim());
-    if (!LIBRARY_VERSION.test(a) || !LIBRARY_VERSION.test(b)) return false;
+    if (!LIBRARY_VERSION.test(b)) return 'unknown';
+    if (/^(?:\*|newest)$/i.test(a)) return 'latest';
+    if (!LIBRARY_VERSION.test(a)) return 'unknown';
     const [pa, pb] = [a, b].map((v) => v.split('.').map(Number));
-    return [0, 1, 2, 3].some((i) => (pa[i] || 0) !== (pb[i] || 0));
+    return [0, 1, 2, 3].some((i) => (pa[i] || 0) !== (pb[i] || 0)) ? 'other' : 'same';
 }
 
 /**
@@ -125,10 +128,11 @@ function versionNotes(plcprojPath, used, versions) {
         } catch {
             continue; // written in a form we do not read: nothing to compare
         }
-        const names = [reference.title, block.include, ...block.namespaces].map((n) => String(n || '').trim().toUpperCase());
-        const name = used.find((u) => names.includes(u.toUpperCase()));
+        // By the library's own name: a pack found by the placeholder's name or the namespace only may be of
+        // another library than the one the project resolves it to.
+        const name = used.find((u) => u.toUpperCase() === reference.title.trim().toUpperCase());
         const stub = name && versions.get(name.toUpperCase());
-        if (stub && versionsDiffer(reference.version, stub)) differing.add(`${name} (stub ${stub}, project ${reference.version})`);
+        if (stub && stubVersionRelation(reference.version, stub) === 'other') differing.add(`${name} (stub ${stub}, project ${reference.version})`);
     }
     if (differing.size === 0) return [];
     return [`Library stubs of another version than the project uses: ${[...differing].join(', ')}. Declarations that changed between them may not match.`];
@@ -361,5 +365,5 @@ async function stubPackDirs(plcprojPath, options = {}) {
 
 module.exports = {
     stubPackDirs, stubPacksFor, referencedLibraries, defaultCacheDir, DEFAULT_INDEX_URL, STLIB_FORMAT,
-    stubLibraryVersion, versionsDiffer, loadIndex, packFolder, ensurePack, ensureDocs, readCachedIndex
+    stubLibraryVersion, stubVersionRelation, loadIndex, packFolder, ensurePack, ensureDocs, readCachedIndex
 };

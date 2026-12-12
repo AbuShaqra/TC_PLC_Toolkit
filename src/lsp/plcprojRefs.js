@@ -51,6 +51,9 @@ const PLCPROJ_SKIP_DIRS = PROJECT_SKIP_DIRS;
  * @property {'placeholder'|'reference'} kind Which element declared the reference.
  * @property {string} include Raw `Include` attribute ('' when the element has none).
  * @property {string} resolution Raw `<DefaultResolution>` text ('' when the element has none).
+ * @property {string} [override] The `<Resolution>` text of the project's `<PlaceholderResolution>` of the same
+ *           name, which then decides instead of `resolution`; '' when there is one we cannot read, absent when
+ *           there is none.
  * @property {string} namespace The FIRST `<Namespace>` tag in the block, trimmed ('' when the block
  *           declares none, or when that first tag is blank) — what libsymbols.js attributes archives
  *           and types to.
@@ -72,6 +75,9 @@ const refsCache = new Map();
 /** Only `<Namespace>` tags INSIDE a reference block count — the tag is generic enough that it also
  *  appears under `<Compile>`, and matching it document-wide would pick up unrelated settings. */
 const REFERENCE_BLOCK = /<(PlaceholderReference|LibraryReference)\b([^>]*)>([\s\S]*?)<\/\1>/g;
+
+/** A project's override of a placeholder: `<PlaceholderResolution Include="X"><Resolution>T, 1.0 (C)</Resolution>`. */
+const OVERRIDE_BLOCK = /<PlaceholderResolution\b[^>]*?\bInclude\s*=\s*"([^"]*)"[^>]*?(?:\/>|>([\s\S]*?)<\/PlaceholderResolution>)/g;
 
 /**
  * Parses the library reference blocks out of a `.plcproj`'s XML.
@@ -113,6 +119,15 @@ function parseLibraryReferences(xml) {
             namespace: first || '',
             namespaces
         });
+    }
+    for (const [, name, body = ''] of xml.matchAll(OVERRIDE_BLOCK)) {
+        const text = /<Resolution>([^<]+)<\/Resolution>/.exec(body);
+        for (const b of blocks) {
+            if (b.kind !== 'placeholder' || b.include.trim().toLowerCase() !== name.trim().toLowerCase()) continue;
+            const value = text ? text[1] : '';
+            // Set twice, differently: which one decides is not known.
+            b.override = b.override === undefined || b.override === value ? value : '';
+        }
     }
     return blocks;
 }

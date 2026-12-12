@@ -226,7 +226,10 @@ function withStubTypes(catalog, files, versions = new Map()) {
             const file = files.get(key);
             const pack = file ? typesFor(file) : null;
             if (!pack || pack.types.length === 0) continue;
-            const stub = { packVersion: pack.version, libraryVersion: versions.get(key) || '' };
+            // Only for a pack of the library's own name: one found by the placeholder's name or the namespace may
+            // be of another library, whose versions say nothing about this one's.
+            const ownName = key === String(entry.title || '').trim().toUpperCase();
+            const stub = { packVersion: pack.version, libraryVersion: (ownName && versions.get(key)) || '' };
             if (local.length === 0) return { ...entry, types: pack.types, stub: { ...stub, partial: false } };
             const { types, filled } = fillTypes(local, pack.types, exported);
             return filled > 0 ? { ...entry, types, stub: { ...stub, partial: true } } : entry;

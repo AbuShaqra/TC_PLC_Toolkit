@@ -297,5 +297,29 @@ try {
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* temp dir: ignore */ }
 }
 
+{
+    console.log('\n=== a placeholder the project resolves itself ===');
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tctk-override-'));
+    try {
+        const catalogWith = (name, overrides) => {
+            const root = path.join(temp, name);
+            fs.mkdirSync(root);
+            fs.writeFileSync(path.join(root, 'P.plcproj'), '<Project><ItemGroup><PlaceholderReference Include="LibX"><DefaultResolution>LibX, 3.3.75.0 (Acme)</DefaultResolution><Namespace>LibX</Namespace></PlaceholderReference></ItemGroup><ItemGroup>'
+                + overrides.map((o) => `<PlaceholderResolution Include="libx">${o}</PlaceholderResolution>`).join('') + '</ItemGroup></Project>');
+            const index = {};
+            indexLibraryTitles(root, index);
+            const [e] = getLibraryCatalog(index);
+            return `${e.title}|${e.version}|${e.company}`;
+        };
+        assert(catalogWith('none', []) === 'LibX|3.3.75.0|Acme', 'without an override the default resolution counts');
+        assert(catalogWith('version', ['<Resolution>LibX, 3.3.40.0 (Acme)</Resolution>']) === 'LibX|3.3.40.0|Acme', 'the override decides the version');
+        assert(catalogWith('other', ['<Resolution>MyFork, 8.0.0 (Me)</Resolution>']) === 'MyFork|8.0.0|Me', '... and the library');
+        assert(catalogWith('odd', ['<Other/>']) === 'LibX||Acme'
+            && catalogWith('twice', ['<Resolution>LibX, 1.0 (Acme)</Resolution>', '<Resolution>LibX, 2.0 (Acme)</Resolution>']) === 'LibX||Acme', 'an override that cannot be read, or is set twice differently, leaves the version unknown');
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+}
+
 console.log(`\n--- LIBRARY CATALOG TESTS COMPLETE with ${errors} errors ---`);
 process.exit(errors > 0 ? 1 : 0);
