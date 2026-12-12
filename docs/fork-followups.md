@@ -667,6 +667,15 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     global) is refused "must be a constant expression". `lh.q` then fails g++ ("'LH' was not declared": the STRUCT is
     emitted before the globals), all in the program and from a library. Queued after item 120.
 
+**Found by the toolkit's re-pin (2026-12-12); the user fixes them in the fork.** The first two are breaks of item 99
+(#446): `95fa9e7` builds them. The toolkit ships the fix for both as
+`resources/compiler/patches/library-struct-forward.patch` (on `58500a6`).
+- A library STRUCT with a `POINTER TO` a later STRUCT of the library that holds a function block fails g++ ("'ST_D' was
+  not declared in this scope"): `lateLibraryChunkBlocks` leaves a later TYPE in place, and only blocks are announced.
+- A library interface that EXTENDS a later one fails g++ ("invalid use of incomplete type 'class I_A'") when both are
+  emitted after the blocks: chunks follow source order for interfaces, so the base comes second.
+- The same interface order inside a project (not a library) fails g++ too, and did at `95fa9e7`.
+
 ## S18 — S17's follow-ups (user 2026-12-02)
 
 **Status (paused 2026-12-02 by the user, after batch B):** A merged as #241, B as #242 (development `0ca7eec`).

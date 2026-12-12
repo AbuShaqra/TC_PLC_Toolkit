@@ -194,8 +194,11 @@ public:
 /** A pointer's enumeration target as the IEC_ENUM_Var a VAR_IN_OUT binds (see iec_var_at in iec_var.hpp). */
 template<typename EnumType, std::enable_if_t<std::is_enum<EnumType>::value, int> = 0>
 inline IEC_ENUM_Var<EnumType>& iec_var_at(EnumType& target) noexcept {
-    static_assert(sizeof(IEC_ENUM_Var<EnumType>) == sizeof(EnumType),
+    static_assert(sizeof(IEC_ENUM_Var<EnumType>) == sizeof(EnumType) &&
+                      alignof(IEC_ENUM_Var<EnumType>) == alignof(EnumType),
                   "IEC_ENUM_Var must have the layout of its enumeration");
+    static_assert(std::is_standard_layout<IEC_ENUM_Var<EnumType>>::value,
+                  "IEC_ENUM_Var must be standard layout");
     return reinterpret_cast<IEC_ENUM_Var<EnumType>&>(target);
 }
 template<typename EnumType>

@@ -113,6 +113,14 @@ struct null_deref<IEC_REF_TO<T>> {
 template<typename T> class IEC_REFERENCE_TO;
 template<typename T> class IEC_Ptr;
 
+/**
+ * Marks the target of a REFERENCE TO or REF_TO as a variable C++ holds as its
+ * raw T, not in an IECVar<T> (a subrange's): `IEC_REFERENCE_TO<IEC_RAW<SRT>>`
+ * binds, and `IEC_REF_TO<IEC_RAW<SRT>>` points at, the `SRT` variable itself.
+ * Never instantiated.
+ */
+template<typename T> struct IEC_RAW;
+
 template<size_t MaxLen> class IECString;
 template<size_t MaxLen> class IECWString;
 template<size_t MaxLen> class IECStringVar;
@@ -158,6 +166,15 @@ template<typename T> struct ref_target { using type = typename value_target<T>::
 template<typename U> struct ref_target<IEC_REF_TO<U>> { using type = IEC_REF_TO<U>; };
 template<typename U> struct ref_target<IEC_REFERENCE_TO<U>> { using type = IEC_REFERENCE_TO<U>; };
 template<typename U> struct ref_target<IEC_Ptr<U>> { using type = IEC_Ptr<U>; };
+template<typename U> struct ref_target<IEC_RAW<U>> { using type = U; };
+
+/** The value a REFERENCE TO or REF_TO T reads and writes: T, or U for IEC_RAW<U>. */
+template<typename T> struct ref_value { using type = T; };
+template<typename U> struct ref_value<IEC_RAW<U>> { using type = U; };
+
+/** T is an IEC_REFERENCE_TO, which bind() takes by what it is bound to. */
+template<typename T> struct is_reference_to : std::false_type {};
+template<typename U> struct is_reference_to<IEC_REFERENCE_TO<U>> : std::true_type {};
 }  // namespace detail
 
 /**
@@ -167,13 +184,18 @@ template<typename U> struct ref_target<IEC_Ptr<U>> { using type = IEC_Ptr<U>; };
  * Note: References themselves are NOT forceable.
  * Writes through references land in the target, as any write does.
  *
- * @tparam T The underlying value type (e.g., INT_t, REAL_t)
+ * @tparam T The underlying value type (e.g., INT_t, REAL_t), or IEC_RAW<U>
+ *           for a variable C++ holds as its raw U, as a subrange is
  */
 template<typename T>
 class IEC_REF_TO {
 public:
-    using value_type = T;
-    /** What the reference points at: IECVar<T>, or T itself for a reference or pointer. */
+    /** The value read and written through the reference (U for IEC_RAW<U>). */
+    using value_type = typename detail::ref_value<T>::type;
+    /**
+     * What the reference points at: IECVar<T>, T itself for a reference or
+     * pointer, or the raw U of IEC_RAW<U>.
+     */
     using target_type = typename detail::ref_target<T>::type;
     using pointer_type = target_type*;
 
@@ -192,11 +214,15 @@ public:
     explicit IEC_REF_TO(pointer_type p) noexcept : ptr_(p) {}
 
     /**
-     * `ADR(x)` passed to a REF_TO input: exactly a pointer_type converts
-     * implicitly, so a literal 0 still reaches only the nullptr constructor.
+     * `ADR(x)` passed to a REF_TO input or compared with a REF_TO: a pointer
+     * converting to pointer_type (its own, or a derived function block's)
+     * converts implicitly, so a literal 0 still reaches only the nullptr
+     * constructor.
      */
     template<typename P,
-             typename std::enable_if<std::is_same<P, pointer_type>::value, int>::type = 0>
+             typename std::enable_if<std::is_pointer<P>::value &&
+                                         std::is_convertible<P, pointer_type>::value,
+                                     int>::type = 0>
     IEC_REF_TO(P p) noexcept : ptr_(p) {}
 
     /**
@@ -223,13 +249,21 @@ public:
     IEC_REF_TO& operator=(const IEC_REF_TO&) = default;
     IEC_REF_TO& operator=(IEC_REF_TO&&) = default;
 
-    /** A REF_TO a derived function block converts to a REF_TO its base (TwinCAT). */
+    /**
+     * A REF_TO a derived function block converts to a REF_TO its base
+     * (TwinCAT). Judged on U's target, so an IEC_RAW<U> (never complete) is
+     * never asked whether it derives.
+     */
     template<typename U,
-             typename std::enable_if<std::is_base_of<target_type, U>::value, int>::type = 0>
+             typename std::enable_if<std::is_base_of<target_type,
+                                                     typename detail::ref_target<U>::type>::value,
+                                     int>::type = 0>
     IEC_REF_TO(const IEC_REF_TO<U>& other) noexcept : ptr_(other.get()) {}
 
     template<typename U,
-             typename std::enable_if<std::is_base_of<target_type, U>::value, int>::type = 0>
+             typename std::enable_if<std::is_base_of<target_type,
+                                                     typename detail::ref_target<U>::type>::value,
+                                     int>::type = 0>
     IEC_REF_TO& operator=(const IEC_REF_TO<U>& other) noexcept {
         ptr_ = other.get();
         return *this;
@@ -440,13 +474,18 @@ public:
  * write — accessing it unbound raises the NullReference fault, as a NULL
  * REF_TO dereference does.
  *
- * @tparam T The underlying value type (e.g., INT_t, REAL_t)
+ * @tparam T The underlying value type (e.g., INT_t, REAL_t), or IEC_RAW<U>
+ *           for a variable C++ holds as its raw U, as a subrange is
  */
 template<typename T>
 class IEC_REFERENCE_TO {
 public:
-    using value_type = T;
-    /** What the reference is bound to: IECVar<T>, a STRUCT / function block itself, or a pointer variable itself. */
+    /** The value read and written through the reference (U for IEC_RAW<U>). */
+    using value_type = typename detail::ref_value<T>::type;
+    /**
+     * What the reference is bound to: IECVar<T>, a STRUCT / function block
+     * itself, a pointer variable itself, or the raw U of IEC_RAW<U>.
+     */
     using target_type = typename detail::ref_target<T>::type;
     using pointer_type = target_type*;
 
@@ -532,6 +571,17 @@ public:
         lock_ = nullptr;
 #endif
     }
+    /**
+     * A variable of another C++ type would bind a converted temporary, so reads
+     * and writes would miss the variable: refused at compile time instead.
+     */
+    template<typename U,
+             typename std::enable_if<
+                 !std::is_same<U, target_type>::value &&
+                 !std::is_base_of<target_type, U>::value &&
+                 !std::is_convertible<U&, target_type&>::value &&
+                 !detail::is_reference_to<U>::value, int>::type = 0>
+    void bind(const U& var) = delete;
 
     /**
      * Bind to what another reference is bound to (REF= from a reference).
@@ -577,13 +627,13 @@ public:
     /**
      * Implicit value access (get) - reads from target
      */
-    T get() const { return read(holds_itself{}); }
+    value_type get() const { return read(holds_itself{}); }
 
     /**
      * Implicit value assignment (set) - writes to target
      * Writes the target, as any write does
      */
-    void set(const T& value) { write(value, holds_itself{}); }
+    void set(const value_type& value) { write(value, holds_itself{}); }
 
     /**
      * Get underlying IECVar reference
@@ -593,11 +643,11 @@ public:
 
 private:
     /** The target is the T itself (a pointer, STRUCT or FB), not an IECVar<T> around it. */
-    using holds_itself = std::is_same<target_type, T>;
-    T read(std::true_type) const { return bound(); }
-    T read(std::false_type) const { return bound().get(); }
-    void write(const T& value, std::true_type) { bound() = value; }
-    void write(const T& value, std::false_type) { bound().set(value); }
+    using holds_itself = std::is_same<target_type, value_type>;
+    value_type read(std::true_type) const { return bound(); }
+    value_type read(std::false_type) const { return bound().get(); }
+    void write(const value_type& value, std::true_type) { bound() = value; }
+    void write(const value_type& value, std::false_type) { bound().set(value); }
 
     /**
      * The bound target; an unbound reference raises the NullReference fault
@@ -624,7 +674,7 @@ public:
     /**
      * Assignment operator writes through to target
      */
-    IEC_REFERENCE_TO& operator=(const T& value) {
+    IEC_REFERENCE_TO& operator=(const value_type& value) {
         set(value);
         return *this;
     }
@@ -632,7 +682,7 @@ public:
     /**
      * Implicit conversion to value type for reading
      */
-    operator T() const { return get(); }
+    operator value_type() const { return get(); }
 
     /**
      * A REFERENCE TO a pointer (`REFERENCE TO POINTER TO INT`): `r^` reaches
@@ -651,22 +701,22 @@ public:
     }
 
     // Arithmetic compound assignment operators (write through to target)
-    IEC_REFERENCE_TO& operator+=(const T& v) {
+    IEC_REFERENCE_TO& operator+=(const value_type& v) {
         set(get() + v);
         return *this;
     }
 
-    IEC_REFERENCE_TO& operator-=(const T& v) {
+    IEC_REFERENCE_TO& operator-=(const value_type& v) {
         set(get() - v);
         return *this;
     }
 
-    IEC_REFERENCE_TO& operator*=(const T& v) {
+    IEC_REFERENCE_TO& operator*=(const value_type& v) {
         set(get() * v);
         return *this;
     }
 
-    IEC_REFERENCE_TO& operator/=(const T& v) {
+    IEC_REFERENCE_TO& operator/=(const value_type& v) {
         set(get() / v);
         return *this;
     }
@@ -803,11 +853,292 @@ inline std::uintptr_t address_bits(T v) noexcept {
     return static_cast<std::uintptr_t>(v);
 }
 
+/**
+ * `F(SEL(g, ADR(x), ADR(y)))` into a POINTER TO or REF_TO input: the
+ * selected address converts to the input's type. The compiler checks that
+ * every ADR into a REF_TO is of its type; a POINTER TO takes any address.
+ */
+struct selected_address_value {
+    std::uintptr_t addr;
+    template<typename T>
+    operator IEC_Ptr<T>() const noexcept { return IEC_Ptr<T>(addr); }
+    template<typename T>
+    operator IEC_REF_TO<T>() const noexcept { return IEC_REF_TO<T>(addr); }
+};
+template<typename T>
+inline selected_address_value selected_address(const T& x) noexcept {
+    return selected_address_value{address_bits(x)};
+}
+
 /** `0 = r`, `NULL <> r`: a REF_TO compared with NULL on the right. */
 template<typename T>
 inline bool operator==(std::nullptr_t, const IEC_REF_TO<T>& r) noexcept { return r.is_null(); }
 template<typename T>
 inline bool operator!=(std::nullptr_t, const IEC_REF_TO<T>& r) noexcept { return !r.is_null(); }
+
+/** `ADR(x) = r`, `ADR(d) <> rb`: an address on the left of a REF_TO it converts to. */
+template<typename T, typename P,
+         typename std::enable_if<std::is_pointer<P>::value &&
+                                     std::is_convertible<P, typename IEC_REF_TO<T>::pointer_type>::value,
+                                 int>::type = 0>
+inline bool operator==(P p, const IEC_REF_TO<T>& r) noexcept { return r == IEC_REF_TO<T>(p); }
+template<typename T, typename P,
+         typename std::enable_if<std::is_pointer<P>::value &&
+                                     std::is_convertible<P, typename IEC_REF_TO<T>::pointer_type>::value,
+                                 int>::type = 0>
+inline bool operator!=(P p, const IEC_REF_TO<T>& r) noexcept { return r != IEC_REF_TO<T>(p); }
+
+namespace detail {
+/**
+ * Pointers A and B compare as addresses: one converts to the other (the same
+ * target, or a function block and a base it extends).
+ */
+template<typename A, typename B>
+struct addresses_compare
+    : std::integral_constant<bool, std::is_convertible<A, B>::value ||
+                                       std::is_convertible<B, A>::value> {};
+
+/** The object a POINTER TO U holds the address of, as a REF_TO U points at it. */
+template<typename U>
+inline typename ref_target<U>::type* ptr_target(const IEC_Ptr<U>& p) noexcept {
+    return static_cast<typename ref_target<U>::type*>(p.get_void());
+}
+}  // namespace detail
+
+/** `rd = rb`, `rb <> rd`: REF_TOs of related targets (a block and its base). */
+template<typename T, typename U,
+         typename std::enable_if<!std::is_same<T, U>::value &&
+                                     detail::addresses_compare<
+                                         typename IEC_REF_TO<T>::pointer_type,
+                                         typename IEC_REF_TO<U>::pointer_type>::value,
+                                 int>::type = 0>
+inline bool operator==(const IEC_REF_TO<T>& a, const IEC_REF_TO<U>& b) noexcept {
+    return a.get() == b.get();
+}
+template<typename T, typename U,
+         typename std::enable_if<!std::is_same<T, U>::value &&
+                                     detail::addresses_compare<
+                                         typename IEC_REF_TO<T>::pointer_type,
+                                         typename IEC_REF_TO<U>::pointer_type>::value,
+                                 int>::type = 0>
+inline bool operator!=(const IEC_REF_TO<T>& a, const IEC_REF_TO<U>& b) noexcept {
+    return !(a == b);
+}
+
+/**
+ * `rd = ADR(f)`, `ADR(f) <> rd`: a derived block's REF_TO beside the address of
+ * a base instance, which does not convert to the REF_TO; the REF_TO converts to it.
+ */
+template<typename T, typename P,
+         typename std::enable_if<std::is_pointer<P>::value &&
+                                     !std::is_convertible<P, typename IEC_REF_TO<T>::pointer_type>::value &&
+                                     std::is_convertible<typename IEC_REF_TO<T>::pointer_type, P>::value,
+                                 int>::type = 0>
+inline bool operator==(const IEC_REF_TO<T>& r, P p) noexcept { return r.get() == p; }
+template<typename T, typename P,
+         typename std::enable_if<std::is_pointer<P>::value &&
+                                     !std::is_convertible<P, typename IEC_REF_TO<T>::pointer_type>::value &&
+                                     std::is_convertible<typename IEC_REF_TO<T>::pointer_type, P>::value,
+                                 int>::type = 0>
+inline bool operator!=(const IEC_REF_TO<T>& r, P p) noexcept { return r.get() != p; }
+template<typename T, typename P,
+         typename std::enable_if<std::is_pointer<P>::value &&
+                                     !std::is_convertible<P, typename IEC_REF_TO<T>::pointer_type>::value &&
+                                     std::is_convertible<typename IEC_REF_TO<T>::pointer_type, P>::value,
+                                 int>::type = 0>
+inline bool operator==(P p, const IEC_REF_TO<T>& r) noexcept { return r.get() == p; }
+template<typename T, typename P,
+         typename std::enable_if<std::is_pointer<P>::value &&
+                                     !std::is_convertible<P, typename IEC_REF_TO<T>::pointer_type>::value &&
+                                     std::is_convertible<typename IEC_REF_TO<T>::pointer_type, P>::value,
+                                 int>::type = 0>
+inline bool operator!=(P p, const IEC_REF_TO<T>& r) noexcept { return r.get() != p; }
+
+/** `ri = pi`, `rb <> pd`, `pf = rd`: a REF_TO beside a POINTER TO of a related target. */
+template<typename T, typename U,
+         typename std::enable_if<detail::addresses_compare<
+                                     typename IEC_REF_TO<T>::pointer_type,
+                                     typename detail::ref_target<U>::type*>::value,
+                                 int>::type = 0>
+inline bool operator==(const IEC_REF_TO<T>& r, const IEC_Ptr<U>& p) noexcept {
+    return r.get() == detail::ptr_target(p);
+}
+template<typename T, typename U,
+         typename std::enable_if<detail::addresses_compare<
+                                     typename IEC_REF_TO<T>::pointer_type,
+                                     typename detail::ref_target<U>::type*>::value,
+                                 int>::type = 0>
+inline bool operator!=(const IEC_REF_TO<T>& r, const IEC_Ptr<U>& p) noexcept {
+    return r.get() != detail::ptr_target(p);
+}
+template<typename T, typename U,
+         typename std::enable_if<detail::addresses_compare<
+                                     typename IEC_REF_TO<T>::pointer_type,
+                                     typename detail::ref_target<U>::type*>::value,
+                                 int>::type = 0>
+inline bool operator==(const IEC_Ptr<U>& p, const IEC_REF_TO<T>& r) noexcept {
+    return r.get() == detail::ptr_target(p);
+}
+template<typename T, typename U,
+         typename std::enable_if<detail::addresses_compare<
+                                     typename IEC_REF_TO<T>::pointer_type,
+                                     typename detail::ref_target<U>::type*>::value,
+                                 int>::type = 0>
+inline bool operator!=(const IEC_Ptr<U>& p, const IEC_REF_TO<T>& r) noexcept {
+    return r.get() != detail::ptr_target(p);
+}
+
+namespace detail {
+/**
+ * Targets A and B are one variable's storage held two ways: an IECVar<X>
+ * and the raw X, as a subrange is held beside its base type.
+ */
+template<typename A, typename B>
+struct raw_and_wrapped
+    : std::integral_constant<bool, (std::is_arithmetic<B>::value &&
+                                    std::is_same<A, IECVar<B>>::value) ||
+                                       (std::is_arithmetic<A>::value &&
+                                        std::is_same<B, IECVar<A>>::value)> {};
+
+/** The address of a raw or wrapped target, as iec_var_at relates the two. */
+template<typename A>
+inline const void* storage_address(const A* p) noexcept {
+    static_assert(!std::is_arithmetic<A>::value ||
+                      (sizeof(IECVar<A>) == sizeof(A) && alignof(IECVar<A>) == alignof(A)),
+                  "IECVar<T> must have the layout of T");
+    return static_cast<const void*>(p);
+}
+
+/**
+ * Targets A and B are classes of no common line (two interfaces, or an
+ * interface and a block not deriving from it): one instance can still
+ * implement both, so they compare by the instance, as IEC_ITF does.
+ */
+template<typename A, typename B>
+struct unrelated_polymorphic
+    : std::integral_constant<bool, std::is_polymorphic<A>::value &&
+                                       std::is_polymorphic<B>::value &&
+                                       !std::is_base_of<A, B>::value &&
+                                       !std::is_base_of<B, A>::value> {};
+
+/** The instance a polymorphic target is part of, or null. */
+template<typename A>
+inline const void* instance_address(const A* p) noexcept {
+    return p == nullptr ? nullptr : dynamic_cast<const void*>(p);
+}
+}  // namespace detail
+
+/** `rsr = ri`, `ri <> REF(s)`: a subrange's REF_TO beside one of its base type. */
+template<typename T, typename U,
+         typename std::enable_if<detail::raw_and_wrapped<
+                                     typename IEC_REF_TO<T>::target_type,
+                                     typename IEC_REF_TO<U>::target_type>::value,
+                                 int>::type = 0>
+inline bool operator==(const IEC_REF_TO<T>& a, const IEC_REF_TO<U>& b) noexcept {
+    return detail::storage_address(a.get()) == detail::storage_address(b.get());
+}
+template<typename T, typename U,
+         typename std::enable_if<detail::raw_and_wrapped<
+                                     typename IEC_REF_TO<T>::target_type,
+                                     typename IEC_REF_TO<U>::target_type>::value,
+                                 int>::type = 0>
+inline bool operator!=(const IEC_REF_TO<T>& a, const IEC_REF_TO<U>& b) noexcept {
+    return !(a == b);
+}
+
+/** `rsr = pi`, `pi <> rsr`: a subrange's REF_TO beside a POINTER TO its base, or the reverse. */
+template<typename T, typename U,
+         typename std::enable_if<detail::raw_and_wrapped<
+                                     typename IEC_REF_TO<T>::target_type,
+                                     typename detail::ref_target<U>::type>::value,
+                                 int>::type = 0>
+inline bool operator==(const IEC_REF_TO<T>& r, const IEC_Ptr<U>& p) noexcept {
+    return detail::storage_address(r.get()) == detail::storage_address(detail::ptr_target(p));
+}
+template<typename T, typename U,
+         typename std::enable_if<detail::raw_and_wrapped<
+                                     typename IEC_REF_TO<T>::target_type,
+                                     typename detail::ref_target<U>::type>::value,
+                                 int>::type = 0>
+inline bool operator!=(const IEC_REF_TO<T>& r, const IEC_Ptr<U>& p) noexcept {
+    return !(r == p);
+}
+template<typename T, typename U,
+         typename std::enable_if<detail::raw_and_wrapped<
+                                     typename IEC_REF_TO<T>::target_type,
+                                     typename detail::ref_target<U>::type>::value,
+                                 int>::type = 0>
+inline bool operator==(const IEC_Ptr<U>& p, const IEC_REF_TO<T>& r) noexcept {
+    return r == p;
+}
+template<typename T, typename U,
+         typename std::enable_if<detail::raw_and_wrapped<
+                                     typename IEC_REF_TO<T>::target_type,
+                                     typename detail::ref_target<U>::type>::value,
+                                 int>::type = 0>
+inline bool operator!=(const IEC_Ptr<U>& p, const IEC_REF_TO<T>& r) noexcept {
+    return !(r == p);
+}
+
+/** `rsr = ADR(i)`, `ADR(s) <> ri`: a REF_TO beside the address of the other storage. */
+template<typename T, typename P,
+         typename std::enable_if<std::is_pointer<P>::value &&
+                                     detail::raw_and_wrapped<
+                                         typename IEC_REF_TO<T>::target_type,
+                                         typename std::remove_cv<
+                                             typename std::remove_pointer<P>::type>::type>::value,
+                                 int>::type = 0>
+inline bool operator==(const IEC_REF_TO<T>& r, P p) noexcept {
+    return detail::storage_address(r.get()) == detail::storage_address(p);
+}
+template<typename T, typename P,
+         typename std::enable_if<std::is_pointer<P>::value &&
+                                     detail::raw_and_wrapped<
+                                         typename IEC_REF_TO<T>::target_type,
+                                         typename std::remove_cv<
+                                             typename std::remove_pointer<P>::type>::type>::value,
+                                 int>::type = 0>
+inline bool operator!=(const IEC_REF_TO<T>& r, P p) noexcept {
+    return !(r == p);
+}
+template<typename T, typename P,
+         typename std::enable_if<std::is_pointer<P>::value &&
+                                     detail::raw_and_wrapped<
+                                         typename IEC_REF_TO<T>::target_type,
+                                         typename std::remove_cv<
+                                             typename std::remove_pointer<P>::type>::type>::value,
+                                 int>::type = 0>
+inline bool operator==(P p, const IEC_REF_TO<T>& r) noexcept {
+    return r == p;
+}
+template<typename T, typename P,
+         typename std::enable_if<std::is_pointer<P>::value &&
+                                     detail::raw_and_wrapped<
+                                         typename IEC_REF_TO<T>::target_type,
+                                         typename std::remove_cv<
+                                             typename std::remove_pointer<P>::type>::type>::value,
+                                 int>::type = 0>
+inline bool operator!=(P p, const IEC_REF_TO<T>& r) noexcept {
+    return !(r == p);
+}
+
+/** `ritf = ritf2`: REF_TOs of two interfaces compare the instance they refer to. */
+template<typename T, typename U,
+         typename std::enable_if<detail::unrelated_polymorphic<
+                                     typename IEC_REF_TO<T>::target_type,
+                                     typename IEC_REF_TO<U>::target_type>::value,
+                                 int>::type = 0>
+inline bool operator==(const IEC_REF_TO<T>& a, const IEC_REF_TO<U>& b) noexcept {
+    return detail::instance_address(a.get()) == detail::instance_address(b.get());
+}
+template<typename T, typename U,
+         typename std::enable_if<detail::unrelated_polymorphic<
+                                     typename IEC_REF_TO<T>::target_type,
+                                     typename IEC_REF_TO<U>::target_type>::value,
+                                 int>::type = 0>
+inline bool operator!=(const IEC_REF_TO<T>& a, const IEC_REF_TO<U>& b) noexcept {
+    return !(a == b);
+}
 
 namespace detail {
 /** The address a MEMCPY argument holds: a pointer's, or an integer's value. */
@@ -837,6 +1168,15 @@ inline IEC_ULINT MEMCPY(const D& dest, const S& src, std::size_t n) {
 }
 
 /**
+ * REF() of a variable held as its raw number (a subrange's): points at the
+ * variable itself, through IEC_RAW.
+ */
+template<typename T, typename std::enable_if<std::is_arithmetic<T>::value, int>::type = 0>
+inline IEC_REF_TO<IEC_RAW<T>> REF(T& var) noexcept {
+    return IEC_REF_TO<IEC_RAW<T>>(&var);
+}
+
+/**
  * REF() of a STRUCT or function block variable, which holds the value itself.
  */
 template<typename T, typename std::enable_if<detail::stored_directly<T>::value, int>::type = 0>
@@ -860,16 +1200,17 @@ inline IEC_REF_TO<IECWString<N>> REF(IECWStringVar<N>& var) noexcept {
 
 /**
  * REF() of a variable of a named STRING / WSTRING type (`TYPE T : STRING(10)`),
- * which is declared as the string itself. IECStringVar is exactly its string.
+ * which is declared as the string itself: the IECStringVar it is (iec_var_at,
+ * layout-checked).
  */
 template<size_t N>
 inline IEC_REF_TO<IECString<N>> REF(IECString<N>& var) noexcept {
-    return IEC_REF_TO<IECString<N>>(reinterpret_cast<IECStringVar<N>*>(&var));
+    return IEC_REF_TO<IECString<N>>(&iec_var_at(var));
 }
 
 template<size_t N>
 inline IEC_REF_TO<IECWString<N>> REF(IECWString<N>& var) noexcept {
-    return IEC_REF_TO<IECWString<N>>(reinterpret_cast<IECWStringVar<N>*>(&var));
+    return IEC_REF_TO<IECWString<N>>(&iec_var_at(var));
 }
 
 /**
@@ -1252,6 +1593,12 @@ template<typename T,
 inline IEC_REFERENCE_TO<T> ref_bind(T& var) noexcept {
     return IEC_REFERENCE_TO<T>(var);
 }
+/** A variable held as its raw number (a subrange's) binds as itself, through IEC_RAW. */
+template<typename T,
+         typename std::enable_if<std::is_arithmetic<T>::value, int>::type = 0>
+inline IEC_REFERENCE_TO<IEC_RAW<T>> ref_bind(T& var) noexcept {
+    return IEC_REFERENCE_TO<IEC_RAW<T>>(var);
+}
 template<typename E>
 inline IEC_REFERENCE_TO<E> ref_bind(IEC_ENUM_Var<E>& var) noexcept {
     return IEC_REFERENCE_TO<E>(var);
@@ -1263,6 +1610,23 @@ inline IEC_REFERENCE_TO<IECString<N>> ref_bind(IECStringVar<N>& var) noexcept {
 template<size_t N>
 inline IEC_REFERENCE_TO<IECWString<N>> ref_bind(IECWStringVar<N>& var) noexcept {
     return IEC_REFERENCE_TO<IECWString<N>>(var);
+}
+
+/**
+ * The binding a REFERENCE TO receives for a part of what `r` is bound to
+ * (`g.r.a`, `ls.r.arr[i]`): `f` gives that part from a pointer to the
+ * target. Under STRUCPP_THREADED it keeps the lock of the shared global
+ * `r`'s target lives in (bind_shared), as `r` does.
+ */
+template<typename R, typename F>
+inline auto iec_ref_member(const R& r, const char* name, iec_site site, F&& f)
+    -> decltype(ref_bind(f(static_cast<typename R::target_type*>(nullptr)))) {
+    auto& target = const_cast<typename R::target_type&>(iec_ref(r, name, site));
+    auto out = ref_bind(f(&target));
+#ifdef STRUCPP_THREADED
+    if (r.shared_lock() != nullptr) out.bind_shared(out.target(), *r.shared_lock());
+#endif
+    return out;
 }
 
 }  // namespace strucpp

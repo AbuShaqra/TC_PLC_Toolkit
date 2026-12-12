@@ -1,0 +1,120 @@
+diff --git a/src/backend/codegen.ts b/src/backend/codegen.ts
+index 457daa9..f25974c 100644
+--- a/src/backend/codegen.ts
++++ b/src/backend/codegen.ts
+@@ -961,6 +961,12 @@ const UNSIGNED_INTEGER_NAMES = new Set([
+   "LWORD",
+ ]);
+ 
++/** The base classes (upper-cased) a library chunk's class names in its head. */
++function libraryChunkBases(chunk: LibraryChunk): Set<string> {
++  const head = /^class [^:;{]*:([^{]*)\{/m.exec(chunk.header);
++  return new Set((head?.[1]?.match(/\w+/g) ?? []).map((n) => n.toUpperCase()));
++}
++
+ /**
+  * The `_MIN` / `_MAX` constants a library header chunk declares for the
+  * subrange TYPE emitted as `cppName`, each as its value when written as a
+@@ -1626,24 +1632,30 @@ export class CodeGenerator {
+     for (const block of this.lateLibraryChunkBlocks()) {
+       for (const chunk of block.chunks) {
+         if (!named.has(chunk.name.toUpperCase())) continue;
+-        if (chunk.kind === "functionBlock") {
+-          lines.push(`class ${chunk.name};`);
+-        } else if (
+-          chunk.kind === "type" &&
+-          block.archive.manifest.types.some(
+-            (t) =>
+-              t.name.toUpperCase() === chunk.name.toUpperCase() &&
+-              t.kind === "struct",
+-          )
+-        ) {
+-          lines.push(`struct ${chunk.name};`);
+-        }
++        const forward = this.libraryChunkForward(block.archive, chunk);
++        if (forward !== undefined) lines.push(forward);
+       }
+     }
+     for (const line of lines) this.emitHeader(line);
+     if (lines.length > 0) this.emitHeader("");
+   }
+ 
++  /** `class X;` / `struct X;` for a library function block or STRUCT chunk. */
++  private libraryChunkForward(
++    archive: StlibArchive,
++    chunk: LibraryChunk,
++  ): string | undefined {
++    if (chunk.kind === "functionBlock") return `class ${chunk.name};`;
++    const isStruct =
++      chunk.kind === "type" &&
++      archive.manifest.types.some(
++        (t) =>
++          t.name.toUpperCase() === chunk.name.toUpperCase() &&
++          t.kind === "struct",
++      );
++    return isStruct ? `struct ${chunk.name};` : undefined;
++  }
++
+   /**
+    * The reachable library chunks emitted after this compile's types, each
+    * after the chunks it depends on (across libraries too), ties in library
+@@ -1677,7 +1689,9 @@ export class CodeGenerator {
+       done.add(key);
+       // A later FB, TYPE or global of the same library is a body's dependency
+       // (archive order is its header order) and is not pulled forward. A later
+-      // FUNCTION is: a global's initial value may call it before its chunk.
++      // FUNCTION is: a global's initial value may call it before its chunk. So
++      // is a base: an interface is in source order and may extend a later one.
++      const bases = libraryChunkBases(entry.chunk);
+       for (const d of entry.chunk.deps) {
+         const dep = `${d.library}/${d.name}`;
+         const target = byKey.get(dep);
+@@ -1685,7 +1699,8 @@ export class CodeGenerator {
+           target !== undefined &&
+           d.library === entry.archive.manifest.name &&
+           target.index > entry.index &&
+-          target.chunk.kind !== "function"
++          target.chunk.kind !== "function" &&
++          !bases.has(target.chunk.name.toUpperCase())
+         ) {
+           continue;
+         }
+@@ -3526,21 +3541,28 @@ export class CodeGenerator {
+ 
+     // Inject reachable library chunks (header side).
+     //
+-    // Per archive: emit `// Library: <name>` header, then `class X;`
+-    // forward decls for every reachable functionBlock chunk
+-    // (libraries' FB classes are sometimes mutually-referential and
+-    // the bodies are emitted in declaration order — the forward
+-    // decls ahead of any body keep the layout linkable in every
+-    // ordering). Then emit each reachable chunk's `header` slice in
++    // Per archive: emit `// Library: <name>` header, then, the first
++    // time, `class X;` / `struct X;` forward decls for every reachable
++    // functionBlock and STRUCT chunk (libraries' FB classes are sometimes
++    // mutually-referential, and a STRUCT may point to one that holds a
++    // block and so comes later; the forward decls ahead of any body keep
++    // the layout linkable in every ordering). Then emit each reachable chunk's `header` slice in
+     // chunk-array order; types come first, FBs next, functions last
+     // because that's the order the library compiler emitted them
+     // before slicing.
+-    for (const block of this.lateLibraryChunkBlocks()) {
++    const lateBlocks = this.lateLibraryChunkBlocks();
++    const forwarded = new Set<StlibArchive>();
++    for (const block of lateBlocks) {
+       this.emitHeader(`// Library: ${block.archive.manifest.name}`);
+ 
+-      for (const chunk of block.chunks) {
+-        if (chunk.kind === "functionBlock") {
+-          this.emitHeader(`class ${chunk.name};`);
++      if (!forwarded.has(block.archive)) {
++        forwarded.add(block.archive);
++        for (const { archive, chunks } of lateBlocks) {
++          if (archive !== block.archive) continue;
++          for (const chunk of chunks) {
++            const forward = this.libraryChunkForward(archive, chunk);
++            if (forward !== undefined) this.emitHeader(forward);
++          }
+         }
+       }
+ 

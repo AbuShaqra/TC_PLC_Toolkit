@@ -37,8 +37,10 @@ Monaco bundles further components under `media/monaco-editor/vs/`:
 - Location: `resources/compiler/` (`compiler.cjs`, `libs/`), run as a separate Node.js process —
   never loaded into the extension; and its C++ runtime headers, `resources/compiler/include/`, which
   only the optional g++ build of generated C++ reads (they are passed to g++, never loaded either)
-- Version: 0.7.0, built from commit `95fa9e716dcd7dffe576701417afe074957ed564` of
-  https://github.com/AbuShaqra/STruCpp (a fork of https://github.com/Autonomy-Logic/STruCpp)
+- Version: 0.7.0, built from commit `58500a63224998dbb6b0be96d3a285e658c9fdeb` of
+  https://github.com/AbuShaqra/STruCpp (a fork of https://github.com/Autonomy-Logic/STruCpp),
+  changed (2026-12-12) by
+  [`resources/compiler/patches/library-struct-forward.patch`](resources/compiler/patches/library-struct-forward.patch)
 - Copyright © 2025 Autonomy® and contributors (see `resources/compiler/COPYING.RUNTIME`)
 - License: GNU General Public License version 3 (GPL-3.0-only) — full text at
   [`resources/compiler/LICENSE`](resources/compiler/LICENSE); licensing overview
@@ -47,8 +49,8 @@ Monaco bundles further components under `media/monaco-editor/vs/`:
   (`include/*.hpp`) and the two libraries are GPL-3.0-only WITH the STruC++ Runtime Library
   Exception, as `COPYING` lists them: C++ generated from your program may include them without
   your program becoming GPL-licensed
-- Corresponding source: the commit above —
-  https://github.com/AbuShaqra/STruCpp/tree/95fa9e716dcd7dffe576701417afe074957ed564 — with the
+- Corresponding source: the commit above with that patch applied —
+  https://github.com/AbuShaqra/STruCpp/tree/58500a63224998dbb6b0be96d3a285e658c9fdeb — with the
   build command and a checksum of every file in
   [`resources/compiler/SOURCE.md`](resources/compiler/SOURCE.md)
 

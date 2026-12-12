@@ -156,6 +156,14 @@ inline void iec_bind_shared(R& ref, T& target, GlobalVar<V>& global) {
     ref.bind(target);
 }
 
+/** `r : REFERENCE TO T := REF(x)` for `x` in the shared global `global`: created bound by iec_bind_shared. */
+template <typename R, typename T, typename V>
+inline R iec_shared_ref(T& target, GlobalVar<V>& global) {
+    R ref;
+    iec_bind_shared(ref, target, global);
+    return ref;
+}
+
 }  // namespace strucpp
 
 #endif  // STRUCPP_IEC_GLOBAL_HPP

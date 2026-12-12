@@ -6,7 +6,11 @@
  * fork, and records the exact commit it was built from (the GPL-3.0 corresponding-source link).
  *
  * Usage:
- *   node scripts/vendor-compiler.js <fork checkout> [--repo-url <url>]
+ *   node scripts/vendor-compiler.js <fork checkout> [--patch <file>]... [--repo-url <url>]
+ *
+ * `--patch` is for a fix the toolkit carries until the fork has it: the checkout is then HEAD with exactly
+ * those patches applied (`git apply`, not committed), and each one ships in `patches/`, since the commit
+ * alone is no longer the source of the files. Without it the checkout must be clean.
  *
  * The checkout must be clean (the recorded commit must BE the source of the files) and built:
  *   git -C <fork> checkout <commit> && (cd <fork> && npm ci && npm run build:bundle)
@@ -21,6 +25,7 @@
  *   LICENSE, COPYING, COPYING.RUNTIME              the fork's licence files, verbatim
  *   third-party/chevrotain-LICENSE.txt             Apache-2.0 (chevrotain and @chevrotain/*)
  *   third-party/lodash-es-LICENSE.txt              MIT
+ *   patches/<name>.patch         the changes to that commit the files were built with, if any
  *   SOURCE.md                    source repository, commit, build command, versions, SHA-256 of
  *                                every file above (test/test_vendored_compiler.js checks them)
  */
@@ -71,12 +76,25 @@ function main() {
     let repoUrl = DEFAULT_REPO_URL;
     const i = argv.indexOf('--repo-url');
     if (i >= 0) { repoUrl = argv[i + 1] || fail('--repo-url needs a value'); argv.splice(i, 2); }
-    if (argv.length !== 1) fail('usage: node scripts/vendor-compiler.js <fork checkout> [--repo-url <url>]');
+    /** @type {Array<{name: string, text: string}>} read now: they may lie in the directory replaced below */
+    const patches = [];
+    for (let p = argv.indexOf('--patch'); p >= 0; p = argv.indexOf('--patch')) {
+        const file = argv[p + 1] || fail('--patch needs a file');
+        patches.push({ name: path.basename(file), text: fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') });
+        argv.splice(p, 2);
+    }
+    if (argv.length !== 1) fail('usage: node scripts/vendor-compiler.js <fork checkout> [--patch <file>]... [--repo-url <url>]');
     const fork = path.resolve(argv[0]);
 
     const commit = git(fork, 'rev-parse', 'HEAD');
     const dirty = git(fork, 'status', '--porcelain', '--untracked-files=no');
-    if (dirty) fail(`${fork} has uncommitted changes; the vendored files must be built from a commit:\n${dirty}`);
+    if (dirty && !patches.length) fail(`${fork} has uncommitted changes; the vendored files must be built from a commit (or name them with --patch):\n${dirty}`);
+    if (patches.length) {
+        const diffLines = (text) => text.replace(/\r\n/g, '\n').split('\n').map(l => l.trimEnd()).filter(l => l && !l.startsWith('index ')).join('\n');
+        if (diffLines(git(fork, 'diff', 'HEAD')) !== diffLines(patches.map(p => p.text).join('\n'))) {
+            fail(`the uncommitted changes in ${fork} are not exactly ${patches.map(p => p.name).join(', ')} (one file per patch, in the order of git diff)`);
+        }
+    }
     const pkg = JSON.parse(fs.readFileSync(path.join(fork, 'package.json'), 'utf8'));
     const versionOf = (name) => JSON.parse(fs.readFileSync(path.join(fork, 'node_modules', name, 'package.json'), 'utf8')).version;
 
@@ -103,9 +121,10 @@ function main() {
     if (missing.length) fail(`not found (is the checkout built? npm ci && npm run build:bundle):\n  ${missing.join('\n  ')}`);
 
     // The bundle must be no older than the commit, or it may not have been built from it.
-    const committedAt = Number(git(fork, 'log', '-1', '--format=%ct')) * 1000;
+    const changed = patches.length ? git(fork, 'diff', 'HEAD', '--name-only').split('\n').map(f => fs.statSync(path.join(fork, f)).mtimeMs) : [];
+    const committedAt = Math.max(Number(git(fork, 'log', '-1', '--format=%ct')) * 1000, ...changed);
     const bundleAt = fs.statSync(copies[0].from).mtimeMs;
-    if (bundleAt < committedAt) fail('dist/strucpp-bundle.cjs is older than HEAD; rebuild it (npm run build:bundle)');
+    if (bundleAt < committedAt) fail('dist/strucpp-bundle.cjs is older than its sources; rebuild it (npm run build:bundle)');
 
     let published;
     try { published = git(fork, 'branch', '-r', '--contains', commit); } catch (e) { published = ''; }
@@ -122,7 +141,12 @@ function main() {
         }
     }
 
-    const rows = copies.map(c => {
+    for (const p of patches) {
+        fs.mkdirSync(path.join(TARGET, 'patches'), { recursive: true });
+        fs.writeFileSync(path.join(TARGET, 'patches', p.name), p.text, 'utf8');
+    }
+
+    const rows = [...copies, ...patches.map(p => ({ to: `patches/${p.name}` }))].map(c => {
         const file = path.join(TARGET, c.to);
         return `| \`${c.to}\` | ${fs.statSync(file).size} | \`${sha256(file)}\` |`;
     });
@@ -141,6 +165,10 @@ function main() {
         `- Repository: ${repoUrl}`,
         `- Commit: \`${commit}\``,
         `- Source at that commit: ${repoUrl}/tree/${commit}`,
+        ...(patches.length ? [
+            `- **Changed from that commit** by ${patches.map(p => `\`patches/${p.name}\``).join(', ')}, which the repository does not hold:`,
+            '  the source of these files is the commit with the patch applied (`git apply` before the build).'
+        ] : []),
         `- Compiler version: ${pkg.version}`,
         '- Built with: `npm ci && npm run build:bundle` (Node.js 22 or newer)',
         '- `compiler.cjs` is that build\'s `dist/strucpp-bundle.cjs`, renamed; `libs/` holds two of the',

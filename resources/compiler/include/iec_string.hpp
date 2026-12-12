@@ -484,7 +484,9 @@ private:
 /** A pointer's IECString target as the IECStringVar a VAR_IN_OUT binds (see iec_var_at in iec_var.hpp). */
 template<size_t MaxLen>
 inline IECStringVar<MaxLen>& iec_var_at(IECString<MaxLen>& target) noexcept {
-    static_assert(sizeof(IECStringVar<MaxLen>) == sizeof(IECString<MaxLen>), "IECStringVar must have the layout of IECString");
+    static_assert(sizeof(IECStringVar<MaxLen>) == sizeof(IECString<MaxLen>) && alignof(IECStringVar<MaxLen>) == alignof(IECString<MaxLen>),
+                  "IECStringVar must have the layout of IECString");
+    static_assert(std::is_standard_layout<IECStringVar<MaxLen>>::value, "IECStringVar must be standard layout");
     return reinterpret_cast<IECStringVar<MaxLen>&>(target);
 }
 template<size_t MaxLen>

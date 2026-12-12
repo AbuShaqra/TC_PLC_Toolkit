@@ -479,7 +479,9 @@ private:
 /** A pointer's IECWString target as the IECWStringVar a VAR_IN_OUT binds (see iec_var_at in iec_var.hpp). */
 template<size_t MaxLen>
 inline IECWStringVar<MaxLen>& iec_var_at(IECWString<MaxLen>& target) noexcept {
-    static_assert(sizeof(IECWStringVar<MaxLen>) == sizeof(IECWString<MaxLen>), "IECWStringVar must have the layout of IECWString");
+    static_assert(sizeof(IECWStringVar<MaxLen>) == sizeof(IECWString<MaxLen>) && alignof(IECWStringVar<MaxLen>) == alignof(IECWString<MaxLen>),
+                  "IECWStringVar must have the layout of IECWString");
+    static_assert(std::is_standard_layout<IECWStringVar<MaxLen>>::value, "IECWStringVar must be standard layout");
     return reinterpret_cast<IECWStringVar<MaxLen>&>(target);
 }
 template<size_t MaxLen>
