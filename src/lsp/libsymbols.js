@@ -1866,15 +1866,20 @@ function indexLibrarySignatures(rootDir, index, listing) {
  * only methods are added, as bare names. Purely additive; every enriched node stays `external: true`, so
  * nothing here can license a diagnostic.
  *
- * Must run AFTER indexLibrarySignatures: it enriches types already filed under a namespace (the tree only
- * shows those) and never introduces new ones. Mutates the registry's own type objects in place, which
+ * A library XAE has not exported (`exportedLibraries`) also gets every type this list names and nothing else
+ * describes: an installed library then completes and is known to the syntax check with no export, no build and no
+ * stub pack. A function and a function block look alike in the list, so one that cannot be told is filed as
+ * `opaque` (known by name only).
+ *
+ * Must run AFTER indexLibrarySignatures: whatever the signatures or the `.tmc` filed wins. Mutates the registry's own type objects in place, which
  * getLibraryCatalog then copies across the JSON-RPC boundary.
  * @param {string} rootDir Absolute workspace folder — its `.plcproj` library references (already in
  *        libraryCatalog) decide which browsercaches are read.
  * @param {Object} [index] The project's symbol index. Omit for the default registry.
+ * @param {string[]} [stores] The installed-library stores, for a test; default: this machine's.
  * @returns {{libraries: number, types: number, methods: number, properties: number, ms: number}}
  */
-function indexBrowserCache(rootDir, index) {
+function indexBrowserCache(rootDir, index, stores) {
     const started = Date.now();
     const stats = { libraries: 0, types: 0, methods: 0, properties: 0, ms: 0 };
     if (!rootDir || !fs.existsSync(rootDir)) { stats.ms = Date.now() - started; return stats; }
@@ -1883,7 +1888,7 @@ function indexBrowserCache(rootDir, index) {
     for (const entry of reg.libraryCatalog.values()) {
         if (!entry.namespace) continue;
         // The .plcproj gives a library three spellings; any may be its Managed Libraries folder name.
-        const bcFile = findBrowserCacheFile(entry.company, [entry.title, entry.include, entry.namespace]);
+        const bcFile = findBrowserCacheFile(entry.company, [entry.title, entry.include, entry.namespace], entry.version, stores);
         if (!bcFile) continue;
         // Cached across projects, and NOT cloned: everything this function keeps out of `parsed` is
         // freshly constructed, so nothing it stores can alias the shared document (parseCache.js).
@@ -1908,6 +1913,9 @@ function indexBrowserCache(rootDir, index) {
         // A name that is also a type in its own right is NOT member-only — ActStop is a member,
         // MC_Power is both listed and declared. Resolve the overlap in favour of the type.
         for (const key of topLevel.keys()) memberNames.delete(key);
+
+        const exported = [entry.namespace, entry.title].some((n) => reg.exportedLibraries.has(String(n || '').toLowerCase()));
+        if (!exported) addBrowserCacheTypes(parsed, entry.namespace, index);
 
         const nsTypes = getTypeSystemNamespaceTypes(entry.namespace, index);
         if (nsTypes.length === 0) continue;
@@ -1944,6 +1952,27 @@ function indexBrowserCache(rootDir, index) {
 
     stats.ms = Date.now() - started;
     return stats;
+}
+
+/**
+ * Files what a browsercache names and the registry lacks: types under the namespace, variable lists as names.
+ * Every record is made here, so nothing aliases the shared parsed document. Members are added by the caller.
+ * @param {Map<string, import('./browserCache').BrowserCacheType>} parsed
+ * @param {string} namespace
+ * @param {Object} [index]
+ */
+function addBrowserCacheTypes(parsed, namespace, index) {
+    const reg = ensureLibraryRegistry(index);
+    const known = new Set(getTypeSystemNamespaceTypes(namespace, index).map((t) => t.name.toLowerCase()));
+    for (const [key, type] of parsed) {
+        if (!reg.librarySymbols.has(key)) reg.librarySymbols.set(key, type.name);
+        addNamespaceSymbol(namespace, type.name, index);
+        if (type.kind === 'gvl' || known.has(key)) continue;
+        /** @type {LibraryType} */
+        const record = { name: type.name, kind: type.kind === 'dut' || type.kind === 'pou' ? 'opaque' : type.kind, namespace, members: [] };
+        pushNamespaceType(record, index);
+        if (!reg.typeSystemTypes.has(key)) reg.typeSystemTypes.set(key, record);
+    }
 }
 
 /**
@@ -2155,7 +2184,8 @@ function makeLibraryNode(name, info) {
         methods: structured && info.methods
             ? info.methods.map(m => ({ name: m.name, returnType: m.returnType, variables: m.params }))
             : [],
-        properties: [],
+        // Names only, with no type: the type of an unknown property stays unknown.
+        properties: structured && info.properties ? info.properties.map(p => ({ name: p.name, type: '' })) : [],
         actions: []
     };
 }

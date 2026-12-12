@@ -20,7 +20,7 @@ const {
 } = require('../libsymbols');
 const { walkExtendsChain, resolvePathType, isCallParamScope } = require('../features/core');
 const { scopeLabel, nodeOfType } = require('./namedParams');
-const { LIB_KIND_ITEM, LIB_INTERNAL_NAME } = require('./libraryKinds');
+const { LIB_KIND_ITEM, LIB_INTERNAL_NAME, ARCHIVE_NOISE } = require('./libraryKinds');
 
 // sortText prefix for a library symbol the `.tmc` knows to be a real top-level type. A namespace's
 // string table cannot tell a type from an internal member name, so `Tc2_MC2.▮` is a mix of both;
@@ -100,6 +100,8 @@ function libraryNamespaceMembers(namespace, index) {
     const items = [];
     for (const name of names.values()) {
         if (STANDARD_TYPES.has(name.toUpperCase())) continue;
+        const key = name.toLowerCase();
+        if (ARCHIVE_NOISE.has(key) && !known.has(key) && !declared.has(key)) continue;
         items.push(rankNamespaceSymbol(name, label, known, declared, isMember));
     }
     return items;
@@ -272,7 +274,10 @@ function rankNamespaceSymbol(name, label, tmcTypes, bcTypes, isMember) {
  *          (an archive name has no members), which is the safe answer, not a bug.
  */
 function libraryTypeMembers(node, symbolIndex) {
-    const items = (node.variables || []).map(v => {
+    const owners = [node, ...walkExtendsChain(node, symbolIndex).ancestors];
+    const seen = new Set();
+    const first = name => !seen.has(name.toLowerCase()) && !!seen.add(name.toLowerCase());
+    const items = owners.flatMap(owner => owner.variables || []).filter(v => first(v.name)).map(v => {
         if (v.scope === 'ENUM') {
             return { label: v.name, kind: 20 /* EnumMember */, detail: `Enum Member (of ${node.name})` };
         }
@@ -286,13 +291,18 @@ function libraryTypeMembers(node, symbolIndex) {
     // The library FB's methods, and those it inherits. `.tmc` `<Method>` blocks are declared on the
     // type that owns them, so an inherited method is only reachable by walking `<ExtendsType>` — the
     // same walk a project FB gets.
-    for (const owner of [node, ...walkExtendsChain(node, symbolIndex).ancestors]) {
-        for (const m of (owner.methods || [])) {
+    for (const owner of owners) {
+        for (const m of (owner.methods || []).filter(x => first(x.name))) {
+            // No parameter list at all: only the name is known, so no return type is claimed either.
+            const known = m.returnType || m.variables;
             items.push({
                 label: m.name,
                 kind: 2 /* Method */,
-                detail: `Method : ${m.returnType || 'VOID'} (of ${owner.name})`
+                detail: `Method${known ? ` : ${m.returnType || 'VOID'}` : ''} (of ${owner.name})`
             });
+        }
+        for (const p of (owner.properties || []).filter(x => first(x.name))) {
+            items.push({ label: p.name, kind: 10 /* Property */, detail: `Property (of ${owner.name})` });
         }
     }
     return items;

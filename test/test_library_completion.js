@@ -52,6 +52,7 @@ const { parseAndIndexDocument, clearWorkspaceIndex, getWorkspaceSymbolIndex } = 
 const { indexXmlObject } = require('../src/lsp/xmlIndexer');
 const { provideCompletions } = require('../src/lsp/features');
 const { STANDARD_TYPES } = require('../src/lsp/builtins');
+const { ARCHIVE_NOISE } = require('../src/lsp/completion/libraryKinds');
 const { parseTwinCatXml } = require('../src/xmlParser');
 const { convertXmlToSt } = require('../src/stConverter');
 const { indexLibraryNamespaces, clearLibraryNamespaces } = require('../src/lsp/libraries');
@@ -351,7 +352,9 @@ try {
     // The list is that namespace's symbols, minus the elementary types every library's string table
     // carries because it *uses* them (`TcDynCollections.BOOL` is not a thing) — see
     // libraryNamespaceMembers. Measured 2026-07-20: 479 symbols, 478 offerable (BOOL is filtered).
-    const expected = dyn.filter(s => !STANDARD_TYPES.has(s.toUpperCase()));
+    // The project-information keys and declaration words of the string table are left out too (ARCHIVE_NOISE).
+    const expected = dyn.filter(s => !STANDARD_TYPES.has(s.toUpperCase()) && !ARCHIVE_NOISE.has(s.toLowerCase()));
+    assert(expected.length < dyn.length - 1 && !has(cNs, 'Author') && !has(cNs, 'END_VAR'), 'no project-information key or declaration word is offered');
     assert(cNs.length === expected.length && cNs.length > 0,
         `offers exactly TcDynCollections's symbols (${cNs.length})`);
     assert(has(cNs, 'FB_Hash_Map') && has(cNs, 'I_List') && has(cNs, 'ST_MAP_ENTRY'),

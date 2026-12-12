@@ -24,6 +24,7 @@ const PROPERTY = '{5a3b8626-d3e9-4f37-98b5-66420063d91e}';
 const ACCESSOR = '{792f2eb6-721e-4e64-ba20-bc98351056db}';   // Get/Set — a property's children
 const FOLDER = '{738bea1e-99bb-4f04-90bb-a7a567e74e3a}';
 const DUT = '{2db5746d-d284-4425-9f7f-2663a34b0ebc}';
+const GVL = '{ffbfa93a-b94d-45fc-a329-229860183b1d}';
 let g = 0; const oid = () => `{00000000-0000-0000-0000-${String(++g).padStart(12, '0')}}`;
 const node = (name, type, children) => children
     ? `<Node Name="${name}" TypeGUID="${type}" ObjectGUID="${oid()}">${children}</Node>`
@@ -50,8 +51,14 @@ const XML = `<?xml version="1.0" encoding="utf-8"?>
 
 const types = parseBrowserCache(XML);
 
-ok(types.size === 2, `only FB and interface become types — not the DUT (got ${types.size})`);
-ok(!types.has('st_data'), 'a DUT is not treated as a member-bearing type');
+ok(types.size === 3, `the FB, the interface and the data type, not the folder (got ${types.size})`);
+const dut = types.get('st_data');
+ok(dut && dut.kind === 'dut' && dut.methods.length === 0 && dut.properties.length === 0, 'a data type is known by name only');
+
+// A function and a function block share one TypeGUID: only its members or its name tell them apart.
+const kinds = parseBrowserCache(`<Library>${['F_Scale', 'FB_Plain', 'MC_Power', 'F_TRIG'].map(n => node(n, FB)).join('')}${node('Engine', FB, node('Start', METHOD))}${node('GVL_Const', GVL)}</Library>`);
+const kindOf = n => (kinds.get(n) || {}).kind;
+eqArr(['f_scale', 'fb_plain', 'mc_power', 'f_trig', 'engine', 'gvl_const'].map(kindOf), ['function', 'fb', 'pou', 'fb', 'fb', 'gvl'], 'a POU is named a function or a block only where the list shows it');
 
 const fb = types.get('fb_widget');
 ok(fb && fb.kind === 'fb', 'FB_Widget parsed as an fb');
@@ -136,6 +143,95 @@ console.log('\n--- namespace symbol ranking ---');
     const bare = rankNamespaceSymbol('MC_Power', 'Tc2_MC2', new Map(), new Map(), () => false);
     ok(bare.label === 'MC_Power' && bare.sortText === undefined,
         'with neither .tmc nor browsercache, symbols still list (untiered)');
+}
+
+// ---------------------------------------------------------------------------------------------
+// A library that is only installed: no export, no .tmc, no archive in the project, no stub pack.
+// ---------------------------------------------------------------------------------------------
+console.log('\n--- an installed library from its contents list alone ---');
+{
+    const fs = require('fs');
+    const os = require('os');
+    const path = require('path');
+    const { findBrowserCacheFile } = require('../src/lsp/browserCache');
+    const { indexLibraryTitles, indexBrowserCache, indexLibrarySignaturesFromXml, registerLibrarySymbolNodes, getLibraryCatalog } = require('../src/lsp/libsymbols');
+    const { indexLibraryNamespaces } = require('../src/lsp/libraries');
+    const { parseAndIndexDocument } = require('../src/lsp/parser');
+    const { provideCompletions, provideDiagnostics, setDiagnosticsConfig } = require('../src/lsp/features');
+    setDiagnosticsConfig({ memberAccess: true, callArguments: true, declarationTypes: true, typeCompatibility: true });
+
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tctk-contents-'));
+    try {
+        const store = path.join(tmp, 'store');
+        const install = (title, version, body) => {
+            const dir = path.join(store, 'Some Vendor', title, version);
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(path.join(dir, 'browsercache'), `<Library>${body}</Library>`);
+            return path.join(dir, 'browsercache');
+        };
+        const list = node('FB_Queue', FB, node('Push', METHOD) + node('Count', PROPERTY, node('Get', ACCESSOR))) + node('I_Queue', ITF, node('Push', ITF_METHOD))
+            + node('F_Hash', FB) + node('Merge', FB) + node('ST_Entry', DUT) + node('GVL_Limits', GVL);
+        const old = install('Vendor Queues', '3.9.0.0', node('FB_Old', FB));
+        const newest = install('Vendor Queues', '3.10.0.0', list);
+        install('Not Referenced', '1.0.0.0', node('FB_Stranger', FB));
+
+        const find = v => findBrowserCacheFile('Some Vendor', ['Vendor Queues'], v, [path.join(tmp, 'none'), store]);
+        ok(find('3.9.0.0') === old, 'the pinned version is read when it is installed');
+        ok(find('*') === newest && find('') === newest && find('1.2.3.4') === newest, '...else the newest, 3.10 being newer than 3.9');
+
+        const ws = path.join(tmp, 'ws');
+        fs.mkdirSync(ws);
+        fs.writeFileSync(path.join(ws, 'P.plcproj'), '<Project><ItemGroup><PlaceholderReference Include="Vendor Queues"><DefaultResolution>Vendor Queues, * (Some Vendor)</DefaultResolution><Namespace>VQ</Namespace></PlaceholderReference></ItemGroup></Project>');
+        const build = (signatures) => {
+            const index = {};
+            indexLibraryNamespaces(ws, index); // the scan's own order (lsp/libraryIndex.js)
+            indexLibraryTitles(ws, index);
+            if (signatures) indexLibrarySignaturesFromXml(signatures, index);
+            indexBrowserCache(ws, index, [store]);
+            return index;
+        };
+        const uri = 'file:///ws/MAIN.st';
+        const index = build('');
+        const load = code => { parseAndIndexDocument(code, uri, index); registerLibrarySymbolNodes(index, code); };
+        const at = (decl, body) => {
+            const marked = `PROGRAM MAIN\nVAR\n${decl}\nEND_VAR\n${body}\nEND_PROGRAM\n`;
+            const before = marked.slice(0, marked.indexOf('|'));
+            const code = marked.replace('|', '');
+            load(code);
+            return provideCompletions(code, { line: before.split('\n').length - 1, character: before.length - before.lastIndexOf('\n') - 1 }, index, uri);
+        };
+        const check = (decl, body) => {
+            const code = `PROGRAM MAIN\nVAR\n${decl}\nEND_VAR\n${body}\nEND_PROGRAM\n`;
+            load(code);
+            return provideDiagnostics(code, index, uri).map(d => d.message);
+        };
+        const labels = items => items.map(i => i.label).sort();
+
+        eqArr(labels(at('x : VQ.|', '')), ['FB_Queue', 'F_Hash', 'GVL_Limits', 'I_Queue', 'Merge', 'ST_Entry'], 'after the namespace: what the library declares, and only that');
+        const members = at('fb : FB_Queue;', 'fb.|');
+        eqArr(labels(members), ['Count', 'Push'], 'after an instance: its methods and properties, each once');
+        eqArr(members.map(i => i.detail).sort(), ['Method (of FB_Queue)', 'Property (of FB_Queue)'], '...claiming no return type, which is not known');
+        eqArr(labels(at('fb : VQ.FB_Queue;', 'fb.|')), ['Count', 'Push'], '...also when the type is written with its namespace');
+        const bare = labels(at('x : FB_Q|', ''));
+        ok(bare.includes('FB_Queue') && !bare.includes('FB_Stranger'), 'without the namespace: the block, and none of a library the project does not reference');
+
+        eqArr(check('fb : FB_Queue; q : VQ.FB_Queue; i : I_Queue; e : ST_Entry; n : INT;',
+            'fb(bAnything := TRUE, nOther => n);\nfb.Push(1, 2);\nn := fb.Count;\nn := fb.NotListed;\ni := fb;\ne.nField := n;\nn := F_Hash(n);\nn := Merge(a := n);\nn := VQ.F_Hash(n);\nn := GVL_Limits.nMax;'), [],
+        'the list never makes an error: what it cannot say (parameters, types, further members) is not judged');
+        ok(check('x : FB_Stranger;', '').length > 0, '...and a type of a library the project does not reference is still reported');
+
+        // What XAE exported is complete and says more: the list then only adds member names to it.
+        const sig = build('<Library><LibraryName>Vendor Queues</LibraryName><TypeSignatures><TypeSignature type="FunctionBlock"><Name>FB_Queue</Name><Inputs><Input><Name>bRun</Name><DataType>BOOL</DataType></Input></Inputs></TypeSignature></TypeSignatures></Library>');
+        const exported = getLibraryCatalog(sig)[0];
+        eqArr(exported.types.map(t => [t.name, t.members.length, t.methods.length]), [['FB_Queue', 1, 1]], 'an exported library keeps XAE\'s list of types, with the method names added');
+
+        const other = build('');
+        getLibraryCatalog(index)[0].types.find(t => t.name === 'FB_Queue').methods.push({ name: 'Leaked' });
+        ok(!build('').FB_Queue && !getLibraryCatalog(other)[0].types.find(t => t.name === 'FB_Queue').methods.some(m => m.name === 'Leaked')
+            && !getLibraryCatalog(build(''))[0].types.find(t => t.name === 'FB_Queue').methods.some(m => m.name === 'Leaked'), 'each project has records of its own, and nothing is put into its symbol index up front');
+    } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
 }
 
 console.log(`\n--- BROWSER CACHE TESTS COMPLETE with ${errors} error(s) ---`);

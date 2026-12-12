@@ -1380,7 +1380,8 @@ src/
     pragmaCatalog.json      GENERATED from Beckhoff Infosys by scripts/fetch-pragma-catalog.js
     pragmaCatalogExtra.json Hand-curated: real attribute names Infosys does not document
     librarySignatures.js  Parses library-signatures.xml (function sigs, FB I/O, global constants)
-    browserCache.js       Reads TwinCAT's per-library browsercache → FB/interface method + property NAMES
+    browserCache.js       Reads TwinCAT's per-library browsercache → the NAMES of a library's POUs, interfaces,
+                          data types and variable lists, and of its blocks' methods and properties
 .claude/
   settings.json         Committed project settings. Declares the SessionStart hook below — so a
                         clone needs no setup — and is the only settings file that is committed.
@@ -3343,7 +3344,9 @@ to 78 s, because `Object.keys()` on the index runs per identifier. Several sourc
 load-bearing (dropping any one resurrects false positives, or empties part of the Libraries view):
 the ZIP **archives** and the project **`.tmc`** (`libsymbols.js`), the **`.plcproj`** namespaces
 (`libraries.js`), the optional **`library-signatures.xml`** (`librarySignatures.js`), and TwinCAT's
-per-library **browsercache** (`browserCache.js`, for library FB/interface method + property *names*).
+per-library **browsercache** (`browserCache.js`): the method and property *names* of library blocks and
+interfaces and, for a library XAE has not exported, its types themselves (`addBrowserCacheTypes`), so any
+installed library completes without an export or a stub pack. Below every other local source, above the stubs.
 See [docs/handoff-findings.md](docs/handoff-findings.md) ("External symbols") for what each source uniquely provides and the traps.
 
 Each project's index carries its own copy of what `libraries.js`/`libsymbols.js` register — the

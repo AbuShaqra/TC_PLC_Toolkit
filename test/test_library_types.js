@@ -354,13 +354,11 @@ try {
     assert(has(cItf, 'Execute') && cItf.every(i => i.kind === 2),
         `I_Station.▮ offers its methods and nothing else (${cItf.length} items)`);
 
-    // A struct's *inherited* fields are deliberately NOT merged into the completion list — the
-    // ExtendsType walk in libraryTypeMembers covers methods only. The type model does follow the
-    // chain (see §4, where lookupMember resolves ST_Status's `bBusy` through ST_StationStatus), so
-    // this is a completion gap, not a broken chain. Asserted as it behaves, so a future fix moves it.
+    // A struct's inherited fields come with its own (the ExtendsType walk in libraryTypeMembers), as the type
+    // model resolves them (see §4, where lookupMember finds ST_Status's `bBusy` through ST_StationStatus).
     const cStation = record('ST_StationStatus.', completionsAt('ST_StationStatus.'));
-    assert(has(cStation, 'eState') && has(cStation, 'sName') && !has(cStation, 'bBusy'),
-        `ST_StationStatus.▮ offers its own fields; inherited ones are not merged (${cStation.length} items)`);
+    assert(has(cStation, 'eState') && has(cStation, 'sName') && has(cStation, 'bBusy'),
+        `ST_StationStatus.▮ offers its own fields and the inherited ones (${cStation.length} items)`);
 
     // Through an *instance*, and through a namespace-qualified declaration — how real code writes it.
     const cInst = record('stErr. (instance)', completionsAt('stErr.'));
