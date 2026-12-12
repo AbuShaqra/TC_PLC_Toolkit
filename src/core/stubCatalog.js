@@ -1,18 +1,21 @@
 /**
  * @file core/stubCatalog.js
- * @description The "PLC Libraries" view's definitions for a library the machine has no local data for, read
- * from that library's stub pack (R23, src/core/stubPacks.js).
+ * @description The "PLC Libraries" view's definitions for what the machine has no local data for, read from
+ * the library's stub pack (R23, src/core/stubPacks.js).
  *
  * A library's types normally come from the project's `.tmc`, the signature dumps and the `.compiled-library`
  * archives under `_Libraries/` (src/lsp/libsymbols.js). A fresh clone has none of those (they are git-ignored
  * and the archives are the vendor's), so its referenced libraries show "No indexed types". A stub pack holds
- * the same declarations, so a library with no local types gets them from its pack, marked as stubs.
- * Local data always wins: an entry that already has types is never touched.
+ * the same declarations, so what is missing comes from there, marked as a stub: a whole library, or the gaps in
+ * one the `.tmc` covers only in part (it lists just the types the project uses). Local data always wins: a stub
+ * never changes anything that is known. Once XAE has exported a library (*Update Library Definitions*,
+ * `entry.exported`), the stub adds only what that export cannot carry: struct fields, enum values, methods and
+ * properties of the types it lists. Every added type, field, method and property is marked.
  *
  * The `.stlib` manifest stores every name upper-cased, so the spelling comes from the pack's own ST source,
  * which the pack ships (the first spelling of each identifier wins).
  *
- * vscode-free, so `test/test_stub_catalog.js` runs it under plain Node.
+ * vscode-free, so `test/test_stub_packs.js` runs it under plain Node.
  */
 
 'use strict';
@@ -111,12 +114,77 @@ function stlibTypes(stlib) {
             types.push({ name: spell(t.name), kind: 'opaque', members: [], ...(t.baseType ? { returnType: typeText(t, spell) } : {}) });
         }
     }
-    return types;
+    // The compiler's own helper names (`__INLINE_…`), which the local catalog leaves out too.
+    return types.filter((t) => !t.name.startsWith('__'));
 }
 
 /**
- * Fill each catalog entry that has no types from its stub pack. Returns a new array; entries with types, and
- * entries no pack matches, come back as they were.
+ * One locally known type with its gaps filled from the same type in the stub: an empty list of fields, methods
+ * or properties, a missing return type, and the parameters of a method known only by name. What is added is
+ * marked `stub: true`.
+ * @param {any} local
+ * @param {any} stub
+ * @param {boolean} exported Whether XAE exported the library: a function's or function block's parameters and
+ *   return type are then known, so an empty list is a fact and not a gap.
+ * @returns {any} `local` itself when there was nothing to fill; else a copy marked `stub: 'part'`.
+ */
+function fillType(local, stub, exported) {
+    // The same name for another kind of thing is not the same type; an `opaque` one is known by name only.
+    if (local.kind !== stub.kind && local.kind !== 'opaque') return local;
+    const out = { ...local };
+    let filled = false;
+    const signatureKnown = exported && (local.kind === 'fb' || local.kind === 'function');
+    for (const list of signatureKnown ? ['methods', 'properties'] : ['members', 'methods', 'properties']) {
+        if ((local[list] || []).length === 0 && (stub[list] || []).length > 0) {
+            out[list] = stub[list].map((item) => ({ ...item, stub: true }));
+            filled = true;
+        }
+    }
+    if (!signatureKnown && stub.kind === 'function' && !local.returnType && stub.returnType) {
+        out.returnType = stub.returnType;
+        filled = true;
+    }
+    if ((local.methods || []).some((m) => !Array.isArray(m.params))) {
+        const byName = new Map((stub.methods || []).map((m) => [m.name.toUpperCase(), m]));
+        out.methods = local.methods.map((m) => {
+            const known = Array.isArray(m.params) ? null : byName.get(String(m.name).toUpperCase());
+            if (!known) return m;
+            filled = true;
+            return { ...m, params: known.params, returnType: m.returnType || known.returnType, stub: true };
+        });
+    }
+    return filled ? { ...out, kind: stub.kind, stub: 'part' } : local;
+}
+
+/**
+ * A partly known library's types with what its stub adds.
+ * @param {Array<any>} local
+ * @param {Array<any>} stubs
+ * @param {boolean} exported Whether XAE exported the library: its list of types is then complete.
+ * @returns {{types: Array<any>, filled: number}} `filled` counts the types added or completed.
+ */
+function fillTypes(local, stubs, exported) {
+    const byName = new Map(stubs.map((t) => [t.name.toUpperCase(), t]));
+    let filled = 0;
+    const types = local.map((type) => {
+        const key = String(type.name).toUpperCase();
+        const stub = byName.get(key);
+        byName.delete(key);
+        const result = stub ? fillType(type, stub, exported) : type;
+        if (result !== type) filled++;
+        return result;
+    });
+    for (const stub of exported ? [] : byName.values()) {
+        types.push({ ...stub, stub: 'all' });
+        filled++;
+    }
+    return { types, filled };
+}
+
+/**
+ * Fill each catalog entry from its stub pack: all of it when the machine knows none of its
+ * types (`stub.partial` false), else only the gaps. Returns a new array; an entry with nothing to fill, or no
+ * pack, comes back as it was.
  * @param {Array<Object>} catalog `custom/libraries` entries ({namespace, title, include, types …}).
  * @param {Map<string, string>} files Upper-cased pack name → `.stlib` path (stubPacksFor's `files`).
  * @returns {Array<Object>}
@@ -136,25 +204,28 @@ function withStubTypes(catalog, files) {
         return parsed.get(file);
     };
     return catalog.map((entry) => {
-        if ((entry.types || []).length > 0) return entry;
+        const local = entry.types || [];
+        const exported = entry.exported === true;
         for (const name of [entry.title, entry.include, entry.namespace]) {
             const file = files.get(String(name || '').trim().toUpperCase());
             const pack = file ? typesFor(file) : null;
-            if (pack && pack.types.length) return { ...entry, types: pack.types, stub: { packVersion: pack.version } };
+            if (!pack || pack.types.length === 0) continue;
+            if (local.length === 0) return { ...entry, types: pack.types, stub: { packVersion: pack.version, partial: false } };
+            const { types, filled } = fillTypes(local, pack.types, exported);
+            return filled > 0 ? { ...entry, types, stub: { packVersion: pack.version, partial: true } } : entry;
         }
         return entry;
     });
 }
 
 /**
- * The upper-cased names a catalog's untyped entries could match a pack by.
+ * The upper-cased names a catalog's libraries could match a pack by.
  * @param {Array<Object>} catalog
  * @returns {Set<string>}
  */
-function untypedLibraryNames(catalog) {
+function catalogLibraryNames(catalog) {
     const names = new Set();
     for (const entry of catalog) {
-        if ((entry.types || []).length > 0) continue;
         for (const name of [entry.title, entry.include, entry.namespace]) {
             const n = String(name || '').trim().toUpperCase();
             if (n) names.add(n);
@@ -163,4 +234,4 @@ function untypedLibraryNames(catalog) {
     return names;
 }
 
-module.exports = { stlibTypes, withStubTypes, untypedLibraryNames };
+module.exports = { stlibTypes, withStubTypes, catalogLibraryNames };

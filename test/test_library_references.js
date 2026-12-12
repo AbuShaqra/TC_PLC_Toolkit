@@ -17,10 +17,11 @@ const path = require('path');
 const {
     metadataFromStrings, libraryMetadata, folderMetadata, detectManagedLibraries,
     discoverInstalledLibraries, describeStore, isValidNamespace, maskXmlComments, compareVersions,
-    referenceBlock, addReferenceToPlcProj, addReferenceToFile, isReferenced, xaeIsRunning,
+    referenceBlock, addReferenceToPlcProj, addReferenceToFile, referencedVersion, setReferenceVersion, isReferenced, xaeIsRunning,
     clearMetadataCache, __metadataStats, MAX_ARCHIVE_BYTES
 } = require('../src/core/libraryReferences');
-const { makeLibraryZip } = require('./_libraryArchive');
+const { parseProjectInfo } = require('../src/core/libraryProjectInfo');
+const { makeLibraryZip, makeProjectInfo } = require('./_libraryArchive');
 // The command's pure pick helpers live beside its vscode glue; load them under a stub we can configure.
 const Module = require('module');
 const realLoad = Module._load;
@@ -30,7 +31,7 @@ Module._load = function (request) {
     return realLoad.apply(this, arguments);
 };
 const {
-    groupInstalledLibraries, versionChoices, activeProject, projectList, rootsFromSettings
+    addLibraryReference, changeLibraryVersion, reportReferenceWritten, groupInstalledLibraries, libraryPickItems, versionChoices, activeProject, projectList, rootsFromSettings
 } = require('../src/commands/libraryReferenceCommands');
 
 let errors = 0;
@@ -86,13 +87,18 @@ function plcproj(reference, eol = '\r\n') {
 
 function metadataTests() {
     const fields = metadataFromStrings(FIELDS);
-    assert(fields.title === 'Acme Library' && fields.company === 'Acme' && fields.version === '1.4.2'
+    assert(fields.placeholder === 'Acme Library' && fields.company === 'Acme' && fields.version === '1.4.2'
         && fields.namespace === 'AcmeNS' && fields.description === 'A demo library.',
         `the Project Information pairs are read from a string table (${JSON.stringify(fields)})`);
-    assert(metadataFromStrings([]).title === '' && metadataFromStrings(['Company', 'Acme']).company === 'Acme',
+    assert(metadataFromStrings([]).placeholder === '' && metadataFromStrings(['Company', 'Acme']).company === 'Acme',
         'an empty or partial table yields empty fields, never a guess');
-    assert(/^Acme Library$/.test(metadataFromStrings(['Project Information', 'Placeholder', 'Acme Library', 'Title', 'x']).title),
-        'Title (a GUID in CODESYS files) is not used as the title');
+    // The table stores each text once, so a value seen earlier is missing and something else follows its name
+    // (user report 2026-12-12: "Author", a GUID and "Placeholder" shown as titles and companies).
+    const shared = metadataFromStrings(['Project Information', 'Company', 'DefaultNamespace', 'Acme_NS', 'Version', 'Project',
+        'Placeholder', 'Author', 'Description', '{aecb3560-8a8a-40ab-9e88-42f4b333af8b}']);
+    assert(shared.company === '' && shared.placeholder === '' && shared.version === '' && shared.description === ''
+        && shared.namespace === 'Acme_NS', `a field name or an id is never taken as a value (${JSON.stringify(shared)})`);
+    assert(metadataFromStrings(['Placeholder', '85862565-9d02-4cdb-b491-115a38dc30fb']).placeholder === '', 'a bare GUID is not a placeholder');
     assert(isValidNamespace('Acme'), 'a plain namespace is a dotted IEC identifier');
     assert(isValidNamespace('Tc2_MC2') && isValidNamespace('A.B_C.D1'), 'underscores and dots are allowed');
     assert(!isValidNamespace('Acme Library') && !isValidNamespace('1Acme') && !isValidNamespace('A..B') && !isValidNamespace('A-B'),
@@ -240,6 +246,58 @@ async function archiveTests() {
     } finally {
         fs.rmSync(temp, { recursive: true, force: true });
     }
+}
+
+/** The `projectinfo` beside an installed library names each value explicitly, and wins over the archive. */
+async function projectInfoTests() {
+    const properties = {
+        Company: 'Acme', DefaultNamespace: 'Acme_NS', Version: '3.4.5.6', IsEndUserLibrary: false,
+        Placeholder: 'Acme Placeholder', Author: 'Acme', Description: 'A demo library.', Title: 'Acme Title'
+    };
+    const data = makeProjectInfo(properties);
+    const info = parseProjectInfo(data);
+    assert(info && info.title === 'Acme Title' && info.placeholder === 'Acme Placeholder' && info.company === 'Acme'
+        && info.version === '3.4.5.6' && info.namespace === 'Acme_NS' && info.description === 'A demo library.',
+        `a projectinfo file gives every field (${JSON.stringify(info)})`);
+    const same = parseProjectInfo(makeProjectInfo({ Title: 'Same', Placeholder: 'Same', DefaultNamespace: 'Same', Company: 'Same' }));
+    assert(same && same.title === 'Same' && same.placeholder === 'Same' && same.namespace === 'Same' && same.company === 'Same' && same.version === '',
+        'a text shared by several fields is read for each of them');
+    let survived = 0;
+    for (let cut = 0; cut < data.length; cut++) if (parseProjectInfo(data.subarray(0, cut)) !== null) survived++;
+    assert(survived === 0, 'a truncated file is never half-read');
+    const damaged = Buffer.from(data);
+    damaged[damaged.length - 2] = 0x77;
+    assert(parseProjectInfo(damaged) === null && parseProjectInfo(Buffer.from('not one')) === null && parseProjectInfo(makeProjectInfo({ Company: 'Acme' })) === null,
+        'an unknown opcode, another file and one without a title are refused');
+
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-librefs-info-'));
+    try {
+        clearMetadataCache();
+        const root = path.join(temp, 'store');
+        const dir = path.join(root, 'Acme', 'Acme Title', '3.4.5.6');
+        fs.mkdirSync(dir, { recursive: true });
+        const file = path.join(dir, 'acme.compiled-library-v3');
+        fs.writeFileSync(file, Buffer.concat([V3_MAGIC, Buffer.from('opaque')]));
+        assert((await libraryMetadata(file, [root])).namespace === '', 'an opaque library without projectinfo has no namespace');
+        fs.writeFileSync(path.join(dir, 'projectinfo'), data);
+        const meta = await libraryMetadata(file, [root]);
+        assert(meta.title === 'Acme Title' && meta.placeholder === 'Acme Placeholder' && meta.namespace === 'Acme_NS' && meta.description === 'A demo library.',
+            `a projectinfo added later is read (not the cached answer), for an opaque library too (${JSON.stringify(meta)})`);
+        fs.writeFileSync(path.join(dir, 'projectinfo'), 'damaged');
+        const fallback = await libraryMetadata(file, [root]);
+        assert(fallback.title === 'Acme Title' && fallback.company === 'Acme' && fallback.version === '3.4.5.6' && fallback.namespace === '',
+            'an unreadable projectinfo falls back to the folder names');
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+
+    const reference = { title: 'Acme Title', placeholder: 'Acme Placeholder', company: 'Acme', namespace: 'Acme_NS' };
+    const unpinned = addReferenceToPlcProj(plcproj(''), { ...reference, version: '*' });
+    assert(/<PlaceholderReference Include="Acme Placeholder">/.test(unpinned.block) && /<DefaultResolution>Acme Title, \* \(Acme\)</.test(unpinned.block),
+        'an unpinned reference includes the placeholder and resolves to the title');
+    assert(/<LibraryReference Include="Acme Title,3\.4\.5\.6,Acme">/.test(addReferenceToPlcProj(plcproj(''), { ...reference, version: '3.4.5.6' }).block),
+        'a pinned reference names the title');
+    assert(isReferenced(unpinned.text, { title: 'Other', placeholder: 'acme placeholder' }), 'a library is recognised by its placeholder');
 }
 
 async function cacheAndBoundsTests() {
@@ -491,6 +549,18 @@ function uiHelpers() {
     assert(groups.length === 1 && groups[0].library.title === 'Acme Library'
         && JSON.stringify(groups[0].versions) === '["1.5.0","1.0.0"]',
         'the first pick groups installed versions and hides a referenced library');
+    const lib = (title, company, version, extra = {}) => ({ title, placeholder: title, company, version, namespace: title, description: '', opaque: false, file: title + version, ...extra });
+    const ordered = groupInstalledLibraries([
+        lib('CmpLog', 'System', '3.5.0.0'), lib('Zeta', 'Acme', '1.0.0'), lib('Tc3_B', 'Beckhoff Automation GmbH', '1.0.0'),
+        lib('Tc3_A', 'Beckhoff Automation GmbH', '3.2.9.0', { namespace: 'Old_NS' }), lib('Tc3_A', 'Beckhoff Automation GmbH', '3.2.10.0', { opaque: true, description: '.. _label:\r\n\r\nFirst line.\r\nMore.' }),
+        lib('Tc3_A', 'Acme', '9.0.0', { namespace: '' })
+    ], plcproj(''));
+    const items = libraryPickItems(ordered, -1);
+    assert(items.map((item) => (item.kind === -1 ? `[${item.label}]` : item.label)).join(' ') === '[Beckhoff Automation GmbH] Tc3_A Tc3_B [Acme] Tc3_A Zeta [System] CmpLog',
+        `the picker groups by vendor: Beckhoff first, system libraries last (${items.map((item) => item.label).join(' ')})`);
+    assert(items[1].description === '3.2.10.0, 3.2.9.0' && items[1].detail === 'First line.' && items[1].group.library.version === '3.2.10.0',
+        'several installed versions are one row, newest first, with a one-line description');
+    assert(items[1].group.byVersion.get('3.2.9.0').namespace === 'Old_NS', 'each version keeps its own namespace');
     const commentedOnly = plcproj(`    <!--\n${referenceXml('Acme Library', 'AcmeNS')}    -->\n`);
     const commentedGroups = groupInstalledLibraries(libraries, commentedOnly);
     assert(commentedGroups.some((group) => group.library.title === 'Acme Library'),
@@ -528,16 +598,189 @@ function uiHelpers() {
         'absolute paths are kept as they are');
 }
 
+/** Re-pinning a referenced library changes its version and nothing else. */
+function versionChangeTests() {
+    const refs = [
+        '  <ItemGroup>',
+        '    <!-- <PlaceholderReference Include="VisuElems"><DefaultResolution>VisuElems, 1.0.0.0 (System)</DefaultResolution></PlaceholderReference> -->',
+        '    <PlaceholderReference Include="VisuElems">',
+        '      <DefaultResolution>System_VisuElems, 4.8.0.0 (System)</DefaultResolution>',
+        '      <Namespace>VisuElems</Namespace>',
+        '      <SystemLibrary>true</SystemLibrary>',
+        '    </PlaceholderReference>',
+        '    <PlaceholderReference Include="Other">',
+        '      <DefaultResolution>Other, 4.8.0.0 (System)</DefaultResolution>',
+        '    </PlaceholderReference>',
+        '    <LibraryReference Include="Tc2_A,3.5.1.0,Beckhoff, Automation GmbH">',
+        '      <Namespace>Tc2_A</Namespace>',
+        '    </LibraryReference>',
+        '  </ItemGroup>',
+        '  <ItemGroup>',
+        '    <PlaceholderResolution Include="VisuElems">',
+        '      <Resolution>System_VisuElems, 4.8.0.0 (System)</Resolution>',
+        '    </PlaceholderResolution>',
+        '  </ItemGroup>'
+    ].join('\r\n');
+    const placeholder = { kind: 'placeholder', include: 'VisuElems' };
+    const pinned = { kind: 'reference', include: 'Tc2_A,3.5.1.0,Beckhoff, Automation GmbH' };
+    const latest = setReferenceVersion(refs, placeholder, '*');
+    assert(latest.changed && latest.text === refs.replace(/System_VisuElems, 4\.8\.0\.0/g, 'System_VisuElems, *'),
+        'a placeholder is unpinned in its resolution and in the project\'s override of it; a comment, another library and every other byte stay');
+    assert(setReferenceVersion(latest.text, placeholder, '4.8.0.0').text === refs, 'and pinned again, byte for byte');
+    assert(setReferenceVersion(refs, pinned, '3.10.0.0').text === refs.replace('Tc2_A,3.5.1.0,', 'Tc2_A,3.10.0.0,')
+        && setReferenceVersion(refs, pinned, '*').text === refs.replace('Tc2_A,3.5.1.0,', 'Tc2_A,newest,'),
+        'a library reference changes only its Include\'s version, and spells the latest one "newest" (XAE drops "*" there)');
+    const ref = (version) => `<LibraryReference Include="A,${version},Co"><Namespace>A</Namespace></LibraryReference>`;
+    const asRef = (version) => ({ kind: 'reference', include: `A,${version},Co` });
+    assert(referencedVersion(ref('newest'), asRef('newest')).version === '*' && setReferenceVersion(ref('newest'), asRef('newest'), '*').changed === false
+        && setReferenceVersion(ref('newest'), asRef('newest'), '1.0').text === ref('1.0'), '"newest" is the latest version, and can be pinned');
+    assert(setReferenceVersion(ref('*'), asRef('*'), '*').text === ref('newest'), 'choosing * repairs a library reference that says "*"');
+    assert(setReferenceVersion(refs, placeholder, '4.8.0.0').changed === false, 'the same version is no change');
+    const refused = (fn, code) => { try { fn(); return false; } catch (e) { return e.code === code; } };
+    assert(refused(() => setReferenceVersion(refs, { kind: 'placeholder', include: 'Gone' }, '*'), 'not-found')
+        && refused(() => setReferenceVersion(refs, { kind: 'reference', include: 'VisuElems' }, '*'), 'not-found')
+        && refused(() => setReferenceVersion('<PlaceholderReference Include="A"><Namespace>A</Namespace></PlaceholderReference>', { kind: 'placeholder', include: 'A' }, '*'), 'bad-reference')
+        && refused(() => setReferenceVersion(refs, placeholder, '1.0"><x'), 'bad-argument'),
+        'a missing reference, one without a version and an unsafe version are refused');
+    // The project's override decides (review findings 2026-12-12).
+    const holder = (resolution, override, include = 'A') => `<PlaceholderReference Include="A">\n<DefaultResolution>${resolution}</DefaultResolution>\n</PlaceholderReference>\n`
+        + (override === undefined ? '' : `<PlaceholderResolution Include="${include}">\n<Resolution>${override}</Resolution>\n</PlaceholderResolution>\n`);
+    const a = { kind: 'placeholder', include: 'A' };
+    const overridden = holder('A, * (Co)', 'A, 1.0.0 (Co)', 'a');
+    assert(referencedVersion(overridden, a).version === '1.0.0' && setReferenceVersion(overridden, a, '*').text === holder('A, * (Co)', 'A, * (Co)', 'a'),
+        'an override is the version in use, in any letter case, and can be unpinned');
+    const redirected = holder('A, * (Co)', 'Other, 9.0.0 (Else)');
+    assert(referencedVersion(redirected, a).title === 'Other' && setReferenceVersion(redirected, a, '8.0.0').text === holder('A, * (Co)', 'Other, 8.0.0 (Else)'),
+        'an override naming another library offers that one\'s versions, and leaves the default alone');
+    for (const odd of ['A,9.0.0,Co', 'A, 9.0.0', '']) {
+        assert(refused(() => setReferenceVersion(holder('A, * (Co)', odd), a, '2.0.0'), 'bad-reference'), `an override in an unknown form is refused, not bypassed (${JSON.stringify(odd)})`);
+    }
+    assert(refused(() => referencedVersion(holder('A, 1.0 (Co)') + holder('Z, 7.0 (Co)'), a), 'bad-reference'), 'one name set twice, differently, is refused');
+    const entity = referencedVersion(holder('Amp, * (C &amp; D)'), a);
+    assert(entity.company === 'C & D' && setReferenceVersion(holder('Amp, * (C &amp; D)'), a, '1.0').text === holder('Amp, 1.0 (C &amp; D)'), 'XML entities are read as text and kept as written');
+    const twice = '<LibraryReference Include="A,1.0,Co"><Namespace>N1</Namespace></LibraryReference><LibraryReference Include="A,2.0,Co"><Namespace>N2</Namespace></LibraryReference>';
+    assert(refused(() => setReferenceVersion(twice, { kind: 'reference', include: 'A,1.0,Co' }, '2.0'), 'exists'), 'a second identical reference is refused');
+
+    const rows = versionChoices(['1.0.0', '2.0.0'], '1.0.0');
+    assert(rows.map((row) => row.version).join() === '*,2.0.0,1.0.0' && /^Current\. /.test(rows[2].description) && !/Current/.test(rows[0].description + rows[1].description),
+        'the version list marks the one in use');
+}
+
+/** The message after a change offers the definitions update, but never as the highlighted first button. */
+async function updateOfferTests() {
+    const ask = async (answer, { setting = true, ...options } = {}) => {
+        const seen = { buttons: null, kind: '', text: '', ran: [], saved: [] };
+        const shown = (kind) => async (text, ...buttons) => { Object.assign(seen, { kind, text, buttons }); return answer; };
+        Object.assign(vscodeStub, {
+            ConfigurationTarget: { Global: 1 },
+            window: { showInformationMessage: shown('info'), showWarningMessage: shown('warning') },
+            commands: { executeCommand: async (id) => { seen.ran.push(id); } },
+            workspace: { getConfiguration: (section) => ({ get: () => setting, update: async (key, value, target) => { seen.saved.push([section, key, value, target]); } }) }
+        });
+        await reportReferenceWritten('Added X.', { platform: 'win32', ...options });
+        return seen;
+    };
+    const update = await ask('Update Library Definitions');
+    assert(JSON.stringify(update.buttons) === JSON.stringify(['OK', 'Update Library Definitions', 'Don\'t show again']) && update.kind === 'info'
+        && update.ran.join() === 'twincat.updateLibraryDefinitions' && update.saved.length === 0, 'the update is offered after a plain OK, and runs when picked');
+    const ok = await ask('OK');
+    const dismissed = await ask(undefined);
+    assert([ok, dismissed].every((seen) => seen.ran.length === 0 && seen.saved.length === 0), 'OK and closing the message do nothing');
+    const never = await ask('Don\'t show again');
+    assert(never.ran.length === 0 && JSON.stringify(never.saved) === JSON.stringify([['tcToolkit.libraries', 'suggestUpdateDefinitions', false, 1]]), 'Don\'t show again turns the user setting off');
+    const off = await ask(undefined, { setting: false });
+    const linux = await ask(undefined, { platform: 'linux' });
+    assert([off, linux].every((seen) => seen.text === 'Added X.' && seen.buttons.length === 0), 'with the setting off, or not on Windows, the message has no buttons');
+    const running = await ask('OK', { xaeRunning: true });
+    assert(running.kind === 'warning' && /^Added X\. TwinCAT XAE is running: reload/.test(running.text) && running.buttons.length === 3, 'an open XAE makes it one warning, with the same buttons');
+}
+
+/** The command itself, with the picks answered: what reaches the `.plcproj`. */
+async function commandTests() {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-librefs-command-'));
+    try {
+        clearMetadataCache();
+        for (const [version, namespace] of [['1.0.0', 'Old_NS'], ['2.0.0', 'New_NS']]) {
+            const dir = path.join(temp, 'store', 'Acme', 'Acme Title', version);
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(path.join(dir, 'acme.compiled-library-v3'), V3_MAGIC);
+            fs.writeFileSync(path.join(dir, 'projectinfo'), makeProjectInfo({ Title: 'Acme Title', Placeholder: 'Acme_Holder', Company: 'Acme', DefaultNamespace: namespace, Version: version }));
+        }
+        const file = path.join(temp, 'Demo.plcproj');
+        const run = async (wantedVersion, node, start = plcproj(''), whilePicking = (value) => value) => {
+            let text = start;
+            const document = { uri: { fsPath: file }, getText: () => text, lineCount: 1, lineAt: () => ({ range: { end: 0 } }), save: async () => true };
+            let rows = null;
+            let failure = '';
+            Object.assign(vscodeStub, {
+                QuickPickItemKind: { Separator: -1 },
+                Uri: { file: (fsPath) => ({ fsPath }) },
+                Position: class {},
+                Range: class {},
+                WorkspaceEdit: class { replace(_uri, _range, next) { this.next = next; } },
+                window: {
+                    showQuickPick: async (items) => {
+                        if (node) { rows = items; text = whilePicking(text); return items.find((item) => item.version === wantedVersion); }
+                        if (!rows) { rows = items; return items.find((item) => item.label === 'Acme Title'); }
+                        return items.find((item) => item.version === wantedVersion);
+                    },
+                    showInputBox: async (options) => options.value,
+                    showWarningMessage: async () => undefined, showInformationMessage: async () => undefined,
+                    // Recorded, not thrown: the command does not wait for a notification.
+                    showErrorMessage: async (message) => { failure = message; }
+                },
+                workspace: {
+                    getConfiguration: () => ({ get: (key, fallback) => (key === 'managedLibrariesPath' ? path.join(temp, 'store') : fallback) }),
+                    openTextDocument: async () => document,
+                    applyEdit: async (edit) => { text = edit.next; return true; }
+                }
+            });
+            const deps = { getProjectMap: () => ({ projects: new Map([['k', { name: 'Demo', plcprojPath: file }]]), projectFor: () => null, get: () => null }) };
+            await (node ? changeLibraryVersion(deps, node) : addLibraryReference(deps));
+            return { text, rows, failure };
+        };
+        const pinned = await run('1.0.0');
+        assert(pinned.rows.length === 2 && pinned.rows[0].kind === -1 && pinned.rows[1].description === '2.0.0, 1.0.0', 'the command shows one row for both versions');
+        assert(/<LibraryReference Include="Acme Title,1\.0\.0,Acme">\s*<Namespace>Old_NS</.test(pinned.text), 'pinning the older version writes its own namespace');
+        const latest = await run('*');
+        assert(/<PlaceholderReference Include="Acme_Holder">\s*<DefaultResolution>Acme Title, \* \(Acme\)<\/DefaultResolution>\s*<Namespace>New_NS</.test(latest.text),
+            'an unpinned reference writes the placeholder, the title and the newest version\'s namespace');
+        const row = (kind, include, version) => ({ kind: 'library', entry: { kind, include, title: 'Acme Title', company: 'acme', version } });
+        const repinned = await run('1.0.0', row('placeholder', 'Acme_Holder', '*'), latest.text);
+        assert(repinned.rows.map((item) => item.version).join() === '*,2.0.0,1.0.0' && repinned.text === latest.text.replace('Acme Title, *', 'Acme Title, 1.0.0'),
+            'Change Library Version offers every installed version and writes the picked one');
+        const unpinned = await run('*', row('reference', 'Acme Title,1.0.0,Acme', '1.0.0'), pinned.text);
+        assert(unpinned.text === pinned.text.replace('Acme Title,1.0.0,Acme', 'Acme Title,newest,Acme'), 'and unpins a pinned reference');
+        // The row can be out of date, or another project's: the project's own text decides.
+        const override = latest.text.replace('</Project>', '<ItemGroup><PlaceholderResolution Include="Acme_Holder"><Resolution>Acme Title, 1.0.0 (Acme)</Resolution></PlaceholderResolution></ItemGroup></Project>');
+        const freed = await run('*', row('placeholder', 'Acme_Holder', '*'), override);
+        assert(/^Current/.test(freed.rows.find((item) => item.version === '1.0.0').description) && freed.text === override.replace('Acme Title, 1.0.0', 'Acme Title, *'),
+            'an overridden library shows the override as current, and picking * really unpins it');
+        const swapped = (value) => value.replace('Acme Title, *', 'Other, *');
+        const stopped = await run('1.0.0', row('placeholder', 'Acme_Holder', '*'), latest.text, swapped);
+        assert(/not changed: the project now uses Other for it/.test(stopped.failure) && stopped.text === swapped(latest.text),
+            `a reference that became another library while picking is left alone (${stopped.failure})`);
+        assert([pinned, latest, repinned, unpinned, freed].every((result) => result.failure === ''), 'and none of the other runs reported an error');
+        assert((await run('nothing', row('placeholder', 'Acme_Holder', '*'), latest.text)).text === latest.text, 'cancelling writes nothing');
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+}
+
 (async () => {
     metadataTests();
     await archiveTests();
+    await projectInfoTests();
     await cacheAndBoundsTests();
     await detectionTests();
     commentTests();
     insertionTests();
+    versionChangeTests();
     bomTests();
     await xaeTests();
     uiHelpers();
+    await updateOfferTests();
+    await commandTests();
     if (errors > 0) {
         console.error(`\n${errors} failure(s)`);
         process.exit(1);

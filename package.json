@@ -98,6 +98,7 @@
     "onCommand:tcToolkit.tests.refresh",
     "onCommand:tcToolkit.tests.open",
     "onCommand:tcToolkit.libraries.addReference",
+    "onCommand:tcToolkit.libraries.changeVersion",
     "onCommand:tcToolkit.libraries.installLibrary"
   ],
   "contributes": {
@@ -574,12 +575,19 @@
       {
         "command": "tcToolkit.libraries.addReference",
         "title": "Add Library Reference…",
+        "category": "TC Toolkit",
+        "icon": "$(add)"
+      },
+      {
+        "command": "tcToolkit.libraries.changeVersion",
+        "title": "Change Library Version…",
         "category": "TC Toolkit"
       },
       {
         "command": "tcToolkit.libraries.installLibrary",
         "title": "Install Library…",
-        "category": "TC Toolkit"
+        "category": "TC Toolkit",
+        "icon": "$(desktop-download)"
       }
     ],
     "keybindings": [
@@ -740,6 +748,10 @@
       ],
       "commandPalette": [
         {
+          "command": "tcToolkit.libraries.changeVersion",
+          "when": "false"
+        },
+        {
           "command": "twincat.addGetAccessor",
           "when": "false"
         },
@@ -794,6 +806,11 @@
           "command": "twincat.insertDefinitionAtCursor",
           "when": "view == twincatLibraries && (viewItem == 'twincatLibraryType' || viewItem == 'twincatLibraryMethod')",
           "group": "twincat_1_insert@2"
+        },
+        {
+          "command": "tcToolkit.libraries.changeVersion",
+          "when": "view == twincatLibraries && viewItem == 'twincatLibrary'",
+          "group": "twincat_3_reference@1"
         },
         {
           "command": "twincat.copyLibraryNamespace",
@@ -1114,6 +1131,12 @@
             "default": [],
             "scope": "machine",
             "markdownDescription": "Extra folders holding installed `.library` / `.compiled-library` archives, read by *Add Library Reference…* in addition to `#tcToolkit.libraries.managedLibrariesPath#`. Empty = none."
+          },
+          "tcToolkit.libraries.suggestUpdateDefinitions": {
+            "type": "boolean",
+            "default": true,
+            "scope": "application",
+            "markdownDescription": "Offer **Update Library Definitions** in the message shown after a library reference is added or its version is changed. The message's *Don't show again* button turns this off. Windows only: the update needs an XAE installation."
           },
           "tcToolkit.libraries.tcpkgPath": {
             "type": "string",

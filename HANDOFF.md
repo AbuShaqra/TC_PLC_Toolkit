@@ -21,7 +21,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   `C:\TwinCAT\3.1\Components\Plc\Managed Libraries`; auto-detected, both walked) plus
   `repositoryFolders`, "Add Library Reference…" (unpinned/pinned, byte-preserving `.plcproj`), MCP
   `add_library_reference`, and installed marking in `suggest_libraries`. Metadata
-  (DefaultNamespace/Company/Version/Placeholder) comes from the archive string table; the
+  comes from the `projectinfo` beside each library (below); the
   [spec](docs/superpowers/specs/2026-12-08-r25-library-references-design.md) was reconstructed. Gates
   167/167 FULL; independent review + recheck. **Phase 2 (`tcpkg`, 4026):**
   the CLI is confirmed on the user's laptop (TcPkg 2.6.37 — `install <packages>...` with
@@ -31,8 +31,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   Node 26.14.0, g++ 16.2.0): lint 0, typecheck 0, `REQUIRE_FULL_SUITE=1 npm test` **168/168 FULL**;
   with the two untracked sample sidecars present in this checkout it is 166/168
   (`test_objects_tree_ids`, `test_test_run_panel`) and both pass with those files moved aside.
-  Independent review + recheck done; **merged 2026-12-11 as PR #143 (`15d0ee5`)**. Remaining: the Windows hand check (confirmation,
-  elevation/UAC, marker + store re-read). **Stub packs 0.5.0 (2026-12-12) carry the `package` names:** 88 of 90
+  Independent review + recheck done; **merged 2026-12-11 as PR #143 (`15d0ee5`)**. Windows hand check of *Install Library…*: worked (user,
+  2026-12-12). **Stub packs 0.5.0 (2026-12-12) carry the `package` names:** 88 of 90
   libraries, all 88 found in the tcpkg feeds and accepted by `suggestCommand`; `Tc3_AES70` and
   `Tc3_EtherCATExtSync` have none (the `tcpkg list` search covers them). `Tc2_Database`, `Tc2_MDP` and
   `Tc2_S5S7Com` were removed as obsolete (user, 2026-12-12), so a project that references one gets no stub.
@@ -40,7 +40,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   passes one `-L` folder per referenced pack; Test Explorer and MCP `run_tests` use
   `tcToolkit.tests.libraryStubs` (`download`/`off`) and `libraryStubsFolder`. Index
   `https://github.com/AbuShaqra/tc-toolkit-stubs/releases/latest/download/index.json` (format 1); the PLC
-  Libraries view fills missing types from a pack (`stubCatalog.js`, "stub"); a non-`twincat3` index is refused.
+  Libraries view fills missing types from a pack (`stubCatalog.js`, "stub"; since 2026-12-12 also the gaps of a
+  partly known library: user request); a non-`twincat3` index is refused.
   `test_stub_packs.js` (fake fetch; g++ end to end). **Build is deliberately not wired** (a stub may omit a pin →
   false positive); **the index SHA-256 guards transport only** (signing is next if packs leave the user's own
   release). Compiler gaps found while building packs (still to schedule): a METHOD call on a VAR_IN_OUT FB,
@@ -229,8 +230,9 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   names a private repository the user wants kept out of this repo; the final tree is clean. Delete the branch after.
 
 ## Start here (next session)
-- **R25 done (PRs #140, #143; `dev` at `15d0ee5`)** — review + recheck done, 168/168 FULL. Remaining
-  for R25: the Windows hand check only (stub packs 0.5.0 carry the `package` names).
+- **R25 done (PRs #140, #143; `dev` at `15d0ee5`)** — review + recheck done, 168/168 FULL. *Install Library…*
+  worked on the user's machine (2026-12-12). The user is testing the picker, the stubs and *Change Library Version…*
+  by hand: do not merge branch `feature/stub-fill-partial-libraries` before their go.
   **S20 paused after item 100; 101 is next.**
 - **MCP server, R16** (spec `docs/superpowers/specs/2026-12-01-mcp-server-design.md`). **Done 2026-12-01:** phases 1b, 1–6 merged (#54–#61; #61 = docs: CHANGELOG Unreleased, README, user guide "AI agents (MCP server)", spec Status). Not yet released. Follow-ups from the user's first test (2026-12-02), merged as #62: *Connect AI Agent…* on the Start Page ("AI agents" card) and a sparkle button in the PLC Objects title bar (the command was palette-only); `xae_build` asked with an empty elicitation form and Claude Code declined it without showing the user (cause likely, unproven) — now a one-field "Build now" form, refusals say what the client answered, and new user-scope setting `tcToolkit.mcp.confirmXaeBuild` (default on; env can only turn it on once config.json exists) skips the question. Hand check owed: an agent XAE build from Claude Code with the new form. Design, accepted races and limits live in DEVELOPMENT.md; user-facing behaviour in the guide.
   **Decisions taken by Claude, still to flag to the user:** `xae_build` unlisted off Windows but a call refused; no XAE Shell pre-check/substitution, a stall waits for the timeout; `compile`/`xae_build` name unsaved files, not refuse; clients = Claude Code user/project, Cursor, Windsurf, Claude Desktop (`--root`), Codex (line-based TOML merge); config.json holds only keys set in VS Code (gate from user scope only); entry command `node` ≥ 18 else VS Code's exe + `ELECTRON_RUN_AS_NODE`; no `onStartupFinished` (config.json written only when the extension activates); `create_project` may write into the cwd (not home / fs root). **Residual risk (documented in the guide):** an agent that can edit its client entry (`.mcp.json`) can change the launch command or set `TC_TOOLKIT_MCP_DIR` (another folder: no config.json, no unsaved-edit list, no XAE locks, gate from the env); `~/.tc-toolkit` is the user's to protect; a remote extension host's unsaved edits are invisible to a local server.
@@ -354,6 +356,13 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   has disconnected). The STruCpp repo has its own CLAUDE.md process rules — read them before changing it.
 
 ## Traps
+- **XAE drops a `LibraryReference` with `*` silently (user, 2026-12-12):** the latest version is spelled `newest` there; `*` is
+  for a placeholder. Our tests checked our text, not XAE. Before writing a new `.plcproj` form, have a separate XAE write one
+  and open ours (start and attach as `generate-library-signatures.ps1` does); the forms checked so are in the R25 spec.
+- **A synthetic fixture encoded a wrong format (found by the user, 2026-12-12):** R25 read "the text after `Company`" as the
+  company, but the archive's string table stores each text once: 88 of 193 real titles were wrong. Tests and both reviews
+  passed, as the test archive had the same assumption. The truth is `projectinfo` (`src/core/libraryProjectInfo.js`). Check
+  a format reader against XAE's real store first (`.claude/memory/reproduce-on-real-artifacts.md`).
 - **`gh` is not installed on the user's laptop (2026-12-11):** PRs are opened and merged through the GitHub
   REST API with the token from `git credential fill` (GCM, non-interactive), piped into `curl` and never
   printed; the PR body is built in a temp file and its read-back checked for AI attribution.

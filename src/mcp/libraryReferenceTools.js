@@ -53,14 +53,35 @@ async function installedLibraries(settings, env) {
     });
 }
 
-/** The names a library answers to for a match, lower-cased. */
-function libraryNames(library) {
-    return [
-        library.title,
-        library.namespace,
-        `${library.title},${library.version},${library.company}`,
-        `${library.title}, * (${library.company})`
-    ].map((name) => String(name || '').trim().toLowerCase()).filter(Boolean);
+/** A library as the tool names it when several share a title: `Title, * (Company)`. */
+function qualifiedTitle(library) {
+    return `${library.title}, * (${library.company})`;
+}
+
+/**
+ * The libraries a name means, in every installed version: the best kind of match alone, so an exact title is never answered with another
+ * library that merely shares it as a namespace (`SysTypes` is a title, and the namespace of "SysTypes2
+ * Interfaces").
+ * @param {Array<import('../core/libraryReferences').LibraryMetadata>} libraries
+ * @param {string} name A title (alone, or as `Title, * (Company)`), a placeholder or a namespace.
+ * @returns {Array<import('../core/libraryReferences').LibraryMetadata>}
+ */
+function matchLibraries(libraries, name) {
+    const wanted = String(name || '').trim().toLowerCase();
+    if (!wanted) return [];
+    const kinds = [
+        (library) => [qualifiedTitle(library), library.title],
+        (library) => [library.placeholder],
+        (library) => [library.namespace]
+    ];
+    for (const namesOf of kinds) {
+        const found = libraries.filter((library) => namesOf(library).some((value) => String(value || '').trim().toLowerCase() === wanted));
+        if (found.length === 0) continue;
+        // An older version may lack the placeholder or namespace its successor matched by.
+        const same = new Set(found.map((library) => qualifiedTitle(library).toLowerCase()));
+        return libraries.filter((library) => same.has(qualifiedTitle(library).toLowerCase()));
+    }
+    return [];
 }
 
 /**
@@ -81,9 +102,9 @@ function createLibraryReferenceTools(env) {
                 type: 'object',
                 properties: {
                     project: { type: 'string', description: 'Project name from list_projects, or its .plcproj path. Required when the root holds several projects.' },
-                    library: { type: 'string', description: 'The installed library\'s title or namespace (case-insensitive).' },
+                    library: { type: 'string', description: 'The installed library\'s title, placeholder or namespace (case-insensitive), or "Title, * (Company)" when two vendors have one of that title.' },
                     version: { type: 'string', description: 'An installed version (pins the reference), or "*" / omitted for an unpinned one.' },
-                    namespace: { type: 'string', description: 'The namespace to write. Required when the archive has no readable one (an opaque .compiled-library-v3).' }
+                    namespace: { type: 'string', description: 'The namespace to write. Required when the library declares none.' }
                 },
                 required: ['library'],
                 additionalProperties: false
@@ -100,8 +121,10 @@ function createLibraryReferenceTools(env) {
                 if (discovery.libraries.length === 0) {
                     throw new CoreError('no-libraries', storeReport.join('\n') || `No library archives were found in ${discovery.roots.join(', ')}.`);
                 }
-                const wanted = args.library.trim().toLowerCase();
-                const matches = discovery.libraries.filter((library) => libraryNames(library).includes(wanted));
+                // A pinned reference's own spelling, `Title,Version,Company`, names the version too.
+                const spelled = /^([^,]+),\s*([0-9][^,\s]*)\s*,\s*(.+)$/.exec(args.library.trim());
+                const wanted = (spelled ? `${spelled[1].trim()}, * (${spelled[3].trim()})` : args.library.trim()).toLowerCase();
+                const matches = matchLibraries(discovery.libraries, wanted);
                 if (matches.length === 0) {
                     const close = [...new Set(discovery.libraries.map((library) => library.title))]
                         .filter((title) => title.toLowerCase().includes(wanted) || wanted.includes(title.toLowerCase()))
@@ -112,11 +135,16 @@ function createLibraryReferenceTools(env) {
                         `Searched: ${discovery.roots.join(', ')}.`,
                         ...storeReport].join('\n'));
                 }
-                const versionArg = String(args.version || '').trim();
+                const versionArg = String(args.version || (spelled ? spelled[2] : '')).trim();
                 const pinned = versionArg !== '' && versionArg !== '*';
+                const candidates = pinned ? matches.filter((library) => library.version.toLowerCase() === versionArg.toLowerCase()) : matches;
+                const different = [...new Map(candidates.map((library) => [qualifiedTitle(library).toLowerCase(), qualifiedTitle(library)])).values()];
+                if (different.length > 1) {
+                    throw new CoreError('ambiguous-library', `"${args.library}" means ${different.length} installed libraries; pass one of these as library: ${different.map((name) => `"${name}"`).join(', ')}.`);
+                }
                 let chosen;
                 if (pinned) {
-                    chosen = matches.find((library) => library.version.toLowerCase() === versionArg.toLowerCase());
+                    chosen = candidates[0];
                     if (!chosen) {
                         const versions = [...new Set(matches.map((library) => library.version).filter(Boolean))].sort(compareVersions);
                         throw new CoreError('unknown-version', `"${matches[0].title}" is installed${versions.length > 0 ? ` in: ${versions.join(', ')}` : ''}, not ${versionArg}.`);
@@ -126,7 +154,7 @@ function createLibraryReferenceTools(env) {
                 }
                 const namespace = String(args.namespace || '').trim() || chosen.namespace;
                 if (!namespace) {
-                    throw new CoreError('namespace-required', `"${chosen.title}" has no readable namespace (an opaque .compiled-library-v3 archive or an archive without DefaultNamespace); pass namespace.`);
+                    throw new CoreError('namespace-required', `"${chosen.title}" declares no default namespace; pass namespace.`);
                 }
                 if (!isValidNamespace(namespace)) {
                     throw new CoreError('bad-argument', `The namespace "${namespace}" is not a dotted IEC identifier (letters, digits and underscores, parts separated by dots).`);
@@ -147,6 +175,7 @@ function createLibraryReferenceTools(env) {
                 if (ctx.cancelled()) return 'Cancelled.';
                 const reference = {
                     title: chosen.title,
+                    placeholder: chosen.placeholder,
                     company: chosen.company,
                     version: pinned ? chosen.version : '*',
                     namespace
@@ -180,4 +209,4 @@ function createLibraryReferenceTools(env) {
     ];
 }
 
-module.exports = { createLibraryReferenceTools, compareVersions, libraryNames };
+module.exports = { createLibraryReferenceTools, compareVersions, matchLibraries };

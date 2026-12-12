@@ -228,13 +228,25 @@ Right-click a row for:
   );
   ```
 - **Copy Namespace** / **Copy Qualified Name**.
+- **Change Library Version…** (on a library) — use another installed version, or `*` for the latest one. Only the
+  version in the project's `.plcproj` changes (a pinned library's `*` is written `newest`, as XAE does), also where the project overrides a placeholder's version. Reload the project in XAE if it is open there.
+
+After a library is added or its version changed, the message offers **Update Library Definitions**, since the
+definitions on this machine may no longer match. *Don't show again* turns the offer off; the setting
+`tcToolkit.libraries.suggestUpdateDefinitions` turns it back on.
 
 **A library with no local data** (a fresh clone has no `_Libraries` folder or `.tmc`) shows the
 definitions from its unit-test stub pack, when there is one (see [Library stubs](#library-stubs)): its
-row says **stub**, and its tooltip says where the definitions come from. They are written from the public
-documentation, not read from the library, and may leave out an input or output whose type the pack lacks.
-A library with local data always shows that instead. `tcToolkit.tests.libraryStubs` set to `off` turns
-this off too.
+row says **stub**, and its tooltip says where the definitions come from. They are declarations
+without any code, may describe another version than yours, and may leave out an input or output whose type the pack lacks.
+`tcToolkit.tests.libraryStubs` set to `off` turns this off too.
+
+**A library known only in part** (the `.tmc` from a build lists just the types your project uses) gets what is
+missing from its stub pack: its row says **part stub**, each added type says **stub**, and a type that only gained
+rows says **part stub**, with **stub** on each added row. A stub never replaces a definition that is known. After
+[Update Library Definitions](#update-library-definitions), the types and parameters are XAE's own, and the stub adds
+only what XAE's export leaves out: struct fields, enum values, methods and properties. Your local definitions show at
+once; the stubs follow when they are downloaded.
 
 The view re-indexes itself when the `.plcproj` changes, so a library added in TwinCAT appears without
 a reload.
@@ -244,9 +256,14 @@ a reload.
 **Add Library Reference…** in the Libraries view title menu (also in the Command Palette) lists the
 libraries installed on this machine and writes the chosen one into a project's `.plcproj` — the two
 reference forms XAE writes: a `PlaceholderReference` that resolves to the latest installed version,
-or a `LibraryReference` pinned to one exact version. The picker offers the title, company, installed
-versions and namespace; then the version (`*` or an installed one); then the namespace, pre-filled from
-the archive and editable. Libraries the project already references are not offered.
+or a `LibraryReference` pinned to one exact version. Libraries the project already references are not offered.
+
+1. **The library.** The list is grouped by vendor, Beckhoff's first and the compiler's own system libraries
+   last. Each library is one row: its name, its installed version or versions (newest first) and a short
+   description. Type to filter by any of these.
+2. **The version.** `*` uses the latest installed version when the project is built; or pick one installed
+   version to pin it.
+3. **The namespace,** filled in from the library and editable. Some, mostly system libraries, declare none, and you type it.
 
 Installed libraries come from XAE's installed-libraries (Managed Libraries) folder, plus every folder in
 `tcToolkit.libraries.repositoryFolders`. When `tcToolkit.libraries.managedLibrariesPath` is empty on
@@ -256,8 +273,8 @@ Windows, every existing folder among the ProgramData default, its 3.1 variant,
 use libraries from either). If none exists — or the configured folder cannot be read — the command says
 XAE's installed-libraries folder could not be found, lists the paths it used or tried, and points at
 `tcToolkit.libraries.managedLibrariesPath`. On other platforms the store must be configured. A configured
-folder that holds no archives says so. `.compiled-library-v3` archives are opaque: they are listed from
-their folder names and you type the namespace. If TwinCAT XAE is open, reload the project there to see the
+folder that holds no archives says so. A library's details come from the `projectinfo` file XAE keeps beside
+it; an archive without one (copied into a folder of your own) may show less. If TwinCAT XAE is open, reload the project there to see the
 new reference. Adding a reference never installs a library.
 
 The same operation is available to an AI agent as `add_library_reference` (see
@@ -1014,8 +1031,8 @@ Unit Tests** runs every project's tests, and **Run Unit Test File** (editor titl
 
 Code that uses a vendor library block (`AXIS_REF`, `MC_Power`, `F_GetSystemTime` …) only compiles in a test run
 when that library's declarations are present, and on a PC without TwinCAT they are not. **Stub packs** fill that
-gap: a pack declares one library's types, function blocks, functions and interfaces, named as its public
-documentation names them, with empty bodies. A stub block does nothing and keeps its outputs' initial values; a
+gap: a pack declares one library's types, function blocks, functions and interfaces, named as the library
+names them, with empty bodies. A stub block does nothing and keeps its outputs' initial values; a
 stub function returns its type's default value. So you can test your own logic around library calls, but not what
 the library itself would do.
 
@@ -1103,6 +1120,7 @@ old entry is removed from your `settings.json`.
 | `tcToolkit.tests.libraryStubsFolder` | *(empty)* | A folder of your own `.stlib` files to use in test runs instead of the downloaded packs. Every `.stlib` in it is compiled into each test run. Per machine. |
 | `tcToolkit.libraries.managedLibrariesPath` | *(detected)* | XAE's installed-libraries (Managed Libraries) folder, read by **Add Library Reference…**. Empty = every existing folder auto-detected on Windows (the ProgramData default and its 3.1 variant, `%TwinCAT3Dir%\Components\Plc\Managed Libraries`, the `Lib` repository folder, then a bounded search); elsewhere set it. Per machine. |
 | `tcToolkit.libraries.repositoryFolders` | `[]` | Extra folders of installed `.library` / `.compiled-library` archives, read by **Add Library Reference…** in addition to the managed store. Per machine. |
+| `tcToolkit.libraries.suggestUpdateDefinitions` | `true` | Offer **Update Library Definitions** in the message after a library is added or its version changed (Windows). *Don't show again* in that message sets it to `false`. Per user. |
 | `tcToolkit.libraries.tcpkgPath` | *(detected)* | Path of Beckhoff's package manager (`tcpkg`), read by **Install Library…**. Empty = the confirmed `C:\Program Files\Beckhoff\TcPkg\TcPkg.exe`, then `TcPkg.exe` / `tcpkg.exe` on `PATH`. Per machine. |
 | `tcToolkit.libraries.tcpkgInstallArgs` | `["-y"]` | Extra arguments for `tcpkg install`; `-y` suppresses `tcpkg`'s own confirmation because the command already asked you. Add the flags your `tcpkg` version needs. Per machine. |
 | `tcToolkit.git.stDiff` | `manual` | `on`/`off` enable or remove the ST filter from plain `git diff` in every repository in the workspace; `manual` leaves it to the **Enable/Disable ST diffs in Git** commands. The filter writes the untracked `.git/info/attributes` and local `diff.tcst.*` Git config. |
@@ -1181,7 +1199,7 @@ symbols. That causes no false error — unknown simply stays unflagged.
 - **Library ACTIONs are not completable** (methods, properties, fields and I/O are). The `.tmc` does
   not export them, so e.g. `AXIS_REF.ReadStatus` is unknown to completion. It is never flagged either.
 - A library type is only known once the project **uses** it: the `.tmc` exports what the project
-  resolves, so an unused library's types appear only if you run **Update Library Definitions**.
+  resolves, so an unused library's types come from its [stub pack](#library-stubs), or from **Update Library Definitions**.
 - **Member completion stops after one hop**: `axis.Status.▮` offers nothing, because a member's type
   is only indexed when the document itself names it.
 - The inline **references peek** only shows occurrences in the active component's visible panes — a

@@ -127,7 +127,8 @@ function createLibraryRegistry() {
         typeSystemEnumValues: new Set(),
         browserCacheNamespaceTypes: new Map(),
         browserCacheNamespaceMembers: new Map(),
-        nestedNamespaceSymbols: new Map()
+        nestedNamespaceSymbols: new Map(),
+        exportedLibraries: new Set()
     };
 }
 
@@ -881,6 +882,11 @@ function getLibraryCatalog(index) {
         company: entry.company,
         namespace: entry.namespace,
         kind: entry.kind,
+        // True once *Update Library Definitions* has exported this library: the list of its types, and its
+        // functions' and function blocks' parameters, are then complete (the dump has no struct fields, enum
+        // values or methods), which limits what a stub may add (src/core/stubCatalog.js).
+        exported: [entry.namespace, entry.title, entry.include].some(name =>
+            libRegistryFor(index).exportedLibraries.has(String(name || '').split(',')[0].trim().toLowerCase())),
         symbolCount: getNamespaceSymbols(entry.namespace, index).length,
         // Copied, not shared: the catalog crosses a JSON-RPC boundary, and the registry's own type
         // objects must never be mutable from outside it.
@@ -1678,7 +1684,10 @@ function mergeSignatureRecords(records, index) {
         // carries. Translate it to the real ST namespace before anything is attributed, or the types
         // land under a key ("TwinCat Dynamic Collections") that nothing ever looks up and the Libraries
         // view shows an empty library.
+        // By title as well: a title two references share maps to no namespace (see getLibraryCatalog's `exported`).
+        if (record.namespace) reg.exportedLibraries.add(record.namespace.toLowerCase());
         record.namespace = namespaceForLibraryTitle(record.namespace, index);
+        if (record.namespace) reg.exportedLibraries.add(record.namespace.toLowerCase());
 
         const key = record.name.toLowerCase();
         const existing = reg.typeSystemTypes.get(key);
@@ -2172,6 +2181,7 @@ function clearLibrarySymbols(index) {
     reg.namespaceListCache.clear();
     reg.typeSystemTypes.clear();
     reg.typeSystemNamespaces.clear();
+    reg.exportedLibraries.clear();
     reg.typeSystemEnumValues.clear();
     reg.browserCacheNamespaceTypes.clear();
     reg.browserCacheNamespaceMembers.clear();
@@ -2193,6 +2203,7 @@ module.exports = {
     // ZIP / string-table primitives (exported for the harness)
     readZipEntries,
     readZipEntryData,
+    readVarint,
     parseStringTable,
     harvestArchive,
     // The one entry point for reading an archive off disk: content-identity cached (see its

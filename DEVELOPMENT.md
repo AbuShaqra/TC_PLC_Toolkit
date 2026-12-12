@@ -293,7 +293,7 @@ per-suite without aborting on the first failure. The main ones:
 | `test/test_st_output_path.js` | The pure output-path mapping behind project-aware **Generate ST** (`src/stOutputPath.js`): each project's objects land inside that project, `<project dir>/ST_Files/<path in the project>.st`, so two projects' identical object paths never collide and nothing is written at the workspace's top level; extensions become `.st`, a linked object cannot escape its project's `ST_Files`, and a path under any `ST_Files` is never an input. The end-to-end export (real provider, real disk, three-project fixture) is asserted by the dev-host `generate-st` phase. |
 | `test/test_library_catalog.js` | The data path behind the PLC Libraries view: catalog built from the `.plcproj`, namespaces, `.tmc` types and their members. |
 | `test/test_library_scope.js` | The Libraries view's active-project scoping, both halves. Server side: `selectLibraryCatalog` (workspaceScan.js) over REAL routing on a two-`.plcproj` fixture — a file's project answers with its own catalog **even when empty** (an explicit scope never widens to the union; that widening was the old behavior and is pinned OUT), union only for no-fileUri/loose. Host side: `scopeProjectKey`/`scopeDescription`/`readLibraryResponse` plus the provider under the vscode stub — refetch only on owning-project change, description only in 2+-project workspaces (real spelling, never the identity key), bare-array responses degrade to the union, a failed request never throws. |
-| `test/test_library_references.js` | R25 phase 1, VS Code-free: the Project Information pairs from a string table (Title's GUID ignored); a test-built ZIP archive's metadata, cached by path/size/mtime, re-read after a change, and not read over 256 MiB; the folder fallbacks for title/company/version with **no** guessed namespace; the opaque v3 archive (magic, folder names, no namespace); a file directly in a root; discovery over temporary roots (async, bounded per root, unreadable roots noted, a truncated walk partial, no roots = unknown), relative paths refused/filtered with notes, an existing-but-empty store, de-duplication; auto-detection candidate precedence, the bounded ProgramData search, an explicit setting winning with no detection, no candidate with the full `tried` list, and non-Windows; XML comments ignored for the insertion target and the duplicate check; `.plcproj` insertion (PlaceholderReference group, a new ItemGroup before ProjectExtensions or `</Project>`, pinned LibraryReference, CRLF and indentation, namespace validation, duplicate refusal by title/resolution/namespace, XML escaping, every byte outside the insertion unchanged, a preserved BOM); the async XAE tasklist probe; `compareVersions` (a release after its pre-release); and the command's pure pick helpers. |
+| `test/test_library_references.js` | R25 phase 1, VS Code-free: the `projectinfo` decoder (shared texts, truncated and damaged files refused) and its precedence over the archive; the string-table fallback (a field name or a GUID is never a value); a test-built ZIP archive's metadata, cached by both files' size and mtime, re-read after a change, and not read over 256 MiB; the folder fallbacks for title/company/version with **no** guessed namespace; the opaque v3 archive (magic, folder names, no namespace); a file directly in a root; discovery over temporary roots (async, bounded per root, unreadable roots noted, a truncated walk partial, no roots = unknown), relative paths refused/filtered with notes, an existing-but-empty store, de-duplication; auto-detection candidate precedence, the bounded ProgramData search, an explicit setting winning with no detection, no candidate with the full `tried` list, and non-Windows; XML comments ignored for the insertion target and the duplicate check; `.plcproj` insertion (PlaceholderReference group, a new ItemGroup before ProjectExtensions or `</Project>`, pinned LibraryReference, CRLF and indentation, namespace validation, duplicate refusal by title/resolution/namespace, XML escaping, every byte outside the insertion unchanged, a preserved BOM); the async XAE tasklist probe; `compareVersions` (a release after its pre-release); the picker's rows (vendor order, several versions on one row), and the command itself under stubbed picks (which version's namespace, title and placeholder it writes). |
 | `test/test_tcpkg.js` | R25 phase 2, VS Code-free and hermetic (no real tcpkg, no elevation, no Windows): the confirmed host-independent default path; `locateTcpkg` (a configured path wins — quoted or not —, a missing or relative one is a `problem` with no fallback, the default, PATH with `Path` casing and `path.win32.delimiter`, `tcpkg.exe`, an async probe, non-Windows); `validateCommandArg` (package names and flags pass; whitespace, quotes, `$`, `;`, `|`, `&`, `<`, `>`, control characters and empty are refused) and `validateSearchTerm` (spaces allowed; empty, control characters, shell metacharacters and a leading `-` refused); `suggestCommand` (install appends the package and arguments, list without one, a package that looks like a flag refused, a spaced search term kept as one argument and quoted in the text); `terminalScript` (PowerShell quoting of a `'` in a path, the `-ArgumentList` contents, `-Verb RunAs -Wait -PassThru`, the atomic UTF-8 marker write through a `.tmp` and `Move-Item`, unsafe arguments refused); `markerPath`; `readMarker` (missing and empty are pending, a strict `exit=-?\d+`, a bare/garbled `exit=` is an error, error text, BOM, consumed); `parseTcpkgList`/`runTcpkgList`/`packageChoices` (the captured real element, unsafe or missing `Id` skipped, invalid JSON/non-array, a fake `execFile` for success, non-zero exit with stderr, a killed timeout, a synchronous spawn failure, a non-Windows platform, invalid terms, spaced terms); `isTfPackage`/`licenceNote` and the TF picker note; `installedAfter` (title or namespace, case-insensitive); and the command's pure helpers. |
 | `test/test_dnd_rules.js` | The Objects-tree drag & drop and copy/paste compatibility matrices: what is draggable/copyable (not virtual folders, not Get/Set accessors; directories move but do not copy), components move only within their own file yet paste cross-file (POU↔interface gated), directory-cycle and no-op rejections, duplicate-in-place file paste. |
 | `test/test_xml_rename.js` | Structural rename primitives in `xmlParser`: `renameComponentInXml` (tag Name attr + declaration header + LineIds, Ids kept), `renameVirtualFolderInXml` (folder tag + member FolderPath prefix rewrite), and the no-op-safety composition the rename command relies on (header already renamed by the reference pass → attr/LineIds still fixed, no corruption). |
@@ -629,7 +629,14 @@ src/
     libraryCommands     "PLC Libraries" commands (refresh, insert, copy, Update Library Definitions)
     libraryReferenceCommands  R25 phase 1 *Add Library Reference…* (`tcToolkit.libraries.addReference`):
                         installed libraries from core/libraryReferences, the active file's project (else
-                        the only one, else a QuickPick), a library/version/namespace pick, the
+                        the only one, else a QuickPick), a library (one row each, grouped by vendor:
+                        libraryPickItems) / version / namespace pick; *Change Library Version…*
+                        (`tcToolkit.libraries.changeVersion`, on a library's row) re-pins a referenced one
+                        through core's referencedVersion (an override in <PlaceholderResolution>
+                        decides; a form it does not read is refused) and setReferenceVersion, which
+                        changes only the version text. Both end in reportReferenceWritten, whose message
+                        offers Update Library Definitions (suggestUpdateDefinitions, never the first
+                        button); the
                         .plcproj block through writeDocumentText (open documents stay in step), the
                         Libraries view refresh, and a warning (never a block) when XAE is running
     libraryInstallCommands  R25 phase 2 *Install Library…* (`tcToolkit.libraries.installLibrary`):
@@ -1093,8 +1100,15 @@ src/
                         stubPacksFor(names) is the same for a set of names and maps each pack to its file
     stubCatalog         The "PLC Libraries" view's stub definitions: stlibTypes turns a `.stlib` manifest
                         into the view's type list (spelling from the pack's shipped ST source, since the
-                        manifest upper-cases names); withStubTypes fills only catalog entries with no
-                        types (local data wins) and marks them `stub`. extension.js hands the library
+                        manifest upper-cases names); withStubTypes fills what is missing: all of an
+                        entry with no types (`stub.partial` false), else the absent types (`stub: 'all'`)
+                        and the empty lists and unknown method parameters of known ones (`stub: 'part'`).
+                        Known data is never changed. An entry XAE has exported (`exported`, from
+                        libsymbols' exportedLibraries) gets no types, and no parameters for its functions
+                        and FBs: only what the dump lacks (fields, values, methods, properties). The view
+                        waits 400 ms for cached packs, else shows the local catalog and lets
+                        fillFromStubs add these when they arrive, unless a
+                        refresh has overtaken them. extension.js hands the library
                         provider an addStubTypes closure over it
     stubLibrary         R24: a stub pack's public declarations for the MCP library tools. <Lib>.docs.json
                         (format 1) supplies the library description, public page and each symbol's
@@ -1108,6 +1122,9 @@ src/
                         first), symbolsOf the pack only when it has no docs — so a search is docs-only
                         for packs that have docs, and an old pack's `.stlib` is downloaded when it is
                         searched. No cache of its own; read-only
+    libraryProjectInfo  Decodes the `projectinfo` file XAE keeps beside an installed library (a string table
+                        plus a node graph; the layout is in the file header) into title, placeholder,
+                        company, version, namespace and description; null when any part is not understood
     libraryReferences   R25 phase 1: installed libraries and `.plcproj` references. libraryRoots is the
                         configured managed path (tcToolkit.libraries.managedLibrariesPath, absolute only)
                         plus absolute repositoryFolders; with the setting empty on Windows,
@@ -1120,14 +1137,16 @@ src/
                         discoverInstalledLibraries walks the roots async (fs.promises, no symlinks), with a
                         per-root directory budget, a 2000-archive cap and a partial flag/notes, for
                         `.library`, `.compiled-library`, `.compiled-library-ge33` and
-                        `.compiled-library-v3`; libraryMetadata is cached by (path, size, mtime), reads at
-                        most 256 MiB, and falls back to the folder layout (Company/Title/Version), with
-                        no namespace guessed (v3, magic 10 a6 d5 a7, and an archive without
-                        DefaultNamespace have ''). metadataFromStrings reads the shared-data string
-                        table's Project Information pairs through lsp/libsymbols' ZIP primitives.
+                        `.compiled-library-v3`; libraryMetadata is cached by both files' size and mtime and
+                        takes the first source that answers: the `projectinfo` beside the library
+                        (libraryProjectInfo), the archive's string table (metadataFromStrings; at most
+                        256 MiB), the folder layout (Company/Title/Version). The string table stores each
+                        text once, so a field's value need not follow its name: a follower that is another
+                        field name or a GUID is dropped. No namespace is guessed. Title and placeholder
+                        are kept apart: they differ for many CODESYS libraries.
                         describeStore words the unknown/partial/empty report (with tried); namespaces are
                         validated as dotted IEC identifiers. referenceBlock writes the PlaceholderReference
-                        (unpinned) or LibraryReference (pinned); addReferenceToPlcProj inserts it into the
+                        (unpinned: Include = placeholder, resolution = title) or LibraryReference (pinned); addReferenceToPlcProj inserts it into the
                         library ItemGroup (else a new one before ProjectExtensions/</Project>), matching
                         indentation and EOL, masking XML comments (never writing inside one) and refusing
                         duplicates by title, resolution title or namespace; addReferenceToFile goes through

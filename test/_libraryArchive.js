@@ -99,4 +99,39 @@ function makeLibraryZip(strings, entryName = '__shared_data_storage_string_table
     return zip([[entryName, stringTable(strings)]]);
 }
 
-module.exports = { varint, stringTable, zip, makeLibraryZip };
+/**
+ * A `projectinfo` file as XAE writes beside an installed library: each text stored once, the properties as a
+ * name → value hashtable (so a value equal to an earlier one is only a reference to it).
+ * @param {Record<string, string|boolean>} properties `Version` becomes the nested version object XAE writes.
+ * @returns {Buffer}
+ */
+function makeProjectInfo(properties) {
+    const ids = new Map([['', 0]]);
+    const strings = [];
+    const id = (text) => {
+        if (!ids.has(text)) {
+            ids.set(text, ids.size);
+            const data = Buffer.from(text, 'utf16le');
+            strings.push(varint(ids.get(text)), varint(data.length), data);
+        }
+        return varint(ids.get(text));
+    };
+    const op = (...parts) => Buffer.concat(parts.map((part) => (typeof part === 'number' ? Buffer.from([part]) : part)));
+    const text = (value, name = '') => op(0xd0, id(name), id('System.String'), 0x2d, id(value));
+    const entries = Object.entries(properties).map(([key, value]) => op(text(key), typeof value === 'boolean'
+        ? op(0xd0, id(''), id('bool'), 0xad, value ? 1 : 0)
+        : key === 'Version' ? op(0xd0, id(''), id('{version}'), 0x1a, varint(1), text(value, 'Version')) : text(value)));
+    // An array and a null too, as the real files carry.
+    entries.push(op(text('LibraryCategoryIds'), op(0x45, id(''), id('System.Guid'), varint(1), text('a-guid'))));
+    const graph = op(0xd0, id(''), id('{project-information}'), 0x1a, varint(2),
+        op(0x9a, id('Properties'), id('System.Collections.Hashtable'), varint(entries.length), ...entries), op(0xda, id('Released')));
+    const table = Buffer.concat(strings);
+    const header = Buffer.alloc(40);
+    Buffer.from('211d30856afc6f07', 'hex').copy(header);
+    header.writeUInt32LE(table.length, 8);
+    header.writeUInt32LE(graph.length, 20);
+    header.writeUInt32LE(1, 32);
+    return Buffer.concat([header, table, graph]);
+}
+
+module.exports = { varint, stringTable, zip, makeLibraryZip, makeProjectInfo };

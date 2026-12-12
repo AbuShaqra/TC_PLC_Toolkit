@@ -97,8 +97,8 @@ function candidateLibraries(libraries, installedNames) {
 }
 
 /**
- * The upper-cased names the installed store answers to: every library's title and namespace.
- * @param {{libraries?: Array<{title?: string, namespace?: string}>}|null} discovery
+ * The upper-cased names the installed store answers to: every library's title, placeholder and namespace.
+ * @param {{libraries?: Array<{title?: string, placeholder?: string, namespace?: string}>}|null} discovery
  * @returns {Set<string>}
  */
 function installedNameSet(discovery) {
@@ -106,7 +106,7 @@ function installedNameSet(discovery) {
     const names = new Set();
     const libraries = discovery && Array.isArray(discovery.libraries) ? discovery.libraries : [];
     for (const library of libraries) {
-        for (const value of [library.title, library.namespace]) {
+        for (const value of [library.title, library.placeholder, library.namespace]) {
             const name = String(value || '').trim().toUpperCase();
             if (name) names.add(name);
         }

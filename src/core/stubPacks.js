@@ -3,7 +3,7 @@
  * @description Library stub packs for unit test runs (R23). A test run compiles the project's objects, and a
  * POU that uses a vendor library block (`AXIS_REF`, `MC_Power` …) does not compile without that library's
  * declarations. A stub pack is one compiled `.stlib` per library: every type and block of the library with
- * empty bodies, named as the library's public documentation names them. This module finds the libraries a
+ * empty bodies, named as the library names them. This module finds the libraries a
  * `.plcproj` references, downloads the matching packs once into a cache (`~/.tc-toolkit/library-stubs`), and
  * returns one folder per pack for the compiler's `-L`.
  *
