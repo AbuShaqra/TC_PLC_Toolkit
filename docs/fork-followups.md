@@ -14,10 +14,10 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 
 ## S21 — S20's follow-ups (user 2026-12-12)
 
-**Status (2026-12-12):** in progress, 107 and 122 in work. The items S20 left open, moved here at the user's request with their
+**Status (2026-12-12):** in progress: 122 merged, 107 in work. The items S20 left open, moved here at the user's request with their
 numbers kept, so "S20 item 121" in older notes is item 121 here. Re-probe each on the development head before fixing it.
 
-**Order (wrong values and regressions first):** 122, 107, 135 (a regression), 123, 124, 125, 115, 110, then 108, 109, 111–114, 116–119, 121 and 126–133 in number order, and 120 with 134 last.
+**Order (wrong values and regressions first):** 107, 135 (a regression), 123, 124, 125, 115, 110, then 108, 109, 111–114, 116–119, 121 and 126–133 in number order, and 120 with 134 last.
 
 107. **A CONFIGURATION `POINTER TO` global fails g++ (found by item 95's reviews, predates it).** Storing into a
     `VAR_GLOBAL gp : POINTER TO DINT` declared in a CONFIGURATION, `gp := ADR(t)` included, generates
@@ -84,11 +84,11 @@ numbers kept, so "S20 item 121" in older notes is item 121 here. Re-probe each o
 says "to re-check". 122 and 135 are new; the rest were notes
 inside finished items or in the fork's HANDOFF.
 
-122. **A library STRUCT that points to a STRUCT holding a function block fails g++ in the program (toolkit session,
+122. **Done (#463, `9c01aa22`).** **A library STRUCT that points to a STRUCT holding a function block fails g++ in the program (toolkit session,
     2026-12-12; a regression of item 99 (fork #446) for a `TON`, older for a block of the same library).** `TYPE Outer
     : STRUCT p : POINTER TO Inner; …` with `Inner` holding a `TON`: the library compiles, a program using it fails
     with "'INNER' was not declared in this scope". The program's header emits `Outer` first and never declares
-    `Inner`. Fix written on fork branch `fix/library-struct-forward-decl`, in review. Existing archives need no
+    `Inner`. Fixed: the header declares it first. Existing archives need no
     rebuild.
 123. **Default values that are lost in ARRAYs and test variables (silent wrong values) (left by item 106).** With `D :
     INT := 7`: a partial list inside a STRUCT or FB initializer (`h : H := (f := [4])`) leaves the rest 0; so does a
