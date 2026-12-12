@@ -381,8 +381,7 @@ function activate(context) {
         if (!client) return;
         const mine = ++stubSend;
         try {
-            const response = await client.sendRequest('custom/libraries', {});
-            const { files } = await stubPacksForCatalog((response && response.libraries) || []);
+            const { files } = await stubPacksForCatalog((await client.sendRequest('custom/libraryNames')) || []);
             if (mine !== stubSend) return;
             await client.sendRequest('custom/setLibraryStubs', { files: Object.fromEntries(files) });
             refreshOpenDiagnostics();

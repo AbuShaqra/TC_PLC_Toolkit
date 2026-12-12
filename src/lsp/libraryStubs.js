@@ -84,15 +84,18 @@ function applyLibraryStubs(index, files) {
         const nsKey = entry.namespace.toLowerCase();
         const bucket = layer.namespaces.get(nsKey) || new Map();
         layer.namespaces.set(nsKey, bucket);
+        const bases = new Map(pack.types.map((t) => [t.name.toLowerCase(), t.extendsType || '']));
         for (const type of fillTypes(entry.types || [], pack.types, entry.exported === true).types) {
-            if (!type.stub) continue;
             const key = type.name.toLowerCase();
-            const record = toLibraryType(type, entry.namespace);
+            const base = type.extendsType || bases.get(key) || ''; // an export does not say what a block extends
+            if (!type.stub && base === (type.extendsType || '')) continue;
+            const record = toLibraryType({ ...type, extendsType: base }, entry.namespace);
             if (!bucket.has(key)) bucket.set(key, record);
-            // Unqualified, a name another library really declares stays that library's.
+            // Unqualified, a name something local describes stays that: only the record filled just now, which
+            // came from this namespace, or a bare name nobody could attribute, gives way.
             const real = reg.typeSystemTypes.get(key);
-            const foreign = real && real.namespace && real.namespace.toLowerCase() !== nsKey;
-            if (!foreign && !layer.types.has(key)) layer.types.set(key, record);
+            const own = !real || String(real.namespace || '').toLowerCase() === nsKey || (!real.namespace && real.kind === 'opaque');
+            if (own && !layer.types.has(key)) layer.types.set(key, record);
         }
         // Every name the pack declares is known to the syntax check, also one the local export left out.
         for (const type of pack.types) {

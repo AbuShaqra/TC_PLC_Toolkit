@@ -147,7 +147,7 @@ const LIBRARY_SORT_PREFIX = 'zy_';
 const TYPE_KINDS = new Set(['fb', 'struct', 'enum', 'interface', 'opaque']);
 const VALUE_KINDS = new Set(['function', 'enum']);
 
-/** True when `typed`'s letters occur in `name` in that order — every match the editor's own filter can make. */
+/** True when `typed`'s letters occur in `name` in that order, as the editor's filter matches (its swapped-letter tolerance aside). */
 function couldMatch(name, typed) {
     let i = 0;
     for (const c of name.toLowerCase()) if (c === typed[i]) i++;

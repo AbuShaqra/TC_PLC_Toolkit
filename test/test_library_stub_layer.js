@@ -46,12 +46,13 @@ try {
     const files = new Map([
         ['LIBA', pack('LibA', {
             functionBlocks: [{ name: 'FB_DRIVE', inputs: [{ name: 'BENABLE', type: 'BOOL' }], outputs: [{ name: 'BREADY', type: 'BOOL' }], inouts: [], methods: [{ name: 'RESET', parameters: [], returnType: 'BOOL' }] },
-                { name: 'FB_INTERNAL_HELPER', inputs: [], outputs: [], inouts: [] }, { name: 'FB_SHARED', inputs: [], outputs: [], inouts: [] }],
+                { name: 'FB_INTERNAL_HELPER', inputs: [], outputs: [], inouts: [] }, { name: 'FB_SHARED', inputs: [{ name: 'BFROMA', type: 'BOOL' }], outputs: [], inouts: [] },
+                { name: 'FB_SPECIAL', extends: 'FB_DRIVE', inputs: [{ name: 'NLEVEL', type: 'UDINT' }, { name: 'ALIST', type: '__INLINE_ARRAY_INT', arrayDimensions: [{ start: 1, end: 4 }], elementTypeName: 'INT' }], outputs: [], inouts: [] }],
             functions: [{ name: 'F_SCALE', returnType: 'LREAL', parameters: [{ name: 'FIN', type: 'LREAL', direction: 'input' }] }],
             types: [{ name: 'E_MODE', kind: 'enum', members: [{ name: 'EMODE_AUTO', value: 0 }] }, { name: 'ST_AXIS', kind: 'struct', fields: [{ name: 'FPOS', type: 'LREAL' }] }],
             globals: [{ name: 'CLIMIT', type: 'UDINT', constant: true, value: 5 }]
-        }, 'FB_Drive bEnable bReady Reset FB_Internal_Helper FB_Shared F_Scale fIn E_Mode eMode_Auto ST_Axis fPos cLimit')],
-        ['LIBB', pack('LibB', { functionBlocks: [{ name: 'FB_OTHER', inputs: [], outputs: [], inouts: [] }, { name: 'FB_SHARED', inputs: [], outputs: [], inouts: [] }] }, 'FB_Other FB_Shared')],
+        }, 'FB_Drive bEnable bReady Reset FB_Internal_Helper FB_Shared F_Scale fIn E_Mode eMode_Auto ST_Axis fPos cLimit bFromA FB_Special nLevel aList')],
+        ['LIBB', pack('LibB', { functionBlocks: [{ name: 'FB_OTHER', inputs: [], outputs: [], inouts: [] }, { name: 'FB_SHARED', inputs: [{ name: 'BFROMB', type: 'BOOL' }], outputs: [], inouts: [] }] }, 'FB_Other FB_Shared bFromB')],
         ['LIBDEP', pack('LibDep', { functionBlocks: [{ name: 'FB_DEP', inputs: [], outputs: [], inouts: [] }] }, 'FB_Dep')]
     ]);
     const uriA = project('ProjA', ['LibA']);
@@ -96,6 +97,10 @@ try {
     assert(has(value, 'F_Scale') && !has(at(ws, uriA, 'f : LREAL;', 'f := FB_|'), 'FB_Shared'), 'without the namespace, at a value: functions, matched on any part of the name');
     assert((type.find((i) => i.label === 'FB_Drive').sortText || '') > 'zz' || type.find((i) => i.label === 'FB_Drive').sortText.startsWith('zy_'), 'a library name ranks below the project\'s');
 
+    const special = at(ws, uriA, 's : FB_Special;', 's.|');
+    assert(has(special, 'nLevel') && has(special, 'Reset') && special.find((i) => i.label === 'aList').detail.includes('ARRAY [1..4] OF INT'), 'a block\'s inherited methods are offered, and an array reads as one');
+    assert(has(at(ws, uriA, 's : FB_Special;', 's(|'), 'bEnable'), '... and its inherited parameters');
+
     // --- only the project's own references --------------------------------------------------------
     const other = at(ws, uriA, 'x : FB_|', '');
     assert(!has(other, 'FB_Other') && !has(other, 'FB_Dep'), 'a library only another project references, and one that is only a dependency, add nothing');
@@ -103,12 +108,30 @@ try {
     const both = at(ws, uriBoth, 'x : FB_Sh|', '');
     assert(has(both, 'LibA.FB_Shared') && has(both, 'LibB.FB_Shared') && !has(both, 'FB_Shared'), 'a name two of its libraries declare is offered with each namespace');
 
+    for (const ns of ['A', 'B']) {
+        const shared = [at(ws, uriBoth, `x : Lib${ns}.FB_Shared;`, 'x(|'), at(ws, uriBoth, `x : Lib${ns}.FB_Shared;`, 'x.|')];
+        assert(shared.every((items) => has(items, `bFrom${ns}`) && !has(items, `bFrom${ns === 'A' ? 'B' : 'A'}`)), `Lib${ns}.FB_Shared answers from Lib${ns}`);
+    }
+
     // --- syntax check -----------------------------------------------------------------------------
     const good = check(ws, uriA, 'fb : FB_Drive; e : E_Mode; st : ST_Axis; f : LREAL; n : UDINT;', 'fb(bEnable := TRUE); e := eMode_Auto; f := F_Scale(st.fPos); n := cLimit;');
     assert(good.length === 0, `the referenced library's types, functions, enum values and constants are known (${good.join(' | ')})`);
     const unknown = check(ws, uriA, 'fb : FB_Drivee; o : FB_Other;', 'fb();');
     assert(unknown.some((m) => /FB_Drivee/.test(m)) && unknown.some((m) => /FB_Other/.test(m)), 'a misspelt name and a library the project does not reference are still reported');
     assert(check(ws, uriA, 'fb : FB_Drive;', 'fb(bNewer := TRUE); fb.NewerMethod();').length === 0, 'what a stub lacks is never an error: it may describe another version');
+
+    const derived = (body) => {
+        const code = `FUNCTION_BLOCK FB_Mine EXTENDS FB_Drive\nVAR\n  n : UDINT;\n  other : FB_Mine;\nEND_VAR\n${body}\nEND_FUNCTION_BLOCK\n`;
+        const uri = uriA.replace('MAIN.TcPOU', 'FB_Mine.st');
+        const index = ws.indexForUri(uriA);
+        parseAndIndexDocument(code, uri, index);
+        registerLibrarySymbolNodes(index, code);
+        return provideDiagnostics(code, index, uri).map((d) => d.message);
+    };
+    assert(derived('NewerMethod(); n := nInherited; other(bNewer := TRUE);').length === 0, 'a project block that extends a library block: what it inherits is not fully known, so nothing is reported');
+    const scalar = check(ws, uriA, 'fb : FB_Special; s : STRING;', 'fb.nLevel.nField := 1; s := fb.nLevel * 2; s := 1 + fb.nLevel;');
+    assert(scalar.length === 0, `a value typed only by a stub is never flagged, alone or in an expression (${scalar.join(' | ')})`);
+    assert(check(ws, uriA, 'n : UDINT; s : STRING;', 'n.nField := 1; s := n * 2;').length === 2, '... while the project\'s own values still are');
 
     // --- the view's catalog, arriving later, clearing --------------------------------------------
     assert(getLibraryCatalog(ws.indexForUri(uriA)).every((l) => l.types.length === 0), 'the Libraries view\'s catalog still holds local data only');
@@ -127,6 +150,10 @@ try {
     const names = at(real, uriA, 'x : LibA.|', '');
     assert(has(names, 'FB_Drive') && !has(names, 'ST_Axis'), 'an exported library\'s list of types is complete: a stub-only type is not offered');
     assert(check(real, uriA, 'st : ST_Axis;', '').length === 0, '... and still not reported, since the export can leave a type out');
+    fs.rmSync(path.join(TMP, 'ws', 'library-signatures.xml'));
+    fs.writeFileSync(path.join(TMP, 'ws', 'ProjA', 'ProjA.tmc'), '<TcModuleClass><DataTypes><DataType><Name Namespace="Some.Dep">ST_Axis</Name><BitSize>64</BitSize><SubItem><Name>nReal</Name><Type>LREAL</Type><BitSize>64</BitSize><BitOffs>0</BitOffs></SubItem></DataType></DataTypes></TcModuleClass>');
+    const unattributed = at(scan(files), uriA, 'st : ST_Axis;', 'st.|');
+    assert(has(unattributed, 'nReal') && !has(unattributed, 'fPos'), 'a type the .tmc describes under no referenced namespace keeps its real fields');
 } finally {
     fs.rmSync(TMP, { recursive: true, force: true });
 }

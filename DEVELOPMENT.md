@@ -1319,7 +1319,7 @@ src/
                         scripts/measure-indexing.js drive the code the server runs, not a copy.
     libraryStubs.js     The registry's lowest layer (`applyLibraryStubs`): the stub packs of the libraries in
                         the project's own .plcproj, for completion and the syntax check. The host finds the
-                        packs (core/stubPacks.js) and sends their paths with `custom/setLibraryStubs` after an
+                        packs (core/stubPacks.js, by `custom/libraryNames`) and sends their paths with `custom/setLibraryStubs` after an
                         index; they are applied in place and by every later scan. Held in `registry.stubs`,
                         apart from local data, so `custom/libraries` never reports a stub as local; nodes
                         built from it are `external` and flag nothing.

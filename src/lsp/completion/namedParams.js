@@ -7,7 +7,7 @@
 
 const { tokenize, TokenType } = require('../parser');
 const { findNode, findMethodOwnerInChain, typeFromNode } = require('../types');
-const { isLibraryNamespace } = require('../libraries');
+const { getLibraryTypeNode, getQualifiedLibraryNode } = require('../libsymbols');
 const {
     prevMeaningful,
     resolvePathType,
@@ -56,14 +56,16 @@ function collectParamVarsInChain(node, index, scopeOk) {
             seenNames.add(key);
             out.push(v);
         });
-        cur = cur.extends ? findNode(index, cur.extends) : null;
+        // A library type's base is in no document, so not in the index either.
+        cur = cur.extends ? (findNode(index, cur.extends) || (cur.external ? getLibraryTypeNode(cur.extends, index) : null)) : null;
     }
     return out;
 }
 
 /**
- * The node a type name stands for. A library type is filed under its bare name, so `Tc2_MC2.MC_Power` is looked
- * up by its last part, and taken only when that is a library's (a project type never answers under a namespace).
+ * The node a type name stands for. `Tc2_MC2.MC_Power` is that library's own record; failing that, the bare name's
+ * node, only when it is a library's and not known to be another one's (a project type never answers under a
+ * namespace).
  * @param {Object} index Workspace symbol index.
  * @param {string|null} typeName
  * @returns {Object|null}
@@ -72,8 +74,11 @@ function nodeOfType(index, typeName) {
     if (!typeName) return null;
     const node = findNode(index, typeName);
     if (node || !typeName.includes('.')) return node || null;
+    const qualified = getQualifiedLibraryNode(typeName, index);
+    if (qualified) return qualified;
     const bare = findNode(index, typeName.split('.').pop());
-    return bare && bare.external ? bare : null;
+    const namespace = typeName.split('.')[0].toLowerCase();
+    return bare && bare.external && (!bare.libNamespace || bare.libNamespace.toLowerCase() === namespace) ? bare : null;
 }
 
 /**
@@ -161,12 +166,13 @@ function namedParamCompletions(site, pou, method, symbolIndex) {
 
     const parentType = resolvePathType(parts.slice(0, -1), pou, method, symbolIndex);
     const parentNode = nodeOfType(symbolIndex, parentType);
-    if (!parentNode || (parentNode.external && isLibraryNamespace(parts[0], symbolIndex) && parts.length === 2)) {
-        // `Tc2_Math.F_Scale(`: a library function written with its namespace.
-        const fn = parts.length === 2 && isLibraryNamespace(parts[0], symbolIndex) ? nodeOfType(symbolIndex, parts.join('.')) : null;
-        if (fn) pushCallParams(fn.variables);
+    // `Tc2_Math.F_Scale(`: a library function written with its namespace (unless a project object has that name).
+    const fn = !parentNode || parentNode.external ? getQualifiedLibraryNode(parts.join('.'), symbolIndex) : null;
+    if (fn) {
+        pushCallParams(fn.variables);
         return items;
     }
+    if (!parentNode) return items;
     const owner = findMethodOwnerInChain(parentNode, last, symbolIndex);
     if (owner) pushCallParams(owner.method.variables);
     return items;
@@ -219,6 +225,7 @@ function provideNamedParamCompletions(code, position, pou, method, symbolIndex) 
 
 module.exports = {
     provideNamedParamCompletions,
+    nodeOfType,
     // Also the detail label for a library FB's call parameters — see completion/memberAccess.js.
     scopeLabel
 };

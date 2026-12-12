@@ -9,7 +9,7 @@
 const { TokenType } = require('./parser');
 const {
     UNKNOWN, elementary, isNumeric,
-    resolveSymbolType, lookupMember, deref, parseTypeString, findNode
+    resolveSymbolType, lookupMember, deref, parseTypeString, findNode, markExternal
 } = require('./types');
 const { STANDARD_TYPES } = require('./builtins');
 
@@ -99,7 +99,10 @@ class ExprTyper {
             if (prec === undefined || prec < minPrec) break;
             this.i++;
             const right = this.expr(prec + 1);
+            // A result that rests on a library's partial view stays as unflaggable as the operand was.
+            const uncertain = !!(left.external || right.external);
             left = combineBinary(key, left, right);
+            if (uncertain) left = markExternal(left);
         }
         return left;
     }

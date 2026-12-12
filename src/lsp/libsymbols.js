@@ -1539,6 +1539,22 @@ function getLibraryTypeNode(name, index) {
 }
 
 /**
+ * The node of a library type written with its namespace (`Tc2_MC2.MC_Power`), from that library's own record:
+ * two referenced libraries may declare one name, and the bare lookup knows only one of them. Not registered.
+ * @param {string} typePath `Namespace.Name`.
+ * @param {Object} [index] The project's symbol index. Omit for the default registry.
+ * @returns {Object|null} null when the path is not that, or the library does not describe the name.
+ */
+function getQualifiedLibraryNode(typePath, index) {
+    const parts = String(typePath || '').toLowerCase().split('.');
+    if (parts.length !== 2) return null;
+    const reg = libRegistryFor(index);
+    const stubs = reg.stubs && reg.stubs.namespaces.get(parts[0]);
+    const info = (stubs && stubs.get(parts[1])) || (reg.typeSystemNamespaces.get(parts[0]) || []).find(t => t.name.toLowerCase() === parts[1]);
+    return info ? makeLibraryNode(info.name, info) : null;
+}
+
+/**
  * What the stub layer adds to one library namespace: types nothing local describes, and local ones with their
  * gaps filled.
  * @param {string} namespace Namespace, any casing.
@@ -2282,6 +2298,7 @@ module.exports = {
     getNestedNamespaceSymbols,
     findInstalledLibraryArchive,
     getLibraryTypeNode,
+    getQualifiedLibraryNode,
     // symbol index integration
     registerLibrarySymbolNodes
 };

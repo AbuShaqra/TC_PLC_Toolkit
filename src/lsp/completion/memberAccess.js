@@ -19,7 +19,7 @@ const {
     getLibraryTypeNode
 } = require('../libsymbols');
 const { walkExtendsChain, resolvePathType, isCallParamScope } = require('../features/core');
-const { scopeLabel } = require('./namedParams');
+const { scopeLabel, nodeOfType } = require('./namedParams');
 const { LIB_KIND_ITEM, LIB_INTERNAL_NAME } = require('./libraryKinds');
 
 // sortText prefix for a library symbol the `.tmc` knows to be a real top-level type. A namespace's
@@ -235,7 +235,7 @@ function rankNamespaceSymbol(name, label, tmcTypes, bcTypes, isMember) {
             label: name,
             kind: bcShape.kind,
             detail: `${bcShape.label} (${label})`,
-            sortText: LIB_BC_TYPE_SORT_PREFIX + name
+            sortText: (LIB_INTERNAL_NAME.test(name) ? LIB_MEMBER_SORT_PREFIX : LIB_BC_TYPE_SORT_PREFIX) + name
         };
     }
 
@@ -400,8 +400,7 @@ function provideMemberAccessCompletions(textBeforeCursor, pou, method, symbolInd
     // segment can never be answered under some other library's prefix.
     let externalNode = (resolvedNode && resolvedNode.external) ? resolvedNode : null;
     if (!externalNode && resolvedType && resolvedType.includes('.')) {
-        const bare = findNode(symbolIndex, resolvedType.split('.').pop());
-        if (bare && bare.external) externalNode = bare;
+        externalNode = nodeOfType(symbolIndex, resolvedType);
     }
     if (externalNode) return libraryTypeMembers(externalNode, symbolIndex);
 
