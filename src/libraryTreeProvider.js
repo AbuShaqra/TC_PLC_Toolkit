@@ -398,12 +398,19 @@ class TwinCatLibraryTreeDataProvider {
             const emptyGvl = type.kind === 'gvl' && !hasChildren;
             item.description = type.kind === 'function' && type.returnType ? `: ${type.returnType}`
                 : (emptyGvl ? 'no exported globals' : '');
+            // Only in a partly known library, where real and stub definitions sit side by side.
+            if (type.stub) item.description = [item.description, type.stub === 'part' ? 'part stub' : 'stub'].filter(Boolean).join(' · ');
             item.iconPath = new vscode.ThemeIcon(TYPE_ICONS[type.kind] || 'symbol-misc');
             item.tooltip = emptyGvl
                 ? `${element.namespace}.${type.name}\n\nTwinCAT's signature export lists only VAR_GLOBAL `
                   + `CONSTANT, so a GVL of non-constant globals has no members to show. The name is still `
                   + `usable — insert it and type \`${type.name}.\` to reference a global.`
                 : `${element.namespace}.${type.name}`;
+            if (type.stub) {
+                item.tooltip += type.stub === 'part'
+                    ? '\n\nPart stub: what this project does not show about it comes from the stub pack.'
+                    : '\n\nStub: this project has no definition for it, so it comes from the stub pack.';
+            }
             item.contextValue = 'twincatLibraryType';
             return item;
         }
@@ -464,7 +471,7 @@ class TwinCatLibraryTreeDataProvider {
     libraryItem(entry) {
         const item = new vscode.TreeItem(entry.namespace, vscode.TreeItemCollapsibleState.Collapsed);
         const titled = [entry.title, entry.version].filter(Boolean).join(' ');
-        item.description = (entry.company ? `${titled} · ${entry.company}` : titled) + (entry.stub ? ' · stub' : '');
+        item.description = (entry.company ? `${titled} · ${entry.company}` : titled) + (entry.stub ? (entry.stub.partial ? ' · part stub' : ' · stub') : '');
         item.iconPath = new vscode.ThemeIcon('library');
 
         const md = new vscode.MarkdownString();
@@ -480,9 +487,12 @@ class TwinCatLibraryTreeDataProvider {
         md.appendMarkdown(`_Use as:_ \`${entry.namespace}.Symbol\``);
         if (entry.stub) {
             md.appendMarkdown(`\n\n**Stub definitions**${entry.stub.packVersion ? ` (pack ${entry.stub.packVersion})` : ''}: `
-                + 'this machine has no local data for the library, so its blocks and types come from the TC Toolkit '
-                + 'stub pack used by unit tests. They are written from the public documentation, not read from the '
-                + 'library, and may leave out an input or output whose type the pack lacks.');
+                + (entry.stub.partial
+                    ? 'this project\'s own data covers only part of the library, so the rest, marked "stub", comes from '
+                    : 'this machine has no local data for the library, so its blocks and types come from ')
+                + 'the TC Toolkit stub pack used by unit tests. They are written from the public documentation, not '
+                + 'read from the library, and may leave out an input or output whose type the pack lacks. '
+                + 'Run *Update Library Definitions* to replace them with the real ones.');
         }
         item.tooltip = md;
 

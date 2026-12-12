@@ -574,12 +574,14 @@
       {
         "command": "tcToolkit.libraries.addReference",
         "title": "Add Library Reference…",
-        "category": "TC Toolkit"
+        "category": "TC Toolkit",
+        "icon": "$(add)"
       },
       {
         "command": "tcToolkit.libraries.installLibrary",
         "title": "Install Library…",
-        "category": "TC Toolkit"
+        "category": "TC Toolkit",
+        "icon": "$(desktop-download)"
       }
     ],
     "keybindings": [

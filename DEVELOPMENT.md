@@ -1094,8 +1094,11 @@ src/
                         stubPacksFor(names) is the same for a set of names and maps each pack to its file
     stubCatalog         The "PLC Libraries" view's stub definitions: stlibTypes turns a `.stlib` manifest
                         into the view's type list (spelling from the pack's shipped ST source, since the
-                        manifest upper-cases names); withStubTypes fills only catalog entries with no
-                        types (local data wins) and marks them `stub`. extension.js hands the library
+                        manifest upper-cases names); withStubTypes fills what is missing: all of an
+                        entry with no types (`stub.partial` false), else the absent types (`stub: 'all'`)
+                        and the empty lists and unknown method parameters of known ones (`stub: 'part'`).
+                        Known data is never changed, and an entry XAE has exported (`exported`, from
+                        libsymbols' signatureNamespaces) takes nothing. extension.js hands the library
                         provider an addStubTypes closure over it
     stubLibrary         R24: a stub pack's public declarations for the MCP library tools. <Lib>.docs.json
                         (format 1) supplies the library description, public page and each symbol's

@@ -131,6 +131,9 @@ assert((c.views['twincat-references-panel'] || []).find(v => v.id === 'twincatRe
     const old = c.commands.filter(cmd => cmd.command.startsWith('twincat.')).map(cmd => cmd.command);
     assert(old.length === 58, `exactly the 58 existing twincat.* commands are contributed — a new command uses tcToolkit.* (got ${old.length})`);
     assert(c.commands.every(cmd => /^(twincat|tcToolkit)\./.test(cmd.command)), 'every command id is twincat.* or tcToolkit.*');
+    // VS Code draws a title-bar command without an icon as its whole title (user report 2026-12-12).
+    const bare = c.menus['view/title'].filter(m => /^navigation/.test(m.group || '') && !(c.commands.find(cmd => cmd.command === m.command) || {}).icon);
+    assert(bare.length === 0, `every view title button has an icon (${bare.map(m => m.command).join(', ') || 'all do'})`);
     assert(c.commands.some(cmd => cmd.command === 'tcToolkit.libraries.installLibrary')
         && pkg.activationEvents.includes('onCommand:tcToolkit.libraries.installLibrary'),
         'Install Library… is contributed as a tcToolkit.* command and activates the extension');

@@ -233,8 +233,12 @@ Right-click a row for:
 definitions from its unit-test stub pack, when there is one (see [Library stubs](#library-stubs)): its
 row says **stub**, and its tooltip says where the definitions come from. They are written from the public
 documentation, not read from the library, and may leave out an input or output whose type the pack lacks.
-A library with local data always shows that instead. `tcToolkit.tests.libraryStubs` set to `off` turns
-this off too.
+`tcToolkit.tests.libraryStubs` set to `off` turns this off too.
+
+**A library known only in part** (the `.tmc` from a build lists just the types your project uses) gets what is
+missing from its stub pack: its row says **part stub**, each added type says **stub**, and a type that only gained
+inputs, outputs, methods or properties says **part stub**. A stub never replaces a definition that is known. Once
+[Update Library Definitions](#update-library-definitions) has exported a library from XAE, its stub is no longer used.
 
 The view re-indexes itself when the `.plcproj` changes, so a library added in TwinCAT appears without
 a reload.

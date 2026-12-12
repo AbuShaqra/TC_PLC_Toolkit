@@ -127,7 +127,8 @@ function createLibraryRegistry() {
         typeSystemEnumValues: new Set(),
         browserCacheNamespaceTypes: new Map(),
         browserCacheNamespaceMembers: new Map(),
-        nestedNamespaceSymbols: new Map()
+        nestedNamespaceSymbols: new Map(),
+        signatureNamespaces: new Set()
     };
 }
 
@@ -881,6 +882,9 @@ function getLibraryCatalog(index) {
         company: entry.company,
         namespace: entry.namespace,
         kind: entry.kind,
+        // True once *Update Library Definitions* has exported this library: its types are then complete, so
+        // the view must not add stub definitions to them (src/core/stubCatalog.js).
+        exported: libRegistryFor(index).signatureNamespaces.has(String(entry.namespace || '').toLowerCase()),
         symbolCount: getNamespaceSymbols(entry.namespace, index).length,
         // Copied, not shared: the catalog crosses a JSON-RPC boundary, and the registry's own type
         // objects must never be mutable from outside it.
@@ -1679,6 +1683,8 @@ function mergeSignatureRecords(records, index) {
         // land under a key ("TwinCat Dynamic Collections") that nothing ever looks up and the Libraries
         // view shows an empty library.
         record.namespace = namespaceForLibraryTitle(record.namespace, index);
+        // XAE exported this library, so everything it declares is known (see getLibraryCatalog's `exported`).
+        if (record.namespace) reg.signatureNamespaces.add(record.namespace.toLowerCase());
 
         const key = record.name.toLowerCase();
         const existing = reg.typeSystemTypes.get(key);
@@ -2172,6 +2178,7 @@ function clearLibrarySymbols(index) {
     reg.namespaceListCache.clear();
     reg.typeSystemTypes.clear();
     reg.typeSystemNamespaces.clear();
+    reg.signatureNamespaces.clear();
     reg.typeSystemEnumValues.clear();
     reg.browserCacheNamespaceTypes.clear();
     reg.browserCacheNamespaceMembers.clear();
