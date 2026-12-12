@@ -41,7 +41,7 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   Libraries view fills missing types and gaps from a pack (`stubCatalog.js`); **R26 gives them to completion and the
   syntax check** (`src/lsp/libraryStubs.js`; project references only; PR #146, #147). **R27:** an index entry may carry
   `libraryVersion`, shown by `stubVersionRelation` (`stubPacks.js`); packs up to 0.5.0 have none. **R28:** an installed
-  library with no export gets its types from its `browsercache` (`addBrowserCacheTypes`, records marked `contents`, names only). All unreleased, no CHANGELOG entries yet. A non-`twincat3` index is refused. **Build is deliberately not wired** (a stub may omit a pin →
+  library with no export gets its types from its `browsercache` (`addBrowserCacheTypes`, records marked `contents`, names only; PR #149, #150). All unreleased, no CHANGELOG entries yet. A non-`twincat3` index is refused. **Build is deliberately not wired** (a stub may omit a pin →
   false positive); **the index SHA-256 guards transport only** (signing is next if packs leave the user's own
   release). Compiler gaps found while building packs (still to schedule): a METHOD call on a VAR_IN_OUT FB,
   MOCK of a library FB, a STRUCT with BIT members, a macro-named enum value, `TO_DINT(enum)`.
@@ -229,9 +229,8 @@ live in git history (PRs/commits); the findings that would cost to re-derive liv
   names a private repository the user wants kept out of this repo; the final tree is clean. Delete the branch after.
 
 ## Start here (next session)
-- **R25 done (PRs #140, #143; `dev` at `15d0ee5`)** — review + recheck done, 168/168 FULL. *Install Library…*
-  worked on the user's machine (2026-12-12). The user is testing the picker, the stubs and *Change Library Version…*
-  by hand: do not merge branch `feature/stub-fill-partial-libraries` before their go.
+- **R25 done (PRs #140, #143)** — review + recheck done, 168/168 FULL. *Install Library…*
+  worked on the user's machine (2026-12-12). R26–R28 and the picker fixes are merged (#146–#150).
   **S20 paused after item 100; 101 is next.**
 - **MCP server, R16** (spec `docs/superpowers/specs/2026-12-01-mcp-server-design.md`). **Done 2026-12-01:** phases 1b, 1–6 merged (#54–#61; #61 = docs: CHANGELOG Unreleased, README, user guide "AI agents (MCP server)", spec Status). Not yet released. Follow-ups from the user's first test (2026-12-02), merged as #62: *Connect AI Agent…* on the Start Page ("AI agents" card) and a sparkle button in the PLC Objects title bar (the command was palette-only); `xae_build` asked with an empty elicitation form and Claude Code declined it without showing the user (cause likely, unproven) — now a one-field "Build now" form, refusals say what the client answered, and new user-scope setting `tcToolkit.mcp.confirmXaeBuild` (default on; env can only turn it on once config.json exists) skips the question. Hand check owed: an agent XAE build from Claude Code with the new form. Design, accepted races and limits live in DEVELOPMENT.md; user-facing behaviour in the guide.
   **Decisions taken by Claude, still to flag to the user:** `xae_build` unlisted off Windows but a call refused; no XAE Shell pre-check/substitution, a stall waits for the timeout; `compile`/`xae_build` name unsaved files, not refuse; clients = Claude Code user/project, Cursor, Windsurf, Claude Desktop (`--root`), Codex (line-based TOML merge); config.json holds only keys set in VS Code (gate from user scope only); entry command `node` ≥ 18 else VS Code's exe + `ELECTRON_RUN_AS_NODE`; no `onStartupFinished` (config.json written only when the extension activates); `create_project` may write into the cwd (not home / fs root). **Residual risk (documented in the guide):** an agent that can edit its client entry (`.mcp.json`) can change the launch command or set `TC_TOOLKIT_MCP_DIR` (another folder: no config.json, no unsaved-edit list, no XAE locks, gate from the env); `~/.tc-toolkit` is the user's to protect; a remote extension host's unsaved edits are invisible to a local server.
