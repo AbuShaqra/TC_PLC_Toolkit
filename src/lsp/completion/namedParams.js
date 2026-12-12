@@ -77,7 +77,7 @@ function nodeOfType(index, typeName) {
     const qualified = getQualifiedLibraryNode(typeName, index);
     if (qualified) return qualified;
     const bare = findNode(index, typeName.split('.').pop());
-    const namespace = typeName.split('.')[0].toLowerCase();
+    const namespace = typeName.split('.').slice(-2)[0].toLowerCase();
     return bare && bare.external && (!bare.libNamespace || bare.libNamespace.toLowerCase() === namespace) ? bare : null;
 }
 

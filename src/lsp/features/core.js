@@ -8,7 +8,7 @@
 
 const { TokenType, isSkippable } = require('../parser');
 const { findNode, parentNames } = require('../types');
-const { getLibraryTypeNode } = require('../libsymbols');
+const { getLibraryTypeNode, getQualifiedLibraryNode } = require('../libsymbols');
 const { fileUriToFsPath, normalizeFileUri } = require('../../fileUri');
 const { make: cidMake } = require('../../componentId');
 
@@ -55,7 +55,7 @@ function walkExtendsChain(pou, index) {
     while (queue.length) {
         const name = queue.shift();
         // A library type's own base is named in no document, so it is not in the index: ask the registry.
-        const node = findNode(index, name) || getLibraryTypeNode(String(name).split('.').pop(), index);
+        const node = findNode(index, name) || getQualifiedLibraryNode(name, index) || getLibraryTypeNode(String(name).split('.').pop(), index);
         if (!node) { fullyResolved = false; continue; } // unknown ancestor — graph uncertain
         if (node.external || node.membersComplete === false) fullyResolved = false;
         const key = node.name.toLowerCase();

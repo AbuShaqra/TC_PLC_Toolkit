@@ -8,6 +8,7 @@
  */
 
 const { STANDARD_TYPES, isBuiltin } = require('./builtins');
+const { getLibraryTypeNode } = require('./libsymbols');
 
 /**
  * @typedef {Object} Type
@@ -79,7 +80,8 @@ function pickVar(vars, lower) {
  */
 function markExternal(type) {
     if (!type || type.kind === 'unknown' || type.external) return type;
-    return Object.assign({}, type, { external: true });
+    // What an array, pointer or reference leads to is known no better than the thing itself.
+    return Object.assign({}, type, { external: true }, type.base ? { base: markExternal(type.base) } : {});
 }
 
 /**
@@ -640,7 +642,8 @@ function findMethodOwnerInChain(node, name, index) {
         if (m) return { method: m, owner: cur };
         if (cur.inheritanceUncertain || cur.external) sawUnknownAncestor = true; // depends on a define, or a library's partial view
         for (const pn of parentNames(cur)) {
-            const p = findNode(index, pn);
+            // A library type's own base is named in no document, so not in the index: ask the registry.
+            const p = findNode(index, pn) || (cur.external ? getLibraryTypeNode(pn, index) : null);
             if (!p) { sawUnknownAncestor = true; continue; } // unknown ancestor — chain uncertain
             queue.push(p);
         }
@@ -673,9 +676,10 @@ function getCallParams(receiverType, callee, scope, index) {
         const node = findNode(index, d.name);
         if (!node) return null;
         if (node.external) return null; // library FB: the `.tmc` lists no methods — never validate
-        const m = findMethodInChain(node, callee, index);
-        if (!m) return null; // unknown or absent — don't validate parameters
-        return paramSetFromVars(m.variables);
+        const found = findMethodOwnerInChain(node, callee, index);
+        if (!found) return null; // unknown or absent — don't validate parameters
+        if (found.owner.external) return null; // inherited from a library: its parameter list may be another version's
+        return paramSetFromVars(found.method.variables);
     }
     // Bare call: sibling method of the current POU?
     if (scope && scope.pou) {

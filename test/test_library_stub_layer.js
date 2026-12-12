@@ -45,13 +45,13 @@ const project = (name, refs) => {
 try {
     const files = new Map([
         ['LIBA', pack('LibA', {
-            functionBlocks: [{ name: 'FB_DRIVE', inputs: [{ name: 'BENABLE', type: 'BOOL' }], outputs: [{ name: 'BREADY', type: 'BOOL' }], inouts: [], methods: [{ name: 'RESET', parameters: [], returnType: 'BOOL' }] },
+            functionBlocks: [{ name: 'FB_DRIVE', inputs: [{ name: 'BENABLE', type: 'BOOL' }], outputs: [{ name: 'BREADY', type: 'BOOL' }], inouts: [], methods: [{ name: 'RESET', parameters: [{ name: 'BHARD', type: 'BOOL', direction: 'input' }], returnType: 'BOOL' }] },
                 { name: 'FB_INTERNAL_HELPER', inputs: [], outputs: [], inouts: [] }, { name: 'FB_SHARED', inputs: [{ name: 'BFROMA', type: 'BOOL' }], outputs: [], inouts: [] },
-                { name: 'FB_SPECIAL', extends: 'FB_DRIVE', inputs: [{ name: 'NLEVEL', type: 'UDINT' }, { name: 'ALIST', type: '__INLINE_ARRAY_INT', arrayDimensions: [{ start: 1, end: 4 }], elementTypeName: 'INT' }], outputs: [], inouts: [] }],
+                { name: 'FB_SPECIAL', extends: 'FB_DRIVE', inputs: [{ name: 'NLEVEL', type: 'UDINT' }, { name: 'ALIST', type: '__INLINE_ARRAY_INT', arrayDimensions: [{ start: 1, end: 4 }], elementTypeName: 'INT' }, { name: 'PNEXT', type: 'UDINT', referenceKind: 'pointer_to' }, { name: 'RVALUE', type: 'UDINT', referenceKind: 'reference_to' }], outputs: [], inouts: [] }],
             functions: [{ name: 'F_SCALE', returnType: 'LREAL', parameters: [{ name: 'FIN', type: 'LREAL', direction: 'input' }] }],
             types: [{ name: 'E_MODE', kind: 'enum', members: [{ name: 'EMODE_AUTO', value: 0 }] }, { name: 'ST_AXIS', kind: 'struct', fields: [{ name: 'FPOS', type: 'LREAL' }] }],
             globals: [{ name: 'CLIMIT', type: 'UDINT', constant: true, value: 5 }]
-        }, 'FB_Drive bEnable bReady Reset FB_Internal_Helper FB_Shared F_Scale fIn E_Mode eMode_Auto ST_Axis fPos cLimit bFromA FB_Special nLevel aList')],
+        }, 'FB_Drive bEnable bReady Reset FB_Internal_Helper FB_Shared F_Scale fIn E_Mode eMode_Auto ST_Axis fPos cLimit bFromA FB_Special nLevel aList pNext rValue bHard')],
         ['LIBB', pack('LibB', { functionBlocks: [{ name: 'FB_OTHER', inputs: [], outputs: [], inouts: [] }, { name: 'FB_SHARED', inputs: [{ name: 'BFROMB', type: 'BOOL' }], outputs: [], inouts: [] }] }, 'FB_Other FB_Shared bFromB')],
         ['LIBDEP', pack('LibDep', { functionBlocks: [{ name: 'FB_DEP', inputs: [], outputs: [], inouts: [] }] }, 'FB_Dep')]
     ]);
@@ -100,6 +100,8 @@ try {
     const special = at(ws, uriA, 's : FB_Special;', 's.|');
     assert(has(special, 'nLevel') && has(special, 'Reset') && special.find((i) => i.label === 'aList').detail.includes('ARRAY [1..4] OF INT'), 'a block\'s inherited methods are offered, and an array reads as one');
     assert(has(at(ws, uriA, 's : FB_Special;', 's(|'), 'bEnable'), '... and its inherited parameters');
+    assert(has(at(ws, uriA, 's : FB_Special;', 's.Reset(|'), 'bHard'), '... and those of an inherited method');
+    assert(has(at(ws, uriA, 's : Outer.LibA.FB_Special;', 's.|'), 'nLevel'), 'a type behind two namespaces answers from the inner one');
 
     // --- only the project's own references --------------------------------------------------------
     const other = at(ws, uriA, 'x : FB_|', '');
@@ -128,9 +130,11 @@ try {
         registerLibrarySymbolNodes(index, code);
         return provideDiagnostics(code, index, uri).map((d) => d.message);
     };
-    assert(derived('NewerMethod(); n := nInherited; other(bNewer := TRUE);').length === 0, 'a project block that extends a library block: what it inherits is not fully known, so nothing is reported');
+    assert(derived('NewerMethod(); n := nInherited; other(bNewer := TRUE); other.Reset(bNewer := TRUE);').length === 0, 'a project block that extends a library block: what it inherits is not fully known, so nothing is reported');
     const scalar = check(ws, uriA, 'fb : FB_Special; s : STRING;', 'fb.nLevel.nField := 1; s := fb.nLevel * 2; s := 1 + fb.nLevel;');
     assert(scalar.length === 0, `a value typed only by a stub is never flagged, alone or in an expression (${scalar.join(' | ')})`);
+    const wrapped = check(ws, uriA, 'fb : FB_Special; s : STRING;', 'fb.aList[1].nField := 1; s := fb.aList[1]; s := fb.aList[1] * 2; fb.aList[1] := s; fb.pNext^.nField := 1; s := fb.pNext^; fb.rValue.nField := 1; s := fb.rValue;');
+    assert(wrapped.length === 0, `... nor one behind its array, pointer or reference (${wrapped.join(' | ')})`);
     assert(check(ws, uriA, 'n : UDINT; s : STRING;', 'n.nField := 1; s := n * 2;').length === 2, '... while the project\'s own values still are');
 
     // --- the view's catalog, arriving later, clearing --------------------------------------------

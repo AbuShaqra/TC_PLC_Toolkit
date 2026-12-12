@@ -1541,12 +1541,12 @@ function getLibraryTypeNode(name, index) {
 /**
  * The node of a library type written with its namespace (`Tc2_MC2.MC_Power`), from that library's own record:
  * two referenced libraries may declare one name, and the bare lookup knows only one of them. Not registered.
- * @param {string} typePath `Namespace.Name`.
+ * @param {string} typePath `Namespace.Name`; of a longer path, the last two parts.
  * @param {Object} [index] The project's symbol index. Omit for the default registry.
  * @returns {Object|null} null when the path is not that, or the library does not describe the name.
  */
 function getQualifiedLibraryNode(typePath, index) {
-    const parts = String(typePath || '').toLowerCase().split('.');
+    const parts = String(typePath || '').toLowerCase().split('.').slice(-2);
     if (parts.length !== 2) return null;
     const reg = libRegistryFor(index);
     const stubs = reg.stubs && reg.stubs.namespaces.get(parts[0]);
