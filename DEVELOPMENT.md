@@ -630,7 +630,9 @@ src/
     libraryReferenceCommands  R25 phase 1 *Add Library Reference…* (`tcToolkit.libraries.addReference`):
                         installed libraries from core/libraryReferences, the active file's project (else
                         the only one, else a QuickPick), a library (one row each, grouped by vendor:
-                        libraryPickItems) / version / namespace pick, the
+                        libraryPickItems) / version / namespace pick; *Change Library Version…*
+                        (`tcToolkit.libraries.changeVersion`, on a library's row) re-pins a referenced one
+                        through core's setReferenceVersion, which changes only the version text; the
                         .plcproj block through writeDocumentText (open documents stay in step), the
                         Libraries view refresh, and a warning (never a block) when XAE is running
     libraryInstallCommands  R25 phase 2 *Install Library…* (`tcToolkit.libraries.installLibrary`):

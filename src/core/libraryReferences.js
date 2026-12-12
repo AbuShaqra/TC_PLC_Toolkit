@@ -760,6 +760,52 @@ function addReferenceToPlcProj(xml, reference) {
 }
 
 /**
+ * Changes the version a `.plcproj` uses for a library it already references. Only the version text changes:
+ * in a placeholder's `<DefaultResolution>` (`Title, 4.8.0.0 (Company)`; `*` is the latest installed) and in the
+ * project's own `<PlaceholderResolution>` for it, which would otherwise override that; in a library reference,
+ * the middle of its `Include` (`Title,3.5.1.0,Company`). XML comments are never written into.
+ * @param {string} xml The BOM-less `.plcproj` text.
+ * @param {{kind: 'placeholder'|'reference', include: string}} reference As the project spells it.
+ * @param {string} version `*` or an exact version.
+ * @returns {{text: string, changed: boolean}}
+ * @throws {CoreError} `bad-argument`, `not-found` when it is not referenced, `bad-reference` when the
+ *   reference has no version to change.
+ */
+function setReferenceVersion(xml, reference, version) {
+    const text = String(xml || '');
+    const wanted = String(version || '').trim();
+    if (wanted !== '*' && !/^\d+(?:\.[0-9A-Za-z-]+)*$/.test(wanted)) throw new CoreError('bad-argument', `"${wanted}" is not a library version.`);
+    const include = String(reference.include || '').trim();
+    const masked = maskXmlComments(text);
+    /** @type {Array<{start: number, end: number}>} The version texts to replace. */
+    const spots = [];
+    let found = false;
+    const blocks = /<(PlaceholderReference|PlaceholderResolution|LibraryReference)\b[^>]*?\bInclude\s*=\s*"([^"]*)"[^>]*?(?:\/>|>([\s\S]*?)<\/\1>)/g;
+    for (const block of masked.matchAll(blocks)) {
+        const [whole, tag, name, body = ''] = block;
+        if (name.trim() !== include || (tag === 'LibraryReference') !== (reference.kind === 'reference')) continue;
+        if (tag !== 'PlaceholderResolution') found = true;
+        if (tag === 'LibraryReference') {
+            const parts = /^([^,]*,\s*)([^,]*?)(\s*,[\s\S]*)$/.exec(name);
+            if (!parts) continue;
+            const start = block.index + whole.indexOf('"', whole.search(/\bInclude\s*=/)) + 1 + parts[1].length;
+            spots.push({ start, end: start + parts[2].length });
+            continue;
+        }
+        const resolution = /<(DefaultResolution|Resolution)>([^<,]*,\s*)([^<()]*?)(\s*\([^<]*)<\/\1>/.exec(body);
+        if (!resolution) continue;
+        const start = block.index + whole.length - `</${tag}>`.length - body.length
+            + resolution.index + `<${resolution[1]}>`.length + resolution[2].length;
+        spots.push({ start, end: start + resolution[3].length });
+    }
+    if (!found) throw new CoreError('not-found', `The project does not reference "${include}" any more.`);
+    if (spots.length === 0) throw new CoreError('bad-reference', `The reference to "${include}" has no version to change; change it in XAE.`);
+    let next = text;
+    for (const { start, end } of spots.reverse()) next = next.slice(0, start) + wanted + next.slice(end);
+    return { text: next, changed: next !== text };
+}
+
+/**
  * Adds a reference to a `.plcproj` file, preserving its BOM and refusing a file that changed while it
  * was being read. Thin wrapper over `fsio.editTextFile`.
  * @param {string} file Absolute `.plcproj` path.
@@ -822,6 +868,7 @@ module.exports = {
     referenceBlock,
     addReferenceToPlcProj,
     addReferenceToFile,
+    setReferenceVersion,
     isReferenced,
     xaeIsRunning,
     compareVersions,

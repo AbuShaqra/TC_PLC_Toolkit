@@ -17,7 +17,7 @@ const path = require('path');
 const {
     metadataFromStrings, libraryMetadata, folderMetadata, detectManagedLibraries,
     discoverInstalledLibraries, describeStore, isValidNamespace, maskXmlComments, compareVersions,
-    referenceBlock, addReferenceToPlcProj, addReferenceToFile, isReferenced, xaeIsRunning,
+    referenceBlock, addReferenceToPlcProj, addReferenceToFile, setReferenceVersion, isReferenced, xaeIsRunning,
     clearMetadataCache, __metadataStats, MAX_ARCHIVE_BYTES
 } = require('../src/core/libraryReferences');
 const { parseProjectInfo } = require('../src/core/libraryProjectInfo');
@@ -31,7 +31,7 @@ Module._load = function (request) {
     return realLoad.apply(this, arguments);
 };
 const {
-    addLibraryReference, groupInstalledLibraries, libraryPickItems, versionChoices, activeProject, projectList, rootsFromSettings
+    addLibraryReference, changeLibraryVersion, groupInstalledLibraries, libraryPickItems, versionChoices, activeProject, projectList, rootsFromSettings
 } = require('../src/commands/libraryReferenceCommands');
 
 let errors = 0;
@@ -598,6 +598,49 @@ function uiHelpers() {
         'absolute paths are kept as they are');
 }
 
+/** Re-pinning a referenced library changes its version and nothing else. */
+function versionChangeTests() {
+    const refs = [
+        '  <ItemGroup>',
+        '    <!-- <PlaceholderReference Include="VisuElems"><DefaultResolution>VisuElems, 1.0.0.0 (System)</DefaultResolution></PlaceholderReference> -->',
+        '    <PlaceholderReference Include="VisuElems">',
+        '      <DefaultResolution>System_VisuElems, 4.8.0.0 (System)</DefaultResolution>',
+        '      <Namespace>VisuElems</Namespace>',
+        '      <SystemLibrary>true</SystemLibrary>',
+        '    </PlaceholderReference>',
+        '    <PlaceholderReference Include="Other">',
+        '      <DefaultResolution>Other, 4.8.0.0 (System)</DefaultResolution>',
+        '    </PlaceholderReference>',
+        '    <LibraryReference Include="Tc2_A,3.5.1.0,Beckhoff, Automation GmbH">',
+        '      <Namespace>Tc2_A</Namespace>',
+        '    </LibraryReference>',
+        '  </ItemGroup>',
+        '  <ItemGroup>',
+        '    <PlaceholderResolution Include="VisuElems">',
+        '      <Resolution>System_VisuElems, 4.8.0.0 (System)</Resolution>',
+        '    </PlaceholderResolution>',
+        '  </ItemGroup>'
+    ].join('\r\n');
+    const placeholder = { kind: 'placeholder', include: 'VisuElems' };
+    const pinned = { kind: 'reference', include: 'Tc2_A,3.5.1.0,Beckhoff, Automation GmbH' };
+    const latest = setReferenceVersion(refs, placeholder, '*');
+    assert(latest.changed && latest.text === refs.replace(/System_VisuElems, 4\.8\.0\.0/g, 'System_VisuElems, *'),
+        'a placeholder is unpinned in its resolution and in the project\'s override of it; a comment, another library and every other byte stay');
+    assert(setReferenceVersion(latest.text, placeholder, '4.8.0.0').text === refs, 'and pinned again, byte for byte');
+    assert(setReferenceVersion(refs, pinned, '3.10.0.0').text === refs.replace('Tc2_A,3.5.1.0,', 'Tc2_A,3.10.0.0,')
+        && setReferenceVersion(refs, pinned, '*').text === refs.replace('Tc2_A,3.5.1.0,', 'Tc2_A,*,'), 'a library reference changes only its Include\'s version');
+    assert(setReferenceVersion(refs, placeholder, '4.8.0.0').changed === false, 'the same version is no change');
+    const refused = (fn, code) => { try { fn(); return false; } catch (e) { return e.code === code; } };
+    assert(refused(() => setReferenceVersion(refs, { kind: 'placeholder', include: 'Gone' }, '*'), 'not-found')
+        && refused(() => setReferenceVersion(refs, { kind: 'reference', include: 'VisuElems' }, '*'), 'not-found')
+        && refused(() => setReferenceVersion('<PlaceholderReference Include="A"><Namespace>A</Namespace></PlaceholderReference>', { kind: 'placeholder', include: 'A' }, '*'), 'bad-reference')
+        && refused(() => setReferenceVersion(refs, placeholder, '1.0"><x'), 'bad-argument'),
+        'a missing reference, one without a version and an unsafe version are refused');
+    const rows = versionChoices(['1.0.0', '2.0.0'], '1.0.0');
+    assert(rows.map((row) => row.version).join() === '*,2.0.0,1.0.0' && /^Current\. /.test(rows[2].description) && !/Current/.test(rows[0].description + rows[1].description),
+        'the version list marks the one in use');
+}
+
 /** The command itself, with the picks answered: what reaches the `.plcproj`. */
 async function commandTests() {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-librefs-command-'));
@@ -610,8 +653,8 @@ async function commandTests() {
             fs.writeFileSync(path.join(dir, 'projectinfo'), makeProjectInfo({ Title: 'Acme Title', Placeholder: 'Acme_Holder', Company: 'Acme', DefaultNamespace: namespace, Version: version }));
         }
         const file = path.join(temp, 'Demo.plcproj');
-        const run = async (wantedVersion) => {
-            let text = plcproj('');
+        const run = async (wantedVersion, node, start = plcproj('')) => {
+            let text = start;
             const document = { uri: { fsPath: file }, getText: () => text, lineCount: 1, lineAt: () => ({ range: { end: 0 } }), save: async () => true };
             let rows = null;
             Object.assign(vscodeStub, {
@@ -622,6 +665,7 @@ async function commandTests() {
                 WorkspaceEdit: class { replace(_uri, _range, next) { this.next = next; } },
                 window: {
                     showQuickPick: async (items) => {
+                        if (node) { rows = items; return items.find((item) => item.version === wantedVersion); }
                         if (!rows) { rows = items; return items.find((item) => item.label === 'Acme Title'); }
                         return items.find((item) => item.version === wantedVersion);
                     },
@@ -635,7 +679,8 @@ async function commandTests() {
                     applyEdit: async (edit) => { text = edit.next; return true; }
                 }
             });
-            await addLibraryReference({ getProjectMap: () => ({ projects: new Map([['k', { name: 'Demo', plcprojPath: file }]]), projectFor: () => null, get: () => null }) });
+            const deps = { getProjectMap: () => ({ projects: new Map([['k', { name: 'Demo', plcprojPath: file }]]), projectFor: () => null, get: () => null }) };
+            await (node ? changeLibraryVersion(deps, node) : addLibraryReference(deps));
             return { text, rows };
         };
         const pinned = await run('1.0.0');
@@ -644,6 +689,13 @@ async function commandTests() {
         const latest = await run('*');
         assert(/<PlaceholderReference Include="Acme_Holder">\s*<DefaultResolution>Acme Title, \* \(Acme\)<\/DefaultResolution>\s*<Namespace>New_NS</.test(latest.text),
             'an unpinned reference writes the placeholder, the title and the newest version\'s namespace');
+        const row = (kind, include, version) => ({ kind: 'library', entry: { kind, include, title: 'Acme Title', company: 'acme', version } });
+        const repinned = await run('1.0.0', row('placeholder', 'Acme_Holder', '*'), latest.text);
+        assert(repinned.rows.map((item) => item.version).join() === '*,2.0.0,1.0.0' && repinned.text === latest.text.replace('Acme Title, *', 'Acme Title, 1.0.0'),
+            'Change Library Version offers every installed version and writes the picked one');
+        const unpinned = await run('*', row('reference', 'Acme Title,1.0.0,Acme', '1.0.0'), pinned.text);
+        assert(unpinned.text === pinned.text.replace('Acme Title,1.0.0,Acme', 'Acme Title,*,Acme'), 'and unpins a pinned reference');
+        assert((await run('nothing', row('placeholder', 'Acme_Holder', '*'), latest.text)).text === latest.text, 'cancelling writes nothing');
     } finally {
         fs.rmSync(temp, { recursive: true, force: true });
     }
@@ -657,6 +709,7 @@ async function commandTests() {
     await detectionTests();
     commentTests();
     insertionTests();
+    versionChangeTests();
     bomTests();
     await xaeTests();
     uiHelpers();

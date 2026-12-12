@@ -228,6 +228,8 @@ Right-click a row for:
   );
   ```
 - **Copy Namespace** / **Copy Qualified Name**.
+- **Change Library Version…** (on a library) — use another installed version, or `*` for the latest one. Only the
+  version in the project's `.plcproj` changes. Reload the project in XAE if it is open there.
 
 **A library with no local data** (a fresh clone has no `_Libraries` folder or `.tmc`) shows the
 definitions from its unit-test stub pack, when there is one (see [Library stubs](#library-stubs)): its

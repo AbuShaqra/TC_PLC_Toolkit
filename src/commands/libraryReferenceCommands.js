@@ -9,7 +9,10 @@
  * with `tcToolkit.libraries.managedLibrariesPath`, plus `tcToolkit.libraries.repositoryFolders`). The
  * target project is the active file's `.plcproj`, else the only project, else a QuickPick.
  *
- * The command never installs a library. When XAE is running it only warns that the project must be
+ * *Change Library Version…* (`tcToolkit.libraries.changeVersion`), on a library in the PLC Libraries view, asks
+ * the same version question for a library the project already references.
+ *
+ * The commands never install a library. When XAE is running it only warns that the project must be
  * reloaded there; it never blocks the edit.
  */
 
@@ -18,7 +21,7 @@
 const path = require('path');
 const vscode = require('vscode');
 const {
-    discoverInstalledLibraries, describeStore, addReferenceToPlcProj, isReferenced, isValidNamespace,
+    discoverInstalledLibraries, describeStore, addReferenceToPlcProj, setReferenceVersion, isReferenced, isValidNamespace,
     maskXmlComments, xaeIsRunning, compareVersions
 } = require('../core/libraryReferences');
 const { parseLibraryReferences } = require('../lsp/plcprojRefs');
@@ -28,6 +31,8 @@ const { writeDocumentText } = require('../plcProjHelper');
 const SETTINGS = 'tcToolkit.libraries';
 /** The command id. */
 const COMMAND = 'tcToolkit.libraries.addReference';
+/** The context-menu command that re-pins a referenced library. */
+const CHANGE_VERSION_COMMAND = 'tcToolkit.libraries.changeVersion';
 
 /** @param {Object|null} map @returns {Array<Object>} */
 function projectList(map) {
@@ -128,13 +133,15 @@ function libraryPickItems(groups, separatorKind) {
 /**
  * The version QuickPick's rows: `*` (unpinned) first, then the installed versions newest first.
  * @param {string[]} versions
+ * @param {string} [current] The version a project uses now, marked in its row.
  * @returns {Array<{label: string, description: string, version: string}>}
  */
-function versionChoices(versions) {
+function versionChoices(versions, current = '') {
     const rows = [{ label: '*', description: 'Unpinned: XAE resolves the latest installed version when it builds', version: '*' }];
     for (const version of [...new Set(versions.filter(Boolean))].sort(compareVersions)) {
-        rows.push({ label: version, description: 'Pinned: a LibraryReference naming this exact version', version });
+        rows.push({ label: version, description: 'Pinned to this exact version', version });
     }
+    for (const row of rows) if (row.version === current) row.description = `Current. ${row.description}`;
     return rows;
 }
 
@@ -164,6 +171,79 @@ function rootsFromSettings() {
                 : [])
         ].join(' ')
     };
+}
+
+/**
+ * Asks for another version of a library the project already references, and writes it.
+ * @param {{libraryProvider?: {activeFsPath?: string, refresh?: () => void}, getProjectMap?: () => Object|null}} deps
+ * @param {{kind?: string, entry?: {kind: 'placeholder'|'reference', include: string, title: string, company: string, version: string}}} [node]
+ *   The library's row in the PLC Libraries view.
+ * @returns {Promise<void>}
+ */
+async function changeLibraryVersion(deps = {}, node) {
+    const entry = node && node.kind === 'library' ? node.entry : null;
+    if (!entry) {
+        vscode.window.showInformationMessage('Right-click a library in the PLC Libraries view to change its version.');
+        return;
+    }
+    const map = deps.getProjectMap ? deps.getProjectMap() : null;
+    const active = activeProject(map, (deps.libraryProvider && deps.libraryProvider.activeFsPath) || '');
+    // The projects that hold this very reference: the view may show every project's libraries together.
+    const holders = [];
+    for (const candidate of active ? [active] : projectList(map)) {
+        try {
+            const document = await vscode.workspace.openTextDocument(vscode.Uri.file(candidate.plcprojPath));
+            const blocks = parseLibraryReferences(maskXmlComments(document.getText()));
+            if (blocks.some((block) => block.kind === entry.kind && block.include.trim() === entry.include)) holders.push({ project: candidate, document });
+        } catch {
+            // an unreadable project cannot be changed; the others still can
+        }
+    }
+    if (holders.length === 0) {
+        vscode.window.showWarningMessage(`No open PLC project references "${entry.title}".`);
+        return;
+    }
+    let holder = holders[0];
+    if (holders.length > 1) {
+        const picked = await vscode.window.showQuickPick(holders.map((candidate) => ({
+            label: projectLabel(candidate.project), description: candidate.project.plcprojPath, holder: candidate
+        })), { placeHolder: `PLC project to change ${entry.title} in` });
+        if (!picked) return;
+        holder = picked.holder;
+    }
+    const { project, document } = holder;
+
+    const roots = rootsFromSettings();
+    if (roots.problem) vscode.window.showWarningMessage(roots.problem);
+    const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+    /** @type {string[]} */
+    let versions = [];
+    let storeReport = '';
+    try {
+        const discovery = await discoverInstalledLibraries(roots);
+        versions = discovery.libraries.filter((library) => same(library.title, entry.title) && same(library.company, entry.company)).map((library) => library.version);
+        if (discovery.unknown) storeReport = describeStore(discovery).join('\n');
+    } catch (e) {
+        storeReport = e instanceof Error ? e.message : String(e);
+    }
+    if (storeReport) vscode.window.showWarningMessage(`The installed versions could not be read, so only "*" is offered. ${storeReport}`);
+    const current = String(entry.version || '').trim();
+    const version = await vscode.window.showQuickPick(versionChoices(versions, current), {
+        placeHolder: `Version of ${entry.title} in ${project.name}${current ? ` (now ${current})` : ''}`
+    });
+    if (!version || version.version === current) return;
+    try {
+        // The document's text now: it may have changed while the picks were open.
+        const changed = setReferenceVersion(document.getText(), { kind: entry.kind, include: entry.include }, version.version);
+        if (changed.changed) await writeDocumentText(document.uri, changed.text);
+    } catch (e) {
+        vscode.window.showErrorMessage(`The version was not changed: ${e instanceof Error ? e.message : String(e)}`);
+        return;
+    }
+    if (deps.libraryProvider && typeof deps.libraryProvider.refresh === 'function') deps.libraryProvider.refresh();
+    const done = `${entry.title} in ${project.name} now uses ${version.version === '*' ? 'the latest installed version (*)' : `version ${version.version}`}.`;
+    if (await xaeIsRunning()) vscode.window.showWarningMessage(`${done} TwinCAT XAE is running: reload the project there before editing it in XAE.`);
+    else vscode.window.showInformationMessage(done);
 }
 
 /** A project picker row's label: its name, with the folder when names repeat. */
@@ -297,18 +377,21 @@ async function addLibraryReference(deps = {}) {
 }
 
 /**
- * Registers the command.
+ * Registers the commands.
  * @param {import('vscode').ExtensionContext} context
  * @param {{libraryProvider?: Object, getProjectMap?: () => Object|null}} deps
  */
 function registerLibraryReferenceCommands(context, deps) {
-    context.subscriptions.push(vscode.commands.registerCommand(COMMAND, () => addLibraryReference(deps)));
+    context.subscriptions.push(vscode.commands.registerCommand(COMMAND, () => addLibraryReference(deps)),
+        vscode.commands.registerCommand(CHANGE_VERSION_COMMAND, (node) => changeLibraryVersion(deps, node)));
 }
 
 module.exports = {
     COMMAND,
+    CHANGE_VERSION_COMMAND,
     registerLibraryReferenceCommands,
     addLibraryReference,
+    changeLibraryVersion,
     groupInstalledLibraries,
     libraryPickItems,
     versionChoices,
