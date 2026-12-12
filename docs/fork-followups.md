@@ -193,16 +193,19 @@ inside finished items or in the fork's HANDOFF.
 138. **Project types that point at each other (found by the toolkit's re-pin).** A STRUCT or UNION held by value that
     points back to its holder fails g++ ("field 'H' has incomplete type": the type sort counts a pointer as an ordering
     edge), and so do two UNIONs pointing to each other (only STRUCTs are announced).
-139. **Shared ARRAY globals: index order, locks and a lost bit (found by item 107's review, all older).**
-    (a) Wrong value: in `Bump() + ga[gb[0]]` the index is read ahead of the whole statement, so before the call to its
+139. **Shared ARRAY globals, and pointers to a STRUCT: index order, locks, repeated and lost outputs (found by item
+    107's review, all older).** A POINTER TO a STRUCT is accessed under its lock as an ARRAY is, so (b) covers it too; by
+    the code also one to an enumeration, subrange or FB and an alias of a pointer type. (a) Wrong value: in `Bump() + ga[gb[0]]` the index is read ahead of the whole statement, so before the call to its
     left. (b) In a build with STRUCPP_THREADED two tasks can hang: the index takes a second global's lock inside the
     first when it reads a PROPERTY whose getter reads one (`ga[f.P]`), a REFERENCE TO member of a local STRUCT
     (`ga[ls.r]`), or is copied back inside a condition (`IF F(o => ga[gb[0]]) THEN`). (c) A FUNCTION output into a bit of
-    an element (`F(o => ga[0].5)`) builds and the store is lost.
+    an element (`F(o => ga[0].5)`) builds and the store is lost. (d) A FUNCTION output evaluates its index twice, so
+    `F(o => ga[Tick()])` writes the wrong element; into a bit (`F(o => a[Tick()].1)`) also for a local variable.
 140. **A pointer element where a variable is bound fails g++ (found by item 107's review; a local pointer too).**
     `p[1]` passed to a VAR_IN_OUT, or to a FUNCTION's VAR_OUTPUT (a local pointer only); `REF(p[1])` and `r REF= p[1]`;
     an FB called through `pf[1](…)`; `ADD(p[1], i)`; characters through a POINTER TO STRING or an alias of `STRING[4]`.
-    `p^` works in an in-out.
+    `p^` works in an in-out. `__DELETE(gp)` of a shared pointer fails too (an lvalue is needed), and a CHAR output or a
+    REFERENCE TO bound to `s[2]`.
 
 ## S20 — review follow-ups of S18, S19, R18 and the test codegen (user 2026-12-05)
 
