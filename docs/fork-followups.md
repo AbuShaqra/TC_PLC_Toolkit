@@ -118,9 +118,24 @@ inside finished items or in the fork's HANDOFF.
 130. **Valid code refused (left by items 27, 81 and 104).** A REFERENCE TO CHAR, WCHAR or a STRUCT bound to a variable
     of an alias of it ("not supported yet"); `REF(SUPER^.x)`; `REF_TO ARRAY[0..1] OF INT`, both parse errors. To
     re-check with it: an element of a library's ARRAY OF REF_TO, refused because the archive cannot describe it.
-131. **ANY inputs take elementary values only (left by items 93 and 95).** A STRUCT, ARRAY or enumeration given to an
-    `ANY` input is refused, and a test file cannot pass any value to one. **Needs the user's decision:** which of
-    these XAE accepts (a short XAE check first).
+131. **ANY inputs refuse variables TwinCAT accepts (left by items 93 and 95).** Scope from the user's XAE 3.1.4026 check,
+    2026-12-12 (60 kinds of argument × 7 generic types, compile results only); the compiler re-probed at fork `9c01aa22`.
+    - **`ANY` takes any variable with write access:** also a STRUCT, UNION, ARRAY, enumeration, FB instance, interface
+      variable and BIT (`w.1`, a STRUCT's BIT field). Today a STRUCT, ARRAY, enumeration, FB and `w.1` are refused.
+    - **`ANY_INT` and `ANY_NUM` also take** an enumeration, BYTE, WORD, `__XWORD`, PVOID and BIT, not BOOL. Today an
+      enumeration, BYTE, WORD, `__XWORD` and `w.1` are refused. `ANY_BIT` takes a BIT too; today `w.1` is refused.
+    - **Accepted here, refused by XAE:** a `POINTER TO INT` given to `ANY_INT` or `ANY_NUM`. Not probed here: an
+      `ANY_INT` input passed on to `ANY_NUM`, and `fb.v := st` from outside (XAE refuses both).
+    - **Stays refused:** constants, enumeration values, literals, expressions, call results, `ADR(x)`, `NULL`, a
+      VAR_IN_OUT CONSTANT.
+    - **Accepted by XAE inside a POU:** its own STRUCT inputs, VAR_IN_OUT STRUCT and `ARRAY[*]`, `THIS^`, and an `ANY`
+      input passed on to `ANY`.
+    - **Descriptor:** XAE exports `__SYSTEM.AnyType` as pValue, diSize, TypeClass; the compiler puts typeclass first
+      (`any-inputs.ts`, `iec_any.hpp`). TYPE_CLASS lacks TYPE_XSTRING=42, TYPE_VARLENARRAY=43, TYPE_ANYSTRING=44,
+      TYPE_VECTOR=45.
+    - **Needs a running PLC first:** the TypeClass of an enumeration (TYPE_ENUM or its base), alias, subrange,
+      REFERENCE, STRUCT and FB, and diSize of these, of a BIT and of a passed-on `ANY`.
+    - Also open: a test file cannot pass any value to an `ANY` input.
 132. **Test-file declarations and names (left by items 92, 94 and 105).** In a `--test` file: `ARRAY[0..N]` with a
     constant `N` fails g++; `ARRAY[0..1] OF ARRAY[0..1] OF INT` does not parse; `LIB.X` is not resolved ("Undeclared
     variable", from item 98's notes, to re-check).
