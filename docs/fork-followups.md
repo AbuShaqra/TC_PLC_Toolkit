@@ -17,7 +17,7 @@ Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 
 **Status (2026-12-12):** in progress: 122 merged, 107 in work. The items S20 left open, moved here at the user's request with their
 numbers kept, so "S20 item 121" in older notes is item 121 here. Re-probe each on the development head before fixing it.
 
-**Order (wrong values and regressions first):** 107, 135 (a regression), 123, 124, 125, 115, 110, then 108, 109, 111–114, 116–119, 121 and 126–133 in number order, and 120 with 134 last.
+**Order (wrong values and regressions first):** 107, 135 and 136 (regressions), 139, 137, 123, 124, 125, 115, 110, then 108, 109, 111–114, 116–119, 121, 126–133, 138 and 140 in number order, and 120 with 134 last.
 
 107. **A CONFIGURATION `POINTER TO` global fails g++ (found by item 95's reviews, predates it).** Storing into a
     `VAR_GLOBAL gp : POINTER TO DINT` declared in a CONFIGURATION, `gp := ADR(t)` included, generates
@@ -133,8 +133,31 @@ inside finished items or in the fork's HANDOFF.
     - **Descriptor:** XAE exports `__SYSTEM.AnyType` as pValue, diSize, TypeClass; the compiler puts typeclass first
       (`any-inputs.ts`, `iec_any.hpp`). TYPE_CLASS lacks TYPE_XSTRING=42, TYPE_VARLENARRAY=43, TYPE_ANYSTRING=44,
       TYPE_VECTOR=45.
-    - **Needs a running PLC first:** the TypeClass of an enumeration (TYPE_ENUM or its base), alias, subrange,
-      REFERENCE, STRUCT and FB, and diSize of these, of a BIT and of a passed-on `ANY`.
+    - **Run-time values, measured by the user** (TwinCAT 3.1.4026, 64-bit user-mode runtime, 57 cases, 2026-12-12):
+      diSize is SIZEOF and pValue is ADR of the variable (not compared for the two bit cases); TypeClass follows the
+      variable, not the input's generic type; FUNCTION and FUNCTION_BLOCK inputs agree.
+
+      | Argument | TypeClass | diSize |
+      |---|---|---|
+      | enumeration (default base, inline; also on `ANY_INT`/`ANY_NUM`) | 25 TYPE_ENUM | 2 (base DINT: 4) |
+      | alias | that of the type it resolves to | same |
+      | subrange `INT(0..10)` | 24 TYPE_SUBRANGE | 2 |
+      | REFERENCE TO | 23 TYPE_REFERENCE | of its target, pValue too |
+      | STRUCT, UNION, FB instance | 28 TYPE_USERDEF | SIZEOF |
+      | interface variable | 28 TYPE_USERDEF | 8 |
+      | ARRAY (1-D, 2-D, of STRUCT) | 26 TYPE_ARRAY | SIZEOF |
+      | BIT member of a STRUCT, `byVar.3` | 1 TYPE_BIT | 1, pValue not 0 |
+      | POINTER TO INT | 22 TYPE_POINTER | 8 |
+      | PVOID, `__XWORD` | 5 TYPE_LWORD | 8 |
+      | element, member, `p^`, FB input | that of its own type | same |
+      | `ANY` passed on to `ANY` | unchanged, pValue and diSize too | |
+
+    - **Wrong today for arguments already accepted** (probed): a POINTER TO INT gives TYPE_INT (7), a subrange 7, a
+      REFERENCE TO INT 7, PVOID and `__XWORD` TYPE_XWORD (40). Right: the elementary types measured, an alias of INT,
+      elements, members, `p^` and a passed-on INT. A plain STRING's diSize is 255 (TwinCAT 81) and a WSTRING's 510
+      (162), as SIZEOF gives here: the default length of a STRING differs, not this item.
+    - **Not measured:** USINT, UINT, UDINT, ULINT, LDATE, LDT, LTOD, VAR_IN_OUT, `ARRAY[*]`, `THIS^`, 32-bit runtimes,
+      and where pValue points for a bit.
     - Also open: a test file cannot pass any value to an `ANY` input.
 132. **Test-file declarations and names (left by items 92, 94 and 105).** In a `--test` file: `ARRAY[0..N]` with a
     constant `N` fails g++; `ARRAY[0..1] OF ARRAY[0..1] OF INT` does not parse; `LIB.X` is not resolved ("Undeclared
@@ -156,20 +179,33 @@ inside finished items or in the fork's HANDOFF.
     global ARRAY OF POINTER TO a STRUCT is refused; STRUCTs that point at each other through a named pointer type,
     also without a library.
 
-**Found by the toolkit's re-pin and stub work (2026-12-12), not in an item yet.** The toolkit ships a fix for item 122 (the fork has its own, #463) and for
-the first line below as `resources/compiler/patches/library-struct-forward.patch` (on `58500a6`); the user fixes them in the
-fork, and the next re-pin drops the patch.
-- A library interface that EXTENDS a later one fails g++ ("invalid use of incomplete type 'class I_A'") when both are
-  emitted after the blocks (a second break of item 99, #446): chunks follow source order for interfaces, so the base
-  comes second. The same order inside a project fails too, and did at `95fa9e7`.
-- Left by the patch, older than it (its review): two or more interfaces deriving from a later base whose METHOD takes one
-  of them (`I_B EXTENDS I_A`, `I_C EXTENDS I_B`, then `I_A` with a parameter `I_C`) come out before their base; among
-  one library's interfaces only bases should order them, as a parameter needs just the announcement.
-- In a project: a STRUCT (or UNION) held by value that points back to its holder ("field 'H' has incomplete type": the
-  type sort counts a pointer as an ordering edge), and two UNIONs pointing to each other (only STRUCTs are announced).
-- An enumeration value of one library hides another library's TYPE of that name: with `(…, Float)` in library A and
-  `TYPE FLOAT : LREAL` in library B, a third library's `a : FLOAT` is refused "Undefined type 'FLOAT'"; with B alone
-  it builds.
+136. **A library interface that EXTENDS a later one fails g++ (found by the toolkit's re-pin; a second break of item 99,
+    #446).** "invalid use of incomplete type 'class I_A'" when both are emitted after the blocks: chunks follow source
+    order for interfaces, so the base comes second. The same order inside a project fails too, and did at `95fa9e7`.
+    The toolkit ships a fix for this and for item 122 (the fork has its own, #463) as
+    `resources/compiler/patches/library-struct-forward.patch` (on `58500a6`); the next re-pin drops the patch. Left by
+    the patch, older than it: two or more interfaces deriving from a later base whose METHOD takes one of them (`I_B
+    EXTENDS I_A`, `I_C EXTENDS I_B`, then `I_A` with a parameter `I_C`) come out before their base; among one library's
+    interfaces only bases should order them, as a parameter needs just the announcement.
+137. **An enumeration value of one library hides another library's TYPE of that name (found by the toolkit's stub
+    work).** With `(…, Float)` in library A and `TYPE FLOAT : LREAL` in library B, a third library's `a : FLOAT` is
+    refused "Undefined type 'FLOAT'"; with B alone it builds.
+138. **Project types that point at each other (found by the toolkit's re-pin).** A STRUCT or UNION held by value that
+    points back to its holder fails g++ ("field 'H' has incomplete type": the type sort counts a pointer as an ordering
+    edge), and so do two UNIONs pointing to each other (only STRUCTs are announced).
+139. **Shared ARRAY globals, and pointers to a STRUCT: index order, locks, repeated and lost outputs (found by item
+    107's review, all older).** A POINTER TO a STRUCT is accessed under its lock as an ARRAY is, so (b) covers it too; by
+    the code also one to an enumeration, subrange or FB and an alias of a pointer type. (a) Wrong value: in `Bump() + ga[gb[0]]` the index is read ahead of the whole statement, so before the call to its
+    left. (b) In a build with STRUCPP_THREADED two tasks can hang: the index takes a second global's lock inside the
+    first when it reads a PROPERTY whose getter reads one (`ga[f.P]`), a REFERENCE TO member of a local STRUCT
+    (`ga[ls.r]`), or is copied back inside a condition (`IF F(o => ga[gb[0]]) THEN`). (c) A FUNCTION output into a bit of
+    an element (`F(o => ga[0].5)`) builds and the store is lost. (d) A FUNCTION output evaluates its index twice, so
+    `F(o => ga[Tick()])` writes the wrong element; into a bit (`F(o => a[Tick()].1)`) also for a local variable.
+140. **A pointer element where a variable is bound fails g++ (found by item 107's review; a local pointer too).**
+    `p[1]` passed to a VAR_IN_OUT, or to a FUNCTION's VAR_OUTPUT (a local pointer only); `REF(p[1])` and `r REF= p[1]`;
+    an FB called through `pf[1](…)`; `ADD(p[1], i)`; characters through a POINTER TO STRING or an alias of `STRING[4]`.
+    `p^` works in an in-out. `__DELETE(gp)` of a shared pointer fails too (an lvalue is needed), and a CHAR output or a
+    REFERENCE TO bound to `s[2]`.
 
 ## S20 — review follow-ups of S18, S19, R18 and the test codegen (user 2026-12-05)
 
