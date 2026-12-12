@@ -632,7 +632,9 @@ src/
                         the only one, else a QuickPick), a library (one row each, grouped by vendor:
                         libraryPickItems) / version / namespace pick; *Change Library Version…*
                         (`tcToolkit.libraries.changeVersion`, on a library's row) re-pins a referenced one
-                        through core's setReferenceVersion, which changes only the version text; the
+                        through core's referencedVersion (an override in <PlaceholderResolution>
+                        decides; a form it does not read is refused) and setReferenceVersion, which
+                        changes only the version text; the
                         .plcproj block through writeDocumentText (open documents stay in step), the
                         Libraries view refresh, and a warning (never a block) when XAE is running
     libraryInstallCommands  R25 phase 2 *Install Library…* (`tcToolkit.libraries.installLibrary`):

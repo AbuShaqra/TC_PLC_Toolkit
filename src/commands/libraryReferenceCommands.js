@@ -21,7 +21,7 @@
 const path = require('path');
 const vscode = require('vscode');
 const {
-    discoverInstalledLibraries, describeStore, addReferenceToPlcProj, setReferenceVersion, isReferenced, isValidNamespace,
+    discoverInstalledLibraries, describeStore, addReferenceToPlcProj, referencedVersion, setReferenceVersion, isReferenced, isValidNamespace,
     maskXmlComments, xaeIsRunning, compareVersions
 } = require('../core/libraryReferences');
 const { parseLibraryReferences } = require('../lsp/plcprojRefs');
@@ -212,6 +212,15 @@ async function changeLibraryVersion(deps = {}, node) {
         holder = picked.holder;
     }
     const { project, document } = holder;
+    const reference = { kind: entry.kind, include: entry.include };
+    // From this project's own text: the view's row may be another project's, and it does not know an override.
+    let used;
+    try {
+        used = referencedVersion(document.getText(), reference);
+    } catch (e) {
+        vscode.window.showWarningMessage(e instanceof Error ? e.message : String(e));
+        return;
+    }
 
     const roots = rootsFromSettings();
     if (roots.problem) vscode.window.showWarningMessage(roots.problem);
@@ -221,27 +230,30 @@ async function changeLibraryVersion(deps = {}, node) {
     let storeReport = '';
     try {
         const discovery = await discoverInstalledLibraries(roots);
-        versions = discovery.libraries.filter((library) => same(library.title, entry.title) && same(library.company, entry.company)).map((library) => library.version);
-        if (discovery.unknown) storeReport = describeStore(discovery).join('\n');
+        versions = discovery.libraries.filter((library) => same(library.title, used.title) && same(library.company, used.company)).map((library) => library.version);
+        if (discovery.unknown || (versions.length === 0 && discovery.partial)) storeReport = describeStore(discovery).join('\n');
     } catch (e) {
         storeReport = e instanceof Error ? e.message : String(e);
     }
     if (storeReport) vscode.window.showWarningMessage(`The installed versions could not be read, so only "*" is offered. ${storeReport}`);
-    const current = String(entry.version || '').trim();
-    const version = await vscode.window.showQuickPick(versionChoices(versions, current), {
-        placeHolder: `Version of ${entry.title} in ${project.name}${current ? ` (now ${current})` : ''}`
+    const version = await vscode.window.showQuickPick(versionChoices(versions, used.version), {
+        placeHolder: `Version of ${used.title} in ${project.name} (now ${used.version})${versions.length === 0 ? ': no installed version was found' : ''}`
     });
-    if (!version || version.version === current) return;
+    if (!version) return;
     try {
         // The document's text now: it may have changed while the picks were open.
-        const changed = setReferenceVersion(document.getText(), { kind: entry.kind, include: entry.include }, version.version);
-        if (changed.changed) await writeDocumentText(document.uri, changed.text);
+        const changed = setReferenceVersion(document.getText(), reference, version.version);
+        if (!changed.changed) {
+            vscode.window.showInformationMessage(`${used.title} in ${project.name} already uses ${version.version}.`);
+            return;
+        }
+        await writeDocumentText(document.uri, changed.text);
     } catch (e) {
         vscode.window.showErrorMessage(`The version was not changed: ${e instanceof Error ? e.message : String(e)}`);
         return;
     }
     if (deps.libraryProvider && typeof deps.libraryProvider.refresh === 'function') deps.libraryProvider.refresh();
-    const done = `${entry.title} in ${project.name} now uses ${version.version === '*' ? 'the latest installed version (*)' : `version ${version.version}`}.`;
+    const done = `${used.title} in ${project.name} now uses ${version.version === '*' ? 'the latest installed version (*)' : `version ${version.version}`}.`;
     if (await xaeIsRunning()) vscode.window.showWarningMessage(`${done} TwinCAT XAE is running: reload the project there before editing it in XAE.`);
     else vscode.window.showInformationMessage(done);
 }

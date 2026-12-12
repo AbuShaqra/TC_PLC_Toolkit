@@ -759,49 +759,97 @@ function addReferenceToPlcProj(xml, reference) {
     return { text: next, block, pinned };
 }
 
+/** The five predefined XML entities, decoded: a `.plcproj` writes `C &amp; D` for the company `C & D`. */
+function xmlUnescape(value) {
+    const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+    return String(value || '').replace(/&(amp|lt|gt|quot|apos);/g, (_all, name) => entities[name]);
+}
+
+/** Whether two names are the same library or company name: trimmed, in any letter case. */
+function sameName(a, b) {
+    return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+}
+
 /**
- * Changes the version a `.plcproj` uses for a library it already references. Only the version text changes:
- * in a placeholder's `<DefaultResolution>` (`Title, 4.8.0.0 (Company)`; `*` is the latest installed) and in the
- * project's own `<PlaceholderResolution>` for it, which would otherwise override that; in a library reference,
- * the middle of its `Include` (`Title,3.5.1.0,Company`). XML comments are never written into.
+ * What a `.plcproj` uses for one library reference, read from its own text: the library, its version and where
+ * that version is written. A placeholder has it in `<DefaultResolution>` (`Title, 4.8.0.0 (Company)`; `*` is the
+ * latest installed), unless the project overrides it in a `<PlaceholderResolution>` of the same name, which then
+ * decides. A library reference has it in the middle of its `Include` (`Title,3.5.1.0,Company`). Anything not
+ * fully understood is refused: a version changed in the place that does not decide would look like success.
+ * @param {string} xml The BOM-less `.plcproj` text.
+ * @param {{kind: 'placeholder'|'reference', include: string}} reference As the project spells it.
+ * @returns {{title: string, company: string, version: string, spots: Array<{start: number, end: number}>}}
+ *   `spots`: every place this library's version is written for the reference, in document order.
+ * @throws {CoreError} `not-found` when it is not referenced, `bad-reference` when its version cannot be told.
+ */
+function referencedVersion(xml, reference) {
+    const text = String(xml || '');
+    const include = String(reference.include || '').trim();
+    const name = xmlUnescape(include);
+    const refuse = (why) => new CoreError('bad-reference', `The version of "${name}" cannot be changed here: ${why}. Change it in XAE.`);
+    /** @typedef {{title: string, company: string, version: string, start: number, end: number}} Resolution */
+    /** @type {Resolution[]} */
+    const defaults = [];
+    /** @type {Resolution[]} */
+    const overrides = [];
+    let found = false;
+    const blocks = /<(PlaceholderReference|PlaceholderResolution|LibraryReference)\b[^>]*?\bInclude\s*=\s*"([^"]*)"[^>]*?(?:\/>|>([\s\S]*?)<\/\1>)/g;
+    for (const block of maskXmlComments(text).matchAll(blocks)) {
+        const [whole, tag, spelled, body = ''] = block;
+        if ((tag === 'LibraryReference') !== (reference.kind === 'reference')) continue;
+        if (tag === 'PlaceholderResolution' ? !sameName(spelled, include) : spelled.trim() !== include) continue;
+        if (tag !== 'PlaceholderResolution') found = true;
+        const parts = tag === 'LibraryReference'
+            ? /^([^,]*)(,\s*)([^,]*?)\s*,([\s\S]*)$/.exec(spelled)
+            : /<(?:DefaultResolution|Resolution)>([^<,]*)(,\s*)([^<()]*?)\s*\(([^<]*)\)\s*<\/(?:DefaultResolution|Resolution)>/.exec(body);
+        if (!parts || !parts[3]) {
+            if (tag === 'PlaceholderResolution') throw refuse('the project overrides it in a form this version does not read');
+            continue;
+        }
+        const within = tag === 'LibraryReference'
+            ? whole.indexOf('"', whole.search(/\bInclude\s*=/)) + 1
+            : whole.length - `</${tag}>`.length - body.length + parts.index + parts[0].indexOf('>') + 1;
+        const start = block.index + within + parts[1].length + parts[2].length;
+        (tag === 'PlaceholderResolution' ? overrides : defaults).push({
+            title: xmlUnescape(parts[1]).trim(), company: xmlUnescape(parts[4]).trim(), version: parts[3], start, end: start + parts[3].length
+        });
+    }
+    if (!found) throw new CoreError('not-found', `The project does not reference "${name}" any more.`);
+    const deciding = overrides.length > 0 ? overrides : defaults;
+    if (deciding.length === 0) throw refuse('the reference names no version');
+    const [first] = deciding;
+    if (deciding.some((other) => !sameName(other.title, first.title) || !sameName(other.company, first.company) || other.version !== first.version)) {
+        throw refuse('the project sets it more than once, differently');
+    }
+    // A default that names another library than the override is left alone: the version is not one of its own.
+    const spots = [...defaults, ...overrides].filter((other) => sameName(other.title, first.title) && sameName(other.company, first.company))
+        .sort((a, b) => a.start - b.start).map(({ start, end }) => ({ start, end }));
+    return { title: first.title, company: first.company, version: first.version, spots };
+}
+
+/**
+ * Changes the version a `.plcproj` uses for a library it already references (see {@link referencedVersion}).
+ * Only the version text changes; XML comments are never written into.
  * @param {string} xml The BOM-less `.plcproj` text.
  * @param {{kind: 'placeholder'|'reference', include: string}} reference As the project spells it.
  * @param {string} version `*` or an exact version.
  * @returns {{text: string, changed: boolean}}
- * @throws {CoreError} `bad-argument`, `not-found` when it is not referenced, `bad-reference` when the
- *   reference has no version to change.
+ * @throws {CoreError} as referencedVersion, plus `bad-argument`, and `exists` when another reference already
+ *   names the library in that version.
  */
 function setReferenceVersion(xml, reference, version) {
     const text = String(xml || '');
     const wanted = String(version || '').trim();
     if (wanted !== '*' && !/^\d+(?:\.[0-9A-Za-z-]+)*$/.test(wanted)) throw new CoreError('bad-argument', `"${wanted}" is not a library version.`);
-    const include = String(reference.include || '').trim();
-    const masked = maskXmlComments(text);
-    /** @type {Array<{start: number, end: number}>} The version texts to replace. */
-    const spots = [];
-    let found = false;
-    const blocks = /<(PlaceholderReference|PlaceholderResolution|LibraryReference)\b[^>]*?\bInclude\s*=\s*"([^"]*)"[^>]*?(?:\/>|>([\s\S]*?)<\/\1>)/g;
-    for (const block of masked.matchAll(blocks)) {
-        const [whole, tag, name, body = ''] = block;
-        if (name.trim() !== include || (tag === 'LibraryReference') !== (reference.kind === 'reference')) continue;
-        if (tag !== 'PlaceholderResolution') found = true;
-        if (tag === 'LibraryReference') {
-            const parts = /^([^,]*,\s*)([^,]*?)(\s*,[\s\S]*)$/.exec(name);
-            if (!parts) continue;
-            const start = block.index + whole.indexOf('"', whole.search(/\bInclude\s*=/)) + 1 + parts[1].length;
-            spots.push({ start, end: start + parts[2].length });
-            continue;
-        }
-        const resolution = /<(DefaultResolution|Resolution)>([^<,]*,\s*)([^<()]*?)(\s*\([^<]*)<\/\1>/.exec(body);
-        if (!resolution) continue;
-        const start = block.index + whole.length - `</${tag}>`.length - body.length
-            + resolution.index + `<${resolution[1]}>`.length + resolution[2].length;
-        spots.push({ start, end: start + resolution[3].length });
+    const { title, company, version: current, spots } = referencedVersion(text, reference);
+    if (reference.kind === 'reference' && wanted !== current && parseLibraryReferences(maskXmlComments(text)).some((block) => {
+        const [otherTitle, otherVersion, ...otherCompany] = block.include.split(',');
+        return block.kind === 'reference' && sameName(xmlUnescape(otherTitle), title) && sameName(otherVersion, wanted) && sameName(xmlUnescape(otherCompany.join(',')), company);
+    })) {
+        throw new CoreError('exists', `The project already has a reference to ${title} ${wanted}.`);
     }
-    if (!found) throw new CoreError('not-found', `The project does not reference "${include}" any more.`);
-    if (spots.length === 0) throw new CoreError('bad-reference', `The reference to "${include}" has no version to change; change it in XAE.`);
     let next = text;
-    for (const { start, end } of spots.reverse()) next = next.slice(0, start) + wanted + next.slice(end);
+    for (const { start, end } of [...spots].reverse()) next = next.slice(0, start) + wanted + next.slice(end);
     return { text: next, changed: next !== text };
 }
 
@@ -868,6 +916,7 @@ module.exports = {
     referenceBlock,
     addReferenceToPlcProj,
     addReferenceToFile,
+    referencedVersion,
     setReferenceVersion,
     isReferenced,
     xaeIsRunning,

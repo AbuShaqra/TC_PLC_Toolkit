@@ -17,7 +17,7 @@ const path = require('path');
 const {
     metadataFromStrings, libraryMetadata, folderMetadata, detectManagedLibraries,
     discoverInstalledLibraries, describeStore, isValidNamespace, maskXmlComments, compareVersions,
-    referenceBlock, addReferenceToPlcProj, addReferenceToFile, setReferenceVersion, isReferenced, xaeIsRunning,
+    referenceBlock, addReferenceToPlcProj, addReferenceToFile, referencedVersion, setReferenceVersion, isReferenced, xaeIsRunning,
     clearMetadataCache, __metadataStats, MAX_ARCHIVE_BYTES
 } = require('../src/core/libraryReferences');
 const { parseProjectInfo } = require('../src/core/libraryProjectInfo');
@@ -636,6 +636,25 @@ function versionChangeTests() {
         && refused(() => setReferenceVersion('<PlaceholderReference Include="A"><Namespace>A</Namespace></PlaceholderReference>', { kind: 'placeholder', include: 'A' }, '*'), 'bad-reference')
         && refused(() => setReferenceVersion(refs, placeholder, '1.0"><x'), 'bad-argument'),
         'a missing reference, one without a version and an unsafe version are refused');
+    // The project's override decides (review findings 2026-12-12).
+    const holder = (resolution, override, include = 'A') => `<PlaceholderReference Include="A">\n<DefaultResolution>${resolution}</DefaultResolution>\n</PlaceholderReference>\n`
+        + (override === undefined ? '' : `<PlaceholderResolution Include="${include}">\n<Resolution>${override}</Resolution>\n</PlaceholderResolution>\n`);
+    const a = { kind: 'placeholder', include: 'A' };
+    const overridden = holder('A, * (Co)', 'A, 1.0.0 (Co)', 'a');
+    assert(referencedVersion(overridden, a).version === '1.0.0' && setReferenceVersion(overridden, a, '*').text === holder('A, * (Co)', 'A, * (Co)', 'a'),
+        'an override is the version in use, in any letter case, and can be unpinned');
+    const redirected = holder('A, * (Co)', 'Other, 9.0.0 (Else)');
+    assert(referencedVersion(redirected, a).title === 'Other' && setReferenceVersion(redirected, a, '8.0.0').text === holder('A, * (Co)', 'Other, 8.0.0 (Else)'),
+        'an override naming another library offers that one\'s versions, and leaves the default alone');
+    for (const odd of ['A,9.0.0,Co', 'A, 9.0.0', '']) {
+        assert(refused(() => setReferenceVersion(holder('A, * (Co)', odd), a, '2.0.0'), 'bad-reference'), `an override in an unknown form is refused, not bypassed (${JSON.stringify(odd)})`);
+    }
+    assert(refused(() => referencedVersion(holder('A, 1.0 (Co)') + holder('Z, 7.0 (Co)'), a), 'bad-reference'), 'one name set twice, differently, is refused');
+    const entity = referencedVersion(holder('Amp, * (C &amp; D)'), a);
+    assert(entity.company === 'C & D' && setReferenceVersion(holder('Amp, * (C &amp; D)'), a, '1.0').text === holder('Amp, 1.0 (C &amp; D)'), 'XML entities are read as text and kept as written');
+    const twice = '<LibraryReference Include="A,1.0,Co"><Namespace>N1</Namespace></LibraryReference><LibraryReference Include="A,2.0,Co"><Namespace>N2</Namespace></LibraryReference>';
+    assert(refused(() => setReferenceVersion(twice, { kind: 'reference', include: 'A,1.0,Co' }, '2.0'), 'exists'), 'a second identical reference is refused');
+
     const rows = versionChoices(['1.0.0', '2.0.0'], '1.0.0');
     assert(rows.map((row) => row.version).join() === '*,2.0.0,1.0.0' && /^Current\. /.test(rows[2].description) && !/Current/.test(rows[0].description + rows[1].description),
         'the version list marks the one in use');
@@ -695,6 +714,11 @@ async function commandTests() {
             'Change Library Version offers every installed version and writes the picked one');
         const unpinned = await run('*', row('reference', 'Acme Title,1.0.0,Acme', '1.0.0'), pinned.text);
         assert(unpinned.text === pinned.text.replace('Acme Title,1.0.0,Acme', 'Acme Title,*,Acme'), 'and unpins a pinned reference');
+        // The row can be out of date, or another project's: the project's own text decides.
+        const override = latest.text.replace('</Project>', '<ItemGroup><PlaceholderResolution Include="Acme_Holder"><Resolution>Acme Title, 1.0.0 (Acme)</Resolution></PlaceholderResolution></ItemGroup></Project>');
+        const freed = await run('*', row('placeholder', 'Acme_Holder', '*'), override);
+        assert(/^Current/.test(freed.rows.find((item) => item.version === '1.0.0').description) && freed.text === override.replace('Acme Title, 1.0.0', 'Acme Title, *'),
+            'an overridden library shows the override as current, and picking * really unpins it');
         assert((await run('nothing', row('placeholder', 'Acme_Holder', '*'), latest.text)).text === latest.text, 'cancelling writes nothing');
     } finally {
         fs.rmSync(temp, { recursive: true, force: true });
