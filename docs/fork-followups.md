@@ -12,9 +12,153 @@ program, the generated C++ does not compile (nothing wrong runs, but the error c
 
 Last checked against the fork: 2026-11-15 (release N, `d9b7c01`); batches 5–6 on 2026-11-23 (`e179e2c`). Re-check each item before fixing it.
 
+## S21 — S20's follow-ups (user 2026-12-12)
+
+**Status (2026-12-12):** in progress: 122 merged, 107 in work. The items S20 left open, moved here at the user's request with their
+numbers kept, so "S20 item 121" in older notes is item 121 here. Re-probe each on the development head before fixing it.
+
+**Order (wrong values and regressions first):** 107, 135 (a regression), 123, 124, 125, 115, 110, then 108, 109, 111–114, 116–119, 121 and 126–133 in number order, and 120 with 134 last.
+
+107. **A CONFIGURATION `POINTER TO` global fails g++ (found by item 95's reviews, predates it).** Storing into a
+    `VAR_GLOBAL gp : POINTER TO DINT` declared in a CONFIGURATION, `gp := ADR(t)` included, generates
+    `GP->write(&(D))`, and g++ fails: "'IEC_Ptr<int>' has no member named 'set'" (`iec_global.hpp:108`).
+    **Started 2026-12-12 and wider than recorded:** a REF_TO global fails the same way; and an index on such a pointer is
+    dropped, so `a := gp[1]` reads a wrong value with no error, and `gp[1] := 50` fails g++ but would overwrite the
+    pointer itself once the store builds. All three are fixed together.
+108. **A bare library enum value fails g++ (found by item 95's reviews, predates it).** A library enum's value used
+    bare (`IF X1 = X1`, `e := LA`) when the program never names the enum type gives "'EA' has not been declared" /
+    "'LA' was not declared".
+109. **A REFERENCE TO a shared global gets no race warning (found by item 95's reviews, predates it).** With `rg REF= g`
+    (`g` a CONFIGURATION global read by two tasks), `ADR(rg)` and an ANY argument `FW(rg)` take the unlocked storage
+    with no warning, where `ADR(g)` and `FW(g)` warn.
+110. **Positional arguments bound to the wrong input (found by item 95's reviews, predate it).** Mixed named then
+    positional arguments are checked against a different input than codegen binds (`fa(c := TRUE, i, t)`: the message
+    names BOOL, codegen binds INT), in the sources too. A library FUNCTION whose VAR_OUTPUT comes before an ANY input:
+    a positional call is refused with a misleading "lands on its VAR_OUTPUT" message, though the same call to a source
+    FUNCTION builds; when the output takes the ANY input's slot (`LH(1, x)`) the C++ `IEC_ANY()` fails g++; and
+    positional calls of library FUNCTIONs with an ANY input are refused ("Cannot assign __SYSTEM_ANYTYPE to
+    parameter").
+111. **Test-file calls that fail g++ (found by item 95's reviews, predate it).** In a `--test` file: a call of an FB
+    held in a STRUCT (positional `sa[1].p(4)`, nested `ns.inner.p(...)`, through `REFERENCE TO ST`); `Main.fbs[1](...)`
+    ("'MAIN' was not declared"); a test variable named like its FB type apart from case (`g : G`); and a plain value
+    passed to a library FUNCTION's explicit `__SYSTEM.AnyType` input, which the sources refuse.
+112. **Test-file declarations that fail g++ (found by item 95's reviews, predate it).** In a `--test` file: a member
+    store through a `REFERENCE TO` STRUCT (`r.a := 7`); a STRUCT field named `fb` holding an FB; `p : POINTER TO FBA;
+    p := ADR(f)`; a variable of a `REFERENCE TO FBA` alias type; a variable of an INTERFACE alias type ("abstract
+    type").
+113. **A long expression overflows the stack (found by item 95's reviews, predates it).** An expression of a few
+    thousand binary terms, in a statement or a CASE label (`y := k AND k AND …`, `1 - 1 - …`, `1 - -1 - -1 … :`),
+    ends in "Semantic analysis failed: Maximum call stack size exceeded" (1500 `AND` terms: 3 s; 6000: 55 s).
+114. **An operator keyword used as a name is never checked (found by item 95's reviews, predates it).** `NOT`, `AND`,
+    `OR`, `XOR` and `MOD` are contextual keywords, so `y := -NOT;`, `k := AND OR 3;` and `k := MOD;` compile with no
+    declaration and emit the bare name (`Y = -NOT;`), where an undeclared identifier is refused.
+115. **Constant writes item 96 does not see (found by item 96's reviews, predate it).** Silent, g++ passes: a library
+    FB's `VAR CONSTANT` is not a constant in a derived FB (`lk := 1`, `SUPER^.lk := 2`, `ADR(SUPER^.lk)`; the loader
+    drops the archive's read-only flag); a PROPERTY returning a pointer is not followed (`THIS^.PG^.kf := 3`); a
+    multi-level pointer is not followed to a constant member; `THIS^.gs[1].kc(i := 3)` parses as a call of `THIS.GS`
+    and drops `[1].kc`, so it is not checked.
+116. **Constant gaps g++ catches first (found by item 96's reviews, predate it).** `pr(ic := 11)` on a PROGRAM's
+    `VAR_INPUT CONSTANT`; `kh.rk REF= y` rebinding a constant instance's `VAR_INPUT CONSTANT` reference (in
+    `walkConstantPath` `visible` counts only "variable" members); `itf.kf := 1` and `ADR(itf.kf)` through an
+    interface (an interface member check, not a constant one).
+117. **Valid code refused around constants (found by item 96's reviews, predate it).** A write or REF= source through
+    a reference held in a constant (`kh.rc := 3`, `ks.rc.i := 5`, `r REF= kh.rc`) and `kp^ := 1` through a
+    constant pointer are refused by the root check, though they reach the target; a call through a VAR_IN_OUT FB
+    member of a constant (`kb.bio()`) is refused, and whether a VAR_IN_OUT counts like a REFERENCE TO is open; a
+    `VAR_EXTERNAL` of a library global is refused outright; in a METHOD a PROPERTY named like a global constant is
+    taken for it.
+118. **Calls that fail g++ or are not checked (found by item 96's reviews, predate it).** g++ fails on `THIS^.c(i :=
+    2)` and `cs[0](...)` in a METHOD, and on a test file's call reaching an FB's internal `c : C`; `kps^.fa[1]()`,
+    `kh.pc^()` and `SUPER^.cb[1].M()` are parse gaps.
+119. **A test file's own `VAR CONSTANT` is a plain variable (found by item 96's reviews, predates it).** The test
+    parser drops CONSTANT on a test-local `VAR CONSTANT` block, so `kn := 3` and `kh.rc REF= y` on it are accepted.
+120. **Constant messages spell paths in mixed case (found by item 96's reviews).** FB members print upper-cased
+    (`'THIS^.KC'`, `'ks.C'`, `'PS^.FA[..].KC'`), a test file names the type, not the instance (`'G.kc'`).
+121. **A STRUCT field default reading a global through a member, or a library global, is accepted (found by item
+    99's work; predates it).** `TYPE S : STRUCT a : INT := lh.q; END_STRUCT END_TYPE` with `lh` a global FB instance,
+    or `a : INT := LG1` with `LG1` a non-constant library global, passes the check, where `a : INT := g0` (a plain
+    global) is refused "must be a constant expression". `lh.q` then fails g++ ("'LH' was not declared": the STRUCT is
+    emitted before the globals), all in the program and from a library.
+
+**Added 2026-12-12 (user: "plan what is not planned yet").** Re-checked on fork `58500a63` unless a line
+says "to re-check". 122 and 135 are new; the rest were notes
+inside finished items or in the fork's HANDOFF.
+
+122. **Done (#463, `9c01aa22`).** **A library STRUCT that points to a STRUCT holding a function block fails g++ in the program (toolkit session,
+    2026-12-12; a regression of item 99 (fork #446) for a `TON`, older for a block of the same library).** `TYPE Outer
+    : STRUCT p : POINTER TO Inner; …` with `Inner` holding a `TON`: the library compiles, a program using it fails
+    with "'INNER' was not declared in this scope". The program's header emits `Outer` first and never declares
+    `Inner`. Fixed: the header declares it first. Existing archives need no
+    rebuild.
+123. **Default values that are lost in ARRAYs and test variables (silent wrong values) (left by item 106).** With `D :
+    INT := 7`: a partial list inside a STRUCT or FB initializer (`h : H := (f := [4])`) leaves the rest 0; so does a
+    STRUCT field whose ARRAY type has its own partial default, and `v : T1 := [6]` where `T1` has its own default. A
+    variable of a test file without an initial value is not initialised at all: `d1 : D` read 27004, 27193 and -12162
+    in three runs.
+124. **Other silent wrong values (left by items 85, 89 and 105).** A `VAR_INST` of a subrange (`s : INT(5..10)`)
+    starts at an arbitrary value, not 5. `ADR(gs.r)`, `r` a REFERENCE TO member of a CONFIGURATION STRUCT global,
+    gives the reference object's address, so `p^` reads garbage. `ARRAY[0..BIG - BM]` with constants past 2^53 is
+    computed in doubles: one element too few.
+125. **A wrong type through `^^` is accepted (left by item 88).** `rr^^ := 'abc'` with `rr : REF_TO REF_TO INT` builds
+    with no diagnostic; `pa^`, a whole ARRAY through a pointer, has no type either (`r := pa^` from an ARRAY OF INT
+    into an ARRAY OF REAL builds).
+126. **ARRAY forms that fail g++ (left by items 104 and 106).** A STRUCT field default naming a constant ARRAY; `[[1,
+    2.5], [3, 4]]` into a 2-D REAL ARRAY (mixed literal kinds); rows mixing TIME and LTIME; ARRAYs of four and more
+    dimensions, access and initial value; `s.a[1, 1]` on a one-dimensional ARRAY field is not checked.
+127. **Names and constants that fail g++ (left by items 79, 89 and 105, and found during item 107).** `STRING(NOPE)`
+    with an undeclared name and `STRING(EB)` with an enumeration value; a CASE label naming a variable (`CASE i OF
+    k:`); a CONFIGURATION global and a FUNCTION of one name (a global variable list reports it); a subrange from
+    LINT's minimum literal.
+128. **Address and REF_TO forms that fail g++ (left by items 24 and 85).** `rd := ADR(px^)` into a REF_TO;
+    `MAX(ADR(x), ADR(y))` given to a POINTER TO input; `rf = ADR(itf)` and `ADR(itf) = ADR(it2)` of interface
+    variables.
+129. **A PRIVATE METHOD called inside an FB call's argument reaches g++ (left by item 43).** `e1(i := H())` with `H`
+    PRIVATE in the base: "is private within this context". To re-check with it: a PROPERTY setter's body, and a
+    library's PRIVATE method through an ARRAY.
+130. **Valid code refused (left by items 27, 81 and 104).** A REFERENCE TO CHAR, WCHAR or a STRUCT bound to a variable
+    of an alias of it ("not supported yet"); `REF(SUPER^.x)`; `REF_TO ARRAY[0..1] OF INT`, both parse errors. To
+    re-check with it: an element of a library's ARRAY OF REF_TO, refused because the archive cannot describe it.
+131. **ANY inputs refuse variables TwinCAT accepts (left by items 93 and 95).** Scope from the user's XAE 3.1.4026 check,
+    2026-12-12 (60 kinds of argument × 7 generic types, compile results only); the compiler re-probed at fork `9c01aa22`.
+    - **`ANY` takes any variable with write access:** also a STRUCT, UNION, ARRAY, enumeration, FB instance, interface
+      variable and BIT (`w.1`, a STRUCT's BIT field). Today a STRUCT, ARRAY, enumeration, FB and `w.1` are refused.
+    - **`ANY_INT` and `ANY_NUM` also take** an enumeration, BYTE, WORD, `__XWORD`, PVOID and BIT, not BOOL. Today an
+      enumeration, BYTE, WORD, `__XWORD` and `w.1` are refused. `ANY_BIT` takes a BIT too; today `w.1` is refused.
+    - **Accepted here, refused by XAE:** a `POINTER TO INT` given to `ANY_INT` or `ANY_NUM`. Not probed here: an
+      `ANY_INT` input passed on to `ANY_NUM`, and `fb.v := st` from outside (XAE refuses both).
+    - **Stays refused:** constants, enumeration values, literals, expressions, call results, `ADR(x)`, `NULL`, a
+      VAR_IN_OUT CONSTANT.
+    - **Accepted by XAE inside a POU:** its own STRUCT inputs, VAR_IN_OUT STRUCT and `ARRAY[*]`, `THIS^`, and an `ANY`
+      input passed on to `ANY`.
+    - **Descriptor:** XAE exports `__SYSTEM.AnyType` as pValue, diSize, TypeClass; the compiler puts typeclass first
+      (`any-inputs.ts`, `iec_any.hpp`). TYPE_CLASS lacks TYPE_XSTRING=42, TYPE_VARLENARRAY=43, TYPE_ANYSTRING=44,
+      TYPE_VECTOR=45.
+    - **Needs a running PLC first:** the TypeClass of an enumeration (TYPE_ENUM or its base), alias, subrange,
+      REFERENCE, STRUCT and FB, and diSize of these, of a BIT and of a passed-on `ANY`.
+    - Also open: a test file cannot pass any value to an `ANY` input.
+132. **Test-file declarations and names (left by items 92, 94 and 105).** In a `--test` file: `ARRAY[0..N]` with a
+    constant `N` fails g++; `ARRAY[0..1] OF ARRAY[0..1] OF INT` does not parse; `LIB.X` is not resolved ("Undeclared
+    variable", from item 98's notes, to re-check).
+133. **Library lookups and archives (left by items 101, 102 and 104, and found during item 122).** The same library
+    found in two folders is emitted twice and fails g++ ("redefinition of 'TON::TON()'"). To re-check first, from the
+    items' notes: five passes still find a library base by its bare name (item 101 fixed the main ones); an alias of
+    an ARRAY of TIME; a library `ARRAY[*]` element; a library FB's inherited fields in the ARRAY check.
+134. **Wording and repeated warnings (left by items 98, 105 and 106; do it with item 120).** Names from library STRUCT
+    fields, aliases and globals are shown in upper case; one narrowing warning can appear twice when a default pads
+    both a 1-D and a 2-D list; an enumeration value naming a library constant without a value says only "is not a
+    constant".
+135. **More library forms that fail g++ in the program (found by item 122's review; the first is a second regression
+    of item 99 (fork #446)).** A library FUNCTION that names a block holding another block (`Calc(p : POINTER TO
+    Tree)`, called by `Node`, which `Tree` holds) pulls `Tree` ahead of `Node`: "field 'ROOT' has incomplete type
+    'NODE'". A METHOD's input default or VAR_INST initial value that calls a library FUNCTION needs that early place,
+    so the fix must keep it. Older: a program's TYPE that names a library ARRAY, alias or UNION of a STRUCT holding a
+    block (`TYPE CE : AI;`); `o.p.n` through a library STRUCT's REFERENCE TO field; `gb[1] := ADR(i)` on a library
+    global ARRAY OF POINTER TO a STRUCT is refused; STRUCTs that point at each other through a named pointer type,
+    also without a library.
+
 ## S20 — review follow-ups of S18, S19, R18 and the test codegen (user 2026-12-05)
 
-**Status (2026-12-12):** in progress: items 1–106 merged as fork #267–#461 (each item below names its PR); 107–135 open. **Order (wrong values first):** 122, 107, 135 (a regression), 123, 124, 125, 115, 110, then 108, 109, 111–114, 116–119, 121 and 126–133 in number order, and 120 with 134 last. Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
+**Status: done 2026-12-12.** Items 1–106 merged as fork #267–#461 (each item below names its PR). The open items, 107 on, moved to S21 (user, 2026-12-12). Found by a standards and a spec review of fork #247–#264 (S18 C–H, S19, R18's
 fork side) and by the review of #265 (test codegen). Probed with the compiler at `e90c0d2` (same code as
 `8fccf71`). Re-probe each on the development head before fixing it; the wrong values first.
 
@@ -606,130 +750,6 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     ARRAY element: the flat initializer is refused and the nested one fails g++; `a[0].x` and `a[0](1)` on an array
     element are not checked; a VAR_EXTERNAL's outer bounds are never compared with its global's; a global
     `ARRAY OF POINTER TO INT` is accepted against an external `ARRAY OF INT`. Queued after item 105.
-107. **A CONFIGURATION `POINTER TO` global fails g++ (found by item 95's reviews, predates it).** Storing into a
-    `VAR_GLOBAL gp : POINTER TO DINT` declared in a CONFIGURATION, `gp := ADR(t)` included, generates
-    `GP->write(&(D))`, and g++ fails: "'IEC_Ptr<int>' has no member named 'set'" (`iec_global.hpp:108`).
-    **Started 2026-12-12 and wider than recorded:** a REF_TO global fails the same way; and an index on such a pointer is
-    dropped, so `a := gp[1]` reads a wrong value with no error, and `gp[1] := 50` fails g++ but would overwrite the
-    pointer itself once the store builds. All three are fixed together.
-108. **A bare library enum value fails g++ (found by item 95's reviews, predates it).** A library enum's value used
-    bare (`IF X1 = X1`, `e := LA`) when the program never names the enum type gives "'EA' has not been declared" /
-    "'LA' was not declared". Queued after item 107.
-109. **A REFERENCE TO a shared global gets no race warning (found by item 95's reviews, predates it).** With `rg REF= g`
-    (`g` a CONFIGURATION global read by two tasks), `ADR(rg)` and an ANY argument `FW(rg)` take the unlocked storage
-    with no warning, where `ADR(g)` and `FW(g)` warn. Queued after item 108.
-110. **Positional arguments bound to the wrong input (found by item 95's reviews, predate it).** Mixed named then
-    positional arguments are checked against a different input than codegen binds (`fa(c := TRUE, i, t)`: the message
-    names BOOL, codegen binds INT), in the sources too. A library FUNCTION whose VAR_OUTPUT comes before an ANY input:
-    a positional call is refused with a misleading "lands on its VAR_OUTPUT" message, though the same call to a source
-    FUNCTION builds; when the output takes the ANY input's slot (`LH(1, x)`) the C++ `IEC_ANY()` fails g++; and
-    positional calls of library FUNCTIONs with an ANY input are refused ("Cannot assign __SYSTEM_ANYTYPE to
-    parameter"). Queued after item 109.
-111. **Test-file calls that fail g++ (found by item 95's reviews, predate it).** In a `--test` file: a call of an FB
-    held in a STRUCT (positional `sa[1].p(4)`, nested `ns.inner.p(...)`, through `REFERENCE TO ST`); `Main.fbs[1](...)`
-    ("'MAIN' was not declared"); a test variable named like its FB type apart from case (`g : G`); and a plain value
-    passed to a library FUNCTION's explicit `__SYSTEM.AnyType` input, which the sources refuse. Queued after item 110.
-112. **Test-file declarations that fail g++ (found by item 95's reviews, predate it).** In a `--test` file: a member
-    store through a `REFERENCE TO` STRUCT (`r.a := 7`); a STRUCT field named `fb` holding an FB; `p : POINTER TO FBA;
-    p := ADR(f)`; a variable of a `REFERENCE TO FBA` alias type; a variable of an INTERFACE alias type ("abstract
-    type"). Queued after item 111.
-113. **A long expression overflows the stack (found by item 95's reviews, predates it).** An expression of a few
-    thousand binary terms, in a statement or a CASE label (`y := k AND k AND …`, `1 - 1 - …`, `1 - -1 - -1 … :`),
-    ends in "Semantic analysis failed: Maximum call stack size exceeded" (1500 `AND` terms: 3 s; 6000: 55 s).
-    Queued after item 112.
-114. **An operator keyword used as a name is never checked (found by item 95's reviews, predates it).** `NOT`, `AND`,
-    `OR`, `XOR` and `MOD` are contextual keywords, so `y := -NOT;`, `k := AND OR 3;` and `k := MOD;` compile with no
-    declaration and emit the bare name (`Y = -NOT;`), where an undeclared identifier is refused. Queued after item 113.
-115. **Constant writes item 96 does not see (found by item 96's reviews, predate it).** Silent, g++ passes: a library
-    FB's `VAR CONSTANT` is not a constant in a derived FB (`lk := 1`, `SUPER^.lk := 2`, `ADR(SUPER^.lk)`; the loader
-    drops the archive's read-only flag); a PROPERTY returning a pointer is not followed (`THIS^.PG^.kf := 3`); a
-    multi-level pointer is not followed to a constant member; `THIS^.gs[1].kc(i := 3)` parses as a call of `THIS.GS`
-    and drops `[1].kc`, so it is not checked. Queued after item 114.
-116. **Constant gaps g++ catches first (found by item 96's reviews, predate it).** `pr(ic := 11)` on a PROGRAM's
-    `VAR_INPUT CONSTANT`; `kh.rk REF= y` rebinding a constant instance's `VAR_INPUT CONSTANT` reference (in
-    `walkConstantPath` `visible` counts only "variable" members); `itf.kf := 1` and `ADR(itf.kf)` through an
-    interface (an interface member check, not a constant one). Queued after item 115.
-117. **Valid code refused around constants (found by item 96's reviews, predate it).** A write or REF= source through
-    a reference held in a constant (`kh.rc := 3`, `ks.rc.i := 5`, `r REF= kh.rc`) and `kp^ := 1` through a
-    constant pointer are refused by the root check, though they reach the target; a call through a VAR_IN_OUT FB
-    member of a constant (`kb.bio()`) is refused, and whether a VAR_IN_OUT counts like a REFERENCE TO is open; a
-    `VAR_EXTERNAL` of a library global is refused outright; in a METHOD a PROPERTY named like a global constant is
-    taken for it. Queued after item 116.
-118. **Calls that fail g++ or are not checked (found by item 96's reviews, predate it).** g++ fails on `THIS^.c(i :=
-    2)` and `cs[0](...)` in a METHOD, and on a test file's call reaching an FB's internal `c : C`; `kps^.fa[1]()`,
-    `kh.pc^()` and `SUPER^.cb[1].M()` are parse gaps. Queued after item 117.
-119. **A test file's own `VAR CONSTANT` is a plain variable (found by item 96's reviews, predates it).** The test
-    parser drops CONSTANT on a test-local `VAR CONSTANT` block, so `kn := 3` and `kh.rc REF= y` on it are accepted.
-    Queued after item 118.
-120. **Constant messages spell paths in mixed case (found by item 96's reviews).** FB members print upper-cased
-    (`'THIS^.KC'`, `'ks.C'`, `'PS^.FA[..].KC'`), a test file names the type, not the instance (`'G.kc'`). Queued
-    after item 119.
-121. **A STRUCT field default reading a global through a member, or a library global, is accepted (found by item
-    99's work; predates it).** `TYPE S : STRUCT a : INT := lh.q; END_STRUCT END_TYPE` with `lh` a global FB instance,
-    or `a : INT := LG1` with `LG1` a non-constant library global, passes the check, where `a : INT := g0` (a plain
-    global) is refused "must be a constant expression". `lh.q` then fails g++ ("'LH' was not declared": the STRUCT is
-    emitted before the globals), all in the program and from a library. Queued after item 120.
-
-**Left by finished items, planned 2026-12-12 (user: "plan what is not planned yet").** Re-checked on fork `58500a63` unless a line
-says "to re-check". 122 and 135 are new; the rest were notes
-inside finished items or in the fork's HANDOFF.
-
-122. **A library STRUCT that points to a STRUCT holding a function block fails g++ in the program (toolkit session,
-    2026-12-12; a regression of item 99 (fork #446) for a `TON`, older for a block of the same library).** `TYPE Outer
-    : STRUCT p : POINTER TO Inner; …` with `Inner` holding a `TON`: the library compiles, a program using it fails
-    with "'INNER' was not declared in this scope". The program's header emits `Outer` first and never declares
-    `Inner`. Fix written on fork branch `fix/library-struct-forward-decl`, in review. Existing archives need no
-    rebuild.
-123. **Default values that are lost in ARRAYs and test variables (silent wrong values) (left by item 106).** With `D :
-    INT := 7`: a partial list inside a STRUCT or FB initializer (`h : H := (f := [4])`) leaves the rest 0; so does a
-    STRUCT field whose ARRAY type has its own partial default, and `v : T1 := [6]` where `T1` has its own default. A
-    variable of a test file without an initial value is not initialised at all: `d1 : D` read 27004, 27193 and -12162
-    in three runs.
-124. **Other silent wrong values (left by items 85, 89 and 105).** A `VAR_INST` of a subrange (`s : INT(5..10)`)
-    starts at an arbitrary value, not 5. `ADR(gs.r)`, `r` a REFERENCE TO member of a CONFIGURATION STRUCT global,
-    gives the reference object's address, so `p^` reads garbage. `ARRAY[0..BIG - BM]` with constants past 2^53 is
-    computed in doubles: one element too few.
-125. **A wrong type through `^^` is accepted (left by item 88).** `rr^^ := 'abc'` with `rr : REF_TO REF_TO INT` builds
-    with no diagnostic; `pa^`, a whole ARRAY through a pointer, has no type either (`r := pa^` from an ARRAY OF INT
-    into an ARRAY OF REAL builds).
-126. **ARRAY forms that fail g++ (left by items 104 and 106).** A STRUCT field default naming a constant ARRAY; `[[1,
-    2.5], [3, 4]]` into a 2-D REAL ARRAY (mixed literal kinds); rows mixing TIME and LTIME; ARRAYs of four and more
-    dimensions, access and initial value; `s.a[1, 1]` on a one-dimensional ARRAY field is not checked.
-127. **Names and constants that fail g++ (left by items 79, 89 and 105, and found during item 107).** `STRING(NOPE)`
-    with an undeclared name and `STRING(EB)` with an enumeration value; a CASE label naming a variable (`CASE i OF
-    k:`); a CONFIGURATION global and a FUNCTION of one name (a global variable list reports it); a subrange from
-    LINT's minimum literal.
-128. **Address and REF_TO forms that fail g++ (left by items 24 and 85).** `rd := ADR(px^)` into a REF_TO;
-    `MAX(ADR(x), ADR(y))` given to a POINTER TO input; `rf = ADR(itf)` and `ADR(itf) = ADR(it2)` of interface
-    variables.
-129. **A PRIVATE METHOD called inside an FB call's argument reaches g++ (left by item 43).** `e1(i := H())` with `H`
-    PRIVATE in the base: "is private within this context". To re-check with it: a PROPERTY setter's body, and a
-    library's PRIVATE method through an ARRAY.
-130. **Valid code refused (left by items 27, 81 and 104).** A REFERENCE TO CHAR, WCHAR or a STRUCT bound to a variable
-    of an alias of it ("not supported yet"); `REF(SUPER^.x)`; `REF_TO ARRAY[0..1] OF INT`, both parse errors. To
-    re-check with it: an element of a library's ARRAY OF REF_TO, refused because the archive cannot describe it.
-131. **ANY inputs take elementary values only (left by items 93 and 95).** A STRUCT, ARRAY or enumeration given to an
-    `ANY` input is refused, and a test file cannot pass any value to one. **Needs the user's decision:** which of
-    these XAE accepts (a short XAE check first).
-132. **Test-file declarations and names (left by items 92, 94 and 105).** In a `--test` file: `ARRAY[0..N]` with a
-    constant `N` fails g++; `ARRAY[0..1] OF ARRAY[0..1] OF INT` does not parse; `LIB.X` is not resolved ("Undeclared
-    variable", from item 98's notes, to re-check).
-133. **Library lookups and archives (left by items 101, 102 and 104, and found during item 122).** The same library
-    found in two folders is emitted twice and fails g++ ("redefinition of 'TON::TON()'"). To re-check first, from the
-    items' notes: five passes still find a library base by its bare name (item 101 fixed the main ones); an alias of
-    an ARRAY of TIME; a library `ARRAY[*]` element; a library FB's inherited fields in the ARRAY check.
-134. **Wording and repeated warnings (left by items 98, 105 and 106; do it with item 120).** Names from library STRUCT
-    fields, aliases and globals are shown in upper case; one narrowing warning can appear twice when a default pads
-    both a 1-D and a 2-D list; an enumeration value naming a library constant without a value says only "is not a
-    constant".
-135. **More library forms that fail g++ in the program (found by item 122's review; the first is a second regression
-    of item 99 (fork #446)).** A library FUNCTION that names a block holding another block (`Calc(p : POINTER TO
-    Tree)`, called by `Node`, which `Tree` holds) pulls `Tree` ahead of `Node`: "field 'ROOT' has incomplete type
-    'NODE'". A METHOD's input default or VAR_INST initial value that calls a library FUNCTION needs that early place,
-    so the fix must keep it. Older: a program's TYPE that names a library ARRAY, alias or UNION of a STRUCT holding a
-    block (`TYPE CE : AI;`); `o.p.n` through a library STRUCT's REFERENCE TO field; `gb[1] := ADR(i)` on a library
-    global ARRAY OF POINTER TO a STRUCT is refused; STRUCTs that point at each other through a named pointer type,
-    also without a library.
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
