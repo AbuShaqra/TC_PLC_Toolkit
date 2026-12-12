@@ -668,13 +668,19 @@ each is worked after its parent merges or on top of its branch. Re-probe each on
     emitted before the globals), all in the program and from a library. Queued after item 120.
 
 **Found by the toolkit's re-pin (2026-12-12); the user fixes them in the fork.** The first two are breaks of item 99
-(#446): `95fa9e7` builds them. The toolkit ships the fix for both as
+(#446): `95fa9e7` builds them when the block comes from another library (`TON`). The toolkit ships the fix for both as
 `resources/compiler/patches/library-struct-forward.patch` (on `58500a6`).
 - A library STRUCT with a `POINTER TO` a later STRUCT of the library that holds a function block fails g++ ("'ST_D' was
   not declared in this scope"): `lateLibraryChunkBlocks` leaves a later TYPE in place, and only blocks are announced.
 - A library interface that EXTENDS a later one fails g++ ("invalid use of incomplete type 'class I_A'") when both are
   emitted after the blocks: chunks follow source order for interfaces, so the base comes second.
 - The same interface order inside a project (not a library) fails g++ too, and did at `95fa9e7`.
+- Left by the patch, older than it (its review): two or more interfaces deriving from a later base whose METHOD takes one
+  of them (`I_B EXTENDS I_A`, `I_C EXTENDS I_B`, then `I_A` with a parameter `I_C`) come out before their base; among
+  one library's interfaces only bases should order them, as a parameter needs just the announcement.
+- Also in a project: a STRUCT (or UNION) held by value that points back to its holder ("field 'H' has incomplete type":
+  the type sort counts a pointer as an ordering edge), and two UNIONs pointing to each other (only STRUCTs are announced).
+- `s.p.n` through a library STRUCT's `REFERENCE TO` field fails g++ ("no member named 'N'").
 
 ## S18 — S17's follow-ups (user 2026-12-02)
 
